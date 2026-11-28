@@ -284,6 +284,10 @@ skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the languag
 | ochre | `#c2412d` / `#e2664e` | Recording, the rune's paint |
 | gold | `#d9a94e` / `#f0c674` | Carving, highlights, buttons |
 
+The settings and first-run windows follow the system into light mode, with bone and soot turned around. There
+a warning is `#bb3d2a`, a shade darker than ochre, so small text has 4.5:1 on the light ground; the chosen
+tab's rune keeps ochre.
+
 Type: Eczar for display, Alegreya Sans for text, Noto Sans Runic for runes, IBM Plex Mono for code.
 
 **Wordmark.** SKALD in strokes only, vertical and diagonal, stroke width 11 in a 364 × 100 box, mitre joins.

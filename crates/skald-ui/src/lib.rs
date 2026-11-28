@@ -1,14 +1,19 @@
-//! What Skald's windows share: the identity's colours in light and dark mode, a text field's colours in
-//! them, gpui-kit set up once, the name the system knows the windows by, and bringing a window to the
+//! What Skald's settings and first-run windows share: their look, Linosnitt (D-62), with the identity's
+//! colours in light and dark mode, the fonts, the wordmark and tab runes, and the controls; a text field's
+//! colours, gpui-kit set up once, the name the system knows the windows by, and bringing a window to the
 //! front.
 //!
-//! The overlay has themes of its own (D-24) and takes neither.
+//! The overlay has themes of its own (D-24) and takes none of it.
 
+pub mod fonts;
+pub mod look;
+mod marks;
 mod palette;
 
 use gpui_kit::base::input::InputEditorStyle;
 use gpui_kit::{App, Global, Window};
 
+pub use marks::{TabRune, tab_rune, wordmark};
 pub use palette::{Palette, with_alpha};
 
 /// The name Skald's windows give the system, the bundle identifier on macOS (D-34); a Wayland compositor
@@ -20,10 +25,11 @@ struct Initialized;
 impl Global for Initialized {}
 
 /// Sets gpui-kit up the first time a window asks: its text fields' keys for the whole app, and the
-/// system's reduced motion for its animations. Later calls do nothing.
+/// system's reduced motion for its animations; and loads the windows' fonts. Later calls do nothing.
 pub fn init(cx: &mut App) {
     if !cx.has_global::<Initialized>() {
         gpui_kit::init(cx);
+        fonts::load(cx);
         cx.set_global(Initialized);
     }
 }

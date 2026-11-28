@@ -16,6 +16,7 @@ use gpui_kit::{
 
 use crate::action::Action;
 use crate::model::SettingsModel;
+use skald_ui::TabRune;
 use view::SettingsView;
 
 gpui_kit::actions!(skald_settings, [CloseWindow]);
@@ -44,6 +45,16 @@ impl Tab {
             Tab::About => "Om",
         }
     }
+
+    /// The rune that marks the tab (docs/design.md, Settings).
+    pub fn rune(self) -> TabRune {
+        match self {
+            Tab::General => TabRune::Kaun,
+            Tab::Vocabulary => TabRune::Ur,
+            Tab::History => TabRune::Hagall,
+            Tab::About => TabRune::Ansuz,
+        }
+    }
 }
 
 /// The settings window, opened on demand and closed by the user. The app keeps one, shows it from the
@@ -58,8 +69,10 @@ struct KeysBound;
 
 impl Global for KeysBound {}
 
-const WINDOW_SIZE: (f32, f32) = (640.0, 640.0);
-const MIN_SIZE: (f32, f32) = (520.0, 420.0);
+/// The sketch's window, where Generelt shows whole in two columns; narrower than the minimum, the band's
+/// wordmark and tabs would not fit.
+const WINDOW_SIZE: (f32, f32) = (680.0, 520.0);
+const MIN_SIZE: (f32, f32) = (560.0, 420.0);
 
 impl SettingsWindow {
     /// `on_action` runs once the window's own update is done, so it may hand the window a new model

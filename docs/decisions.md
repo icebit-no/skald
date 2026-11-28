@@ -698,6 +698,8 @@ clipboard back while the window reads the paste on the main thread, so the app r
 The test may be skipped with «Hopp over», which becomes «Ferdig» once a take was heard; either waits until
 Skald can take dictation. Changed: [design.md](design.md#first-run), [plan.md](plan.md) M2.
 
+Its look in the system's UI font is replaced by the linocut look in D-62.
+
 ## D-34 — Skald.app is `app.icebit.skald`, for Apple Silicon, with the microphone entitlement alone
 
 2026-11-27, the lead (Apple Silicon only, the microphone reason), Claude (the rest).

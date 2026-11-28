@@ -1,16 +1,17 @@
-//! The window's one view: the step bar, the step shown, and the buttons that move between steps.
+//! The window's one view: the band with the steps, the step shown, and the buttons that move between
+//! steps.
 
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui_kit::base::Button;
 use gpui_kit::base::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, ClickEvent, Context, Div, Entity, FocusHandle, FontWeight, Render, Subscription,
-    Task, Window, div, px,
+    Task, Window, div, px, relative,
 };
 use skald_ui::Palette;
+use skald_ui::look;
 
 use super::controls::{self, OnClick, SMALL_SIZE, TEXT_SIZE};
 use super::{CloseWindow, OnAction};
@@ -210,17 +211,18 @@ impl FirstRunView {
         window.remove_window();
     }
 
+    /// The welcome above the step shown.
     fn header(&self, p: &Palette) -> Div {
         div()
             .flex()
             .flex_col()
-            .gap(px(4.0))
-            .px(px(28.0))
-            .pt(px(22.0))
+            .gap(px(2.0))
             .child(
                 div()
-                    .text_size(px(22.0))
+                    .font_family(skald_ui::fonts::DISPLAY)
                     .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(look::TITLE_SIZE))
+                    .line_height(relative(1.2))
                     .text_color(p.text)
                     .child("Velkommen til Skald"),
             )
@@ -230,50 +232,31 @@ impl FirstRunView {
             ))
     }
 
+    /// The band along the top: the wordmark, and the three steps as tabs.
     fn step_bar(&self, p: &Palette, cx: &Context<Self>) -> Div {
-        let mut bar = div()
-            .flex()
-            .items_center()
-            .gap(px(10.0))
-            .px(px(28.0))
-            .py(px(18.0));
+        let mut steps = div().flex().gap(px(2.0));
         for (index, step) in Step::ALL.into_iter().enumerate() {
-            if index > 0 {
-                bar = bar.child(div().flex_1().h(px(1.0)).bg(p.line));
-            }
             let current = step == self.step;
             let label = format!("Steg {} av 3: {}", step.number(), step.label());
-            bar = bar.child(
-                Button::new(("step", index))
-                    .accessibility_label(label)
-                    .selected(current)
-                    .flex_none()
-                    .gap(px(8.0))
-                    .px(px(6.0))
-                    .py(px(4.0))
-                    .rounded(px(6.0))
-                    .cursor_pointer()
-                    .hover(|style| style.opacity(0.85))
-                    .child(controls::step_marker(
+            let go = self.go_to(step, cx);
+            steps = steps.child(
+                controls::step_tab(
+                    ("step", index),
+                    controls::step_marker(
                         step.number(),
                         step.is_done(&self.model, &self.permissions),
                         current,
                         p,
-                    ))
-                    .child(
-                        div()
-                            .text_size(px(TEXT_SIZE))
-                            .when(current, |label| label.font_weight(FontWeight::SEMIBOLD))
-                            .text_color(if current { p.text } else { p.quiet })
-                            .child(step.label()),
-                    )
-                    .on_click({
-                        let go = self.go_to(step, cx);
-                        move |event, window, cx| go(event, window, cx)
-                    }),
+                    ),
+                    step.label(),
+                    label,
+                    current,
+                    p,
+                )
+                .on_click(move |event, window, cx| go(event, window, cx)),
             );
         }
-        bar
+        look::band(p).child(steps)
     }
 
     fn model_step(&self, p: &Palette, cx: &Context<Self>) -> Vec<AnyElement> {
@@ -287,8 +270,7 @@ impl FirstRunView {
                     .gap(px(8.0))
                     .child(
                         div()
-                            .text_size(px(15.0))
-                            .font_weight(FontWeight::SEMIBOLD)
+                            .font_weight(FontWeight::BOLD)
                             .text_color(p.text)
                             .child(card_info.name),
                     )
@@ -418,13 +400,19 @@ impl FirstRunView {
             .items_center()
             .justify_center()
             .text_size(px(SMALL_SIZE))
+            .font_weight(FontWeight::BOLD)
             .map(|marker| {
                 if row.granted {
-                    marker.bg(p.gold).text_color(p.on_gold).child("✓")
+                    marker
+                        .bg(p.gold)
+                        .border_1()
+                        .border_color(p.gold_edge)
+                        .text_color(p.on_gold)
+                        .child("✓")
                 } else {
                     marker
                         .border_1()
-                        .border_color(if row.refused { p.ochre } else { p.line })
+                        .border_color(if row.refused { p.ochre } else { p.edge })
                 }
             });
         let state_color = if row.granted {
@@ -447,7 +435,7 @@ impl FirstRunView {
                     .gap_x(px(6.0))
                     .child(
                         div()
-                            .font_weight(FontWeight::SEMIBOLD)
+                            .font_weight(FontWeight::BOLD)
                             .text_color(p.text)
                             .child(row.name),
                     )
@@ -466,8 +454,8 @@ impl FirstRunView {
             .flex()
             .items_center()
             .gap(px(12.0))
-            .px(px(16.0))
-            .py(px(14.0))
+            .px(px(14.0))
+            .py(px(12.0))
             .when(index > 0, |line| line.border_t_1().border_color(p.line))
             .child(marker)
             .child(text);
@@ -492,8 +480,9 @@ impl FirstRunView {
             .gap(px(12.0))
             .child(
                 div()
-                    .text_size(px(17.0))
-                    .font_weight(FontWeight::MEDIUM)
+                    .font_family(skald_ui::fonts::DISPLAY)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(look::TITLE_SIZE))
                     .text_color(if waiting { p.faint } else { p.text })
                     .child(view.instruction.clone()),
             );
@@ -517,11 +506,11 @@ impl FirstRunView {
                             .w_full()
                             .px(px(14.0))
                             .py(px(10.0))
-                            .rounded(px(8.0))
+                            .rounded(px(4.0))
                             .bg(p.raised)
                             .border_1()
-                            .border_color(p.line)
-                            .text_size(px(15.0))
+                            .border_color(p.edge)
+                            .text_size(px(17.0))
                             .text_color(p.text)
                             .flex()
                             .justify_center()
@@ -620,7 +609,7 @@ impl FirstRunView {
             .flex()
             .items_center()
             .gap(px(12.0))
-            .px(px(28.0))
+            .px(px(look::GUTTER))
             .py(px(14.0))
             .border_t_1()
             .border_color(p.line)
@@ -645,19 +634,11 @@ impl Render for FirstRunView {
             Step::Permissions => self.permissions_step(&p, cx),
             Step::Test => self.test_step(&p, window, cx),
         };
-        div()
+        look::window(&p)
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::close))
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(p.ground)
-            .text_color(p.text)
-            .text_size(px(TEXT_SIZE))
-            .child(self.header(&p))
             .child(self.step_bar(&p, cx))
-            .child(div().h(px(1.0)).bg(p.line))
             .child(
                 div()
                     .id("step")
@@ -666,8 +647,10 @@ impl Render for FirstRunView {
                     .flex()
                     .flex_col()
                     .gap(px(12.0))
-                    .px(px(28.0))
-                    .py(px(20.0))
+                    .px(px(look::GUTTER))
+                    .pt(px(16.0))
+                    .pb(px(20.0))
+                    .child(self.header(&p).pb(px(6.0)))
                     .children(content),
             )
             .child(self.footer(&p, cx))

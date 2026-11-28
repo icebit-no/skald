@@ -177,6 +177,10 @@ utklippstavlen», «Start Skald ved innlogging» and «Lyd når opptaket starter
 «Talemodellen regner på skjermkortet med Metal», «… med Vulkan» or «Talemodellen regner på prosessoren». The
 window follows the system's light or dark mode and looks the same on every system.
 
+«Overleggets utseende» lists its four themes as radio buttons, one under the other. Under «Gjennomsiktig» a
+quiet line says «Ingenting vises på skjermen. Lyden og prikken i menylinjen viser hva Skald gjør.», with
+«systemfeltet» on Windows and «panelet» on Linux in place of «menylinjen».
+
 **Look: Linosnitt.** The settings window and the first-run window share the site's flat linocut print: the
 identity's colours, Eczar for headings with the heading echoed in Younger Futhark runes beside it, Alegreya Sans
 for text, carved rules between sections, and the runes ᚴ, ᛋ, ᚼ and ᚨ marking Generelt, Skaldens ord, Historikk and

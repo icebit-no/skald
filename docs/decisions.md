@@ -7,7 +7,8 @@ that undoes one adds an entry of its own, and the earlier entry gets one line na
 
 ## D-65 — The overlay leaves once the text is inserted; Gjennomsiktig shows nothing
 
-2026-11-28, Thomas; keeping the rune row's stand and drawing the choice as radio buttons by Claude.
+2026-11-28, Thomas; keeping the rune row's stand and drawing the choice as radio buttons by Claude, both
+settled by the lead in review, who also gave the line under Gjennomsiktig.
 
 Satt inn showed a gold tick and the start of the text for about 1.5 s after the carving, while the text was
 already being inserted at the cursor, where the user is looking. Once the text is inserted Skald is done, so
@@ -24,7 +25,9 @@ overlay_theme` takes; an older Skald keeps the word as written and draws its def
 chosen skald-overlay keeps the pill hidden, so its window never opens; choosing it closes a window on screen
 at once, and another theme shows from the next take on. Four themes do not fit a row of segments in the
 settings window's column, where three already take 304 of its 307 pt, so the themes are radio buttons one
-under the other, gpui-kit's headless radio in the window's look. Changed: [design.md](design.md#overlay)
+under the other, gpui-kit's headless radio in the window's look. Under Gjennomsiktig a quiet line says what it
+means: «Ingenting vises på skjermen. Lyden og prikken i menylinjen viser hva Skald gjør.», naming the
+notification area («systemfeltet») on Windows and the panel on Linux. Changed: [design.md](design.md#overlay)
 (Overlay, Settings).
 
 ## D-63 — The vocabulary is called «Skaldens ord»

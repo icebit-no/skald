@@ -113,8 +113,19 @@ pub struct Choices<T> {
 pub struct Choice<T> {
     pub value: T,
     pub label: &'static str,
+    /// What the option does, in a quiet line under it, where its name alone does not say.
+    pub help: Option<&'static str>,
     pub selected: bool,
 }
+
+/// Under «Gjennomsiktig»: the menu bar item is the notification area's on Windows and the panel's on Linux.
+pub const TRANSPARENT_HELP: &str = if cfg!(windows) {
+    "Ingenting vises på skjermen. Lyden og prikken i systemfeltet viser hva Skald gjør."
+} else if cfg!(target_os = "linux") {
+    "Ingenting vises på skjermen. Lyden og prikken i panelet viser hva Skald gjør."
+} else {
+    "Ingenting vises på skjermen. Lyden og prikken i menylinjen viser hva Skald gjør."
+};
 
 impl<T: Clone> Choices<T> {
     /// The change choosing an option makes; `None` when it is the value already set.
@@ -216,6 +227,7 @@ impl General {
                         selected: value == config.language,
                         value,
                         label,
+                        help: None,
                     })
                     .collect(),
                 unknown: None,
@@ -305,6 +317,7 @@ fn overlay_themes(current: &OverlayTheme) -> Choices<OverlayTheme> {
         .into_iter()
         .map(|(value, label)| Choice {
             selected: &value == drawn,
+            help: (value == OverlayTheme::Gjennomsiktig).then_some(TRANSPARENT_HELP),
             value,
             label,
         })
@@ -524,6 +537,26 @@ mod tests {
                 ("Kjedelig", true),
                 ("Gjennomsiktig", false)
             ]
+        );
+        let helped: Vec<(&str, &str)> = general
+            .overlay_theme
+            .options
+            .iter()
+            .filter_map(|choice| Some((choice.label, choice.help?)))
+            .collect();
+        assert_eq!(helped, [("Gjennomsiktig", TRANSPARENT_HELP)]);
+        let place = if cfg!(windows) {
+            "systemfeltet"
+        } else if cfg!(target_os = "linux") {
+            "panelet"
+        } else {
+            "menylinjen"
+        };
+        assert_eq!(
+            TRANSPARENT_HELP,
+            format!(
+                "Ingenting vises på skjermen. Lyden og prikken i {place} viser hva Skald gjør."
+            )
         );
     }
 

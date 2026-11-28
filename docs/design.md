@@ -136,7 +136,7 @@ place, the longer match wins, and a replacement is never corrected again.
 
 The five latest texts, kept on this machine only. They are in the menu under «Siste tekster» (click to copy) and
 in the History tab, where a word can be clicked to correct it: «Bytt "mercha" med [merget]», with «Rett dette
-automatisk neste gang» and «Legg "merget" i ordskatten».
+automatisk neste gang» and «Legg "merget" i Skaldens ord».
 
 ## Menu
 
@@ -167,19 +167,19 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 | Tab | Holds |
 |---|---|
 | Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open); «Overleggets utseende» (Runepinne, Smidd jern, Kjedelig, Gjennomsiktig); «Kopier også teksten til utklippstavlen»; start at login; sounds |
-| Ordskatt | The sentence, the words with the token meter, the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
+| Skaldens ord | The sentence, the words with the token meter, the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Historikk | The five latest texts, «Kopier», correct a word |
 | Om | Version, models and engine with their licences, what the model computes on, source link, «Ingenting sendes fra maskinen» |
 
 The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Talemodell», «Overleggets utseende», «Kopier også teksten til
-utklippstavlen», «Start Skald ved innlogging» and «Lyd når opptaket starter og slutter»; Ordskatt holds
+utklippstavlen», «Start Skald ved innlogging» and «Lyd når opptaket starter og slutter»; Skaldens ord holds
 «Setningen», «Ord og navn» and «Rettinger». Om says under «Motoren» what the loaded model computes on:
 «Talemodellen regner på skjermkortet med Metal», «… med Vulkan» or «Talemodellen regner på prosessoren». The
 window follows the system's light or dark mode and looks the same on every system.
 
 **Look: Linosnitt.** The settings window and the first-run window share the site's flat linocut print: the
 identity's colours, Eczar for headings with the heading echoed in Younger Futhark runes beside it, Alegreya Sans
-for text, carved rules between sections, and the runes ᚴ, ᚢ, ᚼ and ᚨ marking Generelt, Ordskatt, Historikk and
+for text, carved rules between sections, and the runes ᚴ, ᛋ, ᚼ and ᚨ marking Generelt, Skaldens ord, Historikk and
 Om. Controls stay plain controls with plain labels and visible focus; the Viking character comes from colour,
 type, rules and runes, never from renaming. The drawings are in the sketch round «Skald – innstillinger»,
 direction A.

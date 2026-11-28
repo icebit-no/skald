@@ -19,7 +19,7 @@ pub struct SettingsModel {
     /// What of each model is on this machine, by the model's id. A model that can be downloaded and is
     /// missing here shows as not downloaded.
     pub models: BTreeMap<String, ModelState>,
-    /// The ordskatt meter's counter; `None` while no model is loaded to count with.
+    /// The token meter's counter; `None` while no model is loaded to count with.
     pub tokens: Option<TokenCounter>,
     /// Skald's version, shown in Om.
     pub version: String,

@@ -9,7 +9,6 @@ use gpui_kit::{FontWeight, RenderImage, Rgba};
 use skald_core::config::HoldKey;
 
 use crate::bars::{LIVE_BARS, LiveBar};
-use crate::futhark::Mark;
 use crate::geometry::{
     BAR_WIDTH, CARVED_PITCH, H, LIVE_PITCH, MIDDLE, RUNE_HEIGHT, RUNE_STROKE, RUNE_WIDTH, W,
 };
@@ -18,6 +17,7 @@ use crate::pill::{Look, Scene};
 use crate::text;
 use crate::texture::MARGIN;
 use crate::theme::{Chisel, Ember, Ink, Plate, Style, Tick, color};
+use skald_core::futhark::Mark;
 
 /// Where things stand along the pill for a style.
 struct Layout {

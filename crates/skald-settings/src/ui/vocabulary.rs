@@ -2,12 +2,13 @@
 
 use gpui_kit::base::Button;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Focusable, Window, div, px, relative};
+use gpui_kit::{AnyElement, Context, Focusable, FontWeight, Window, div, px};
 
-use super::controls::{Kind, SMALL_SIZE, button, field, message, section};
-use super::general::{list, row, tab_column};
+use super::controls::{Kind, SMALL_SIZE, button, field, list, message, row, section};
+use super::general::tab_column;
 use super::view::{Editing, SettingsView};
 use crate::vocabulary::{VocabularyTab, try_corrections};
+use skald_ui::look::{self, focus_ring};
 use skald_ui::{Palette, with_alpha};
 
 const SENTENCE_HELP: &str =
@@ -51,12 +52,10 @@ impl SettingsView {
             div()
                 .flex()
                 .items_center()
-                .gap(px(2.0))
                 .pl(px(9.0))
-                .pr(px(3.0))
                 .h(px(26.0))
-                .rounded(px(13.0))
-                .bg(p.raised)
+                .rounded(px(4.0))
+                .bg(p.surface)
                 .border_1()
                 .border_color(p.line)
                 .child(
@@ -68,44 +67,48 @@ impl SettingsView {
                 .child(
                     Button::new(("remove-word", index))
                         .accessibility_label(format!("Fjern «{}»", word.word))
-                        .size(px(20.0))
-                        .rounded_full()
+                        .w(px(22.0))
+                        .h(px(24.0))
+                        .rounded(px(3.0))
                         .text_color(p.quiet)
                         .cursor_pointer()
-                        .hover(move |style| style.text_color(pp.text).bg(pp.line))
+                        .hover(move |style| style.text_color(pp.text))
+                        .focus_visible(move |style| style.shadow(focus_ring(&pp)))
                         .child("×")
                         .on_click(move |event, window, cx| on_remove(event, window, cx)),
                 )
                 .into_any_element()
         });
         let add_word = self.on_click(cx, |view, window, cx| view.add_word(window, cx));
-        let meter_fill = tab.meter.fill();
-        let meter_colour = if tab.meter.is_over() { p.ochre } else { p.gold };
+        let meter_colour = if tab.meter.is_over() {
+            p.ochre
+        } else {
+            p.gold_edge
+        };
         let meter = div()
             .flex()
             .flex_col()
-            .gap(px(4.0))
-            .child(
-                div().h(px(6.0)).w_full().rounded_full().bg(p.line).child(
-                    div()
-                        .h_full()
-                        .w(relative(meter_fill))
-                        .rounded_full()
-                        .bg(meter_colour),
-                ),
-            )
+            .gap(px(2.0))
+            .pt(px(4.0))
             .child(
                 div()
                     .flex()
-                    .gap(px(8.0))
-                    .text_size(px(SMALL_SIZE))
-                    .child(div().text_color(p.quiet).child(tab.meter.text()))
-                    .children(
-                        tab.meter
-                            .warning()
-                            .map(|warning| div().text_color(p.ochre).child(warning)),
+                    .items_center()
+                    .gap(px(10.0))
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_size(px(SMALL_SIZE))
+                            .text_color(p.quiet)
+                            .child(tab.meter.text()),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(look::meter(tab.meter.fill(), meter_colour, p)),
                     ),
-            );
+            )
+            .children(tab.meter.warning().map(|warning| message(warning, p)));
         let words_section = section(
             "Ord og navn",
             Some(WORDS_HELP),
@@ -115,6 +118,7 @@ impl SettingsView {
                     .flex()
                     .flex_wrap()
                     .gap(px(6.0))
+                    .pb(px(2.0))
                     .children(words)
                     .when(tab.words.is_empty(), |words| {
                         words.child(div().text_color(p.quiet).child("Ingen ord ennå."))
@@ -125,8 +129,8 @@ impl SettingsView {
                     .gap(px(8.0))
                     .child(field(&self.new_word, p, window, cx).flex_1())
                     .child(
-                        button("add-word", "Legg til", Kind::Secondary, p)
-                            .h(px(28.0))
+                        button("add-word", "Legg til", Kind::Primary, p)
+                            .h(px(30.0))
                             .on_click(move |event, window, cx| add_word(event, window, cx)),
                     )
                     .into_any_element(),
@@ -157,15 +161,7 @@ impl SettingsView {
             [field(&self.try_text, p, window, cx).into_any_element()]
                 .into_iter()
                 .chain(typed.then(|| {
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(4.0))
-                        .p(px(10.0))
-                        .rounded(px(6.0))
-                        .bg(p.surface)
-                        .border_1()
-                        .border_color(p.line)
+                    look::aside(p)
                         .child(div().child(tried.text.clone()))
                         .child(div().text_size(px(SMALL_SIZE)).text_color(p.quiet).child(
                             if tried.applied.is_empty() {
@@ -178,12 +174,11 @@ impl SettingsView {
                 })),
         );
 
-        tab_column()
-            .child(sentence)
-            .child(words_section)
-            .child(corrections_section)
-            .child(try_section)
-            .into_any_element()
+        look::columns(
+            tab_column().child(sentence).child(words_section),
+            tab_column().child(corrections_section).child(try_section),
+        )
+        .into_any_element()
     }
 
     fn corrections(
@@ -210,17 +205,25 @@ impl SettingsView {
                         .flex_1()
                         .min_w(px(0.0))
                         .flex()
-                        .flex_wrap()
-                        .items_center()
-                        .gap(px(6.0))
-                        .child(div().text_color(p.quiet).child(format!("«{}»", rule.from)))
-                        .child(div().text_color(p.faint).child("→"))
-                        .child(div().child(format!("«{}»", rule.to)))
+                        .flex_col()
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .gap_x(px(5.0))
+                                .child(div().child(format!("«{}»", rule.from)))
+                                .child(div().text_color(p.quiet).child("→"))
+                                .child(
+                                    div()
+                                        .font_weight(FontWeight::BOLD)
+                                        .child(format!("«{}»", rule.to)),
+                                ),
+                        )
                         .child(
                             div()
                                 .text_size(px(SMALL_SIZE))
                                 .text_color(p.quiet)
-                                .child(format!("· {}", rule.applied)),
+                                .child(rule.applied.clone()),
                         ),
                 )
                 .child(
@@ -280,7 +283,7 @@ impl SettingsView {
             .flex()
             .flex_col()
             .gap(px(8.0))
-            .p(px(12.0))
+            .p(px(10.0))
             .bg(with_alpha(p.gold, 0.06))
             .child(
                 div()
@@ -288,7 +291,7 @@ impl SettingsView {
                     .items_center()
                     .gap(px(8.0))
                     .child(field(&self.correction_from, p, window, cx).flex_1())
-                    .child(div().text_color(p.faint).child("→"))
+                    .child(div().text_color(p.quiet).child("→"))
                     .child(field(&self.correction_to, p, window, cx).flex_1()),
             )
             .child(

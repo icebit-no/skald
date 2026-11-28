@@ -1,11 +1,13 @@
 //! Configuration, vocabulary, corrections and history: the rules of a take, with no I/O, so every one of
 //! them is tested without a microphone, a model or a window. Callers read and write the files, read the
-//! clock and measure the audio, and pass the text, timestamps and durations in.
+//! clock and measure the audio, and pass the text, timestamps and durations in. The Younger Futhark table
+//! is here too, so the overlay's carved text and the windows' rune echo share it.
 
 use std::fmt;
 
 pub mod config;
 pub mod corrections;
+pub mod futhark;
 pub mod history;
 pub mod hold_key;
 pub mod paths;

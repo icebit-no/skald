@@ -19,15 +19,14 @@ pub(crate) const FOLD: Duration = Duration::from_millis(280);
 const HEAD_OUT: Duration = Duration::from_millis(120);
 /// On release the hint gives way to «rister …» over this long.
 const LABEL_SWAP: Duration = Duration::from_millis(150);
-/// The finished runes stand this long before Satt inn. The text is already inserted; the runes only show
-/// once it has arrived, so they are held long enough to be seen.
+/// The finished runes stand this long before the pill leaves. The text is already inserted; the runes only
+/// show once it has arrived, so they are held long enough to be seen.
 const RUNES_HOLD: Duration = Duration::from_millis(400);
 /// The shortest the chisel crosses the take in, so a short take still shows it moving.
 const SHORTEST_CARVE: Duration = Duration::from_millis(250);
 /// One breath of the recording dot.
 const PULSE: Duration = Duration::from_millis(1800);
 
-const INSERTED_FOR: Duration = Duration::from_millis(1500);
 /// Hørte ingenting, and each message that a take ended without its text being inserted.
 const NOTICE_FOR: Duration = Duration::from_millis(2000);
 const MICROPHONE_CHANGED_FOR: Duration = Duration::from_millis(2500);
@@ -51,9 +50,6 @@ enum State {
         levels: Levels,
     },
     Carving(Box<Carving>),
-    Inserted {
-        text: String,
-    },
     HeardNothing {
         microphone: String,
     },
@@ -80,7 +76,8 @@ struct Carving {
     to: Vec<f32>,
     levels: Levels,
     chisel: Chisel,
-    text: Option<(String, Vec<Mark>)>,
+    /// The runes of the text's start, once the text has arrived.
+    runes: Option<Vec<Mark>>,
 }
 
 impl State {
@@ -159,37 +156,31 @@ impl Pill {
             to: levels.fold(LIVE_BARS),
             levels: levels.clone(),
             chisel: Chisel::new(expected.max(SHORTEST_CARVE)),
-            text: None,
+            runes: None,
         };
         self.replace(State::Carving(Box::new(carving)), now);
     }
 
-    /// The text arrived and was inserted. During a carving the chisel runs out and Satt inn follows; at any
-    /// other time Satt inn shows at once.
+    /// The text arrived and was inserted: during a carving the chisel runs out, the runes stand, and the
+    /// pill leaves. With no carving on screen there is nothing to show, since the text is where the cursor is.
     pub fn inserted(&mut self, text: &str, now: Duration) {
-        if let Some(Shown {
+        let Some(Shown {
             state: State::Carving(carving),
             leaving: None,
             ..
         }) = &mut self.shown
-        {
-            if carving.text.is_some() {
-                return;
-            }
-            let work = now.saturating_sub(carving.released);
-            self.pace.record(carving.levels.audio(), work);
-            carving.chisel.text_arrived(work.saturating_sub(FOLD));
-            let mut runes = transliterate(text);
-            runes.truncate(LIVE_BARS);
-            carving.text = Some((text.to_owned(), runes));
+        else {
+            return;
+        };
+        if carving.runes.is_some() {
             return;
         }
-        self.show(
-            State::Inserted {
-                text: text.to_owned(),
-            },
-            now,
-        );
+        let work = now.saturating_sub(carving.released);
+        self.pace.record(carving.levels.audio(), work);
+        carving.chisel.text_arrived(work.saturating_sub(FOLD));
+        let mut runes = transliterate(text);
+        runes.truncate(LIVE_BARS);
+        carving.runes = Some(runes);
     }
 
     pub fn heard_nothing(&mut self, microphone: &str, now: Duration) {
@@ -245,6 +236,12 @@ impl Pill {
         }
     }
 
+    /// Gone at once, with nothing waiting: the overlay is to show nothing.
+    pub fn hide(&mut self) {
+        self.shown = None;
+        self.waiting = None;
+    }
+
     /// Shows a state: replaces the one on screen, or brings the pill back.
     fn show(&mut self, state: State, now: Duration) {
         match &mut self.shown {
@@ -276,8 +273,8 @@ impl Pill {
         }
     }
 
-    /// Moves on to whatever the clock has reached: Satt inn once the runes have stood, the end of a
-    /// message, the end of leaving.
+    /// Moves on to whatever the clock has reached: the end of a carving once its runes have stood, the end
+    /// of a message, the end of leaving.
     pub fn advance(&mut self, now: Duration) {
         while let Some(shown) = &self.shown {
             if let Some(left) = shown.leaving {
@@ -286,17 +283,13 @@ impl Pill {
                 }
                 return;
             }
-            let message_ends = |shown_for| (self.waiting.clone(), shown.since + shown_for, true);
-            let (next, at, takes_waiting) = match &shown.state {
-                State::Carving(carving) => match (&carving.text, carving.chisel.done_at()) {
-                    (Some((text, _)), Some(done)) => (
-                        Some(State::Inserted { text: text.clone() }),
-                        carving.released + FOLD + done + RUNES_HOLD,
-                        false,
-                    ),
+            let ends_at = |at| (self.waiting.clone(), at);
+            let message_ends = |shown_for| ends_at(shown.since + shown_for);
+            let (next, at) = match &shown.state {
+                State::Carving(carving) => match (&carving.runes, carving.chisel.done_at()) {
+                    (Some(_), Some(done)) => ends_at(carving.released + FOLD + done + RUNES_HOLD),
                     _ => return,
                 },
-                State::Inserted { .. } => message_ends(INSERTED_FOR),
                 State::HeardNothing { .. }
                 | State::NotInserted
                 | State::AdministratorWindow
@@ -309,9 +302,7 @@ impl Pill {
             if now < at {
                 return;
             }
-            if takes_waiting {
-                self.waiting = None;
-            }
+            self.waiting = None;
             match next {
                 Some(state) => self.replace(state, at),
                 None => {
@@ -401,9 +392,6 @@ pub(crate) enum Look<'a> {
         /// The runes behind the chisel, once the text has arrived.
         runes: Option<&'a [Mark]>,
     },
-    Inserted {
-        text: &'a str,
-    },
     HeardNothing {
         microphone: &'a str,
     },
@@ -451,7 +439,7 @@ fn look(state: &State, now: Duration, still: bool) -> Look<'_> {
         }
         State::Carving(carving) => {
             let since = now.saturating_sub(carving.released);
-            let runes = carving.text.as_ref().map(|(_, runes)| runes.as_slice());
+            let runes = carving.runes.as_deref();
             let (head, label, fold, chisel) = if still {
                 let chisel = if runes.is_some() { 1.0 } else { STILL_CHISEL };
                 (0.0, 1.0, 1.0, chisel)
@@ -475,7 +463,6 @@ fn look(state: &State, now: Duration, still: bool) -> Look<'_> {
                 runes,
             }
         }
-        State::Inserted { text } => Look::Inserted { text },
         State::HeardNothing { microphone } => Look::HeardNothing { microphone },
         State::MicrophoneChanged { microphone } => Look::MicrophoneChanged { microphone },
         State::NotInserted => Look::NotInserted,
@@ -619,7 +606,7 @@ mod tests {
     }
 
     #[test]
-    fn the_text_runs_the_chisel_out_then_the_runes_stand_then_satt_inn() {
+    fn the_text_runs_the_chisel_out_then_the_runes_stand_then_the_pill_leaves() {
         let mut pill = recorded(4);
         pill.release(ms(5000));
         pill.inserted("Hei, dette er en prøve.", ms(5400));
@@ -640,27 +627,17 @@ mod tests {
         };
         assert_eq!(chisel, 1.0);
 
-        let satt_inn = done + RUNES_HOLD;
-        pill.advance(satt_inn - ms(1));
-        assert!(matches!(
-            only(&pill.scene(satt_inn - ms(1), Motion::Full)),
-            Look::Carving { .. }
-        ));
-        pill.advance(satt_inn + ms(60));
-        let scene = pill.scene(satt_inn + ms(60), Motion::Full);
-        assert_eq!(scene.layers.len(), 2);
-        assert_eq!(
-            scene.layers[1].look,
-            Look::Inserted {
-                text: "Hei, dette er en prøve."
-            }
+        let stood = done + RUNES_HOLD;
+        pill.advance(stood - ms(1));
+        assert_eq!(pill.scene(stood - ms(1), Motion::Full).opacity, 1.0);
+        pill.advance(stood + FADE / 2);
+        let scene = pill.scene(stood + FADE / 2, Motion::Full);
+        assert!(
+            matches!(only(&scene), Look::Carving { chisel, .. } if *chisel == 1.0),
+            "the finished row leaves as it stands: {scene:?}"
         );
-        assert!((scene.layers[1].alpha - 0.5).abs() < 1e-4);
-
-        pill.advance(satt_inn + INSERTED_FOR + FADE / 2);
-        let scene = pill.scene(satt_inn + INSERTED_FOR + FADE / 2, Motion::Full);
         assert!((scene.opacity - 0.5).abs() < 1e-4, "{scene:?}");
-        pill.advance(satt_inn + INSERTED_FOR + FADE);
+        pill.advance(stood + FADE);
         assert!(pill.is_hidden());
     }
 
@@ -770,16 +747,23 @@ mod tests {
         pill.microphone_changed("Shure MV7", ms(2000));
         pill.release(ms(3000));
         pill.inserted("Ja.", ms(3500));
-        let satt_inn = ms(3500) + ms(150) + RUNES_HOLD;
-        pill.advance(satt_inn + INSERTED_FOR + ms(500));
-        let scene = pill.scene(satt_inn + INSERTED_FOR + ms(500), Motion::Full);
+        let stood = ms(3500) + ms(150) + RUNES_HOLD;
+        pill.advance(stood - ms(1));
+        assert!(matches!(
+            only(&pill.scene(stood - ms(1), Motion::Full)),
+            Look::Carving { .. }
+        ));
+        pill.advance(stood + ms(500));
+        let scene = pill.scene(stood + ms(500), Motion::Full);
         assert_eq!(
             only(&scene),
             &Look::MicrophoneChanged {
                 microphone: "Shure MV7"
-            }
+            },
+            "it follows the runes in place of the pill leaving"
         );
-        pill.advance(satt_inn + INSERTED_FOR + MICROPHONE_CHANGED_FOR + FADE);
+        assert_eq!(scene.opacity, 1.0);
+        pill.advance(stood + MICROPHONE_CHANGED_FOR + FADE);
         assert!(pill.is_hidden());
     }
 
@@ -852,12 +836,32 @@ mod tests {
     }
 
     #[test]
-    fn satt_inn_without_a_carving_shows_at_once() {
+    fn a_text_with_no_carving_on_screen_shows_nothing() {
         let mut pill = Pill::default();
         pill.inserted("Hei.", ms(0));
+        assert!(pill.is_hidden());
+
+        let mut pill = Pill::default();
+        pill.no_microphone(ms(0));
+        pill.inserted("Hei.", ms(500));
         assert_eq!(
             only(&pill.scene(ms(500), Motion::Full)),
-            &Look::Inserted { text: "Hei." }
+            &Look::NoMicrophone
+        );
+    }
+
+    #[test]
+    fn hiding_takes_the_pill_and_what_waits_away_at_once() {
+        let mut pill = recorded(2);
+        pill.microphone_changed("Shure MV7", ms(2000));
+        pill.hide();
+        assert!(pill.is_hidden());
+        pill.release(ms(3000));
+        pill.inserted("Ja.", ms(3500));
+        pill.advance(ms(10_000));
+        assert!(
+            pill.is_hidden(),
+            "the take on screen and the change waiting are gone"
         );
     }
 
@@ -923,10 +927,14 @@ mod tests {
         assert_eq!(carving(&pill, ms(9000)), (1.0, STILL_CHISEL, 0.0, 1.0));
         pill.inserted("Ja.", ms(9000));
         assert_eq!(carving(&pill, ms(9000)).1, 1.0);
-        pill.advance(ms(9000) + ms(150) + RUNES_HOLD);
+        let stood = ms(9000) + ms(150) + RUNES_HOLD;
+        pill.advance(stood + FADE / 2);
         assert_eq!(
-            only(&still(&pill, ms(9000) + ms(150) + RUNES_HOLD)),
-            &Look::Inserted { text: "Ja." }
+            still(&pill, stood + FADE / 2).opacity,
+            1.0,
+            "the pill does not fade"
         );
+        pill.advance(stood + FADE);
+        assert!(pill.is_hidden());
     }
 }

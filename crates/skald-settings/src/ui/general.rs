@@ -5,7 +5,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, ElementId, FontWeight, div, px};
 
 use super::controls::{
-    self, Kind, SMALL_SIZE, button, disabled, list, row, section, segmented, switch_row, tag,
+    self, Kind, SMALL_SIZE, button, disabled, list, radio_group, row, section, segmented,
+    switch_row, tag,
 };
 use super::view::SettingsView;
 use crate::action::Change;
@@ -30,7 +31,7 @@ impl SettingsView {
                 view.change(change, cx);
             })
         });
-        let theme = segmented("overlay-theme", &general.overlay_theme, p, |index| {
+        let theme = radio_group("overlay-theme", &general.overlay_theme, p, |index| {
             self.on_click(cx, move |view, _, cx| {
                 let change = General::of(&view.model)
                     .overlay_theme

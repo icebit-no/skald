@@ -2,7 +2,8 @@
 //!
 //! The window is a PopUp: on macOS a non-activating panel above other windows, so it never takes focus.
 //! It opens when the pill appears and closes once it has faded out, on the active screen each time. It
-//! lets clicks through and draws at the display's rate while it shows, focused or not.
+//! lets clicks through and draws at the display's rate while it shows, focused or not. While Gjennomsiktig
+//! is chosen the pill shows nothing and the window never opens.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -32,7 +33,8 @@ pub struct Overlay {
 
 struct State {
     pill: Pill,
-    theme: Theme,
+    /// The theme the pill is drawn in; `None` while Gjennomsiktig is chosen, when it shows nothing.
+    theme: Option<Theme>,
     key: HeldKey,
     /// Motion asked for by the caller; otherwise the system's setting, read as the pill appears.
     motion_override: Option<Motion>,
@@ -94,7 +96,7 @@ impl Overlay {
         load_fonts(cx);
         let state = cx.new(|_| State {
             pill: Pill::default(),
-            theme: Theme::from(theme),
+            theme: Theme::of(theme),
             key: HeldKey::of(&HoldKey::default()),
             motion_override: None,
             motion: Motion::Full,
@@ -109,14 +111,25 @@ impl Overlay {
         }
     }
 
+    /// The theme to draw in. Gjennomsiktig takes the pill away at once and closes its window; another
+    /// theme shows from the next take on.
     pub fn set_theme(&mut self, theme: &OverlayTheme, cx: &mut App) {
-        let theme = Theme::from(theme);
+        let theme = Theme::of(theme);
         self.state.update(cx, |state, cx| {
             state.theme = theme;
+            if theme.is_none() {
+                state.pill.hide();
+            }
             cx.notify();
         });
         if let Some(handle) = self.window {
-            let _ = handle.update(cx, |_, window, _| dress(window, theme));
+            let _ = handle.update(cx, |_, window, _| match theme {
+                Some(theme) => dress(window, theme),
+                None => window.remove_window(),
+            });
+            if theme.is_none() {
+                self.window = None;
+            }
         }
     }
 
@@ -155,7 +168,7 @@ impl Overlay {
         self.drive(cx, |pill, now| pill.release(now));
     }
 
-    /// The text arrived and was inserted: the chisel runs out, then Satt inn.
+    /// The text arrived and was inserted: the chisel runs out, the runes stand, and the pill leaves.
     pub fn inserted(&mut self, text: &str, cx: &mut App) {
         self.drive(cx, |pill, now| pill.inserted(text, now));
     }
@@ -208,6 +221,10 @@ impl Overlay {
 
     fn drive(&mut self, cx: &mut App, change: impl FnOnce(&mut Pill, Duration)) {
         let showing = self.state.update(cx, |state, cx| {
+            // Gjennomsiktig: the pill stays hidden, so its window never opens.
+            if state.theme.is_none() {
+                return false;
+            }
             let now = state.now();
             change(&mut state.pill, now);
             cx.notify();
@@ -224,7 +241,7 @@ impl Overlay {
         {
             return;
         }
-        let theme = self.state.update(cx, |state, _| {
+        let Some(theme) = self.state.update(cx, |state, _| {
             state.motion = state
                 .motion_override
                 .unwrap_or(if native::prefers_reduced_motion() {
@@ -234,7 +251,9 @@ impl Overlay {
                 });
             state.accent = native::accent_color();
             state.theme
-        });
+        }) else {
+            return;
+        };
         let (display_id, bounds) = placement(cx);
         let kind = native::window_kind(ABOVE_BOTTOM - SHADOW_ROOM);
         // A layer surface goes where the compositor puts it.
@@ -324,11 +343,8 @@ impl Render for PillView {
         let frame = self.state.update(cx, |state, _| {
             let now = state.now();
             state.pill.advance(now);
-            if state.pill.is_hidden() {
-                return None;
-            }
+            let theme = state.theme.filter(|_| !state.pill.is_hidden())?;
             state.frames += 1;
-            let theme = state.theme;
             Some((
                 state.pill.clone(),
                 now,

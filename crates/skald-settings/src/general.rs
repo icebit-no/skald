@@ -300,6 +300,7 @@ fn overlay_themes(current: &OverlayTheme) -> Choices<OverlayTheme> {
             (OverlayTheme::Runepinne, "Runepinne (standard)"),
             (OverlayTheme::SmiddJern, "Smidd jern"),
             (OverlayTheme::Kjedelig, "Kjedelig"),
+            (OverlayTheme::Gjennomsiktig, "Gjennomsiktig"),
         ]
         .into_iter()
         .map(|(value, label)| Choice {
@@ -520,7 +521,8 @@ mod tests {
             [
                 ("Runepinne (standard)", false),
                 ("Smidd jern", false),
-                ("Kjedelig", true)
+                ("Kjedelig", true),
+                ("Gjennomsiktig", false)
             ]
         );
     }
@@ -536,6 +538,10 @@ mod tests {
         assert_eq!(
             general.overlay_theme.choose(1, Change::OverlayTheme),
             Some(Change::OverlayTheme(OverlayTheme::SmiddJern))
+        );
+        assert_eq!(
+            general.overlay_theme.choose(3, Change::OverlayTheme),
+            Some(Change::OverlayTheme(OverlayTheme::Gjennomsiktig))
         );
     }
 

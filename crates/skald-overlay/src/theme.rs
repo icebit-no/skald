@@ -15,12 +15,15 @@ pub(crate) enum Theme {
     Kjedelig,
 }
 
-impl From<&OverlayTheme> for Theme {
-    fn from(theme: &OverlayTheme) -> Self {
+impl Theme {
+    /// The theme the pill is drawn in, or `None` for Gjennomsiktig, which shows nothing. A theme this
+    /// version does not know is drawn as the default.
+    pub fn of(theme: &OverlayTheme) -> Option<Theme> {
         match theme {
-            OverlayTheme::Runepinne | OverlayTheme::Unknown(_) => Theme::Runepinne,
-            OverlayTheme::SmiddJern => Theme::SmiddJern,
-            OverlayTheme::Kjedelig => Theme::Kjedelig,
+            OverlayTheme::Runepinne | OverlayTheme::Unknown(_) => Some(Theme::Runepinne),
+            OverlayTheme::SmiddJern => Some(Theme::SmiddJern),
+            OverlayTheme::Kjedelig => Some(Theme::Kjedelig),
+            OverlayTheme::Gjennomsiktig => None,
         }
     }
 }
@@ -51,7 +54,6 @@ pub(crate) struct Style {
     /// A bar the chisel has passed before the text has arrived: a fresh cut.
     pub passed: Ink,
     pub rune: Ink,
-    pub tick: Tick,
     pub word_divider: Rgba,
     pub ember: Ember,
     pub chisel: Chisel,
@@ -74,13 +76,6 @@ pub(crate) struct InkLayer {
     pub width_added: f32,
     pub dx: f32,
     pub dy: f32,
-}
-
-pub(crate) enum Tick {
-    /// Square ends and mitred, in the theme's ink.
-    Cut(Ink),
-    /// Round ends, flat.
-    Round(Rgba),
 }
 
 pub(crate) enum Ember {
@@ -174,7 +169,6 @@ fn runepinne() -> Style {
         bar: cut(0xdcc08a),
         passed: cut(0xf6e1b4),
         rune: cut(0xf6e1b4),
-        tick: Tick::Cut(cut(0xf6e1b4)),
         word_divider: color(0xf6e1b4, 1.0),
         ember: Ember::Glowing {
             burnt_ring: Some(color(0x0c0602, 0.72)),
@@ -200,7 +194,6 @@ fn smidd_jern() -> Style {
         bar: inlay(0xd3a349),
         passed: inlay(0xf0c674),
         rune: inlay(0xf0c674),
-        tick: Tick::Cut(inlay(0xf0c674)),
         word_divider: color(0xf0c674, 1.0),
         ember: Ember::Glowing { burnt_ring: None },
         chisel: Chisel::Glow,
@@ -254,7 +247,6 @@ fn kjedelig(system: System) -> Style {
         bar: Ink::Flat(bar),
         passed: Ink::Flat(accent),
         rune: Ink::Flat(accent),
-        tick: Tick::Round(accent),
         word_divider: accent,
         ember: Ember::Flat { red },
         chisel: Chisel::Line(accent),
@@ -276,14 +268,19 @@ mod tests {
 
     #[test]
     fn the_configured_theme_is_drawn_and_an_unknown_one_as_the_default() {
-        assert_eq!(Theme::from(&OverlayTheme::Runepinne), Theme::Runepinne);
-        assert_eq!(Theme::from(&OverlayTheme::SmiddJern), Theme::SmiddJern);
-        assert_eq!(Theme::from(&OverlayTheme::Kjedelig), Theme::Kjedelig);
+        assert_eq!(Theme::of(&OverlayTheme::Runepinne), Some(Theme::Runepinne));
+        assert_eq!(Theme::of(&OverlayTheme::SmiddJern), Some(Theme::SmiddJern));
+        assert_eq!(Theme::of(&OverlayTheme::Kjedelig), Some(Theme::Kjedelig));
         assert_eq!(
-            Theme::from(&OverlayTheme::Unknown("stein".into())),
-            Theme::Runepinne
+            Theme::of(&OverlayTheme::Unknown("stein".into())),
+            Some(Theme::Runepinne)
         );
-        assert_eq!(Theme::from(&OverlayTheme::default()), Theme::default());
+        assert_eq!(Theme::of(&OverlayTheme::default()), Some(Theme::default()));
+    }
+
+    #[test]
+    fn gjennomsiktig_is_drawn_in_no_theme() {
+        assert_eq!(Theme::of(&OverlayTheme::Gjennomsiktig), None);
     }
 
     #[test]

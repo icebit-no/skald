@@ -5,6 +5,28 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-65 — The overlay leaves once the text is inserted; Gjennomsiktig shows nothing
+
+2026-11-28, Thomas; keeping the rune row's stand and drawing the choice as radio buttons by Claude.
+
+Satt inn showed a gold tick and the start of the text for about 1.5 s after the carving, while the text was
+already being inserted at the cursor, where the user is looking. Once the text is inserted Skald is done, so
+the pill leaves then. The row of runes still stands 0.4 s after the chisel's run-out before the pill fades: the
+runes only show once the text has arrived, so without the stand they would be seen only through the 150 ms
+run-out and the fade. The pill takes no focus and lets clicks through, so the stand costs the user nothing,
+and the pill is gone about 0.7 s after the text arrives instead of 2.2 s. Every theme keeps the same timing. A
+text that arrives with no carving on screen shows nothing. Nothing in the app or the first run waited on Satt
+inn; the first-run window's «Satt inn.» under its test field is the window's own word and stays.
+
+Gjennomsiktig, a fourth choice under «Overleggets utseende», shows nothing at all; the sounds and the menu bar
+item's dots still tell the state. The configuration writes it `gjennomsiktig`, which `skald config set
+overlay_theme` takes; an older Skald keeps the word as written and draws its default (D-19). While it is
+chosen skald-overlay keeps the pill hidden, so its window never opens; choosing it closes a window on screen
+at once, and another theme shows from the next take on. Four themes do not fit a row of segments in the
+settings window's column, where three already take 304 of its 307 pt, so the themes are radio buttons one
+under the other, gpui-kit's headless radio in the window's look. Changed: [design.md](design.md#overlay)
+(Overlay, Settings).
+
 ## D-63 — The vocabulary is called «Skaldens ord»
 
 2026-11-28, Thomas.
@@ -866,6 +888,8 @@ microphone change during a take waits until the take is done. With reduced motio
 still picture of the last 2.4 s, replaced once a second with the time, so the pill still shows that the
 microphone hears. Changed: [design.md](design.md#overlay), [plan.md](plan.md) M2.
 
+Satt inn no longer follows the runes; the pill leaves: D-65.
+
 ## D-29 — The microphone opens at the press; one Skald at a time
 
 2026-11-27, the lead (the press, the permission check, the sounds), Thomas (the indicator), Claude (the rest).
@@ -993,6 +1017,8 @@ more like macOS than Windows, and a dictation overlay sits over everyone's work:
 style, on Windows 11 its acrylic surface. It is called Kjedelig, which says what it is. The theme applies to the
 overlay only. In the rune stick the bars stand 8 pt apart while carving so each holds one rune. Changed:
 [design.md](design.md#overlay), [plan.md](plan.md) M2.
+
+A fourth theme, Gjennomsiktig, shows nothing: D-65.
 
 ## D-23 — transcribe.cpp as a vendored crate with Skald's patches; 500 ms kept around the speech
 

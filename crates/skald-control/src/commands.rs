@@ -467,7 +467,9 @@ impl SettingKey {
         match self {
             Self::HoldKey => Choices::Words(&skald_core::hold_key::NAMES),
             Self::Language => Choices::Words(&["bokmal", "nynorsk"]),
-            Self::OverlayTheme => Choices::Words(&["runepinne", "smidd-jern", "kjedelig"]),
+            Self::OverlayTheme => {
+                Choices::Words(&["runepinne", "smidd-jern", "kjedelig", "gjennomsiktig"])
+            }
             Self::CopyToClipboard | Self::StartAtLogin | Self::Sounds => Choices::Bool,
         }
     }

@@ -2,9 +2,11 @@
 //! shared look (skald-ui, Linosnitt), and what only this window has.
 
 use gpui_kit::base::input::InputState;
-use gpui_kit::base::{Button, Checkbox, Input, Switch};
+use gpui_kit::base::{Button, Checkbox, Input, Radio, RadioGroup, Switch};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, ClickEvent, Div, ElementId, Entity, Focusable, SharedString, Window, div, px};
+use gpui_kit::{
+    App, ClickEvent, Div, ElementId, Entity, Focusable, FontWeight, SharedString, Window, div, px,
+};
 
 use crate::general::Choices;
 use skald_ui::Palette;
@@ -37,6 +39,42 @@ pub(crate) fn segmented<T>(
                 .on_click(move |event, window, cx| on_click(event, window, cx))
             },
         )),
+    )
+}
+
+/// One setting's options one under the other, each a radio and its label, for more than a row of segments
+/// has room for in a column.
+pub(crate) fn radio_group<T>(
+    id: &'static str,
+    choices: &Choices<T>,
+    palette: &Palette,
+    on_choose: impl Fn(usize) -> OnClick,
+) -> RadioGroup {
+    let p = *palette;
+    let size = choices.options.len();
+    RadioGroup::new(id).flex().flex_col().gap(px(2.0)).children(
+        choices.options.iter().enumerate().map(|(index, choice)| {
+            let on_click = on_choose(index);
+            Radio::new((id, index))
+                .checked(choice.selected)
+                .set_position(index + 1, size)
+                .accessibility_label(choice.label)
+                .on_change(move |_, event, window, cx| on_click(event, window, cx))
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .py(px(3.0))
+                .rounded(px(3.0))
+                .cursor_pointer()
+                .focus_visible(move |style| style.shadow(focus_ring(&p)))
+                .child(look::radio(choice.selected, true, palette))
+                .child(
+                    div()
+                        .text_color(palette.text)
+                        .when(choice.selected, |label| label.font_weight(FontWeight::BOLD))
+                        .child(choice.label),
+                )
+        }),
     )
 }
 

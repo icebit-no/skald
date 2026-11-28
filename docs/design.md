@@ -140,7 +140,7 @@ suggests putting them last.
 
 ## Vocabulary and corrections
 
-**Ordskatt** is the context sent to the model before each take: a sentence that shows inflected forms, then
+**Skaldens ord** is the context sent to the model before each take: a sentence that shows inflected forms, then
 words and names. A meter shows tokens used of 223; Whisper keeps the end, so the most important names go last.
 With Bokfink the same words are sent as keyword context.
 
@@ -164,7 +164,7 @@ dot while recording and a gold dot while transcribing.
 - Skald · <bokmål|nynorsk>
 - «Hold høyre ⌘ for å snakke» (greyed)
 - Mikrofon ▸ · Siste tekster ▸ · Skriftspråk ▸
-- Ordskatt … · Innstillinger … ⌘,
+- Skaldens ord … · Innstillinger … ⌘,
 - Avslutt Skald ⌘Q
 
 A separator stands after the hint, after «Skriftspråk» and before «Avslutt Skald». On Windows and Linux the hint
@@ -254,7 +254,7 @@ writes the configuration file directly. Every command takes `--json`.
 |---|---|
 | `skald last`, `skald history` | The latest text, or the five latest |
 | `skald fix list\|add\|remove` | Corrections |
-| `skald vocab list\|add\|remove\|sentence` | Ordskatt, with the token count while Skald runs, and the sentence it opens with |
+| `skald vocab list\|add\|remove\|sentence` | Skaldens ord, with the token count while Skald runs, and the sentence it opens with |
 | `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, the sound set (`off`, `system`, `runepinne`, `smidd-jern`, `lur`, `tromme`) |
 | `skald mic list\|use\|order` | Microphones and their order |
 | `skald model list\|use` | Models, and which are downloaded |
@@ -331,5 +331,5 @@ free ends are square at every size. The files from 64 px up are the large drawin
 drawn again with a wider groove, half the grain at 32 px and none at 16 px. The menu bar icon is the flat rune in
 one colour with a 2 pt stroke, without stone.
 
-**Words.** Viking words appear only in «rister …», «Ordskatt», «Sagaen» and the site's tagline. Everything else
+**Words.** Viking words appear only in «rister …», «Skaldens ord», «Sagaen» and the site's tagline. Everything else
 says plainly what it does.

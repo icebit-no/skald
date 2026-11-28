@@ -35,7 +35,7 @@ const INSTRUCTIONS: &str = "Skald is the user's Norwegian push-to-talk dictation
     whether Skald was running, and a change made while it was not applies when it starts. When the user \
     says Skald wrote a word wrong, read `last` or `history` first, add a correction with `fix_add` for the \
     wrong form as Skald wrote it, and, where the model needs to hear the word, add it with `vocab_add`. \
-    Corrections come from evidence: add one only for a word that broke in a real dictation. The ordskatt \
+    Corrections come from evidence: add one only for a word that broke in a real dictation. Skaldens ord \
     keeps only its last 223 tokens, so the most important word goes last. An error is \
     {\"error\": {\"code\", \"message\"}}, with the message in Norwegian bokmål for the user.";
 
@@ -290,8 +290,8 @@ pub(crate) const TOOLS: [Tool; 17] = [
     },
     Tool {
         name: "vocab_list",
-        title: "Ordskatten",
-        about: "The ordskatt, the context sent to the model before each take: the sentence it opens with, \
+        title: "Skaldens ord",
+        about: "Skaldens ord, the context sent to the model before each take: the sentence it opens with, \
                 the words with the most important last, and while Skald runs the tokens used of the 223 \
                 the model keeps.",
         params: &[],
@@ -300,8 +300,8 @@ pub(crate) const TOOLS: [Tool; 17] = [
     },
     Tool {
         name: "vocab_add",
-        title: "Legg et ord i ordskatten",
-        about: "Adds a word or name last in the ordskatt, where it weighs most, so the model hears it. A \
+        title: "Legg et ord i Skaldens ord",
+        about: "Adds a word or name last in Skaldens ord, where it weighs most, so the model hears it. A \
                 word already there keeps its place and `changed` is false.",
         params: &[text("word", "One word, or a name with spaces.")],
         read_only: false,
@@ -309,16 +309,16 @@ pub(crate) const TOOLS: [Tool; 17] = [
     },
     Tool {
         name: "vocab_remove",
-        title: "Ta et ord ut av ordskatten",
-        about: "Takes a word out of the ordskatt.",
+        title: "Ta et ord ut av Skaldens ord",
+        about: "Takes a word out of Skaldens ord.",
         params: &[text("word", "The word exactly as `vocab_list` shows it.")],
         read_only: false,
         destructive: true,
     },
     Tool {
         name: "vocab_sentence",
-        title: "Setningen ordskatten begynner med",
-        about: "Replaces the sentence the ordskatt opens with, which shows words in their inflected forms; \
+        title: "Setningen Skaldens ord begynner med",
+        about: "Replaces the sentence Skaldens ord opens with, which shows words in their inflected forms; \
                 an empty sentence removes it. Answers like `vocab_list`.",
         params: &[text("sentence", "The whole sentence.")],
         read_only: false,
@@ -340,7 +340,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
     Tool {
         name: "config_set",
         title: "Endre en innstilling",
-        about: "Changes one of Skald's settings. The model, the microphones, the ordskatt and the \
+        about: "Changes one of Skald's settings. The model, the microphones, Skaldens ord and the \
                 corrections have tools of their own.",
         params: &[
             Param {

@@ -2,7 +2,7 @@
 //! the insertion and the history. It runs on a thread of its own, which holds the model for as long as Skald
 //! runs, so the keys stay live while the model works and takes are inserted in the order they were made.
 //! A file to transcribe for the command line is done on the same thread, between takes, as is a word
-//! corrected in the history, which the thread keeps. The ordskatt meter's counts need only the model's
+//! corrected in the history, which the thread keeps. The token meter's counts need only the model's
 //! tokenizer, which answers from any thread at once, even while a take is transcribed or waits to be pasted.
 
 use std::io;
@@ -25,8 +25,8 @@ use crate::files;
 use crate::sounds::{Chime, Sound};
 use crate::wav;
 
-/// Counts the tokens a text takes for the loaded model, from any thread and at once, as the ordskatt meter
-/// counts them; `None` once the model is dropped.
+/// Counts the tokens a text takes for the loaded model, from any thread and at once, as the token meter of
+/// Skaldens ord counts them; `None` once the model is dropped.
 pub(crate) type Counter = Arc<dyn Fn(&str) -> Option<usize> + Send + Sync>;
 
 /// The speech model and the silence gate around it.
@@ -129,7 +129,7 @@ pub(crate) struct Timings {
     pub(crate) vad: Duration,
     pub(crate) model: Option<skald_engine::Timings>,
     pub(crate) prompt_tokens: Option<usize>,
-    /// Whole parts of the ordskatt dropped from its front to fit.
+    /// Whole parts of Skaldens ord dropped from its front to fit.
     pub(crate) prompt_dropped: usize,
     /// From the end of the take until the text was ready to insert.
     pub(crate) ready: Option<Duration>,
@@ -303,7 +303,7 @@ pub(crate) struct Corrected {
 
 impl<T: Transcribe, I> Pipeline<T, I> {
     /// Transcribes a file's samples as a take, through the silence gate, with the configuration's language,
-    /// ordskatt and known phrases; nothing is corrected, inserted or kept.
+    /// Skaldens ord and known phrases; nothing is corrected, inserted or kept.
     pub(crate) fn transcribe(&mut self, samples: &[f32], config: &Config) -> Result<Take, String> {
         let prompt = config.vocabulary.prompt();
         let options = TakeOptions {

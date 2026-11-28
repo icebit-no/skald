@@ -1,4 +1,4 @@
-//! Ordskatt, drawn.
+//! Skaldens ord, drawn.
 
 use gpui_kit::base::Button;
 use gpui_kit::prelude::*;

@@ -75,7 +75,7 @@ The binary joins them.
 - [x] Carving paced by the measured seconds of work per second of audio on this machine.
 - [x] Menu bar item with the ᚨ template icon: microphone, latest texts, bokmål or nynorsk, Skaldens ord,
       settings, quit.
-- [x] Settings window with the tabs Generelt, Ordskatt, Historikk and Om.
+- [x] Settings window with the tabs Generelt, Skaldens ord, Historikk and Om.
 - [ ] The app: `skald` runs the overlay, the menu bar item and the settings window on GPUI, the dictation loop
       on a thread of its own and the socket beside them, `--terminal` without them; ⌃⌘X for a hands-free take;
       the overlay's messages for a text not inserted, a failed transcription and no microphone; the first-run

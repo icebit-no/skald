@@ -42,7 +42,7 @@ pub enum Change {
     StartAtLogin(bool),
     /// «Lyd når opptaket starter og slutter» (D-64).
     SoundSet(SoundSet),
-    /// The sentence the ordskatt opens with; an empty one removes it.
+    /// The sentence Skaldens ord opens with; an empty one removes it.
     Sentence(String),
     /// Added last, where the model weighs it most.
     AddWord(String),

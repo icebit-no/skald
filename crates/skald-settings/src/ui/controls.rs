@@ -2,9 +2,12 @@
 //! shared look (skald-ui, Linosnitt), and what only this window has.
 
 use gpui_kit::base::input::InputState;
-use gpui_kit::base::{Button, Checkbox, Input, Switch};
+use gpui_kit::base::{Button, Checkbox, Input, Radio, RadioGroup, Switch};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, ClickEvent, Div, ElementId, Entity, Focusable, SharedString, Window, div, px};
+use gpui_kit::{
+    App, Axis, ClickEvent, Div, ElementId, Entity, Focusable, FontWeight, SharedString, Window,
+    div, px,
+};
 
 use crate::general::Choices;
 use skald_ui::Palette;
@@ -38,6 +41,46 @@ pub(crate) fn segmented<T>(
             },
         )),
     )
+}
+
+/// One setting's options as radio buttons in a row that wraps, for more options than a row of segments
+/// fits in a column; the chosen one bold.
+pub(crate) fn radio_choices<T>(
+    id: &'static str,
+    choices: &Choices<T>,
+    palette: &Palette,
+    on_choose: impl Fn(usize) -> OnClick,
+) -> RadioGroup {
+    let p = *palette;
+    let count = choices.options.len();
+    RadioGroup::new(id)
+        .axis(Axis::Horizontal)
+        .flex()
+        .flex_wrap()
+        .gap_x(px(16.0))
+        .gap_y(px(6.0))
+        .children(choices.options.iter().enumerate().map(|(index, choice)| {
+            let on_click = on_choose(index);
+            Radio::new((id, index))
+                .checked(choice.selected)
+                .accessibility_label(choice.label)
+                .set_position(index + 1, count)
+                .on_change(move |_, event, window, cx| on_click(event, window, cx))
+                .flex()
+                .items_center()
+                .gap(px(7.0))
+                .py(px(2.0))
+                .rounded(px(3.0))
+                .cursor_pointer()
+                .focus_visible(move |style| style.shadow(focus_ring(&p)))
+                .child(look::radio(choice.selected, true, palette))
+                .child(
+                    div()
+                        .text_color(p.text)
+                        .when(choice.selected, |label| label.font_weight(FontWeight::BOLD))
+                        .child(choice.label),
+                )
+        }))
 }
 
 /// A setting that is on or off: the label, and the switch at the row's end. The whole row toggles.

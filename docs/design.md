@@ -30,12 +30,12 @@ own words.
 
 ## Sounds
 
-The set is chosen under «Lyd når opptaket starter og slutter». Skald's own sets also have a muted sound for a
-take that armed and ended with nothing inserted: cancelled by another key, or «Hørte ingenting». Every sound
-of theirs is short, the start under 200 ms and the end under 400 ms, well below full scale and without a click
+The set is chosen under «Lyd når opptaket starter og slutter». Skald's own sets also have a muted sound for
+«Hørte ingenting». A take cancelled by another key plays nothing more, since a right-⌘ shortcut held a moment
+is common. Every sound of theirs is short, the start under 200 ms and the end under 400 ms, well below full scale and without a click
 at either end. They are synthesized by `scripts/sounds/sounds.py` and built into the binary.
 
-| Set | As a take arms | As its text is inserted | Nothing inserted |
+| Set | As a take arms | As its text is inserted | Hørte ingenting |
 |---|---|---|---|
 | Av | Nothing | Nothing | Nothing |
 | Systemets (standard) | macOS's Tink; on Linux the freedesktop sound theme's «audio-volume-change»; on Windows «Speech On» from its Media folder | Pop; «complete»; «Speech Off» | Nothing |

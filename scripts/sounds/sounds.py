@@ -6,8 +6,8 @@
                                                or the files differ from them
     python3 scripts/sounds/sounds.py --stats   print each sound's length, peak and loudness
 
-Each set has three sounds: one as a take arms, one as its text is inserted, and a muted one for a take that
-ends with nothing inserted, cancelled or «Hørte ingenting» (docs/design.md, Recording; D-64). Every sound is
+Each set has three sounds: one as a take arms, one as its text is inserted, and a muted one for «Hørte
+ingenting» (docs/design.md, Sounds; D-64). Every sound is
 synthesized here from sines, damped resonators and a seeded noise generator, so the files are Skald's own,
 MIT like the rest, and render to the same bytes each time. Only Python's standard library is used.
 """

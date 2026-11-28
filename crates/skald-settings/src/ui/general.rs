@@ -5,7 +5,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, ElementId, FontWeight, div, px};
 
 use super::controls::{
-    self, Kind, SMALL_SIZE, button, disabled, list, row, section, segmented, switch_row, tag,
+    self, Kind, SMALL_SIZE, button, disabled, list, radio_choices, row, section, segmented,
+    switch_row, tag,
 };
 use super::view::SettingsView;
 use crate::action::Change;
@@ -39,6 +40,28 @@ impl SettingsView {
             })
         });
         let unknown_theme = general.overlay_theme.unknown.clone();
+        let sound_sets = radio_choices("sound-set", &general.sound_set, p, |index| {
+            self.on_click(cx, move |view, _, cx| {
+                let change = General::of(&view.model)
+                    .sound_set
+                    .choose(index, Change::SoundSet);
+                view.change(change, cx);
+            })
+        });
+        let play_sounds = {
+            let button = button("play-sounds", "Spill av", Kind::Secondary, p);
+            if general.play_sounds().is_some() {
+                let on_click = self.on_click(cx, |view, _, cx| {
+                    if let Some(action) = General::of(&view.model).play_sounds() {
+                        view.send(action, cx);
+                    }
+                });
+                button.on_click(move |event, window, cx| on_click(event, window, cx))
+            } else {
+                disabled(button)
+            }
+        };
+        let unknown_sound_set = general.sound_set.unknown.clone();
 
         let microphones: Vec<AnyElement> = general
             .microphones
@@ -72,7 +95,6 @@ impl SettingsView {
 
         let copy = !general.copy_to_clipboard;
         let login = !general.start_at_login;
-        let sounds = !general.sounds;
         let switches = [
             switch_row(
                 "copy-to-clipboard",
@@ -91,16 +113,6 @@ impl SettingsView {
                 p,
                 self.on_click(cx, move |view, _, cx| {
                     view.change(Some(Change::StartAtLogin(login)), cx)
-                }),
-            )
-            .into_any_element(),
-            switch_row(
-                "sounds",
-                "Lyd når opptaket starter og slutter",
-                general.sounds,
-                p,
-                self.on_click(cx, move |view, _, cx| {
-                    view.change(Some(Change::Sounds(sounds)), cx)
                 }),
             )
             .into_any_element(),
@@ -161,6 +173,26 @@ impl SettingsView {
                             p,
                         )
                     })),
+            ))
+            .child(section(
+                "Lyd når opptaket starter og slutter",
+                None,
+                p,
+                [
+                    sound_sets.into_any_element(),
+                    div()
+                        .flex()
+                        .pt(px(1.0))
+                        .child(play_sounds)
+                        .into_any_element(),
+                ]
+                .into_iter()
+                .chain(unknown_sound_set.map(|set| {
+                    note(
+                        &format!("Satt til «{set}», som denne versjonen ikke kjenner."),
+                        p,
+                    )
+                })),
             ))
             .child(
                 div()

@@ -1,8 +1,9 @@
 //! Generelt: the hold key, bokmål or nynorsk, the microphones in order with the pin, the talemodell with
 //! what of it is downloaded, «Overleggets utseende», copying to the clipboard, starting at login and the
-//! sounds (docs/design.md, Settings and Microphones).
+//! sound set (docs/design.md, Settings, Microphones and Sounds).
 
-use skald_core::config::{HoldKey, Language, OverlayTheme};
+use skald_core::Config;
+use skald_core::config::{HoldKey, Language, OverlayTheme, SoundSet};
 use skald_models::{Availability, MODELS, Status};
 
 use crate::action::{Action, Change};
@@ -21,7 +22,8 @@ pub struct General {
     pub overlay_theme: Choices<OverlayTheme>,
     pub copy_to_clipboard: bool,
     pub start_at_login: bool,
-    pub sounds: bool,
+    /// «Lyd når opptaket starter og slutter».
+    pub sound_set: Choices<SoundSet>,
 }
 
 /// «Tasten du holder inne for å snakke»: the key set, and how another is chosen (D-61).
@@ -226,8 +228,18 @@ impl General {
             overlay_theme: overlay_themes(&config.overlay_theme),
             copy_to_clipboard: config.copy_to_clipboard,
             start_at_login: config.start_at_login,
-            sounds: config.sounds,
+            sound_set: sound_sets(config),
         }
+    }
+
+    /// «Spill av»: the start and end of the set that plays now; nothing while the sounds are off.
+    pub fn play_sounds(&self) -> Option<Action> {
+        let chosen = self
+            .sound_set
+            .options
+            .iter()
+            .find(|choice| choice.selected)?;
+        (chosen.value != SoundSet::Off).then(|| Action::PlaySounds(chosen.value.clone()))
     }
 
     /// Moves the microphone one place up or down. A connected microphone that was not in the order joins
@@ -310,6 +322,33 @@ fn overlay_themes(current: &OverlayTheme) -> Choices<OverlayTheme> {
         .collect(),
         unknown: match current {
             OverlayTheme::Unknown(name) => Some(name.clone()),
+            _ => None,
+        },
+    }
+}
+
+fn sound_sets(config: &Config) -> Choices<SoundSet> {
+    // A set from a newer Skald plays as the system's or none, so that one shows as chosen.
+    let played = config.played_sound_set();
+    Choices {
+        options: SoundSet::ALL
+            .into_iter()
+            .map(|value| Choice {
+                selected: value == played,
+                label: match value {
+                    SoundSet::Off => "Av",
+                    SoundSet::System => "Systemets (standard)",
+                    SoundSet::Runepinne => "Runepinne",
+                    SoundSet::SmiddJern => "Smidd jern",
+                    SoundSet::Lur => "Lur",
+                    SoundSet::Tromme => "Tromme",
+                    SoundSet::Unknown(_) => unreachable!("ALL holds the sets this version knows"),
+                },
+                value,
+            })
+            .collect(),
+        unknown: match config.sound_set() {
+            SoundSet::Unknown(name) => Some(name),
             _ => None,
         },
     }
@@ -495,7 +534,7 @@ mod tests {
         let general = General::of(&model(|config| {
             config.language = Language::Nynorsk;
             config.copy_to_clipboard = true;
-            config.sounds = false;
+            config.set_sound_set(SoundSet::Off);
             config.overlay_theme = OverlayTheme::Kjedelig;
         }));
         let selected: Vec<&str> = general
@@ -508,7 +547,7 @@ mod tests {
         assert_eq!(selected, ["Nynorsk"]);
         assert!(general.copy_to_clipboard);
         assert!(!general.start_at_login);
-        assert!(!general.sounds);
+        assert!(general.sound_set.options[0].selected, "Av");
         let themes: Vec<(&str, bool)> = general
             .overlay_theme
             .options
@@ -550,6 +589,57 @@ mod tests {
             general.overlay_theme.choose(0, Change::OverlayTheme),
             Some(Change::OverlayTheme(OverlayTheme::Runepinne)),
             "choosing the default writes it in place of the unknown theme"
+        );
+    }
+
+    #[test]
+    fn the_sound_sets_are_listed_and_the_chosen_one_plays() {
+        let general = General::of(&model(|_| {}));
+        let sets: Vec<(&str, bool)> = general
+            .sound_set
+            .options
+            .iter()
+            .map(|choice| (choice.label, choice.selected))
+            .collect();
+        assert_eq!(
+            sets,
+            [
+                ("Av", false),
+                ("Systemets (standard)", true),
+                ("Runepinne", false),
+                ("Smidd jern", false),
+                ("Lur", false),
+                ("Tromme", false)
+            ]
+        );
+        assert_eq!(
+            general.play_sounds(),
+            Some(Action::PlaySounds(SoundSet::System))
+        );
+        assert_eq!(
+            general.sound_set.choose(4, Change::SoundSet),
+            Some(Change::SoundSet(SoundSet::Lur))
+        );
+
+        let lur = General::of(&model(|config| config.set_sound_set(SoundSet::Lur)));
+        assert_eq!(lur.play_sounds(), Some(Action::PlaySounds(SoundSet::Lur)));
+        let off = General::of(&model(|config| config.set_sound_set(SoundSet::Off)));
+        assert_eq!(off.play_sounds(), None, "nothing to play");
+    }
+
+    #[test]
+    fn a_sound_set_from_a_newer_skald_shows_what_plays_and_can_be_chosen_away() {
+        let general = General::of(&model(|config| {
+            config.set_sound_set(SoundSet::Unknown("bukkehorn".into()));
+        }));
+        assert_eq!(general.sound_set.unknown.as_deref(), Some("bukkehorn"));
+        assert!(
+            general.sound_set.options[1].selected,
+            "it plays as Systemets"
+        );
+        assert_eq!(
+            general.sound_set.choose(1, Change::SoundSet),
+            Some(Change::SoundSet(SoundSet::System))
         );
     }
 

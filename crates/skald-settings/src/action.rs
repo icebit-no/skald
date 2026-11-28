@@ -2,7 +2,7 @@
 //! with [`Change::apply`] and then writes to the configuration file; the rest is work only the app can do.
 
 use skald_core::Config;
-use skald_core::config::{HoldKey, Language, OverlayTheme};
+use skald_core::config::{HoldKey, Language, OverlayTheme, SoundSet};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
@@ -11,6 +11,8 @@ pub enum Action {
     /// already there before fetching anything.
     DownloadModel(String),
     StopDownload(String),
+    /// «Spill av»: play the set's start and then its end, so the user hears it without dictating.
+    PlaySounds(SoundSet),
     /// Wait for the key the user presses to choose the hold key, which comes back as
     /// [`Change::HoldKey`]; `false` stops waiting.
     CaptureHoldKey(bool),
@@ -38,7 +40,8 @@ pub enum Change {
     OverlayTheme(OverlayTheme),
     CopyToClipboard(bool),
     StartAtLogin(bool),
-    Sounds(bool),
+    /// «Lyd når opptaket starter og slutter» (D-64).
+    SoundSet(SoundSet),
     /// The sentence the ordskatt opens with; an empty one removes it.
     Sentence(String),
     /// Added last, where the model weighs it most.
@@ -75,7 +78,7 @@ impl Change {
             Self::OverlayTheme(theme) => config.overlay_theme = theme.clone(),
             Self::CopyToClipboard(on) => config.copy_to_clipboard = *on,
             Self::StartAtLogin(on) => config.start_at_login = *on,
-            Self::Sounds(on) => config.sounds = *on,
+            Self::SoundSet(set) => config.set_sound_set(set.clone()),
             Self::Sentence(sentence) => config.vocabulary.sentence = sentence.trim().to_owned(),
             Self::AddWord(word) => {
                 config.vocabulary.add_word(word);
@@ -109,9 +112,12 @@ mod tests {
     #[test]
     fn a_change_says_whether_it_changed_anything() {
         let mut config = Config::default();
-        assert!(Change::Sounds(false).apply(&mut config));
-        assert!(!config.sounds);
-        assert!(!Change::Sounds(false).apply(&mut config), "already off");
+        assert!(Change::SoundSet(SoundSet::Off).apply(&mut config));
+        assert_eq!(config.sound_set(), SoundSet::Off);
+        assert!(
+            !Change::SoundSet(SoundSet::Off).apply(&mut config),
+            "already off"
+        );
         assert!(Change::Language(Language::Nynorsk).apply(&mut config));
         assert!(!Change::AddWord("  ".into()).apply(&mut config));
     }

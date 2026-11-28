@@ -49,8 +49,9 @@ pub struct Config {
     pub copy_to_clipboard: bool,
     pub start_at_login: bool,
     /// The key the sounds had before `sound_set`: written from it, true unless the set is off, so an older
-    /// Skald honours off, and read only from a file without `sound_set` (D-64).
-    pub sounds: bool,
+    /// Skald honours off, and read only from a file without `sound_set` (D-64). Set with
+    /// [`Config::set_sound_set`].
+    sounds: bool,
     /// «Lyd når opptaket starter og slutter» (D-64). Missing only from a file older than the key, where
     /// `sounds` decides; [`Config::from_toml`] fills it in from there, so it is written from then on.
     #[serde(default, skip_serializing_if = "Option::is_none")]

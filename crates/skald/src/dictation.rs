@@ -260,8 +260,6 @@ impl<M: Microphones> Dictation<M> {
     }
 
     fn cancel(&mut self, live: &Live<M::Take>) {
-        self.chime
-            .play(&self.config.played_sound_set(), Sound::Nothing);
         self.lines.push(Line::Cancelled);
         self.events.push(Event::Cancelled { take: live.number });
     }
@@ -626,7 +624,7 @@ mod tests {
     }
 
     #[test]
-    fn a_cancelled_take_plays_the_muted_sound() {
+    fn a_cancelled_take_plays_nothing_more() {
         let Setup {
             mut dictation,
             played,
@@ -640,10 +638,8 @@ mod tests {
         hold(&mut dictation, &[pressed(), armed(), HoldEvent::Cancelled]);
         assert_eq!(
             played.sounds(),
-            [
-                (SoundSet::Tromme, Sound::Armed),
-                (SoundSet::Tromme, Sound::Nothing)
-            ]
+            [(SoundSet::Tromme, Sound::Armed)],
+            "a right-⌘ shortcut held a moment is common, so the start is all it hears"
         );
     }
 

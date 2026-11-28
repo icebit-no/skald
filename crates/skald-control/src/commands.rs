@@ -687,9 +687,12 @@ mod tests {
 
         let mut config = Config::default();
         SettingKey::SoundSet.set(&mut config, "off").unwrap();
-        assert!(!config.sounds, "an older Skald still reads off");
+        let written = config.to_toml().unwrap();
+        assert!(
+            written.contains("sounds = false\n"),
+            "an older Skald still reads off: {written}"
+        );
         SettingKey::SoundSet.set(&mut config, "lur").unwrap();
-        assert!(config.sounds);
         assert_eq!(config.sound_set(), SoundSet::Lur);
 
         let error = SettingKey::find("sounds").unwrap_err();

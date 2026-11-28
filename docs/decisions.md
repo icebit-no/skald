@@ -7,15 +7,18 @@ that undoes one adds an entry of its own, and the earlier entry gets one line na
 
 ## D-64 — Sound sets to choose between: Skald's own four, the system's, or none
 
-2026-11-28, Thomas (the sets and what each sounds like); Claude (the muted sound, the files, the key and the
+2026-11-28, Thomas (the sets and what each sounds like); the lead in review (the muted sound for «Hørte
+ingenting» alone, Windows' «Systemets», `sound_set` before `sounds`); Claude (the files, the key and the
 players).
 
 The system's Tink and Pop say nothing of Skald, and the overlay and the settings window already carry the
 Viking identity. Skald now has four sets of its own, Runepinne, Smidd jern, Lur and Tromme, beside
 «Systemets», which plays what Skald played before and stays the default, and «Av». Each of Skald's sets has a
-third, muted sound for a take that armed and ended with nothing inserted, cancelled or «Hørte ingenting»: the
-start sound has promised a take, and without an end the user cannot tell a dropped take from a slow one.
-«Systemets» keeps its two sounds, since the systems have no muted one to match.
+third, muted sound for «Hørte ingenting»: the start sound has promised a take, and without an end the user
+cannot tell a take heard as silence from a slow one. A take cancelled by another key plays nothing more: a
+right-⌘ shortcut held a moment past 200 ms is common, and a second sound after each would be noise.
+«Systemets» keeps its two sounds, since the systems have no muted one to match. In the settings window the
+set is a choice of six with «Spill av», which plays the chosen set's start and, half a second later, its end.
 
 The sounds are synthesized by `scripts/sounds/sounds.py` from sines, damped resonators and a seeded noise
 generator, with Python's standard library alone, so they render to the same bytes each time; CI renders them

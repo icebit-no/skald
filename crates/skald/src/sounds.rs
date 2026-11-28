@@ -1,6 +1,6 @@
 //! The sounds of a take, from the set the user chose (D-64): one as the take arms, one as its text is inserted,
-//! and in Skald's own sets a muted one for a take that ends with nothing inserted, cancelled or «Hørte
-//! ingenting». «Systemets» plays the system's own sounds, Tink and Pop on macOS, and «Av» plays nothing.
+//! and in Skald's own sets a muted one for «Hørte ingenting». «Systemets» plays the system's own sounds, Tink
+//! and Pop on macOS, and «Av» plays nothing.
 //! Skald's sets are built into the binary; scripts/sounds/sounds.py renders them into assets/sounds.
 //!
 //! Every sound plays on a thread of its own, and on macOS and Linux in a player process of its own, so a sound
@@ -16,7 +16,7 @@ use skald_core::config::SoundSet;
 pub(crate) enum Sound {
     Armed,
     Inserted,
-    /// A take that armed and ended with nothing inserted: cancelled, or «Hørte ingenting».
+    /// «Hørte ingenting»: the take was heard as silence, so nothing is inserted.
     Nothing,
 }
 
@@ -63,8 +63,8 @@ const SMIDD_JERN: Files = files!("smidd-jern");
 const LUR: Files = files!("lur");
 const TROMME: Files = files!("tromme");
 
-/// The sound `set` plays for `sound`, or none: «Av» plays nothing, and the system's sounds have none for a
-/// take that ends with nothing inserted. A set this version does not know is resolved before it gets here
+/// The sound `set` plays for `sound`, or none: «Av» plays nothing, and the system's sounds have none for
+/// «Hørte ingenting». A set this version does not know is resolved before it gets here
 /// (`Config::played_sound_set`), and plays nothing should it arrive.
 pub(crate) fn source(set: &SoundSet, sound: Sound) -> Option<Source> {
     let files = match set {
@@ -140,7 +140,29 @@ impl Player {
     pub(crate) fn new(dir: PathBuf) -> Self {
         Self { dir }
     }
+
+    /// «Spill av» in the settings window: the set's start, a pause, then its end, on a thread of their own.
+    pub(crate) fn preview(&self, set: &SoundSet) {
+        let sources: Vec<Source> = [Sound::Armed, Sound::Inserted]
+            .into_iter()
+            .filter_map(|sound| source(set, sound))
+            .collect();
+        let dir = self.dir.clone();
+        let _ = thread::Builder::new()
+            .name("skald-sound".into())
+            .spawn(move || {
+                for (index, source) in sources.iter().enumerate() {
+                    if index > 0 {
+                        thread::sleep(PREVIEW_PAUSE);
+                    }
+                    play(source, &dir);
+                }
+            });
+    }
 }
+
+/// Between the start and the end in a preview, where a take would be.
+const PREVIEW_PAUSE: std::time::Duration = std::time::Duration::from_millis(500);
 
 impl Chime for Player {
     fn play(&self, set: &SoundSet, sound: Sound) {

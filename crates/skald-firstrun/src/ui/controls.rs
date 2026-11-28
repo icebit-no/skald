@@ -1,5 +1,5 @@
-//! The window's controls, dressed in its colours: gpui-kit's headless button, progress bar and text
-//! input, the step bar and the boxes a step is laid out in.
+//! The window's controls in the windows' shared look (skald-ui, Linosnitt): gpui-kit's headless button,
+//! progress bar and text input, the steps' markers and the boxes a step is laid out in.
 
 use std::time::Duration;
 
@@ -12,12 +12,12 @@ use gpui_kit::{
 };
 
 use crate::button::ButtonSpec;
+use skald_ui::look::{self, Kind};
 use skald_ui::{Palette, with_alpha};
 
-pub(crate) type OnClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+pub(crate) use skald_ui::look::{SMALL_SIZE, TEXT_SIZE, heading, tag, warning};
 
-pub(crate) const TEXT_SIZE: f32 = 13.0;
-pub(crate) const SMALL_SIZE: f32 = 12.0;
+pub(crate) type OnClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 pub(crate) fn button(
     id: impl Into<ElementId>,
@@ -27,33 +27,16 @@ pub(crate) fn button(
     palette: &Palette,
     on_click: OnClick,
 ) -> Button {
-    let p = *palette;
-    let button = Button::new(id)
-        .h(px(28.0))
-        .px(px(14.0))
-        .rounded(px(6.0))
-        .text_size(px(TEXT_SIZE))
-        .child(label.into());
-    let button = if primary {
-        button
-            .bg(p.gold)
-            .text_color(p.on_gold)
-            .font_weight(FontWeight::MEDIUM)
-            .hover(move |style| style.bg(with_alpha(p.gold, 0.85)))
+    let kind = if primary {
+        Kind::Primary
     } else {
-        button
-            .bg(p.raised)
-            .border_1()
-            .border_color(p.line)
-            .text_color(p.text)
-            .hover(move |style| style.border_color(p.quiet))
+        Kind::Secondary
     };
+    let button = look::button(id, label, kind, palette).px(px(14.0));
     if enabled {
-        button
-            .cursor_pointer()
-            .on_click(move |event, window, cx| on_click(event, window, cx))
+        button.on_click(move |event, window, cx| on_click(event, window, cx))
     } else {
-        button.disabled(true).opacity(0.4).cursor_default()
+        look::disabled(button)
     }
 }
 
@@ -66,7 +49,8 @@ pub(crate) fn spec_button(
     button(id, spec.label, spec.primary, true, palette, on_click)
 }
 
-/// A bar of how much is done; while `busy`, a segment that moves without a measure.
+/// A bar of how much is done, framed as the token meter is; while `busy`, a segment that moves without a
+/// measure.
 pub(crate) fn progress_bar(
     id: &'static str,
     fraction: f32,
@@ -81,18 +65,18 @@ pub(crate) fn progress_bar(
         .left_0()
         .h_full()
         .w(relative(fraction.clamp(0.0, 1.0)))
-        .rounded_full()
-        .bg(p.gold);
+        .bg(p.gold_edge);
     let bar = Progress::new(id)
         .value(fraction * 100.0)
         .indeterminate(busy)
         .accessibility_label(label)
         .relative()
         .w_full()
-        .h(px(6.0))
-        .rounded_full()
+        .h(px(8.0))
+        .rounded(px(2.0))
+        .border_1()
+        .border_color(p.edge)
         .overflow_hidden()
-        .bg(p.line)
         .child(fill);
     if !busy {
         return bar;
@@ -103,8 +87,7 @@ pub(crate) fn progress_bar(
             .top_0()
             .h_full()
             .w(relative(0.25))
-            .rounded_full()
-            .bg(with_alpha(p.gold, 0.55))
+            .bg(with_alpha(p.gold_edge, 0.55))
             .with_animation(
                 (id, 1usize),
                 Animation::new(Duration::from_millis(1400)).repeat(),
@@ -113,7 +96,7 @@ pub(crate) fn progress_bar(
     )
 }
 
-/// A disc with the step's number, a tick once it is done, gold while it is shown.
+/// A disc with the step's number, gold with a tick once it is done, ringed while it is shown.
 pub(crate) fn step_marker(number: usize, done: bool, current: bool, palette: &Palette) -> Div {
     let p = *palette;
     let disc = div()
@@ -123,90 +106,59 @@ pub(crate) fn step_marker(number: usize, done: bool, current: bool, palette: &Pa
         .flex()
         .items_center()
         .justify_center()
+        .font_family(skald_ui::fonts::TEXT)
         .text_size(px(SMALL_SIZE))
-        .font_weight(FontWeight::SEMIBOLD);
+        .line_height(px(SMALL_SIZE))
+        .font_weight(FontWeight::BOLD);
     match (done, current) {
-        (true, _) => disc.bg(p.gold).text_color(p.on_gold).child("✓"),
+        (true, _) => disc
+            .bg(p.gold)
+            .border_1()
+            .border_color(p.gold_edge)
+            .text_color(p.on_gold)
+            .child("✓"),
         (false, true) => disc
             .border_2()
-            .border_color(p.gold)
+            .border_color(p.gold_edge)
             .text_color(p.text)
             .child(number.to_string()),
         (false, false) => disc
             .border_1()
-            .border_color(p.line)
+            .border_color(p.edge)
             .text_color(p.quiet)
             .child(number.to_string()),
     }
 }
 
-/// The raised box a step's main content stands in.
+/// The box a step's main content stands in.
 pub(crate) fn card(palette: &Palette) -> Div {
     div()
         .flex()
         .flex_col()
         .gap(px(10.0))
-        .p(px(16.0))
-        .rounded(px(10.0))
+        .p(px(14.0))
+        .rounded(px(5.0))
         .bg(palette.surface)
         .border_1()
         .border_color(palette.line)
 }
 
-pub(crate) fn heading(text: impl Into<SharedString>, palette: &Palette) -> Div {
-    div()
-        .text_size(px(17.0))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(palette.text)
-        .child(text.into())
-}
-
 pub(crate) fn quiet(text: impl Into<SharedString>, palette: &Palette) -> Div {
-    div()
-        .text_size(px(SMALL_SIZE))
-        .text_color(palette.quiet)
-        .child(text.into())
-}
-
-pub(crate) fn warning(text: impl Into<SharedString>, palette: &Palette) -> Div {
-    div()
-        .text_size(px(SMALL_SIZE))
-        .text_color(palette.ochre)
-        .child(text.into())
-}
-
-/// A small word beside a name, as the licence.
-pub(crate) fn tag(text: impl Into<SharedString>, palette: &Palette) -> Div {
-    div()
-        .flex_none()
-        .px(px(6.0))
-        .py(px(1.0))
-        .rounded(px(4.0))
-        .border_1()
-        .border_color(palette.line)
-        .text_size(px(SMALL_SIZE - 1.0))
-        .text_color(palette.quiet)
-        .child(text.into())
+    look::help(text, palette)
 }
 
 /// A note set apart from the step, as the one about the clipboard.
 pub(crate) fn note(text: impl Into<SharedString>, palette: &Palette) -> Div {
-    div()
-        .flex()
-        .gap(px(8.0))
-        .p(px(10.0))
-        .rounded(px(8.0))
-        .bg(with_alpha(
-            palette.gold,
-            if palette.dark { 0.08 } else { 0.12 },
-        ))
-        .text_size(px(SMALL_SIZE))
-        .text_color(palette.quiet)
-        .child(div().flex_none().text_color(palette.done).child("ⓘ"))
-        .child(div().flex_1().min_w_0().child(text.into()))
+    look::aside(palette).child(
+        div()
+            .text_size(px(SMALL_SIZE))
+            .line_height(relative(1.25))
+            .text_color(palette.quiet)
+            .child(text.into()),
+    )
 }
 
-/// A text field: the input in a box that turns gold while it has the focus.
+/// The test's text field, larger than a setting's, with the focus ring while it has the focus.
 pub(crate) fn field(
     input: &Entity<InputState>,
     palette: &Palette,
@@ -214,16 +166,22 @@ pub(crate) fn field(
     cx: &App,
 ) -> Div {
     let focused = input.read(cx).focus_handle(cx).is_focused(window);
-    div()
-        .flex()
-        .items_center()
+    look::field(focused, palette)
         .w_full()
-        .h(px(36.0))
-        .px(px(10.0))
-        .rounded(px(8.0))
-        .bg(palette.raised)
-        .border_1()
-        .border_color(if focused { palette.gold } else { palette.line })
-        .text_size(px(15.0))
+        .h(px(38.0))
+        .px(px(11.0))
+        .text_size(px(17.0))
         .child(Input::new(input))
+}
+
+/// A step in the band: its marker and name, as the settings window's tabs.
+pub(crate) fn step_tab(
+    id: impl Into<ElementId>,
+    marker: Div,
+    label: &'static str,
+    accessibility: String,
+    selected: bool,
+    palette: &Palette,
+) -> Button {
+    look::tab(id, marker, label, selected, palette).accessibility_label(accessibility)
 }

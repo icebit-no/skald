@@ -1,22 +1,22 @@
-//! The window's one view: the tab bar, and the tab it shows drawn from the model.
+//! The window's one view: the band with the tabs, and the tab it shows drawn from the model.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use gpui_kit::base::Button;
 use gpui_kit::base::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight, Render,
-    SharedString, Subscription, Window, div, px,
+    AnyElement, App, ClickEvent, Context, Entity, FocusHandle, Focusable, Render, SharedString,
+    Subscription, Window, div, px,
 };
 
-use super::controls::{OnClick, TEXT_SIZE};
+use super::controls::OnClick;
 use super::{CloseWindow, OnAction, Tab};
 use crate::action::{Action, Change};
 use crate::history::{HistoryTab, Pick};
 use crate::model::SettingsModel;
 use crate::vocabulary::VocabularyTab;
 use skald_ui::Palette;
+use skald_ui::look;
 
 pub(super) const KEY_CONTEXT: &str = "SkaldSettings";
 
@@ -360,49 +360,29 @@ impl SettingsView {
         }
     }
 
+    /// The band along the top: the wordmark, and the four tabs with their runes.
     fn tab_bar(&self, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let p = *palette;
-        div()
-            .flex_none()
-            .flex()
-            .justify_center()
-            .gap(px(4.0))
-            .px(px(16.0))
-            .pt(px(10.0))
-            .border_b_1()
-            .border_color(p.line)
-            .bg(p.surface)
-            .children(Tab::ALL.into_iter().map(|tab| {
-                let selected = tab == self.tab;
-                let on_click = self.on_click(cx, move |view, _, cx| {
-                    view.tab = tab;
-                    cx.notify();
-                });
-                Button::new(("tab", tab as usize))
-                    .selected(selected)
-                    .role(gpui_kit::Role::Tab)
-                    .px(px(14.0))
-                    .pb(px(9.0))
-                    .pt(px(4.0))
-                    .text_size(px(TEXT_SIZE))
-                    .border_b_2()
-                    .cursor_pointer()
-                    .child(tab.label())
+        look::band(&p).child(
+            div()
+                .flex()
+                .gap(px(2.0))
+                .children(Tab::ALL.into_iter().map(|tab| {
+                    let selected = tab == self.tab;
+                    let on_click = self.on_click(cx, move |view, _, cx| {
+                        view.tab = tab;
+                        cx.notify();
+                    });
+                    look::tab(
+                        ("tab", tab as usize),
+                        look::tab_marker(tab.rune(), selected, &p),
+                        tab.label(),
+                        selected,
+                        &p,
+                    )
                     .on_click(move |event, window, cx| on_click(event, window, cx))
-                    .map(|button| {
-                        if selected {
-                            button
-                                .border_color(p.gold)
-                                .text_color(p.text)
-                                .font_weight(FontWeight::SEMIBOLD)
-                        } else {
-                            button
-                                .border_color(gpui_kit::transparent_black())
-                                .text_color(p.quiet)
-                                .hover(move |style| style.text_color(p.text))
-                        }
-                    })
-            }))
+                })),
+        )
     }
 }
 
@@ -422,17 +402,10 @@ impl Render for SettingsView {
             Tab::History => self.render_history(&palette, window, cx),
             Tab::About => self.render_about(&palette, cx),
         };
-        div()
+        look::window(&palette)
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus)
             .on_action(|_: &CloseWindow, window, _| window.remove_window())
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(palette.ground)
-            .text_color(palette.text)
-            .text_size(px(TEXT_SIZE))
-            .font_family(".SystemUIFont")
             .child(self.tab_bar(&palette, cx))
             .child(
                 div()
@@ -442,11 +415,9 @@ impl Render for SettingsView {
                     .overflow_y_scroll()
                     .child(
                         div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(22.0))
-                            .px(px(28.0))
-                            .py(px(22.0))
+                            .px(px(look::GUTTER))
+                            .pt(px(14.0))
+                            .pb(px(look::GUTTER))
                             .child(content),
                     ),
             )

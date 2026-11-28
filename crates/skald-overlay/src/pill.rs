@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use crate::bars::{LIVE_BARS, Levels, LiveBar};
 use crate::chisel::{Chisel, Pace};
-use crate::futhark::{Mark, transliterate};
+use skald_core::futhark::{Mark, transliterate};
 
 /// The pill appears and leaves over this long.
 const FADE: Duration = Duration::from_millis(180);

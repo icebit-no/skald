@@ -5,7 +5,6 @@
 mod bars;
 mod chisel;
 mod draw;
-mod futhark;
 mod geometry;
 mod native;
 mod overlay;

@@ -1,10 +1,9 @@
 //! Historikk, drawn.
 
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, ClickEvent, ClipboardItem, Context, FontWeight, Window, div, px};
+use gpui_kit::{AnyElement, ClickEvent, ClipboardItem, Context, Window, div, px};
 
-use super::controls::{Kind, SMALL_SIZE, button, checkbox_row, field, message};
-use super::general::tab_column;
+use super::controls::{Kind, SMALL_SIZE, button, checkbox_row, field, list, message, section};
 use super::view::SettingsView;
 use crate::history::{self, HistoryRow, HistoryTab};
 use skald_ui::{Palette, with_alpha};
@@ -21,9 +20,16 @@ impl SettingsView {
     ) -> AnyElement {
         let tab = HistoryTab::of(&self.model, Self::now_ms());
         if tab.entries.is_empty() {
-            return tab_column()
-                .child(div().text_color(p.quiet).child("Ingen tekster ennå."))
-                .into_any_element();
+            return section(
+                "Siste tekster",
+                None,
+                p,
+                [div()
+                    .text_color(p.quiet)
+                    .child("Ingen tekster ennå.")
+                    .into_any_element()],
+            )
+            .into_any_element();
         }
         let entries: Vec<AnyElement> = tab
             .entries
@@ -31,16 +37,13 @@ impl SettingsView {
             .enumerate()
             .map(|(index, entry)| self.entry(&tab, index, entry, p, window, cx))
             .collect();
-        tab_column()
-            .gap(px(12.0))
-            .child(
-                div()
-                    .text_size(px(SMALL_SIZE))
-                    .text_color(p.quiet)
-                    .child(HELP),
-            )
-            .children(entries)
-            .into_any_element()
+        section(
+            "Siste tekster",
+            Some(HELP),
+            p,
+            [list(p, entries).mt(px(2.0)).into_any_element()],
+        )
+        .into_any_element()
     }
 
     fn entry(
@@ -90,34 +93,46 @@ impl SettingsView {
             cx.notify();
         });
         let copied = self.copied == Some(entry.unix_ms);
+        let picked = pick.is_some();
+        // The entry being corrected is raised, with a gold edge at its left.
         div()
             .flex()
             .flex_col()
-            .gap(px(8.0))
-            .p(px(12.0))
-            .rounded(px(8.0))
-            .bg(p.surface)
-            .border_1()
-            .border_color(if pick.is_some() { p.gold } else { p.line })
-            .child(
-                div()
-                    .id(("entry", index))
-                    .flex()
-                    .flex_wrap()
-                    .line_height(px(20.0))
-                    .children(pieces),
-            )
+            .when(picked, |entry| {
+                entry
+                    .bg(p.raised)
+                    .border_l(px(3.0))
+                    .border_color(p.gold_edge)
+            })
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(8.0))
+                    .gap(px(10.0))
+                    .min_h(px(48.0))
+                    .pl(px(if picked { 9.0 } else { 12.0 }))
+                    .pr(px(10.0))
+                    .py(px(5.0))
                     .child(
                         div()
                             .flex_1()
-                            .text_size(px(SMALL_SIZE))
-                            .text_color(p.quiet)
-                            .child(entry.details.clone()),
+                            .min_w(px(0.0))
+                            .flex()
+                            .flex_col()
+                            .child(
+                                div()
+                                    .id(("entry", index))
+                                    .flex()
+                                    .flex_wrap()
+                                    .line_height(px(20.0))
+                                    .children(pieces),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(SMALL_SIZE))
+                                    .text_color(p.quiet)
+                                    .child(entry.details.clone()),
+                            ),
                     )
                     .child(
                         button(
@@ -126,6 +141,7 @@ impl SettingsView {
                             Kind::Secondary,
                             p,
                         )
+                        .when(picked, |copy| copy.bg(p.surface))
                         .on_click(move |event, window, cx| on_copy(event, window, cx)),
                     ),
             )
@@ -154,8 +170,11 @@ impl SettingsView {
         div()
             .flex()
             .flex_col()
-            .gap(px(6.0))
-            .pt(px(10.0))
+            .gap(px(9.0))
+            .pl(px(9.0))
+            .pr(px(10.0))
+            .pt(px(9.0))
+            .pb(px(11.0))
             .border_t_1()
             .border_color(p.line)
             .child(
@@ -163,49 +182,56 @@ impl SettingsView {
                     .flex()
                     .items_center()
                     .gap(px(8.0))
+                    .child(div().flex_none().child(history::replace_label(&wrong)))
                     .child(
-                        div()
-                            .flex_none()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(history::replace_label(&wrong)),
+                        field(&self.replacement, p, window, cx)
+                            .flex_1()
+                            .bg(p.surface),
                     )
-                    .child(field(&self.replacement, p, window, cx).flex_1()),
-            )
-            .child(checkbox_row(
-                "correct-next-time",
-                history::CORRECT_NEXT_TIME,
-                self.correct_next_time,
-                p,
-                self.on_click(cx, move |view, _, cx| {
-                    view.correct_next_time = correct;
-                    cx.notify();
-                }),
-            ))
-            .child(checkbox_row(
-                "add-to-vocabulary",
-                history::add_word_label(&replacement),
-                self.add_to_vocabulary,
-                p,
-                self.on_click(cx, move |view, _, cx| {
-                    view.add_to_vocabulary = add;
-                    cx.notify();
-                }),
-            ))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .pt(px(4.0))
                     .child(
                         button("fix", "Bytt", Kind::Primary, p)
+                            .h(px(30.0))
+                            .px(px(14.0))
                             .on_click(move |event, window, cx| on_fix(event, window, cx)),
                     )
                     .child(
-                        button("cancel-fix", "Avbryt", Kind::Quiet, p)
+                        button("cancel-fix", "Avbryt", Kind::Secondary, p)
+                            .h(px(30.0))
+                            .bg(p.surface)
                             .on_click(move |event, window, cx| on_cancel(event, window, cx)),
-                    )
-                    .children(self.history_message.as_deref().map(|text| message(text, p))),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_x(px(22.0))
+                    .gap_y(px(4.0))
+                    .child(checkbox_row(
+                        "correct-next-time",
+                        history::CORRECT_NEXT_TIME,
+                        self.correct_next_time,
+                        p,
+                        self.on_click(cx, move |view, _, cx| {
+                            view.correct_next_time = correct;
+                            cx.notify();
+                        }),
+                    ))
+                    .child(checkbox_row(
+                        "add-to-vocabulary",
+                        history::add_word_label(&replacement),
+                        self.add_to_vocabulary,
+                        p,
+                        self.on_click(cx, move |view, _, cx| {
+                            view.add_to_vocabulary = add;
+                            cx.notify();
+                        }),
+                    )),
+            )
+            .children(
+                self.history_message
+                    .as_deref()
+                    .map(|text| message(text.to_owned(), p)),
             )
             .into_any_element()
     }

@@ -2,7 +2,7 @@ THIRD-PARTY NOTICES FOR SKALD
 
 Skald is free software under the MIT License (LICENSE). It is built on the work of others, credited
 here: the speech models it downloads, the speech engine and the other code in its program, and the
-font it shows.
+fonts it shows.
 
 scripts/notices/notices.py writes this file from Cargo.lock and the files it names, and the notices
 check in CI fails when it is out of date; change the script rather than this file.
@@ -10,7 +10,7 @@ check in CI fails when it is out of date; change the script rather than this fil
   1. Speech models
   2. transcribe.cpp, ggml, whisper.cpp and llama.cpp
   3. Silero VAD
-  4. Alegreya Sans
+  4. Fonts
   5. Rust crates
 
 ====================================================================================================
@@ -110,24 +110,34 @@ MIT License: 1 part
 The text of the MIT License is in section 5.
 
 ====================================================================================================
-4. ALEGREYA SANS
+4. FONTS
 ====================================================================================================
 
-The overlay's Runepinne and Smidd jern themes set their text in Alegreya Sans Regular and Medium
-(https://github.com/huertatipografica/Alegreya-Sans), which Skald's program carries, unchanged
-(crates/skald-overlay/assets/fonts/README.md).
+The settings and first-run windows set their headings in Eczar SemiBold
+(https://github.com/rosettatype/eczar), their text in Alegreya Sans Regular, Medium and Bold
+(https://github.com/huertatipografica/Alegreya-Sans) and the runes beside their headings in Noto
+Sans Runic (https://github.com/notofonts/runic); the overlay's Runepinne and Smidd jern themes set
+their text in Alegreya Sans Regular and Medium. Skald's program carries them, unchanged but for
+Eczar, which is the instance at weight 600 of its variable font
+(crates/skald-ui/assets/fonts/README.md, crates/skald-overlay/assets/fonts/README.md).
+
+The fonts share the SIL Open Font License 1.1, printed once; each font's copyright line stands with
+it.
 
 ----------------------------------------------------------------------------------------------------
-SIL Open Font License 1.1: 1 font
+SIL Open Font License 1.1: 3 fonts
 ----------------------------------------------------------------------------------------------------
 
   Alegreya Sans
-
-Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
+      Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
+  Eczar
+      Copyright 2014 The Eczar Project Authors (https://github.com/rosettatype/eczar)
+  Noto Sans Runic
+      Copyright 2022 The Noto Project Authors (https://github.com/notofonts/runic)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-http://scripts.sil.org/OFL
+https://scripts.sil.org/OFL
 
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007

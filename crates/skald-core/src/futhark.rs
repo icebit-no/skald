@@ -77,7 +77,7 @@ fn rune_for(letter: char) -> Option<Rune> {
 }
 
 impl Rune {
-    #[cfg(test)]
+    /// The rune as Unicode writes it.
     pub fn char(self) -> char {
         match self {
             Rune::Fe => 'ᚠ',

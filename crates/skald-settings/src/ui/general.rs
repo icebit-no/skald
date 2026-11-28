@@ -1,10 +1,11 @@
 //! Generelt, drawn.
 
+use gpui_kit::base::Button;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, FontWeight, div, px, relative};
+use gpui_kit::{AnyElement, Context, Div, ElementId, FontWeight, div, px};
 
 use super::controls::{
-    self, Kind, SMALL_SIZE, button, disabled, section, segmented, switch_row, tag,
+    self, Kind, SMALL_SIZE, button, disabled, list, row, section, segmented, switch_row, tag,
 };
 use super::view::SettingsView;
 use crate::action::Change;
@@ -12,6 +13,7 @@ use crate::general::{
     Choosing, General, HoldKeyField, KEYS_TAKEN, MicrophoneRow, ModelRow, PRESS_A_KEY,
 };
 use skald_ui::Palette;
+use skald_ui::look::{self, focus_ring};
 
 const MICROPHONE_HELP: &str = "Skald bruker den første som er koblet til. Bluetooth-hodesett får \
      telefonlyd mens mikrofonen er åpen, så sett dem sist.";
@@ -104,7 +106,7 @@ impl SettingsView {
             .into_any_element(),
         ];
 
-        tab_column()
+        let left = tab_column()
             .child(section(
                 "Tasten du holder inne for å snakke",
                 None,
@@ -137,9 +139,10 @@ impl SettingsView {
                         list(p, microphones)
                     }
                     .into_any_element(),
-                    div().flex().child(unpin).into_any_element(),
+                    div().flex().pt(px(1.0)).child(unpin).into_any_element(),
                 ],
-            ))
+            ));
+        let right = tab_column()
             .child(section(
                 "Talemodell",
                 None,
@@ -159,8 +162,15 @@ impl SettingsView {
                         )
                     })),
             ))
-            .child(div().flex().flex_col().children(switches))
-            .into_any_element()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .border_t_1()
+                    .border_color(p.line)
+                    .children(switches),
+            );
+        look::columns(left, right).into_any_element()
     }
 
     /// The key set in a box, with «Velg tast …» to press another in its place, or on Linux the lines that
@@ -172,28 +182,37 @@ impl SettingsView {
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
         let waiting = field.choosing == Choosing::Pressed { waiting: true };
+        // The key set as a keycap; while a key is awaited, the field says so with a gold edge.
         let shown = div()
             .flex()
             .items_center()
-            .min_w(px(180.0))
-            .h(px(28.0))
-            .px(px(10.0))
-            .rounded(px(6.0))
+            .h(px(30.0))
+            .px(px(12.0))
+            .rounded(px(5.0))
             .bg(p.raised)
             .border_1()
-            .border_color(if waiting { p.gold } else { p.line })
-            .text_color(if waiting { p.quiet } else { p.text })
-            .font_weight(if waiting {
-                FontWeight::NORMAL
-            } else {
-                FontWeight::MEDIUM
+            .map(|cap| {
+                if waiting {
+                    cap.border_color(p.gold_edge)
+                        .text_color(p.quiet)
+                        .text_size(px(SMALL_SIZE + 1.0))
+                } else {
+                    cap.border_color(p.edge)
+                        .border_b(px(3.0))
+                        .font_weight(FontWeight::MEDIUM)
+                }
             })
             .child(if waiting {
                 PRESS_A_KEY.to_owned()
             } else {
                 field.label.clone()
             });
-        let mut row = div().flex().items_center().gap(px(8.0)).child(shown);
+        let mut row = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(10.0))
+            .child(shown);
         if let Some(action) = field.button() {
             let label = if waiting { "Avbryt" } else { "Velg tast …" };
             let on_click = self.on_click(cx, move |view, _, cx| view.send(action.clone(), cx));
@@ -220,12 +239,12 @@ impl SettingsView {
                         div()
                             .flex()
                             .flex_col()
-                            .px(px(10.0))
+                            .px(px(9.0))
                             .py(px(6.0))
-                            .rounded(px(6.0))
+                            .rounded(px(4.0))
                             .bg(p.raised)
                             .border_1()
-                            .border_color(p.line)
+                            .border_color(p.edge)
                             .text_size(px(SMALL_SIZE))
                             .text_color(p.text)
                             .children(lines.iter().cloned())
@@ -243,7 +262,7 @@ impl SettingsView {
             ));
         }
         if let Some(warning) = &field.warning {
-            elements.push(controls::message(warning, p).into_any_element());
+            elements.push(controls::message(warning.clone(), p).into_any_element());
         }
         if let Some(key) = &field.unknown {
             elements.push(note(
@@ -264,33 +283,32 @@ impl SettingsView {
         p: &Palette,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let arrow =
-            |id: &'static str, label: &'static str, enabled: bool, up: bool| {
-                let button = button((id, index), label, Kind::Quiet, p)
-                    .accessibility_label(if up { "Flytt opp" } else { "Flytt ned" });
-                if enabled {
-                    let on_click = self.on_click(cx, move |view, _, cx| {
-                        let change = General::of(&view.model).move_microphone(index, up);
-                        view.change(change, cx);
-                    });
-                    button.on_click(move |event, window, cx| on_click(event, window, cx))
-                } else {
-                    disabled(button)
-                }
-            };
+        let arrow = |id: &'static str, label: &'static str, enabled: bool, up: bool| {
+            let button = arrow_button((id, index), label, p).accessibility_label(if up {
+                "Flytt opp"
+            } else {
+                "Flytt ned"
+            });
+            if enabled {
+                let on_click = self.on_click(cx, move |view, _, cx| {
+                    let change = General::of(&view.model).move_microphone(index, up);
+                    view.change(change, cx);
+                });
+                button.on_click(move |event, window, cx| on_click(event, window, cx))
+            } else {
+                disabled(button)
+            }
+        };
         let up = arrow("microphone-up", "↑", microphone.can_move_up, true);
         let down = arrow("microphone-down", "↓", microphone.can_move_down, false);
-        let pin = if microphone.pinned {
-            tag("Festet", p).into_any_element()
-        } else {
+        let pin = (!microphone.pinned).then(|| {
             let on_click = self.on_click(cx, move |view, _, cx| {
                 let change = General::of(&view.model).pin_microphone(index);
                 view.change(change, cx);
             });
             button(("microphone-pin", index), "Bruk denne", Kind::Quiet, p)
                 .on_click(move |event, window, cx| on_click(event, window, cx))
-                .into_any_element()
-        };
+        });
         let remove = microphone.can_remove.then(|| {
             let on_click = self.on_click(cx, move |view, _, cx| {
                 let change = General::of(&view.model).remove_microphone(index);
@@ -306,18 +324,24 @@ impl SettingsView {
                     .min_w(px(0.0))
                     .flex()
                     .flex_col()
-                    .gap(px(1.0))
                     .child(
                         div()
-                            .text_color(if microphone.connected {
-                                p.text
-                            } else {
-                                p.faint
-                            })
-                            .when(microphone.in_use, |name| {
-                                name.font_weight(FontWeight::MEDIUM)
-                            })
-                            .child(microphone.name.clone()),
+                            .flex()
+                            .items_center()
+                            .gap(px(6.0))
+                            .child(
+                                div()
+                                    .text_color(if microphone.connected {
+                                        p.text
+                                    } else {
+                                        p.faint
+                                    })
+                                    .when(microphone.in_use, |name| {
+                                        name.font_weight(FontWeight::BOLD)
+                                    })
+                                    .child(microphone.name.clone()),
+                            )
+                            .when(microphone.pinned, |name| name.child(tag("Festet", p))),
                     )
                     .child(
                         div()
@@ -326,7 +350,7 @@ impl SettingsView {
                             .child(microphone.details()),
                     ),
             )
-            .child(pin)
+            .children(pin)
             .children(remove)
             .child(up)
             .child(down)
@@ -341,22 +365,7 @@ impl SettingsView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let colour = if model.greyed { p.faint } else { p.text };
-        let marker = div()
-            .flex_none()
-            .size(px(14.0))
-            .rounded_full()
-            .border_1()
-            .border_color(if model.selected { p.gold } else { p.quiet })
-            .when(
-                model.greyed || !(model.selectable || model.selected),
-                |marker| marker.opacity(0.5),
-            )
-            .flex()
-            .items_center()
-            .justify_center()
-            .when(model.selected, |marker| {
-                marker.child(div().size(px(8.0)).rounded_full().bg(p.gold))
-            });
+        let marker = look::radio(model.selected, model.selectable && !model.greyed, p);
         let action = model.button.map(|kind| {
             let id = model.id.clone();
             let on_click = self.on_click(cx, move |view, _, cx| {
@@ -374,15 +383,9 @@ impl SettingsView {
             let change = General::of(&view.model).choose_model(index);
             view.change(change, cx);
         });
-        let progress = model.progress.map(|fill| {
-            div()
-                .mt(px(4.0))
-                .h(px(4.0))
-                .w_full()
-                .rounded_full()
-                .bg(p.line)
-                .child(div().h_full().w(relative(fill)).rounded_full().bg(p.gold))
-        });
+        let progress = model
+            .progress
+            .map(|fill| look::meter(fill, p.gold_edge, p).mt(px(4.0)));
         row()
             .child(
                 div()
@@ -392,9 +395,12 @@ impl SettingsView {
                     .flex()
                     .items_center()
                     .gap(px(10.0))
+                    .rounded(px(3.0))
                     .when(model.selectable && !model.selected, |chooser| {
+                        let pp = *p;
                         chooser
                             .cursor_pointer()
+                            .focus_visible(move |style| style.shadow(focus_ring(&pp)))
                             .on_click(move |event, window, cx| choose(event, window, cx))
                     })
                     .child(marker)
@@ -404,13 +410,19 @@ impl SettingsView {
                             .min_w(px(0.0))
                             .flex()
                             .flex_col()
-                            .gap(px(1.0))
                             .child(
                                 div()
                                     .flex()
                                     .items_center()
                                     .gap(px(6.0))
-                                    .child(div().text_color(colour).child(model.name.clone()))
+                                    .child(
+                                        div()
+                                            .text_color(colour)
+                                            .when(model.selected, |name| {
+                                                name.font_weight(FontWeight::BOLD)
+                                            })
+                                            .child(model.name.clone()),
+                                    )
                                     .when(model.beta, |name| name.child(tag("beta", p))),
                             )
                             .child(
@@ -427,44 +439,25 @@ impl SettingsView {
     }
 }
 
-/// A tab's sections, one under the other.
+/// A column's sections, one under the other.
 pub(super) fn tab_column() -> Div {
-    div().flex().flex_col().gap(px(22.0))
+    look::stack(16.0)
 }
 
-/// Rows in a box, divided by lines.
-pub(super) fn list(p: &Palette, rows: impl IntoIterator<Item = AnyElement>) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .rounded(px(8.0))
-        .border_1()
-        .border_color(p.line)
-        .bg(p.surface)
-        .overflow_hidden()
-        .children(rows.into_iter().enumerate().map(|(index, row)| {
-            div()
-                .when(index > 0, |divided| {
-                    divided.border_t_1().border_color(p.line)
-                })
-                .child(row)
-        }))
-}
-
-pub(super) fn row() -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(6.0))
-        .min_h(px(44.0))
-        .px(px(12.0))
-        .py(px(6.0))
+/// ↑ or ↓, beside a microphone.
+fn arrow_button(id: impl Into<ElementId>, label: &'static str, p: &Palette) -> Button {
+    let pp = *p;
+    Button::new(id)
+        .w(px(24.0))
+        .h(px(26.0))
+        .rounded(px(3.0))
+        .text_color(p.quiet)
+        .cursor_pointer()
+        .hover(move |style| style.text_color(pp.text))
+        .focus_visible(move |style| style.shadow(focus_ring(&pp)))
+        .child(label)
 }
 
 fn note(text: &str, p: &Palette) -> AnyElement {
-    div()
-        .text_size(px(controls::SMALL_SIZE))
-        .text_color(p.quiet)
-        .child(text.to_owned())
-        .into_any_element()
+    look::help(text.to_owned(), p).into_any_element()
 }

@@ -1,106 +1,43 @@
-//! The window's controls: gpui-kit's headless button, switch, checkbox and text input, dressed in the
-//! window's colours.
+//! The window's controls: gpui-kit's headless button, switch, checkbox and text input in the windows'
+//! shared look (skald-ui, Linosnitt), and what only this window has.
 
 use gpui_kit::base::input::InputState;
 use gpui_kit::base::{Button, Checkbox, Input, Switch};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, App, ClickEvent, Div, ElementId, Entity, Focusable, FontWeight, SharedString,
-    Window, div, px,
-};
+use gpui_kit::{App, ClickEvent, Div, ElementId, Entity, Focusable, SharedString, Window, div, px};
 
 use crate::general::Choices;
-use skald_ui::{Palette, with_alpha};
+use skald_ui::Palette;
+use skald_ui::look::{self, focus_ring};
+
+pub(crate) use skald_ui::look::{
+    Kind, SMALL_SIZE, button, disabled, list, row, section, tag, warning as message,
+};
 
 pub(crate) type OnClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
-pub(crate) const TEXT_SIZE: f32 = 13.0;
-pub(crate) const SMALL_SIZE: f32 = 12.0;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Kind {
-    /// The one thing a row is for: gold.
-    Primary,
-    Secondary,
-    /// Text only, for small things beside a row.
-    Quiet,
-}
-
-pub(crate) fn button(
-    id: impl Into<ElementId>,
-    label: impl Into<SharedString>,
-    kind: Kind,
-    palette: &Palette,
-) -> Button {
-    let p = *palette;
-    let button = Button::new(id)
-        .h(px(26.0))
-        .px(px(10.0))
-        .rounded(px(6.0))
-        .text_size(px(SMALL_SIZE + 0.5))
-        .cursor_pointer()
-        .child(label.into());
-    match kind {
-        Kind::Primary => button
-            .bg(p.gold)
-            .text_color(p.on_gold)
-            .font_weight(FontWeight::MEDIUM)
-            .hover(move |style| style.bg(with_alpha(p.gold, 0.85))),
-        Kind::Secondary => button
-            .bg(p.raised)
-            .border_1()
-            .border_color(p.line)
-            .text_color(p.text)
-            .hover(move |style| style.border_color(p.quiet)),
-        Kind::Quiet => button
-            .px(px(6.0))
-            .text_color(p.quiet)
-            .hover(move |style| style.text_color(p.text)),
-    }
-}
-
-/// A button that cannot be pressed now, greyed.
-pub(crate) fn disabled(button: Button) -> Button {
-    button.disabled(true).opacity(0.4).cursor_default()
-}
-
-/// One setting's options as a row of buttons, the chosen one gold.
+/// One setting's options as a row of segments, the chosen one gold.
 pub(crate) fn segmented<T>(
     id: &'static str,
     choices: &Choices<T>,
     palette: &Palette,
     on_choose: impl Fn(usize) -> OnClick,
 ) -> Div {
-    let p = *palette;
-    div()
-        .flex()
-        .flex_wrap()
-        .gap(px(6.0))
-        .children(choices.options.iter().enumerate().map(|(index, choice)| {
-            let on_click = on_choose(index);
-            let button = Button::new((id, index))
-                .selected(choice.selected)
-                .h(px(28.0))
-                .px(px(12.0))
-                .rounded(px(6.0))
-                .text_size(px(TEXT_SIZE))
-                .cursor_pointer()
-                .child(choice.label)
-                .on_click(move |event, window, cx| on_click(event, window, cx));
-            if choice.selected {
-                button
-                    .bg(p.gold)
-                    .text_color(p.on_gold)
-                    .font_weight(FontWeight::MEDIUM)
-            } else {
-                button
-                    .bg(p.raised)
-                    .border_1()
-                    .border_color(p.line)
-                    .text_color(p.text)
-                    .hover(move |style| style.border_color(p.quiet))
-            }
-        }))
+    div().flex().child(
+        look::segments(palette).children(choices.options.iter().enumerate().map(
+            |(index, choice)| {
+                let on_click = on_choose(index);
+                look::segment(
+                    (id, index),
+                    choice.label,
+                    choice.selected,
+                    index == 0,
+                    palette,
+                )
+                .on_click(move |event, window, cx| on_click(event, window, cx))
+            },
+        )),
+    )
 }
 
 /// A setting that is on or off: the label, and the switch at the row's end. The whole row toggles.
@@ -111,39 +48,13 @@ pub(crate) fn switch_row(
     palette: &Palette,
     on_click: OnClick,
 ) -> impl IntoElement {
-    let p = *palette;
-    Switch::new(id)
+    let switch = Switch::new(id)
         .checked(on)
         .accessibility_label(label)
-        .on_change(move |_, event, window, cx| on_click(event, window, cx))
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(px(12.0))
-        .w_full()
-        .py(px(7.0))
-        .cursor_pointer()
-        .child(div().text_color(p.text).child(label))
-        .child(
-            div()
-                .flex_none()
-                .w(px(34.0))
-                .h(px(20.0))
-                .p(px(2.0))
-                .rounded_full()
-                .flex()
-                .when(on, |track| track.justify_end())
-                .bg(match (on, p.dark) {
-                    (true, _) => p.gold,
-                    (false, true) => p.line,
-                    (false, false) => p.faint,
-                })
-                .child(div().size(px(16.0)).rounded_full().bg(match (on, p.dark) {
-                    (true, _) => p.on_gold,
-                    (false, true) => p.text,
-                    (false, false) => p.raised,
-                })),
-        )
+        .on_change(move |_, event, window, cx| on_click(event, window, cx));
+    look::switch_row_style(switch, palette)
+        .child(div().text_color(palette.text).child(label))
+        .child(look::switch_track(on, palette))
 }
 
 pub(crate) fn checkbox_row(
@@ -162,33 +73,15 @@ pub(crate) fn checkbox_row(
         .flex()
         .items_center()
         .gap(px(8.0))
-        .py(px(3.0))
+        .py(px(2.0))
+        .rounded(px(3.0))
         .cursor_pointer()
-        .child(
-            div()
-                .flex_none()
-                .size(px(15.0))
-                .rounded(px(4.0))
-                .border_1()
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_size(px(11.0))
-                .map(|tick| {
-                    if checked {
-                        tick.bg(p.gold)
-                            .border_color(p.gold)
-                            .text_color(p.on_gold)
-                            .child("✓")
-                    } else {
-                        tick.border_color(p.quiet)
-                    }
-                }),
-        )
-        .child(div().text_color(p.text).child(label))
+        .focus_visible(move |style| style.shadow(focus_ring(&p)))
+        .child(look::check_box(checked, palette))
+        .child(div().text_color(palette.text).child(label))
 }
 
-/// A text field: the input in a box that turns gold while it has the focus.
+/// A text field: the input in its box, with the focus ring while it has the focus.
 pub(crate) fn field(
     input: &Entity<InputState>,
     palette: &Palette,
@@ -196,74 +89,14 @@ pub(crate) fn field(
     cx: &App,
 ) -> Div {
     let focused = input.read(cx).focus_handle(cx).is_focused(window);
-    div()
-        .flex()
-        .items_center()
-        .h(px(28.0))
-        .px(px(8.0))
-        .rounded(px(6.0))
-        .bg(palette.raised)
-        .border_1()
-        .border_color(if focused { palette.gold } else { palette.line })
-        .text_size(px(TEXT_SIZE))
-        .child(Input::new(input))
-}
-
-/// A part of a tab: its heading, an optional line of help, and what it holds.
-pub(crate) fn section(
-    title: impl Into<SharedString>,
-    help: Option<&str>,
-    palette: &Palette,
-    content: impl IntoIterator<Item = AnyElement>,
-) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(8.0))
-        .child(
-            div()
-                .text_size(px(SMALL_SIZE))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(palette.quiet)
-                .child(title.into()),
-        )
-        .when_some(help, |section, help| {
-            section.child(
-                div()
-                    .text_size(px(SMALL_SIZE))
-                    .text_color(palette.quiet)
-                    .child(help.to_owned()),
-            )
-        })
-        .children(content)
-}
-
-/// A line that says what went wrong with what was typed.
-pub(crate) fn message(text: &str, palette: &Palette) -> Div {
-    div()
-        .text_size(px(SMALL_SIZE))
-        .text_color(palette.ochre)
-        .child(text.to_owned())
-}
-
-/// A small word beside a name, as «beta» or «Festet».
-pub(crate) fn tag(text: &'static str, palette: &Palette) -> Div {
-    div()
-        .flex_none()
-        .px(px(6.0))
-        .py(px(1.0))
-        .rounded(px(4.0))
-        .border_1()
-        .border_color(palette.line)
-        .text_size(px(SMALL_SIZE - 1.0))
-        .text_color(palette.quiet)
-        .child(text)
+    look::field(focused, palette).child(Input::new(input))
 }
 
 /// A link: the address without its scheme, opened in the browser.
 pub(crate) fn link(
     id: impl Into<ElementId>,
     url: &'static str,
+    size: f32,
     palette: &Palette,
 ) -> impl IntoElement {
     let p = *palette;
@@ -272,10 +105,21 @@ pub(crate) fn link(
         .role(gpui_kit::Role::Link)
         .accessibility_label(shown)
         .justify_start()
-        .text_size(px(SMALL_SIZE))
+        .max_w_full()
+        .min_w(px(0.0))
+        .rounded(px(2.0))
+        .text_size(px(size))
         .text_color(p.link)
-        .underline()
         .cursor_pointer()
-        .child(shown)
+        .focus_visible(move |style| style.shadow(focus_ring(&p)))
+        // An address too long for its box is cut with «…»; GPUI breaks lines only between words.
+        .child(
+            div()
+                .min_w(px(0.0))
+                .truncate()
+                .underline()
+                .text_decoration_color(p.edge)
+                .child(shown),
+        )
         .on_click(move |_, _, cx| cx.open_url(url))
 }

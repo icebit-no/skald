@@ -83,7 +83,15 @@ NAMES = {
 MODEL_REGISTRY = ROOT / "crates/skald-models/src/registry.rs"
 TRANSCRIBE = ROOT / "third_party/transcribe-cpp-sys"
 SILERO_LICENCE = ROOT / "assets/models/LICENSE-silero-vad"
-FONTS = ROOT / "crates/skald-overlay/assets/fonts"
+OVERLAY_FONTS = ROOT / "crates/skald-overlay/assets/fonts"
+WINDOW_FONTS = ROOT / "crates/skald-ui/assets/fonts"
+# Each font the program carries: its name, its licence text and its files.
+FONTS = (
+    ("Alegreya Sans", OVERLAY_FONTS / "OFL.txt", [OVERLAY_FONTS / f"AlegreyaSans-{w}.ttf" for w in ("Regular", "Medium")]),
+    ("Alegreya Sans", WINDOW_FONTS / "OFL-AlegreyaSans.txt", [WINDOW_FONTS / f"AlegreyaSans-{w}.ttf" for w in ("Regular", "Medium", "Bold")]),
+    ("Eczar", WINDOW_FONTS / "OFL-Eczar.txt", [WINDOW_FONTS / "Eczar-SemiBold.ttf"]),
+    ("Noto Sans Runic", WINDOW_FONTS / "OFL-NotoSansRunic.txt", [WINDOW_FONTS / "NotoSansRunic-Regular.ttf"]),
+)
 FONT_SUFFIXES = {".ttf", ".otf", ".ttc", ".woff", ".woff2"}
 MODEL_SUFFIXES = {".gguf", ".bin", ".onnx", ".safetensors"}
 
@@ -652,7 +660,7 @@ def engine(groups):
 
 def check_bundled():
     """Every font and model file in the repository is one credited here."""
-    credited = {FONTS / "AlegreyaSans-Regular.ttf", FONTS / "AlegreyaSans-Medium.ttf"}
+    credited = {path for _, _, files in FONTS for path in files}
     credited.add(ROOT / "assets/models/silero-vad-v6.2-F32.gguf")
     for top in (ROOT / "crates", ROOT / "assets"):
         for path in top.rglob("*"):
@@ -696,7 +704,7 @@ def render():
         "Speech models",
         "transcribe.cpp, ggml, whisper.cpp and llama.cpp",
         "Silero VAD",
-        "Alegreya Sans",
+        "Fonts",
         "Rust crates",
     )
     # The crates come first, so the other sections can point at the standard texts they print.
@@ -712,7 +720,7 @@ def render():
     out += prose(
         "Skald is free software under the MIT License (LICENSE). It is built on the work of others, credited "
         "here: the speech models it downloads, the speech engine and the other code in its program, and the "
-        "font it shows.",
+        "fonts it shows.",
         "scripts/notices/notices.py writes this file from Cargo.lock and the files it names, and the notices "
         "check in CI fails when it is out of date; change the script rather than this file.",
     )
@@ -759,13 +767,27 @@ def render():
 
     out += heading(4, sections[3])
     out += prose(
-        "The overlay's Runepinne and Smidd jern themes set their text in Alegreya Sans Regular and Medium "
-        "(https://github.com/huertatipografica/Alegreya-Sans), which Skald's program carries, unchanged "
-        "(crates/skald-overlay/assets/fonts/README.md)."
+        "The settings and first-run windows set their headings in Eczar SemiBold "
+        "(https://github.com/rosettatype/eczar), their text in Alegreya Sans Regular, Medium and Bold "
+        "(https://github.com/huertatipografica/Alegreya-Sans) and the runes beside their headings in Noto Sans "
+        "Runic (https://github.com/notofonts/runic); the overlay's Runepinne and Smidd jern themes set their "
+        "text in Alegreya Sans Regular and Medium. Skald's program carries them, unchanged but for Eczar, which "
+        "is the instance at weight 600 of its variable font (crates/skald-ui/assets/fonts/README.md, "
+        "crates/skald-overlay/assets/fonts/README.md).",
+        "The fonts share the SIL Open Font License 1.1, printed once; each font's copyright line stands with it.",
     )
     groups = Groups()
-    ofl = read(FONTS / "OFL.txt")
-    groups.add("OFL-1.1", ofl, Member("Alegreya Sans"))
+    for name, licence, _ in FONTS:
+        text = read(licence)
+        if classify(text) != (("OFL-1.1",), True):
+            raise Failure(f"{licence.relative_to(ROOT)} is not the OFL-1.1 text it is credited with")
+        # The copyright lines stand above the licence; the licence's own text speaks of the Copyright Holder
+        # too, so only the lines above it are taken.
+        start = text.find("This Font Software is licensed")
+        copyright = [line.strip() for line in text[:start].split("\n") if line.strip()]
+        # The texts differ only in the copyright line and in whether the FAQ's address is http or https.
+        body = text[start:].replace("http://scripts.sil.org/OFL", "https://scripts.sil.org/OFL")
+        groups.add("OFL-1.1", body, Member(name), copyright)
     out += groups.render("font", elsewhere)
 
     out += heading(5, sections[4])

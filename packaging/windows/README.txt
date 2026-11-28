@@ -10,7 +10,7 @@ Kom i gang
 1. Start skald.exe. Første gang åpner «Kom i gang med Skald», som laster ned talemodellen
    (3,1 GB) og lar deg prøve.
 2. Hold høyre Ctrl, snakk, og slipp. Ctrl+Win+X starter og stopper et håndfritt opptak.
-3. ᚨ i systemstatusfeltet har menyen: mikrofon, siste tekster, skriftspråk, ordskatt og
+3. ᚨ i systemstatusfeltet har menyen: mikrofon, siste tekster, skriftspråk, Skaldens ord og
    innstillinger.
 
 

@@ -5,6 +5,20 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-63 — The vocabulary is called «Skaldens ord»
+
+2026-11-28, Thomas.
+
+The sentence and the words and names sent to the model before each take are called «Skaldens ord» wherever a
+user or an agent reads it, in place of «Ordskatt»: the settings tab, the menu entry «Skaldens ord …», the
+command line's help and messages, the MCP tools' titles and descriptions, the Claude skill, and the token count
+in the verbose log. Thomas chose it over «Mine ord», «Ordbank» and «Ord og navn». It is still one of the few
+Viking words D-13 allows (design.md, Identity). The command stays `skald vocab`, the MCP tools stay `vocab_*`
+and the configuration keeps `[vocabulary]`, so scripts, agents and files written before go on working. The
+settings window's tab follows in a pull request of its own, after the window's new look (D-62). Changed:
+[design.md](design.md#vocabulary-and-corrections), CLAUDE.md, [plan.md](plan.md), packaging/skills/skald and
+packaging/windows/README.txt.
+
 ## D-62 — The settings window takes the site's linocut look
 
 2026-11-28, Thomas.
@@ -1163,6 +1177,8 @@ Sans, runes in Noto Sans Runic. The wordmark has only vertical and diagonal stro
 grain of wood. The icon is ᚨ, ansuz, cut into stone and painted red in the groove; an earlier version where
 the branches poked out past the stem, and a "blood on stone" variant, were rejected. Viking words appear in a
 few places only; buttons and settings say plainly what they do. Changed: [design.md](design.md#identity).
+
+«Ordskatt» is called «Skaldens ord»: D-63.
 
 ## D-12 — `skald` command line and a Claude skill
 

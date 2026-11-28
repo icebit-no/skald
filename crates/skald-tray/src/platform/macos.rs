@@ -484,7 +484,7 @@ mod tests {
                 "Siste tekster",
                 "Skriftspråk",
                 "",
-                "Ordskatt …",
+                "Skaldens ord …",
                 "Innstillinger …",
                 "",
                 "Avslutt Skald",

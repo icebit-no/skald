@@ -10,8 +10,8 @@ crates.io one, so the safe `transcribe-cpp` crate builds on it.
 It carries two patches, in `third_party/patches/transcribe-cpp-sys/`, each explained at its top:
 
 1. `0001-whisper-carried-prompt-budget.patch`: a prompt carried into every 30-second window shares its
-   223 tokens with the text before the window, the prompt first, as in whisper.cpp. Without it a full
-   ordskatt breaks long takes (docs/research/engine-check.md, section 2).
+   223 tokens with the text before the window, the prompt first, as in whisper.cpp. Without it
+   Skaldens ord at full length breaks long takes (docs/research/engine-check.md, section 2).
 2. `0002-qwen3-asr-language-names.patch`: a Qwen3-ASR GGUF names its own languages, which Bokfink needs
    for `language Norwegian<asr_text>` and `language Norwegian Nynorsk<asr_text>`
    (docs/research/bokfink-gguf.md).

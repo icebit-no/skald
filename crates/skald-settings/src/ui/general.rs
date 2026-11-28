@@ -5,7 +5,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, ElementId, FontWeight, div, px};
 
 use super::controls::{
-    self, Kind, SMALL_SIZE, button, disabled, list, radio_choices, row, section, segmented,
+    self, Kind, SMALL_SIZE, button, disabled, list, radio_group, row, section, segmented,
     switch_row, tag,
 };
 use super::view::SettingsView;
@@ -31,7 +31,7 @@ impl SettingsView {
                 view.change(change, cx);
             })
         });
-        let theme = segmented("overlay-theme", &general.overlay_theme, p, |index| {
+        let theme = radio_group("overlay-theme", &general.overlay_theme, p, |index| {
             self.on_click(cx, move |view, _, cx| {
                 let change = General::of(&view.model)
                     .overlay_theme
@@ -40,7 +40,7 @@ impl SettingsView {
             })
         });
         let unknown_theme = general.overlay_theme.unknown.clone();
-        let sound_sets = radio_choices("sound-set", &general.sound_set, p, |index| {
+        let sound_sets = radio_group("sound-set", &general.sound_set, p, |index| {
             self.on_click(cx, move |view, _, cx| {
                 let change = General::of(&view.model)
                     .sound_set

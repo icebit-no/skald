@@ -467,7 +467,9 @@ impl SettingKey {
         match self {
             Self::HoldKey => Choices::Words(&skald_core::hold_key::NAMES),
             Self::Language => Choices::Words(&["bokmal", "nynorsk"]),
-            Self::OverlayTheme => Choices::Words(&["runepinne", "smidd-jern", "kjedelig"]),
+            Self::OverlayTheme => {
+                Choices::Words(&["runepinne", "smidd-jern", "kjedelig", "gjennomsiktig"])
+            }
             Self::SoundSet => {
                 Choices::Words(&["off", "system", "runepinne", "smidd-jern", "lur", "tromme"])
             }

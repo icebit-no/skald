@@ -52,13 +52,14 @@ installed.
 A pill near the bottom of the active screen, about 430 × 58 pt. It never takes focus and lets clicks through. On
 Linux under Wayland it is a layer-shell surface, which the compositor puts on the output with the focus. Its
 look is a theme, chosen under «Overleggets utseende» in Generelt; the states, their texts and their timing are the
-same in every theme. The settings window has no themes.
+same in every theme that shows them. The settings window has no themes.
 
 | Theme | Look |
 |---|---|
 | Runepinne (standard) | A rune stick of dark oak: the level bars are knife notches, and the runes are cut with a knife behind the chisel |
 | Smidd jern | A hammered iron plate with domed rivets; the gold edge is two Urnes-style serpents biting each other's tails |
 | Kjedelig | Looks like the rest of the system: on macOS a HUD panel in the system's material and type, on Windows 11 its acrylic surface and Segoe UI, on Linux the desktop's own colours. No ornament and no runes: the chisel line crosses the bars in the system's accent colour |
+| Gjennomsiktig | Shows nothing, and the overlay's window never opens. The sounds and the menu bar item's dots still tell the state |
 
 The colours named below are the two Viking themes'; Kjedelig uses the system's accent and label colours.
 
@@ -66,7 +67,6 @@ The colours named below are the two Viking themes'; Kjedelig uses the system's a
 |---|---|
 | Opptak | A glowing ember-red dot, the elapsed time, the last 2.4 s as 40 bars (3 pt wide, 6 pt apart) scrolling smoothly at 60 fps, and the hold key to let go of: «slipp ⌘» for right ⌘, «slipp Ctrl» for right Control, on every system |
 | Rister | On release the bars fold into the whole take; a gold chisel line moves across it, and behind it the bars, now 8 pt apart so each holds one rune, become runes: the dictated text transliterated to the Younger Futhark. «rister …» |
-| Satt inn | A gold tick and the start of the text, in plain type, for about 1.5 s |
 | Hørte ingenting | «Hørte ingenting · lyttet på <mikrofon>» |
 | Ikke satt inn | «Ikke satt inn · ligger i Siste tekster», when the text could not be inserted |
 | Administratorvindu | «Administratorvindu · ligger i Siste tekster», on Windows, when the window in front runs as administrator and refuses the text |
@@ -80,7 +80,7 @@ The chisel's speed comes from this machine's measured seconds of work per second
 takes, so it reaches the end about when the text arrives. Past 96 % it slows down instead of stopping. It never
 carves the runes of a text that does not exist yet: until the text arrives, the bars it has passed are fresh
 cuts. When the text arrives, the carved stretch shows its runes, the chisel runs to the end in 150 ms, the row
-stands 0.4 s, and Satt inn follows.
+stands 0.4 s, and the pill leaves. The text is already where the cursor is by then, so nothing more is shown.
 
 Hørte ingenting, Ikke satt inn, Administratorvindu, Transkriberingen feilet, Ingen mikrofon and Mikrofon åpnet
 ikke stand 2 s, and Mikrofon byttet 2.5 s.
@@ -184,7 +184,7 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 
 | Tab | Holds |
 |---|---|
-| Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open); «Overleggets utseende» (Runepinne, Smidd jern, Kjedelig); «Kopier også teksten til utklippstavlen»; start at login; the sound set |
+| Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open); «Overleggets utseende» (Runepinne, Smidd jern, Kjedelig, Gjennomsiktig); «Kopier også teksten til utklippstavlen»; start at login; the sound set |
 | Skaldens ord | The sentence, the words with the token meter, the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Historikk | The five latest texts, «Kopier», correct a word |
 | Om | Version, models and engine with their licences, what the model computes on, source link, «Ingenting sendes fra maskinen» |
@@ -196,6 +196,10 @@ utklippstavlen», «Start Skald ved innlogging» and «Lyd når opptaket starter
 chosen set's start and then its end. Om says under «Motoren» what the loaded model computes on:
 «Talemodellen regner på skjermkortet med Metal», «… med Vulkan» or «Talemodellen regner på prosessoren». The
 window follows the system's light or dark mode and looks the same on every system.
+
+«Overleggets utseende» lists its four themes as radio buttons, one under the other. Under «Gjennomsiktig» a
+quiet line says «Ingenting vises på skjermen. Lyden og prikken i menylinjen viser hva Skald gjør.», with
+«systemfeltet» on Windows and «panelet» on Linux in place of «menylinjen».
 
 **Look: Linosnitt.** The settings window and the first-run window share the site's flat linocut print: the
 identity's colours, Eczar for headings with the heading echoed in Younger Futhark runes beside it, Alegreya Sans

@@ -5,8 +5,7 @@ use gpui_kit::base::input::InputState;
 use gpui_kit::base::{Button, Checkbox, Input, Radio, RadioGroup, Switch};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Axis, ClickEvent, Div, ElementId, Entity, Focusable, FontWeight, SharedString, Window,
-    div, px,
+    App, ClickEvent, Div, ElementId, Entity, Focusable, FontWeight, SharedString, Window, div, px,
 };
 
 use crate::general::Choices;
@@ -43,44 +42,58 @@ pub(crate) fn segmented<T>(
     )
 }
 
-/// One setting's options as radio buttons in a row that wraps, for more options than a row of segments
-/// fits in a column; the chosen one bold.
-pub(crate) fn radio_choices<T>(
+/// One setting's options one under the other, each a radio and its label with any help under it, for more
+/// than a row of segments has room for in a column.
+pub(crate) fn radio_group<T>(
     id: &'static str,
     choices: &Choices<T>,
     palette: &Palette,
     on_choose: impl Fn(usize) -> OnClick,
 ) -> RadioGroup {
     let p = *palette;
-    let count = choices.options.len();
-    RadioGroup::new(id)
-        .axis(Axis::Horizontal)
-        .flex()
-        .flex_wrap()
-        .gap_x(px(16.0))
-        .gap_y(px(6.0))
-        .children(choices.options.iter().enumerate().map(|(index, choice)| {
+    let size = choices.options.len();
+    RadioGroup::new(id).flex().flex_col().gap(px(2.0)).children(
+        choices.options.iter().enumerate().map(|(index, choice)| {
             let on_click = on_choose(index);
+            let spoken: SharedString = match choice.help {
+                Some(help) => format!("{}. {help}", choice.label).into(),
+                None => choice.label.into(),
+            };
             Radio::new((id, index))
                 .checked(choice.selected)
-                .accessibility_label(choice.label)
-                .set_position(index + 1, count)
+                .set_position(index + 1, size)
+                .accessibility_label(spoken)
                 .on_change(move |_, event, window, cx| on_click(event, window, cx))
                 .flex()
-                .items_center()
-                .gap(px(7.0))
-                .py(px(2.0))
+                .items_start()
+                .gap(px(8.0))
+                .py(px(3.0))
                 .rounded(px(3.0))
                 .cursor_pointer()
                 .focus_visible(move |style| style.shadow(focus_ring(&p)))
-                .child(look::radio(choice.selected, true, palette))
+                // Level with the label's first line.
+                .child(look::radio(choice.selected, true, palette).mt(px(2.5)))
                 .child(
                     div()
-                        .text_color(p.text)
-                        .when(choice.selected, |label| label.font_weight(FontWeight::BOLD))
-                        .child(choice.label),
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .min_w(px(0.0))
+                        .child(
+                            div()
+                                .text_color(palette.text)
+                                .when(choice.selected, |label| label.font_weight(FontWeight::BOLD))
+                                .child(choice.label),
+                        )
+                        .children(choice.help.map(|help| {
+                            div()
+                                .text_size(px(SMALL_SIZE))
+                                .text_color(palette.quiet)
+                                .child(help)
+                        })),
                 )
-        }))
+        }),
+    )
 }
 
 /// A setting that is on or off: the label, and the switch at the row's end. The whole row toggles.

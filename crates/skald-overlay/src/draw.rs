@@ -16,7 +16,7 @@ use crate::paint::{Painter, Type};
 use crate::pill::{Look, Scene};
 use crate::text;
 use crate::texture::MARGIN;
-use crate::theme::{Chisel, Ember, Ink, Plate, Style, Tick, color};
+use crate::theme::{Chisel, Ember, Ink, Plate, Style, color};
 use skald_core::futhark::Mark;
 
 /// Where things stand along the pill for a style.
@@ -189,7 +189,6 @@ pub(crate) fn states(
                 hint(painter, style, &layout, *hands_free, key, 1.0 - label);
                 rister(painter, style, &layout, *label);
             }
-            Look::Inserted { text } => inserted(painter, style, &layout, text),
             look => {
                 if let Some(words) = Message::of(look) {
                     message(painter, style, &layout, &words);
@@ -236,7 +235,7 @@ impl<'a> Message<'a> {
                 first_fixed: false,
                 rest: " · kunne ikke åpnes".to_owned(),
             }),
-            Look::Recording { .. } | Look::Carving { .. } | Look::Inserted { .. } => None,
+            Look::Recording { .. } | Look::Carving { .. } => None,
         }
     }
 }
@@ -753,51 +752,6 @@ fn key_glyph(painter: &mut Painter, style: &Style, lines: &[Vec<(f32, f32)>], wi
     painter.stroke(&lines, width, (0.0, 0.0), style.text);
 }
 
-/// Satt inn: a tick and the start of the text, in plain type.
-fn inserted(painter: &mut Painter, style: &Style, layout: &Layout, text: &str) {
-    let tick = [(0.0, 5.4), (4.1, 9.4), (11.4, 0.6)];
-    match &style.tick {
-        Tick::Round(accent) => {
-            let (x, y) = (layout.pad + 1.0, MIDDLE - 5.0);
-            let points: Vec<(f32, f32)> = tick.iter().map(|&(tx, ty)| (x + tx, y + ty)).collect();
-            painter.stroke(&[&points], 2.0, (0.0, 0.0), *accent);
-            for &(ex, ey) in [points[0], points[2]].iter() {
-                painter.circle(ex, ey, 1.0, *accent);
-            }
-        }
-        Tick::Cut(ink) => {
-            let (x, y) = (layout.pad, MIDDLE - 5.0);
-            let mut points: Vec<(f32, f32)> =
-                tick.iter().map(|&(tx, ty)| (x + tx, y + ty)).collect();
-            square_ends(&mut points, 2.1);
-            inked(painter, ink, &[&points], 2.1);
-        }
-    }
-    let strong = look(style, style.strong);
-    let room = layout.right - layout.pad - 21.0;
-    let shown = text::start_of(text, room, |candidate| painter.measure(candidate, strong));
-    words(
-        painter,
-        style,
-        &shown,
-        layout.pad + 21.0,
-        style.text,
-        style.strong,
-    );
-}
-
-/// Carries both ends of a polyline half the width further, so butt ends read as square.
-fn square_ends(points: &mut [(f32, f32)], width: f32) {
-    let last = points.len() - 1;
-    for (end, inner) in [(0, 1), (last, last - 1)] {
-        let (ex, ey) = points[end];
-        let (ix, iy) = points[inner];
-        let length = (ex - ix).hypot(ey - iy);
-        let reach = width / 2.0 / length;
-        points[end] = (ex + (ex - ix) * reach, ey + (ey - iy) * reach);
-    }
-}
-
 /// A message centred on the pill: its first part in the strong weight, the rest quieter. A first part
 /// that is a name is cut to fit.
 fn message(painter: &mut Painter, style: &Style, layout: &Layout, message: &Message) {
@@ -1157,7 +1111,6 @@ mod tests {
             }),
             ("Shure MV7 · kunne ikke åpnes".to_owned(), false)
         );
-        assert_eq!(Message::of(&Look::Inserted { text: "Hei." }), None);
     }
 
     #[test]
@@ -1183,12 +1136,5 @@ mod tests {
                 assert!(letters * style.size * 0.6 < room, "{look:?} in {theme:?}");
             }
         }
-    }
-
-    #[test]
-    fn square_ends_reach_half_the_width() {
-        let mut points = [(0.0, 0.0), (10.0, 0.0)];
-        square_ends(&mut points, 2.0);
-        assert_eq!(points, [(-1.0, 0.0), (11.0, 0.0)]);
     }
 }

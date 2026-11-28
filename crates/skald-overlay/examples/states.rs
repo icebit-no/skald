@@ -72,21 +72,21 @@ async fn show_every_state(overlay: &Rc<RefCell<Overlay>>, cx: &mut AsyncApp) {
         cx.update(|cx| action(&mut overlay.borrow_mut(), cx));
     };
 
-    println!("Opptak, Rister with the text early, Satt inn");
+    println!("Opptak, Rister with the text early");
     act(cx, &|overlay, cx| overlay.record(cx));
     speak(overlay, cx, Duration::from_millis(3400), 1.0).await;
     act(cx, &|overlay, cx| overlay.release(cx));
     wait(overlay, cx, Duration::from_millis(250)).await;
     act(cx, &|overlay, cx| overlay.inserted(LONG_TEXT, cx));
-    wait(overlay, cx, Duration::from_millis(2600)).await;
+    wait(overlay, cx, Duration::from_millis(1600)).await;
 
-    println!("Opptak, Rister with the text late, Satt inn");
+    println!("Opptak, Rister with the text late");
     act(cx, &|overlay, cx| overlay.record(cx));
     speak(overlay, cx, Duration::from_millis(2400), 1.0).await;
     act(cx, &|overlay, cx| overlay.release(cx));
     wait(overlay, cx, Duration::from_millis(1400)).await;
     act(cx, &|overlay, cx| overlay.inserted(SHORT_TEXT, cx));
-    wait(overlay, cx, Duration::from_millis(2600)).await;
+    wait(overlay, cx, Duration::from_millis(1600)).await;
 
     println!("Hørte ingenting");
     act(cx, &|overlay, cx| overlay.record(cx));
@@ -134,7 +134,7 @@ async fn show_every_state(overlay: &Rc<RefCell<Overlay>>, cx: &mut AsyncApp) {
     act(cx, &|overlay, cx| overlay.release(cx));
     wait(overlay, cx, Duration::from_millis(600)).await;
     act(cx, &|overlay, cx| overlay.inserted("Ferdig.", cx));
-    wait(overlay, cx, Duration::from_millis(2800)).await;
+    wait(overlay, cx, Duration::from_millis(1600)).await;
 }
 
 /// A level reading every 60 ms for `length`, shaped like speech: phrases, syllables and pauses.

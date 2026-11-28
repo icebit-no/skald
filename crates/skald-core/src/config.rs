@@ -56,7 +56,7 @@ pub struct Config {
     /// `sounds` decides; [`Config::from_toml`] fills it in from there, so it is written from then on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sound_set: Option<SoundSet>,
-    /// «Overleggets utseende» (D-24).
+    /// «Overleggets utseende» (D-24, D-65).
     pub overlay_theme: OverlayTheme,
     pub vocabulary: Vocabulary,
     pub corrections: Corrections,
@@ -125,7 +125,8 @@ impl Config {
     }
 }
 
-/// How the overlay looks; the states and their texts are the same in every theme (D-24).
+/// How the overlay looks; the states and their texts are the same in every theme that shows them (D-24).
+/// Gjennomsiktig shows none of them (D-65).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
 pub enum OverlayTheme {
@@ -136,6 +137,8 @@ pub enum OverlayTheme {
     SmiddJern,
     /// `kjedelig`: looks like the rest of the system.
     Kjedelig,
+    /// `gjennomsiktig`: the overlay shows nothing; the sounds and the menu bar item's dots tell the state.
+    Gjennomsiktig,
     /// A theme this version does not know, written by a newer Skald, kept as written; drawn as the default.
     Unknown(String),
 }
@@ -146,6 +149,7 @@ impl From<String> for OverlayTheme {
             "runepinne" => Self::Runepinne,
             "smidd-jern" => Self::SmiddJern,
             "kjedelig" => Self::Kjedelig,
+            "gjennomsiktig" => Self::Gjennomsiktig,
             _ => Self::Unknown(name),
         }
     }
@@ -157,6 +161,7 @@ impl From<OverlayTheme> for String {
             OverlayTheme::Runepinne => "runepinne".to_owned(),
             OverlayTheme::SmiddJern => "smidd-jern".to_owned(),
             OverlayTheme::Kjedelig => "kjedelig".to_owned(),
+            OverlayTheme::Gjennomsiktig => "gjennomsiktig".to_owned(),
             OverlayTheme::Unknown(name) => name,
         }
     }
@@ -258,6 +263,27 @@ mod tests {
                 .unwrap()
                 .contains("pinned_microphone")
         );
+    }
+
+    #[test]
+    fn every_theme_round_trips_by_its_name() {
+        for (theme, name) in [
+            (OverlayTheme::Runepinne, "runepinne"),
+            (OverlayTheme::SmiddJern, "smidd-jern"),
+            (OverlayTheme::Kjedelig, "kjedelig"),
+            (OverlayTheme::Gjennomsiktig, "gjennomsiktig"),
+        ] {
+            let config = Config {
+                overlay_theme: theme,
+                ..Config::default()
+            };
+            let text = config.to_toml().unwrap();
+            assert!(
+                text.contains(&format!("overlay_theme = \"{name}\"")),
+                "{text}"
+            );
+            assert_eq!(Config::from_toml(&text).unwrap(), config);
+        }
     }
 
     #[test]

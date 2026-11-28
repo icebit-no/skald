@@ -1,4 +1,5 @@
-//! Ordskatt: the sentence and words sent to the model before each take, and the prompt built from them.
+//! Skaldens ord: the sentence and words sent to the model before each take, and the prompt built from
+//! them.
 //!
 //! The prompt opens with the sentence, which shows the inflected forms the words take («merget»,
 //! «pull-requesten»); a list of bare words does not teach them. The words follow, joined by commas and

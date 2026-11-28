@@ -35,7 +35,7 @@ again.
 **`skald fix remove <from>`** · tool `fix_remove` with `from`. `{"running", "from", "to"}`, the rule removed;
 `not_found` when no rule has those words.
 
-## Ordskatt
+## Skaldens ord
 
 **`skald vocab list`** · tool `vocab_list`. `{"running", "sentence", "words", "tokens"}`. `words` are in prompt
 order, the most important last. `tokens` is `{"used", "limit"}` while Skald runs and null when it does not,
@@ -48,8 +48,8 @@ keeps its place. One word or name at a time.
 **`skald vocab remove <word>`** · tool `vocab_remove` with `word`. Takes the word out, written exactly as
 `vocab list` shows it. Answers like `vocab add`.
 
-**`skald vocab sentence <sentence>`** · tool `vocab_sentence` with `sentence`. Replaces the sentence the
-ordskatt opens with; an empty one removes it. Answers like `vocab list`.
+**`skald vocab sentence <sentence>`** · tool `vocab_sentence` with `sentence`. Replaces the sentence
+Skaldens ord opens with; an empty one removes it. Answers like `vocab list`.
 
 ## Settings
 
@@ -70,7 +70,7 @@ with the value as stored: a string, or true or false.
 
 `true` and `false` are also taken as `ja` and `nei`, or `på` and `av`. A key may be written with hyphens.
 The rest of the configuration has commands of its own: the model `skald model use`, the microphones
-`skald mic`, the ordskatt `skald vocab`, the corrections `skald fix`.
+`skald mic`, Skaldens ord `skald vocab`, the corrections `skald fix`.
 
 ## Microphones
 

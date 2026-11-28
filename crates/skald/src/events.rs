@@ -46,7 +46,7 @@ pub(crate) enum Event {
     Microphones(MicrophoneList),
     /// The history and the correction counts, read at start and again after each take or correction.
     State(State),
-    /// The speech model has loaded, on this, so it can count the ordskatt's tokens.
+    /// The speech model has loaded, on this, so it can count the tokens of Skaldens ord.
     ModelLoaded(skald_engine::Compute),
     /// The settings in use, read at start and again whenever they change.
     Settings(Arc<Config>),

@@ -42,7 +42,7 @@ pub enum Request {
     VocabRemove {
         word: String,
     },
-    /// The sentence the ordskatt opens with; an empty one removes it.
+    /// The sentence Skaldens ord opens with; an empty one removes it.
     VocabSentence {
         sentence: String,
     },
@@ -182,7 +182,7 @@ pub struct VocabularyList {
     pub tokens: Option<Tokens>,
 }
 
-/// The ordskatt meter: tokens the prompt takes, of the most the model keeps.
+/// The token meter of Skaldens ord: tokens the prompt takes, of the most the model keeps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tokens {
     pub used: usize,

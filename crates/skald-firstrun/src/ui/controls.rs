@@ -12,8 +12,8 @@ use gpui_kit::{
 };
 
 use crate::button::ButtonSpec;
+use skald_ui::Palette;
 use skald_ui::look::{self, Kind};
-use skald_ui::{Palette, with_alpha};
 
 pub(crate) use skald_ui::look::{SMALL_SIZE, TEXT_SIZE, heading, tag, warning};
 
@@ -49,8 +49,8 @@ pub(crate) fn spec_button(
     button(id, spec.label, spec.primary, true, palette, on_click)
 }
 
-/// A bar of how much is done, framed as the token meter is; while `busy`, a segment that moves without a
-/// measure.
+/// How much is done, carved as the token meter is; while `busy`, the chisel moves across the notches still
+/// to cut, without a measure.
 pub(crate) fn progress_bar(
     id: &'static str,
     fraction: f32,
@@ -58,42 +58,27 @@ pub(crate) fn progress_bar(
     label: SharedString,
     palette: &Palette,
 ) -> Progress {
-    let p = *palette;
-    let fill = div()
-        .absolute()
-        .top_0()
-        .left_0()
-        .h_full()
-        .w(relative(fraction.clamp(0.0, 1.0)))
-        .bg(p.gold_edge);
+    let fraction = fraction.clamp(0.0, 1.0);
     let bar = Progress::new(id)
         .value(fraction * 100.0)
         .indeterminate(busy)
         .accessibility_label(label)
         .relative()
         .w_full()
-        .h(px(8.0))
-        .rounded(px(2.0))
-        .border_1()
-        .border_color(p.edge)
-        .overflow_hidden()
-        .child(fill);
+        .child(look::carved_meter(
+            fraction,
+            palette.gold_edge,
+            !busy,
+            palette,
+        ));
     if !busy {
         return bar;
     }
-    bar.child(
-        div()
-            .absolute()
-            .top_0()
-            .h_full()
-            .w(relative(0.25))
-            .bg(with_alpha(p.gold_edge, 0.55))
-            .with_animation(
-                (id, 1usize),
-                Animation::new(Duration::from_millis(1400)).repeat(),
-                |segment, delta| segment.left(relative(-0.25 + 1.25 * delta)),
-            ),
-    )
+    bar.child(look::chisel(palette).with_animation(
+        (id, 1usize),
+        Animation::new(Duration::from_millis(1400)).repeat(),
+        move |chisel, delta| chisel.left(relative(fraction + (1.0 - fraction) * delta)),
+    ))
 }
 
 /// A disc with the step's number, gold with a tick once it is done, ringed while it is shown.

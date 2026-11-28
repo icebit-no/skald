@@ -5,7 +5,8 @@
 use gpui_kit::base::Button;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, BoxShadow, Div, ElementId, FontWeight, Hsla, SharedString, div, point, px, relative,
+    AnyElement, Bounds, BoxShadow, Div, ElementId, FontWeight, Hsla, SharedString, canvas, div,
+    point, px, relative, size,
 };
 use skald_core::futhark::{Mark, transliterate};
 
@@ -449,25 +450,108 @@ pub fn field(focused: bool, p: &Palette) -> Div {
         .when(focused, |field| field.shadow(focus_ring(p)))
 }
 
-/// A meter's track, as the token meter and a download: framed, with the fill inside.
+/// A meter carved as a row of notches, as the token meter and a download: the notches up to `fraction`
+/// are cut full height in `fill`, the rest are scored short in the edge colour, and while the work is under
+/// way the chisel stands at the edge between them. The overlay's Runepinne cuts its level bars as knife
+/// notches the same way, and Rister's chisel crosses the take.
 pub fn meter(fraction: f32, fill: Hsla, p: &Palette) -> Div {
-    div()
-        .relative()
-        .h(px(8.0))
-        .w_full()
-        .rounded(px(2.0))
-        .border_1()
-        .border_color(p.edge)
-        .overflow_hidden()
-        .child(
-            div()
-                .absolute()
-                .top_0()
-                .left_0()
-                .h_full()
-                .w(relative(fraction.clamp(0.0, 1.0)))
-                .bg(fill),
+    carved_meter(fraction, fill, true, p)
+}
+
+/// The meter with or without its chisel at the edge, for a caller that moves the chisel itself.
+pub fn carved_meter(fraction: f32, fill: Hsla, with_chisel: bool, p: &Palette) -> Div {
+    let (scored, chisel) = (p.edge, p.text);
+    let fraction = fraction.clamp(0.0, 1.0);
+    div().relative().h(px(METER_HEIGHT)).w_full().child(
+        canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| {
+                let width = f32::from(bounds.size.width);
+                let at = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
+                // The groove the notches stand in: cut to the edge, scored beyond it.
+                let edge = fraction * width;
+                let middle = METER_HEIGHT / 2.0;
+                window.paint_quad(gpui_kit::fill(
+                    Bounds::new(at(0.0, middle - 1.0), size(px(edge), px(2.0))),
+                    fill,
+                ));
+                window.paint_quad(gpui_kit::fill(
+                    Bounds::new(at(edge, middle - 0.5), size(px(width - edge), px(1.0))),
+                    scored,
+                ));
+                for notch in notches(width, fraction) {
+                    let (height, color) = if notch.cut {
+                        (CUT_HEIGHT, fill)
+                    } else {
+                        (SCORED_HEIGHT, scored)
+                    };
+                    let top = (METER_HEIGHT - height) / 2.0;
+                    window.paint_quad(gpui_kit::fill(
+                        Bounds::new(at(notch.x, top), size(px(NOTCH_WIDTH), px(height))),
+                        color,
+                    ));
+                }
+                if with_chisel && fraction > 0.0 && fraction < 1.0 {
+                    let x =
+                        (fraction * width - CHISEL_WIDTH / 2.0).clamp(0.0, width - CHISEL_WIDTH);
+                    window.paint_quad(gpui_kit::fill(
+                        Bounds::new(at(x, 0.0), size(px(CHISEL_WIDTH), px(METER_HEIGHT))),
+                        chisel,
+                    ));
+                }
+            },
         )
+        .size_full(),
+    )
+}
+
+/// The chisel alone, as a download moves it across the scored notches while it connects or checks the
+/// file; the caller places it.
+pub fn chisel(p: &Palette) -> Div {
+    div()
+        .absolute()
+        .top_0()
+        .w(px(CHISEL_WIDTH))
+        .h(px(METER_HEIGHT))
+        .bg(p.text)
+}
+
+const METER_HEIGHT: f32 = 16.0;
+const CUT_HEIGHT: f32 = 10.0;
+const SCORED_HEIGHT: f32 = 4.0;
+const NOTCH_WIDTH: f32 = 2.0;
+const NOTCH_PITCH: f32 = 5.0;
+const CHISEL_WIDTH: f32 = 2.0;
+
+/// One notch of a meter, at `x` from its left.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Notch {
+    x: f32,
+    cut: bool,
+}
+
+/// The notches across `width`, spread so the row ends flush at both sides; a notch is cut once the edge
+/// has passed its middle.
+fn notches(width: f32, fraction: f32) -> Vec<Notch> {
+    if width < NOTCH_WIDTH {
+        return Vec::new();
+    }
+    let gaps = ((width - NOTCH_WIDTH) / NOTCH_PITCH).floor().max(0.0);
+    let pitch = if gaps > 0.0 {
+        (width - NOTCH_WIDTH) / gaps
+    } else {
+        0.0
+    };
+    let edge = fraction.clamp(0.0, 1.0) * width;
+    (0..=gaps as usize)
+        .map(|index| {
+            let x = index as f32 * pitch;
+            Notch {
+                x,
+                cut: x + NOTCH_WIDTH / 2.0 <= edge,
+            }
+        })
+        .collect()
 }
 
 /// A small word beside a name, as «beta», «Festet» or a licence.
@@ -545,6 +629,24 @@ mod tests {
         assert_eq!(echo("Skriftspråk"), ["ᛋᚴᚱᛁᚠᛏᛋᛒᚱᚬᚴ"]);
         assert_eq!(echo("Ord og navn"), ["ᚢᚱᛏ", "᛫ᚢᚴ", "᛫ᚾᛅᚢᚾ"]);
         assert_eq!(echo("Prøv på en tekst").concat(), "ᛒᚱᚢᚢ᛫ᛒᚬ᛫ᛁᚾ᛫ᛏᛁᚴᛋᛏ");
+    }
+
+    #[test]
+    fn the_notches_end_flush_and_are_cut_up_to_the_edge() {
+        let row = notches(302.0, 0.0);
+        assert_eq!(row.len(), 61);
+        assert_eq!(row[0].x, 0.0);
+        assert_eq!(row[60].x + NOTCH_WIDTH, 302.0);
+        assert!(row.iter().all(|notch| !notch.cut));
+        assert!(notches(302.0, 1.0).iter().all(|notch| notch.cut));
+        let half = notches(302.0, 0.5);
+        let cut = half.iter().filter(|notch| notch.cut).count();
+        assert_eq!(
+            cut, 31,
+            "the notch at 150 has its middle at 151, on the edge"
+        );
+        assert!(half[..cut].iter().all(|notch| notch.cut));
+        assert!(notches(1.0, 0.5).is_empty());
     }
 
     #[test]

@@ -7,8 +7,8 @@
 //!     [--config config.toml] [--prompt prompt.txt] [--nynorsk] take.wav
 //! ```
 //!
-//! The WAV file is 16 kHz mono. `--config` reads Skald's configuration for the ordskatt, the language and
-//! the known phrases; `--prompt` sends a file's text as the ordskatt's sentence instead.
+//! The WAV file is 16 kHz mono. `--config` reads Skald's configuration for Skaldens ord, the language and
+//! the known phrases; `--prompt` sends a file's text as the sentence of Skaldens ord instead.
 
 use std::path::PathBuf;
 use std::process::ExitCode;

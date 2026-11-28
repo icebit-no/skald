@@ -10,7 +10,7 @@ const MICROPHONE: &str = "Mikrofon";
 const FIRST_CONNECTED: &str = "Bruk den første som er koblet til";
 const LATEST_TEXTS: &str = "Siste tekster";
 const WRITTEN_LANGUAGE: &str = "Skriftspråk";
-const VOCABULARY: &str = "Ordskatt …";
+const VOCABULARY: &str = "Skaldens ord …";
 const SETTINGS: &str = "Innstillinger …";
 const QUIT: &str = "Avslutt Skald";
 
@@ -266,7 +266,7 @@ mod tests {
                 ],
             },
             Entry::Separator,
-            Entry::Choice(choice("Ordskatt …", Action::OpenVocabulary)),
+            Entry::Choice(choice("Skaldens ord …", Action::OpenVocabulary)),
             Entry::Choice(Choice {
                 shortcut: Some(','),
                 ..choice("Innstillinger …", Action::OpenSettings)

@@ -1,6 +1,6 @@
 ---
 name: skald
-description: Fixes words that Skald, the user's Norwegian push-to-talk dictation app, writes wrong, by adding a correction (retting) and, where the model needs to hear the word, a word in its ordskatt, through the skald command line. Use when the user says Skald wrote, heard or spelled a word or name wrong (for example «Skald skrev "mercha", det skal være "merget"» or «Skald får aldri med seg navnet Sølvi»), asks to add a word, name or correction to Skald, or asks what Skald wrote last. Also reads and changes Skald's settings, microphones and speech model when the user asks.
+description: Fixes words that Skald, the user's Norwegian push-to-talk dictation app, writes wrong, by adding a correction (retting) and, where the model needs to hear the word, a word in Skaldens ord, its vocabulary, through the skald command line. Use when the user says Skald wrote, heard or spelled a word or name wrong (for example «Skald skrev "mercha", det skal være "merget"» or «Skald får aldri med seg navnet Sølvi»), asks to add a word, name or correction to Skald, or asks what Skald wrote last. Also reads and changes Skald's settings, microphones and speech model when the user asks.
 ---
 
 # Skald
@@ -15,8 +15,9 @@ The model mostly hears right. Where it does not, Skald has two remedies, and thi
 - **Rettinger** (corrections) are exact replacements made in the text before it is inserted. They are for a
   word the model hears but writes wrong the same way each time: «mercha» → «merget», «Post gres SQL» →
   «PostgreSQL».
-- **Ordskatt** is the context sent to the model before each take: a sentence, then words and names. It is for
-  a word the model does not know and writes differently each time, usually a name or a term.
+- **Skaldens ord** («the skald's words») is the context sent to the model before each take: a sentence, then
+  words and names. It is for a word the model does not know and writes differently each time, usually a name
+  or a term.
 
 ## Reaching Skald
 
@@ -41,7 +42,7 @@ If the shell does not find `skald`, tell the user that Skald's command line is n
 - **Never invent settings.** Change only what a command takes: the keys `skald config get --json` lists, with
   the values an error message names. Never edit Skald's files by hand.
 - **Ask first** before removing a correction or a word the user did not name, and before replacing the
-  sentence the ordskatt opens with.
+  sentence Skaldens ord opens with.
 - **Answer in the user's language.** The user speaks Norwegian; answer in Norwegian, bokmål unless they write
   nynorsk. Error messages from `skald` are bokmål written for the user: pass them on as they are. Text Skald
   puts where the cursor is was «satt inn»; never call it «limt inn».
@@ -61,19 +62,19 @@ If the shell does not find `skald`, tell the user that Skald's command line is n
    unless the word always has capitals («PostgreSQL», «Sølvi»): a lower-case replacement takes a capital where
    the text had one, so a sentence still starts with a capital. A rule matches whole words and ignores case,
    so «mercha» → «merget» leaves «merche» alone; add a rule for that form when it breaks too.
-4. **Decide on the ordskatt.** Add the right word when the model needs to hear it: a name, a term, an English
+4. **Decide on Skaldens ord.** Add the right word when the model needs to hear it: a name, a term, an English
    word used in Norwegian («pull-requesten»), or a word the model wrote differently from take to take. A
    common Norwegian word written wrong needs the correction only. `skald vocab add "merget" --json`; read
-   *The ordskatt* below for where it goes and what it costs.
+   *Skaldens ord* below for where it goes and what it costs.
 5. **Tell the user** in a line or two what changed: «Skald skriver nå "merget" der modellen skriver "mercha",
-   og "merget" ligger sist i ordskatten.» If `running` was false, add «Skald kjører ikke, så endringen gjelder
-   når Skald starter.» A correction changes the texts to come, not the one already inserted.
+   og "merget" ligger sist i Skaldens ord.» If `running` was false, add «Skald kjører ikke, så endringen
+   gjelder når Skald starter.» A correction changes the texts to come, not the one already inserted.
 
-## The ordskatt
+## Skaldens ord
 
 `skald vocab list --json` shows `sentence`, `words` and, while Skald runs, `tokens` as `{"used", "limit"}`.
 
-- The model keeps only the end of the ordskatt, its last 223 tokens. So the most important names go last,
+- The model keeps only the end of Skaldens ord, its last 223 tokens. So the most important names go last,
   and `skald vocab add` puts a new word last, where it weighs most. A word already there keeps its place; to
   move it last, remove it and add it again.
 - When `used` is over `limit`, the start is falling away. Tell the user, and offer to remove words that no

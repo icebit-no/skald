@@ -595,7 +595,7 @@ fn write_timings(f: &mut fmt::Formatter<'_>, timings: &Timings) -> fmt::Result {
         )?;
     }
     if let Some(tokens) = timings.prompt_tokens {
-        write!(f, " · ordskatt {tokens} tokens")?;
+        write!(f, " · Skaldens ord {tokens} tokens")?;
         match timings.prompt_dropped {
             0 => {}
             1 => f.write_str(", 1 del kuttet foran")?,
@@ -827,7 +827,7 @@ mod tests {
         assert_eq!(
             Line::Timings(timings).to_string(),
             "  lyd 4,2 s · tale 3,1 s · VAD 12 ms · modell 820 ms (koder 300 ms, dekoder 480 ms) · \
-             ordskatt 213 tokens, 1 del kuttet foran · teksten klar 900 ms etter slipp"
+             Skaldens ord 213 tokens, 1 del kuttet foran · teksten klar 900 ms etter slipp"
         );
     }
 

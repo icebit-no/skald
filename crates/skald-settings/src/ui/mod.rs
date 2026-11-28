@@ -28,7 +28,7 @@ type OnAction = Rc<dyn Fn(Action, &mut App)>;
 pub enum Tab {
     #[default]
     General,
-    /// Ordskatt, which the menu's «Ordskatt …» opens.
+    /// Skaldens ord, which the menu's «Skaldens ord …» opens.
     Vocabulary,
     History,
     About,
@@ -40,7 +40,7 @@ impl Tab {
     pub fn label(self) -> &'static str {
         match self {
             Tab::General => "Generelt",
-            Tab::Vocabulary => "Ordskatt",
+            Tab::Vocabulary => "Skaldens ord",
             Tab::History => "Historikk",
             Tab::About => "Om",
         }
@@ -50,7 +50,7 @@ impl Tab {
     pub fn rune(self) -> TabRune {
         match self {
             Tab::General => TabRune::Kaun,
-            Tab::Vocabulary => TabRune::Ur,
+            Tab::Vocabulary => TabRune::Sol,
             Tab::History => TabRune::Hagall,
             Tab::About => TabRune::Ansuz,
         }
@@ -58,7 +58,7 @@ impl Tab {
 }
 
 /// The settings window, opened on demand and closed by the user. The app keeps one, shows it from the
-/// menu's «Innstillinger …» and «Ordskatt …», hands it the model whenever the model changes, and receives
+/// menu's «Innstillinger …» and «Skaldens ord …», hands it the model whenever the model changes, and receives
 /// an [`Action`] for each change the user makes.
 pub struct SettingsWindow {
     on_action: OnAction,

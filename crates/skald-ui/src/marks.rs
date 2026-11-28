@@ -8,12 +8,12 @@ use gpui_kit::{
 };
 use skald_core::futhark::{End, Rune, Stroke};
 
-/// The rune that marks a tab: the first letter's rune from the overlay's table, ᚴ Generelt, ᚢ Ordskatt and
-/// ᚼ Historikk, and the icon's ᚨ for Om, since Ordskatt has ᚢ.
+/// The rune that marks a tab: the first letter's rune from the overlay's table, ᚴ Generelt, ᛋ Skaldens ord
+/// and ᚼ Historikk, and the icon's ᚨ for Om.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TabRune {
     Kaun,
-    Ur,
+    Sol,
     Hagall,
     Ansuz,
 }
@@ -23,7 +23,7 @@ impl TabRune {
     pub fn strokes(self) -> &'static [Stroke] {
         match self {
             TabRune::Kaun => Rune::Kaun.strokes(),
-            TabRune::Ur => Rune::Ur.strokes(),
+            TabRune::Sol => Rune::Sol.strokes(),
             TabRune::Hagall => Rune::Hagall.strokes(),
             TabRune::Ansuz => &ANSUZ,
         }

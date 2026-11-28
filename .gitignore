@@ -6,4 +6,6 @@
 # Silero VAD, which the binary holds (assets/models/README.md).
 !/assets/models/silero-vad-v6.2-F32.gguf
 *.wav
+# The sound sets, which the binary holds and scripts/sounds renders.
+!/assets/sounds/*.wav
 __pycache__/

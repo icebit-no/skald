@@ -12,8 +12,9 @@
 //! - **A key this version does not know is kept**: it is read, has no effect, and is written back as it
 //!   was, at the top, in a section and in each correction, so an older Skald that saves its settings does
 //!   not delete those of a newer one. Comments are not kept.
-//! - **A hold key or model this version does not know is kept as written**, for the same reason:
-//!   [`HoldKey::Unknown`], and the model's id as a string.
+//! - **A hold key, theme, sound set or model this version does not know is kept as written**, for the same
+//!   reason: [`HoldKey::Unknown`], [`OverlayTheme::Unknown`], [`SoundSet::Unknown`], and the model's id as a
+//!   string.
 //! - **A key keeps its type for good.** A setting that needs another type gets a new key, so a value of the
 //!   wrong type is a mistake in the file: loading fails and says which key, rather than putting a default
 //!   in place of what the user chose.
@@ -47,8 +48,13 @@ pub struct Config {
     /// putting the previous clipboard back (D-9).
     pub copy_to_clipboard: bool,
     pub start_at_login: bool,
-    /// The start and end sounds of a take.
+    /// The key the sounds had before `sound_set`: written from it, true unless the set is off, so an older
+    /// Skald honours off, and read only from a file without `sound_set` (D-64).
     pub sounds: bool,
+    /// «Lyd når opptaket starter og slutter» (D-64). Missing only from a file older than the key, where
+    /// `sounds` decides; [`Config::from_toml`] fills it in from there, so it is written from then on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sound_set: Option<SoundSet>,
     /// «Overleggets utseende» (D-24).
     pub overlay_theme: OverlayTheme,
     pub vocabulary: Vocabulary,
@@ -69,6 +75,7 @@ impl Default for Config {
             copy_to_clipboard: false,
             start_at_login: false,
             sounds: true,
+            sound_set: Some(SoundSet::default()),
             overlay_theme: OverlayTheme::default(),
             vocabulary: Vocabulary::default(),
             corrections: Corrections::default(),
@@ -80,7 +87,35 @@ impl Default for Config {
 
 impl Config {
     pub fn from_toml(text: &str) -> Result<Self, TomlError> {
-        toml::from_str(text).map_err(TomlError::new)
+        let mut config: Self = toml::from_str(text).map_err(TomlError::new)?;
+        config.sound_set = Some(config.sound_set());
+        Ok(config)
+    }
+
+    /// The sound set chosen, as written: a set only a newer Skald knows stays [`SoundSet::Unknown`]. A file
+    /// older than `sound_set` has the system's sounds, or none where `sounds` is false.
+    pub fn sound_set(&self) -> SoundSet {
+        self.sound_set.clone().unwrap_or(if self.sounds {
+            SoundSet::System
+        } else {
+            SoundSet::Off
+        })
+    }
+
+    /// The set whose sounds play: the one chosen, or for a set this version does not know, the system's, or
+    /// none where `sounds` is false. Never [`SoundSet::Unknown`].
+    pub fn played_sound_set(&self) -> SoundSet {
+        match self.sound_set() {
+            SoundSet::Unknown(_) if self.sounds => SoundSet::System,
+            SoundSet::Unknown(_) => SoundSet::Off,
+            set => set,
+        }
+    }
+
+    /// Chooses the sound set, and `sounds` with it, so an older Skald honours off.
+    pub fn set_sound_set(&mut self, set: SoundSet) {
+        self.sounds = set != SoundSet::Off;
+        self.sound_set = Some(set);
     }
 
     /// Writes every setting, the defaults included, so the file shows what can be set.
@@ -123,6 +158,68 @@ impl From<OverlayTheme> for String {
             OverlayTheme::Kjedelig => "kjedelig".to_owned(),
             OverlayTheme::Unknown(name) => name,
         }
+    }
+}
+
+/// «Lyd når opptaket starter og slutter»: no sounds, the system's, or one of Skald's own sets (D-64).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(from = "String", into = "String")]
+pub enum SoundSet {
+    /// `off`
+    Off,
+    /// `system`: the system's own sounds, Tink and Pop on macOS.
+    #[default]
+    System,
+    /// `runepinne`
+    Runepinne,
+    /// `smidd-jern`
+    SmiddJern,
+    /// `lur`
+    Lur,
+    /// `tromme`
+    Tromme,
+    /// A set this version does not know, written by a newer Skald, kept as written; it plays as
+    /// [`Config::played_sound_set`] says.
+    Unknown(String),
+}
+
+impl SoundSet {
+    /// Every set this version knows, in the settings window's order.
+    pub const ALL: [SoundSet; 6] = [
+        SoundSet::Off,
+        SoundSet::System,
+        SoundSet::Runepinne,
+        SoundSet::SmiddJern,
+        SoundSet::Lur,
+        SoundSet::Tromme,
+    ];
+
+    /// The name the file writes.
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Off => "off",
+            Self::System => "system",
+            Self::Runepinne => "runepinne",
+            Self::SmiddJern => "smidd-jern",
+            Self::Lur => "lur",
+            Self::Tromme => "tromme",
+            Self::Unknown(name) => name,
+        }
+    }
+}
+
+impl From<String> for SoundSet {
+    fn from(name: String) -> Self {
+        match Self::ALL.into_iter().find(|set| set.name() == name) {
+            Some(set) => set,
+            None => Self::Unknown(name),
+        }
+    }
+}
+
+impl From<SoundSet> for String {
+    fn from(set: SoundSet) -> Self {
+        set.name().to_owned()
     }
 }
 
@@ -190,6 +287,7 @@ mod tests {
         assert!(config.corrections.rules.is_empty());
         assert!(config.microphones.is_empty());
         assert!(!config.copy_to_clipboard);
+        assert_eq!(config.sound_set(), SoundSet::System);
         assert!(config.sounds);
         assert_eq!(config.language, Language::Bokmal);
         assert_eq!(config.model, DEFAULT_MODEL);
@@ -214,9 +312,9 @@ mod tests {
             model: "nb-asr-bokfink".into(),
             copy_to_clipboard: true,
             start_at_login: true,
-            sounds: false,
             ..Config::default()
         };
+        config.set_sound_set(SoundSet::SmiddJern);
         config.vocabulary.sentence = "Vi merget pull-requesten i går.".into();
         config.vocabulary.add_word("PostgreSQL");
         config
@@ -277,7 +375,7 @@ mod tests {
         assert_eq!(config.language, Language::Nynorsk);
         assert_eq!(config.hold_key, HoldKey::default());
         assert_eq!(config.model, DEFAULT_MODEL);
-        assert!(config.sounds);
+        assert_eq!(config.sound_set(), SoundSet::System);
         assert_eq!(config.vocabulary.sentence, "");
         assert_eq!(config.vocabulary.words, ["PostgreSQL"]);
         assert_eq!(config.corrections.rules[0].to, "merget");
@@ -343,6 +441,73 @@ mod tests {
                 .to_toml()
                 .unwrap()
                 .contains(r#"hold_key = "right-hyper""#)
+        );
+    }
+
+    #[test]
+    fn a_file_older_than_sound_set_keeps_its_sounds_on_or_off() {
+        for (text, set) in [
+            ("", SoundSet::System),
+            ("sounds = true", SoundSet::System),
+            ("sounds = false", SoundSet::Off),
+        ] {
+            let config = Config::from_toml(text).unwrap();
+            assert_eq!(config.sound_set(), set, "{text:?}");
+            assert_eq!(config.played_sound_set(), set, "{text:?}");
+            let written = config.to_toml().unwrap();
+            assert!(
+                written.contains(&format!("sound_set = \"{}\"", set.name())),
+                "{written}"
+            );
+        }
+    }
+
+    #[test]
+    fn sound_set_decides_and_sounds_is_written_from_it() {
+        for set in SoundSet::ALL {
+            let mut config = Config::default();
+            config.set_sound_set(set.clone());
+            let written = config.to_toml().unwrap();
+            let on = set != SoundSet::Off;
+            assert!(written.contains(&format!("sounds = {on}\n")), "{written}");
+            assert!(
+                written.contains(&format!("sound_set = \"{}\"\n", set.name())),
+                "{written}"
+            );
+            let read = Config::from_toml(&written).unwrap();
+            assert_eq!(read.sound_set(), set);
+            assert_eq!(read, config);
+        }
+
+        // A file a person edited: the set is read, whatever `sounds` says.
+        let config = Config::from_toml("sounds = false\nsound_set = \"tromme\"").unwrap();
+        assert_eq!(config.played_sound_set(), SoundSet::Tromme);
+        let config = Config::from_toml("sounds = true\nsound_set = \"off\"").unwrap();
+        assert_eq!(config.played_sound_set(), SoundSet::Off);
+    }
+
+    #[test]
+    fn a_sound_set_from_a_newer_skald_is_kept_and_plays_as_sounds_says() {
+        let config = Config::from_toml("sounds = true\nsound_set = \"bukkehorn\"").unwrap();
+        assert_eq!(config.sound_set(), SoundSet::Unknown("bukkehorn".into()));
+        assert_eq!(config.played_sound_set(), SoundSet::System);
+        let written = config.to_toml().unwrap();
+        assert!(written.contains("sound_set = \"bukkehorn\""), "{written}");
+        assert!(written.contains("sounds = true"), "{written}");
+
+        let config = Config::from_toml("sounds = false\nsound_set = \"bukkehorn\"").unwrap();
+        assert_eq!(config.played_sound_set(), SoundSet::Off);
+    }
+
+    #[test]
+    fn each_sound_set_reads_back_as_its_name() {
+        for set in SoundSet::ALL {
+            assert_eq!(SoundSet::from(set.name().to_owned()), set);
+        }
+        assert_eq!(
+            SoundSet::from("Lur".to_owned()),
+            SoundSet::Unknown("Lur".into()),
+            "names are written in lower case"
         );
     }
 

@@ -340,15 +340,15 @@ pub fn commands_and_json(folder: &Folder) -> Vec<(Vec<String>, serde_json::Value
             vec!["config", "get"],
             json!({"running": false, "settings": {
                 "hold_key": "right-command", "language": "bokmal", "overlay_theme": "runepinne",
-                "copy_to_clipboard": false, "start_at_login": false, "sounds": true}}),
+                "copy_to_clipboard": false, "start_at_login": false, "sound_set": "system"}}),
         ),
         (
             vec!["config", "set", "language", "nynorsk"],
             json!({"running": false, "key": "language", "value": "nynorsk"}),
         ),
         (
-            vec!["config", "set", "sounds", "av"],
-            json!({"running": false, "key": "sounds", "value": false}),
+            vec!["config", "set", "sound_set", "off"],
+            json!({"running": false, "key": "sound_set", "value": "off"}),
         ),
         (
             vec!["config", "set", "overlay-theme", "smidd-jern"],

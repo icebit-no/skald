@@ -225,9 +225,8 @@ impl<M: Microphones> Dictation<M> {
     fn start(&mut self, opened: Result<M::Take, Unopened>, hands_free: bool) {
         match opened {
             Ok(take) => {
-                if self.config.sounds {
-                    self.chime.play(Sound::Armed);
-                }
+                self.chime
+                    .play(&self.config.played_sound_set(), Sound::Armed);
                 let microphone = take.microphone().name.clone();
                 self.lines.push(if hands_free {
                     Line::RecordingHandsFree(microphone)
@@ -261,6 +260,8 @@ impl<M: Microphones> Dictation<M> {
     }
 
     fn cancel(&mut self, live: &Live<M::Take>) {
+        self.chime
+            .play(&self.config.played_sound_set(), Sound::Nothing);
         self.lines.push(Line::Cancelled);
         self.events.push(Event::Cancelled { take: live.number });
     }
@@ -417,6 +418,7 @@ mod tests {
     use std::rc::Rc;
 
     use skald_audio::Ending;
+    use skald_core::config::SoundSet;
 
     use super::*;
     use crate::sounds::tests::Played;
@@ -592,7 +594,7 @@ mod tests {
     }
 
     #[test]
-    fn tink_plays_when_a_take_arms_and_only_with_sounds_on() {
+    fn the_start_sound_of_the_chosen_set_plays_when_a_take_arms() {
         let Setup {
             mut dictation,
             played,
@@ -601,19 +603,48 @@ mod tests {
         hold(&mut dictation, &[pressed()]);
         assert!(played.sounds().is_empty(), "not at the press");
         hold(&mut dictation, &[armed(), HoldEvent::Released]);
-        assert_eq!(played.sounds(), [Sound::Armed]);
+        assert_eq!(played.sounds(), [(SoundSet::System, Sound::Armed)]);
 
         hold(&mut dictation, &[pressed(), HoldEvent::NotArmed]);
         dictation.microphones.active = None;
         hold(&mut dictation, &[pressed(), armed(), HoldEvent::Released]);
-        assert_eq!(played.sounds(), [Sound::Armed], "no take, no sound");
+        assert_eq!(played.sounds().len(), 1, "no take, no sound");
 
         dictation.microphones.active = Some(mic("Shure MV7"));
+        let mut lur = Config::default();
+        lur.set_sound_set(SoundSet::Lur);
+        dictation.set_config(Arc::new(lur));
+        hold(&mut dictation, &[pressed(), armed(), HoldEvent::Released]);
         let mut quiet = Config::default();
-        quiet.sounds = false;
+        quiet.set_sound_set(SoundSet::Off);
         dictation.set_config(Arc::new(quiet));
         hold(&mut dictation, &[pressed(), armed(), HoldEvent::Released]);
-        assert_eq!(played.sounds(), [Sound::Armed]);
+        assert_eq!(
+            played.sounds()[1..],
+            [(SoundSet::Lur, Sound::Armed), (SoundSet::Off, Sound::Armed)]
+        );
+    }
+
+    #[test]
+    fn a_cancelled_take_plays_the_muted_sound() {
+        let Setup {
+            mut dictation,
+            played,
+            ..
+        } = setup();
+        let mut tromme = Config::default();
+        tromme.set_sound_set(SoundSet::Tromme);
+        dictation.set_config(Arc::new(tromme));
+        hold(&mut dictation, &[pressed(), HoldEvent::NotArmed]);
+        assert!(played.sounds().is_empty(), "a press that never armed");
+        hold(&mut dictation, &[pressed(), armed(), HoldEvent::Cancelled]);
+        assert_eq!(
+            played.sounds(),
+            [
+                (SoundSet::Tromme, Sound::Armed),
+                (SoundSet::Tromme, Sound::Nothing)
+            ]
+        );
     }
 
     #[test]
@@ -904,7 +935,7 @@ mod tests {
         } = setup();
         hold(&mut dictation, &[hands_free_started()]);
         assert_eq!(log.borrow().opened, ["Shure MV7"]);
-        assert_eq!(played.sounds(), [Sound::Armed]);
+        assert_eq!(played.sounds(), [(SoundSet::System, Sound::Armed)]);
         assert_eq!(
             dictation.take_lines(),
             [Line::RecordingHandsFree("Shure MV7".into())]

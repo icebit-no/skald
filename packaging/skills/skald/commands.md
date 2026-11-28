@@ -66,7 +66,7 @@ with the value as stored: a string, or true or false.
 | `overlay_theme` | `runepinne`, `smidd-jern`, `kjedelig` |
 | `copy_to_clipboard` | `true`, `false` |
 | `start_at_login` | `true`, `false` |
-| `sounds` | `true`, `false` |
+| `sound_set` | `off`, `system`, `runepinne`, `smidd-jern`, `lur`, `tromme` |
 
 `true` and `false` are also taken as `ja` and `nei`, or `på` and `av`. A key may be written with hyphens.
 The rest of the configuration has commands of its own: the model `skald model use`, the microphones

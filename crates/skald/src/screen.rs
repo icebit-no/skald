@@ -603,7 +603,7 @@ mod tests {
     fn the_theme_and_the_settings_window_hear_only_of_their_own_changes() {
         let mut screen = Screen::default();
         let mut config = Config::default();
-        config.sounds = false;
+        config.set_sound_set(skald_core::config::SoundSet::Lur);
         let changed = screen.apply(Event::Settings(Arc::new(config.clone())));
         assert!(changed.settings);
         assert!(!changed.theme && !changed.hold_key);

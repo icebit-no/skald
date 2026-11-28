@@ -27,5 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # rustup installs the toolchain rust-toolchain.toml pins on the first cargo call.
       - run: cargo fmt --all --check
+      # The sound sets render to the same bytes twice, and to those in assets/sounds (D-64).
+      - run: python3 scripts/sounds/sounds.py --check
       - run: cargo clippy --workspace --all-targets --locked
       - run: cargo test --workspace --locked

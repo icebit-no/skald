@@ -2,7 +2,7 @@
 //! line on the files while Skald is not running.
 
 use skald_core::Config;
-use skald_core::config::{HoldKey, Language, OverlayTheme};
+use skald_core::config::{HoldKey, Language, OverlayTheme, SoundSet};
 use skald_core::corrections::Correction;
 use skald_core::history::Entry;
 use skald_core::silence_gate::Reason;
@@ -434,7 +434,7 @@ pub(crate) enum SettingKey {
     OverlayTheme,
     CopyToClipboard,
     StartAtLogin,
-    Sounds,
+    SoundSet,
 }
 
 enum Choices {
@@ -449,7 +449,7 @@ impl SettingKey {
         SettingKey::OverlayTheme,
         SettingKey::CopyToClipboard,
         SettingKey::StartAtLogin,
-        SettingKey::Sounds,
+        SettingKey::SoundSet,
     ];
 
     pub(crate) fn name(self) -> &'static str {
@@ -459,7 +459,7 @@ impl SettingKey {
             Self::OverlayTheme => "overlay_theme",
             Self::CopyToClipboard => "copy_to_clipboard",
             Self::StartAtLogin => "start_at_login",
-            Self::Sounds => "sounds",
+            Self::SoundSet => "sound_set",
         }
     }
 
@@ -468,7 +468,10 @@ impl SettingKey {
             Self::HoldKey => Choices::Words(&skald_core::hold_key::NAMES),
             Self::Language => Choices::Words(&["bokmal", "nynorsk"]),
             Self::OverlayTheme => Choices::Words(&["runepinne", "smidd-jern", "kjedelig"]),
-            Self::CopyToClipboard | Self::StartAtLogin | Self::Sounds => Choices::Bool,
+            Self::SoundSet => {
+                Choices::Words(&["off", "system", "runepinne", "smidd-jern", "lur", "tromme"])
+            }
+            Self::CopyToClipboard | Self::StartAtLogin => Choices::Bool,
         }
     }
 
@@ -514,6 +517,7 @@ impl SettingKey {
             }
             "vocabulary" => Some("Ordskatten endres med «skald vocab»."),
             "corrections" => Some("Rettingene endres med «skald fix»."),
+            "sounds" => Some("Lydene velges med «skald config set sound_set»."),
             _ => None,
         };
         let message = match elsewhere {
@@ -542,7 +546,7 @@ impl SettingKey {
             Self::OverlayTheme => Value::Text(config.overlay_theme.clone().into()),
             Self::CopyToClipboard => Value::Bool(config.copy_to_clipboard),
             Self::StartAtLogin => Value::Bool(config.start_at_login),
-            Self::Sounds => Value::Bool(config.sounds),
+            Self::SoundSet => Value::Text(config.sound_set().into()),
         }
     }
 
@@ -561,7 +565,6 @@ impl SettingKey {
                 match self {
                     Self::CopyToClipboard => config.copy_to_clipboard = value,
                     Self::StartAtLogin => config.start_at_login = value,
-                    Self::Sounds => config.sounds = value,
                     _ => unreachable!("only these keys take true or false"),
                 }
             }
@@ -590,6 +593,7 @@ impl SettingKey {
                     Self::OverlayTheme => {
                         config.overlay_theme = OverlayTheme::from(word.to_owned())
                     }
+                    Self::SoundSet => config.set_sound_set(SoundSet::from(word.to_owned())),
                     _ => unreachable!("only these keys take one of a set of words"),
                 }
             }
@@ -627,7 +631,7 @@ mod tests {
         changed.overlay_theme = OverlayTheme::SmiddJern;
         changed.copy_to_clipboard = true;
         changed.start_at_login = true;
-        changed.sounds = false;
+        changed.set_sound_set(SoundSet::Off);
         for config in [Config::default(), changed] {
             let file: toml::Table = toml::from_str(&config.to_toml().unwrap()).unwrap();
             for key in SettingKey::ALL {
@@ -655,6 +659,7 @@ mod tests {
                     config.overlay_theme,
                     OverlayTheme::Unknown((*word).to_owned())
                 );
+                assert_ne!(config.sound_set(), SoundSet::Unknown((*word).to_owned()));
             }
         }
     }
@@ -673,6 +678,25 @@ mod tests {
              f1–f19."
         );
         assert_eq!(config, Config::default());
+    }
+
+    #[test]
+    fn the_sound_set_names_every_set_and_sounds_points_to_it() {
+        let names: Vec<String> = SoundSet::ALL.iter().map(|set| set.name().into()).collect();
+        assert_eq!(SettingKey::SoundSet.accepted(), names);
+
+        let mut config = Config::default();
+        SettingKey::SoundSet.set(&mut config, "off").unwrap();
+        assert!(!config.sounds, "an older Skald still reads off");
+        SettingKey::SoundSet.set(&mut config, "lur").unwrap();
+        assert!(config.sounds);
+        assert_eq!(config.sound_set(), SoundSet::Lur);
+
+        let error = SettingKey::find("sounds").unwrap_err();
+        assert_eq!(
+            error.message,
+            "«sounds» endres ikke med «skald config». Lydene velges med «skald config set sound_set»."
+        );
     }
 
     #[test]

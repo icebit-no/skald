@@ -102,7 +102,7 @@ fn direct_writes_keep_the_keys_this_version_does_not_know() {
     // And what the commands changed is there.
     let config = Config::from_toml(&written).unwrap();
     assert_eq!(config.language, skald_core::config::Language::Nynorsk);
-    assert!(!config.sounds);
+    assert_eq!(config.sound_set(), skald_core::config::SoundSet::Off);
     assert_eq!(config.microphones, [BUILT_IN, "Yeti", USB]);
     assert_eq!(config.pinned_microphone, None);
     assert_eq!(config.vocabulary.words, ["PostgreSQL", "merget"]);
@@ -237,7 +237,7 @@ fn errors_say_what_is_wrong_in_bokmål() {
             1,
             "not_found",
             "Kjenner ingen innstilling som heter «farge». Innstillingene er: hold_key, language, \
-             overlay_theme, copy_to_clipboard, start_at_login, sounds.",
+             overlay_theme, copy_to_clipboard, start_at_login, sound_set.",
         ),
         (
             &["mic", "use", "AirPods"],
@@ -309,7 +309,7 @@ fn help_lists_every_command_and_setting() {
         "  transcribe <fil.wav>             Skriv ut teksten i en lydfil, med rettingene brukt",
         "  bench <mappe> [valg]             Kjør et testsett gjennom konfigurasjonene og tell feilene",
         "  overlay_theme      runepinne, smidd-jern eller kjedelig",
-        "  sounds             true eller false",
+        "  sound_set          off, system, runepinne, smidd-jern, lur eller tromme",
     ] {
         assert!(
             ran.out.lines().any(|l| l == line),
@@ -370,7 +370,7 @@ fn a_person_reads_plain_bokmål() {
     assert_eq!(
         ran.out,
         "hold_key = right-command\nlanguage = bokmal\noverlay_theme = runepinne\n\
-         copy_to_clipboard = false\nstart_at_login = false\nsounds = true\n"
+         copy_to_clipboard = false\nstart_at_login = false\nsound_set = system\n"
     );
     let ran = skald(&paths, &["last"]);
     assert_eq!(ran.out, "Vi merget pull-requesten.\n");

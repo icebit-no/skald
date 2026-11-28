@@ -175,7 +175,14 @@ The settings are named «Tasten du holder inne for å snakke», «Skriftspråk»
 utklippstavlen», «Start Skald ved innlogging» and «Lyd når opptaket starter og slutter»; Ordskatt holds
 «Setningen», «Ord og navn» and «Rettinger». Om says under «Motoren» what the loaded model computes on:
 «Talemodellen regner på skjermkortet med Metal», «… med Vulkan» or «Talemodellen regner på prosessoren». The
-window follows the system's light or dark mode, in its UI font.
+window follows the system's light or dark mode and looks the same on every system.
+
+**Look: Linosnitt.** The settings window and the first-run window share the site's flat linocut print: the
+identity's colours, Eczar for headings with the heading echoed in Younger Futhark runes beside it, Alegreya Sans
+for text, carved rules between sections, and the runes ᚴ, ᚢ, ᚼ and ᚨ marking Generelt, Ordskatt, Historikk and
+Om. Controls stay plain controls with plain labels and visible focus; the Viking character comes from colour,
+type, rules and runes, never from renaming. The drawings are in the sketch round «Skald – innstillinger»,
+direction A.
 
 «Tasten du holder inne for å snakke» shows the key set by name, «Høyre ⌘» or «F13», with «Velg tast …»: the
 field then shows «Trykk tasten du vil holde inne …», takes the next modifier pressed and let go alone or the

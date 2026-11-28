@@ -5,6 +5,17 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-62 — The settings window takes the site's linocut look
+
+2026-11-28, Thomas.
+
+The first settings window, in the system's UI font and plain controls (D-33), read as too plain beside the overlay
+and the site. Three directions were sketched: Linosnitt (the site's flat print with Eczar headings and rune
+echoes), Runepinne (tabs cut in the overlay's oak stick) and Smidd jern (a riveted iron rail, dark only). Thomas
+chose Linosnitt. It applies to the settings window and the first-run window on every system, in light and dark
+mode; the overlay keeps its own themes (D-24). Labels stay plain (CLAUDE.md). Changed:
+[design.md](design.md#settings).
+
 ## D-61 — The hold key is any modifier alone, fn or a function key, chosen by pressing it
 
 2026-11-28, Claude; Thomas's wish, the keys and the warnings set by the lead's brief.
@@ -739,6 +750,8 @@ with `History::replace`, so «Kopier» and «Siste tekster» give the corrected 
 and a word as the two boxes ask. «Rett dette automatisk neste gang» starts ticked, since a word that broke in
 a real dictation is the evidence a correction needs, and «Legg … i ordskatten» unticked. Changed:
 [design.md](design.md#settings), [plan.md](plan.md) M2.
+
+Its look in the system's UI font is replaced by the linocut look in D-62.
 
 ## D-32 — `skald bench` reads spacing errors from the word alignment; RNNoise through nnnoiseless
 

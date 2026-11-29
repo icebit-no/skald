@@ -16,13 +16,32 @@ use super::controls::{
 use super::view::SettingsView;
 use crate::action::Change;
 use crate::general::{
-    Choices, Choosing, General, HoldKeyField, KEYS_TAKEN, MicrophoneRow, ModelRow, PRESS_A_KEY,
+    Choices, Choosing, General, HoldKeyField, MicrophoneRow, ModelRow, keys_taken, press_a_key,
 };
 use skald_ui::Palette;
 use skald_ui::look::{self, focus_ring};
 
-const MICROPHONE_HELP: &str = "Skald bruker den første som er koblet til. Bluetooth-hodesett får \
-     telefonlyd mens mikrofonen er åpen, så sett dem sist.";
+fn microphone_help(say: Language) -> &'static str {
+    say.pick(
+        "Skald bruker den første som er koblet til. Bluetooth-hodesett får telefonlyd mens mikrofonen er \
+         åpen, så sett dem sist.",
+        "Skald brukar den første som er kopla til. Bluetooth-hovudsett får telefonlyd medan mikrofonen er \
+         open, så set dei sist.",
+    )
+}
+
+/// «Lyd når opptaket starter og slutter», the section's title and the radio group's name.
+fn sounds_title(say: Language) -> &'static str {
+    say.pick(
+        "Lyd når opptaket starter og slutter",
+        "Lyd når opptaket startar og sluttar",
+    )
+}
+
+/// «Overleggets utseende», the section's title and the radio group's name.
+fn themes_title(say: Language) -> &'static str {
+    say.pick("Overleggets utseende", "Utsjånaden på overlegget")
+}
 
 /// How wide the pill is drawn in a theme's tile: wide enough to read its runes, two tiles to a row.
 const PREVIEW_WIDTH: f32 = 260.0;
@@ -35,6 +54,7 @@ impl SettingsView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let general = General::of(&self.model);
+        let say = self.model.config.language;
         let hold_key = self.hold_key_field(&general.hold_key, p, cx);
         let language = segmented("language", &general.language, p, |index| {
             self.on_click(cx, move |view, _, cx| {
@@ -51,7 +71,7 @@ impl SettingsView {
         });
         let sound_sets = radio_row(
             "sound-set",
-            "Lyd når opptaket starter og slutter",
+            sounds_title(say),
             &general.sound_set,
             p,
             window,
@@ -71,7 +91,10 @@ impl SettingsView {
         let unpin = {
             let button = button(
                 "unpin",
-                "Bruk den første som er koblet til",
+                say.pick(
+                    "Bruk den første som er koblet til",
+                    "Bruk den første som er kopla til",
+                ),
                 Kind::Secondary,
                 p,
             );
@@ -97,7 +120,10 @@ impl SettingsView {
         let switches = [
             switch_row(
                 "copy-to-clipboard",
-                "Kopier også teksten til utklippstavlen",
+                say.pick(
+                    "Kopier også teksten til utklippstavlen",
+                    "Kopier også teksten til utklippstavla",
+                ),
                 general.copy_to_clipboard,
                 p,
                 self.on_click(cx, move |view, _, cx| {
@@ -107,7 +133,7 @@ impl SettingsView {
             .into_any_element(),
             switch_row(
                 "start-at-login",
-                "Start Skald ved innlogging",
+                say.pick("Start Skald ved innlogging", "Start Skald ved innlogging"),
                 general.start_at_login,
                 p,
                 self.on_click(cx, move |view, _, cx| {
@@ -119,31 +145,33 @@ impl SettingsView {
 
         let left = tab_column()
             .child(section(
-                "Tasten du holder inne for å snakke",
+                say.pick(
+                    "Tasten du holder inne for å snakke",
+                    "Tasten du held inne for å snakke",
+                ),
                 None,
                 p,
                 hold_key,
             ))
             .child(section(
-                "Skriftspråk",
+                say.pick("Skriftspråk", "Skriftspråk"),
                 None,
                 p,
                 [language.into_any_element()],
             ))
             .child(section(
-                "Mikrofoner",
-                Some(MICROPHONE_HELP),
+                say.pick("Mikrofoner", "Mikrofonar"),
+                Some(microphone_help(say)),
                 p,
                 [
                     if microphones.is_empty() {
                         list(
                             p,
                             [row()
-                                .child(
-                                    div()
-                                        .text_color(p.quiet)
-                                        .child("Ingen mikrofon er koblet til."),
-                                )
+                                .child(div().text_color(p.quiet).child(say.pick(
+                                    "Ingen mikrofon er koblet til.",
+                                    "Ingen mikrofon er kopla til.",
+                                )))
                                 .into_any_element()],
                         )
                     } else {
@@ -155,18 +183,18 @@ impl SettingsView {
             ));
         let right = tab_column()
             .child(section(
-                "Talemodell",
+                say.pick("Talemodell", "Talemodell"),
                 None,
                 p,
                 [list(p, models).into_any_element()],
             ))
             .child(section(
-                "Lyd når opptaket starter og slutter",
+                sounds_title(say),
                 None,
                 p,
                 [sound_sets.into_any_element()]
                     .into_iter()
-                    .chain(unknown_sound_set.map(|set| unknown_note(&set, p))),
+                    .chain(unknown_sound_set.map(|set| unknown_note(&set, say, p))),
             ))
             .child(
                 div()
@@ -179,12 +207,12 @@ impl SettingsView {
         tab_column()
             .child(look::columns(left, right))
             .child(section(
-                "Overleggets utseende",
+                themes_title(say),
                 None,
                 p,
                 [themes.into_any_element()]
                     .into_iter()
-                    .chain(unknown_theme.map(|theme| unknown_note(&theme, p))),
+                    .chain(unknown_theme.map(|theme| unknown_note(&theme, say, p))),
             ))
             .into_any_element()
     }
@@ -219,7 +247,7 @@ impl SettingsView {
         let pp = *p;
         let language = self.model.config.language;
         RadioGroup::new(ID)
-            .aria_label("Overleggets utseende")
+            .aria_label(themes_title(language))
             .grid()
             .grid_cols(2)
             .gap(px(10.0))
@@ -264,6 +292,7 @@ impl SettingsView {
         p: &Palette,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
+        let say = self.model.config.language;
         let waiting = field.choosing == Choosing::Pressed { waiting: true };
         // The key set as a keycap; while a key is awaited, the field says so with a gold edge.
         let shown = div()
@@ -286,7 +315,7 @@ impl SettingsView {
                 }
             })
             .child(if waiting {
-                PRESS_A_KEY.to_owned()
+                press_a_key(say).to_owned()
             } else {
                 field.label.clone()
             });
@@ -297,7 +326,11 @@ impl SettingsView {
             .gap(px(10.0))
             .child(shown);
         if let Some(action) = field.button() {
-            let label = if waiting { "Avbryt" } else { "Velg tast …" };
+            let label = if waiting {
+                say.pick("Avbryt", "Avbryt")
+            } else {
+                say.pick("Velg tast …", "Vel tast …")
+            };
             let on_click = self.on_click(cx, move |view, _, cx| view.send(action.clone(), cx));
             row = row.child(
                 button("choose-hold-key", label, Kind::Secondary, p)
@@ -306,15 +339,22 @@ impl SettingsView {
         }
         let mut elements = vec![row.into_any_element()];
         if waiting {
-            elements.push(note(KEYS_TAKEN, p));
+            elements.push(note(keys_taken(say), p));
         }
         if let Choosing::Bound(binding) = &field.choosing {
             let name = &field.name;
             match binding {
                 Some(lines) => {
                     elements.push(note(
-                        &format!(
-                            "Skrivebordet holder tasten. Med disse linjene i Hyprland-oppsettet holder du {name}:"
+                        &say.pick(
+                            format!(
+                                "Skrivebordet holder tasten. Med disse linjene i Hyprland-oppsettet \
+                                 holder du {name}:"
+                            ),
+                            format!(
+                                "Skrivebordet held tasten. Med desse linjene i Hyprland-oppsettet held \
+                                 du {name}:"
+                            ),
                         ),
                         p,
                     ));
@@ -335,12 +375,20 @@ impl SettingsView {
                     );
                 }
                 None => elements.push(note(
-                    &format!("Hyprland kan ikke binde {name} slik. Velg en annen tast."),
+                    &say.pick(
+                        format!("Hyprland kan ikke binde {name} slik. Velg en annen tast."),
+                        format!("Hyprland kan ikkje binde {name} slik. Vel ein annan tast."),
+                    ),
                     p,
                 )),
             }
             elements.push(note(
-                "Tasten Skald viser, velger du med skald config set hold_key, med samme tast som i linjene.",
+                say.pick(
+                    "Tasten Skald viser, velger du med skald config set hold_key, med samme tast som i \
+                     linjene.",
+                    "Tasten Skald viser, vel du med skald config set hold_key, med same tast som i \
+                     linjene.",
+                ),
                 p,
             ));
         }
@@ -348,10 +396,17 @@ impl SettingsView {
             elements.push(controls::message(warning.clone(), p).into_any_element());
         }
         if let Some(key) = &field.unknown {
+            let name = &field.name;
             elements.push(note(
-                &format!(
-                    "Satt til «{key}», som denne versjonen ikke kjenner, så Skald lytter etter {} i stedet.",
-                    field.name
+                &say.pick(
+                    format!(
+                        "Satt til «{key}», som denne versjonen ikke kjenner, så Skald lytter etter \
+                         {name} i stedet."
+                    ),
+                    format!(
+                        "Sett til «{key}», som denne versjonen ikkje kjenner, så Skald lyttar etter \
+                         {name} i staden."
+                    ),
                 ),
                 p,
             ));
@@ -366,11 +421,12 @@ impl SettingsView {
         p: &Palette,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let say = self.model.config.language;
         let arrow = |id: &'static str, label: &'static str, enabled: bool, up: bool| {
             let button = arrow_button((id, index), label, p).accessibility_label(if up {
-                "Flytt opp"
+                say.pick("Flytt opp", "Flytt opp")
             } else {
-                "Flytt ned"
+                say.pick("Flytt ned", "Flytt ned")
             });
             if enabled {
                 let on_click = self.on_click(cx, move |view, _, cx| {
@@ -389,16 +445,26 @@ impl SettingsView {
                 let change = General::of(&view.model).pin_microphone(index);
                 view.change(change, cx);
             });
-            button(("microphone-pin", index), "Bruk denne", Kind::Quiet, p)
-                .on_click(move |event, window, cx| on_click(event, window, cx))
+            button(
+                ("microphone-pin", index),
+                say.pick("Bruk denne", "Bruk denne"),
+                Kind::Quiet,
+                p,
+            )
+            .on_click(move |event, window, cx| on_click(event, window, cx))
         });
         let remove = microphone.can_remove.then(|| {
             let on_click = self.on_click(cx, move |view, _, cx| {
                 let change = General::of(&view.model).remove_microphone(index);
                 view.change(change, cx);
             });
-            button(("microphone-remove", index), "Fjern", Kind::Quiet, p)
-                .on_click(move |event, window, cx| on_click(event, window, cx))
+            button(
+                ("microphone-remove", index),
+                say.pick("Fjern", "Fjern"),
+                Kind::Quiet,
+                p,
+            )
+            .on_click(move |event, window, cx| on_click(event, window, cx))
         });
         row()
             .child(
@@ -424,13 +490,15 @@ impl SettingsView {
                                     })
                                     .child(microphone.name.clone()),
                             )
-                            .when(microphone.pinned, |name| name.child(tag("Festet", p))),
+                            .when(microphone.pinned, |name| {
+                                name.child(tag(say.pick("Festet", "Festa"), p))
+                            }),
                     )
                     .child(
                         div()
                             .text_size(px(SMALL_SIZE))
                             .text_color(p.quiet)
-                            .child(microphone.details()),
+                            .child(microphone.details(say)),
                     ),
             )
             .children(pin)
@@ -459,8 +527,13 @@ impl SettingsView {
             } else {
                 Kind::Primary
             };
-            button(("model-action", index), kind.label(), style, p)
-                .on_click(move |event, window, cx| on_click(event, window, cx))
+            button(
+                ("model-action", index),
+                kind.label(self.model.config.language),
+                style,
+                p,
+            )
+            .on_click(move |event, window, cx| on_click(event, window, cx))
         });
         let choose = self.on_click(cx, move |view, _, cx| {
             let change = General::of(&view.model).choose_model(index);
@@ -547,9 +620,12 @@ fn note(text: &str, p: &Palette) -> AnyElement {
 
 /// Under a setting whose value a newer Skald wrote, or one this version no longer has, as the sound set
 /// `lur` (D-69).
-fn unknown_note(value: &str, p: &Palette) -> AnyElement {
+fn unknown_note(value: &str, say: Language, p: &Palette) -> AnyElement {
     note(
-        &format!("Satt til «{value}», som denne versjonen ikke kjenner."),
+        &say.pick(
+            format!("Satt til «{value}», som denne versjonen ikke kjenner."),
+            format!("Sett til «{value}», som denne versjonen ikkje kjenner."),
+        ),
         p,
     )
 }

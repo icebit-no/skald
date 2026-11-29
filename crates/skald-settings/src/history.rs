@@ -1,12 +1,16 @@
 //! Historikk: the five latest texts, «Kopier», and correcting a word: «Bytt "mercha" med [merget]», with
 //! «Rett dette automatisk neste gang» and «Legg til "merget" i Kenningar» (docs/design.md, History).
 
+use skald_core::config::Language;
+
 use crate::action::{Action, Change};
 use crate::model::SettingsModel;
 use crate::words;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryTab {
+    /// The written standard of the tab's words and messages (D-66).
+    pub say: Language,
     /// Newest first.
     pub entries: Vec<HistoryRow>,
 }
@@ -38,7 +42,9 @@ pub struct Pick {
 impl HistoryTab {
     /// `now_ms` is the clock's time, so the tab says how long ago each take ended.
     pub fn of(model: &SettingsModel, now_ms: i64) -> Self {
+        let say = model.config.language;
         Self {
+            say,
             entries: model
                 .state
                 .history
@@ -46,7 +52,7 @@ impl HistoryTab {
                 .iter()
                 .map(|entry| {
                     let mut details: Vec<String> =
-                        words::ago(entry.unix_ms, now_ms).into_iter().collect();
+                        words::ago(entry.unix_ms, now_ms, say).into_iter().collect();
                     if !entry.microphone.is_empty() {
                         details.push(entry.microphone.clone());
                     }
@@ -106,7 +112,13 @@ impl HistoryTab {
     ) -> Result<Vec<Action>, String> {
         let replacement = replacement.trim();
         if replacement.is_empty() {
-            return Err("Skriv hva det skal byttes med.".to_owned());
+            return Err(self
+                .say
+                .pick(
+                    "Skriv hva det skal byttes med.",
+                    "Skriv kva det skal bytast med.",
+                )
+                .to_owned());
         }
         let (Some(row), Some(wrong)) = (self.entries.get(pick.entry), self.picked(pick)) else {
             return Ok(Vec::new());
@@ -139,17 +151,25 @@ impl HistoryTab {
     }
 }
 
-/// «Bytt "mercha" med»
-pub fn replace_label(wrong: &str) -> String {
-    format!("Bytt \"{wrong}\" med")
+/// «Bytt "mercha" med», «Byt "mercha" med» in nynorsk.
+pub fn replace_label(wrong: &str, say: Language) -> String {
+    say.pick(
+        format!("Bytt \"{wrong}\" med"),
+        format!("Byt \"{wrong}\" med"),
+    )
 }
 
-/// «Legg til "merget" i Kenningar»
+/// «Legg til "merget" i Kenningar», which reads the same in nynorsk.
 pub fn add_word_label(replacement: &str) -> String {
     format!("Legg til \"{}\" i Kenningar", replacement.trim())
 }
 
-pub const CORRECT_NEXT_TIME: &str = "Rett dette automatisk neste gang";
+pub fn correct_next_time(say: Language) -> &'static str {
+    say.pick(
+        "Rett dette automatisk neste gang",
+        "Rett dette automatisk neste gong",
+    )
+}
 
 /// Letters and digits make a word, as corrections see them; everything else stands between words.
 fn pieces(text: &str) -> Vec<Piece> {
@@ -265,7 +285,18 @@ mod tests {
     fn bytt_corrects_the_entry_and_does_what_the_boxes_ask() {
         let tab = tab(&["Mercha du den?"]);
         let pick = tab.pick(0, 0, None).unwrap();
-        assert_eq!(replace_label("Mercha"), "Bytt \"Mercha\" med");
+        assert_eq!(
+            replace_label("Mercha", Language::Bokmal),
+            "Bytt \"Mercha\" med"
+        );
+        assert_eq!(
+            replace_label("Mercha", Language::Nynorsk),
+            "Byt \"Mercha\" med"
+        );
+        assert_eq!(
+            correct_next_time(Language::Nynorsk),
+            "Rett dette automatisk neste gong"
+        );
         assert_eq!(
             add_word_label(" merget "),
             "Legg til \"merget\" i Kenningar"
@@ -330,5 +361,30 @@ mod tests {
             tab.fix(pick, "Skald", true, true),
             Ok(vec![Action::Change(Change::AddWord("Skald".into()))])
         );
+    }
+
+    #[test]
+    fn in_nynorsk_historikk_says_when_and_refuses_in_nynorsk() {
+        let mut model = SettingsModel::default();
+        model.config.language = Language::Nynorsk;
+        model.state.history.push(Entry {
+            text: "Vi mercha den.".to_owned(),
+            unix_ms: NOW - 3 * 60_000,
+            microphone: "Shure MV7".to_owned(),
+        });
+        let tab = HistoryTab::of(&model, NOW);
+        assert_eq!(tab.entries[0].details, "for 3 minutt sidan · Shure MV7");
+        let pick = tab.pick(0, 2, None).unwrap();
+        assert_eq!(
+            tab.fix(pick, "  ", true, false),
+            Err("Skriv kva det skal bytast med.".to_owned())
+        );
+        for text in [
+            tab.entries[0].details.as_str(),
+            &replace_label("mercha", Language::Nynorsk),
+            correct_next_time(Language::Nynorsk),
+        ] {
+            skald_core::nynorsk_check::assert_nynorsk(text);
+        }
     }
 }

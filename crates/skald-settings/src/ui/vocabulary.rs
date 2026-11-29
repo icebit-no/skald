@@ -8,15 +8,32 @@ use super::controls::{Kind, SMALL_SIZE, button, field, list, message, row, secti
 use super::general::tab_column;
 use super::view::{Editing, SettingsView};
 use crate::vocabulary::{VocabularyTab, try_corrections};
+use skald_core::config::Language;
 use skald_ui::look::{self, focus_ring};
 use skald_ui::{Palette, with_alpha};
 
-const SENTENCE_HELP: &str =
-    "Én setning med ordene dine bøyd slik du sier dem. Modellen får den før ordene.";
-const WORDS_HELP: &str = "Ord og navn modellen skal kjenne. Det viktigste står sist: modellen \
-     beholder slutten når det blir for mye.";
-const CORRECTIONS_HELP: &str = "Bytter ord modellen hører riktig, men skriver feil. Hele ord, \
-     uansett store og små bokstaver.";
+fn sentence_help(say: Language) -> &'static str {
+    say.pick(
+        "Én setning med ordene dine bøyd slik du sier dem. Modellen får den før ordene.",
+        "Éi setning med orda dine bøygde slik du seier dei. Modellen får ho før orda.",
+    )
+}
+
+fn words_help(say: Language) -> &'static str {
+    say.pick(
+        "Ord og navn modellen skal kjenne. Det viktigste står sist: modellen beholder slutten når det \
+         blir for mye.",
+        "Ord og namn modellen skal kjenne. Det viktigaste står sist: modellen beheld slutten når det blir \
+         for mykje.",
+    )
+}
+
+fn corrections_help(say: Language) -> &'static str {
+    say.pick(
+        "Bytter ord modellen hører riktig, men skriver feil. Hele ord, uansett store og små bokstaver.",
+        "Byter ord modellen høyrer rett, men skriv feil. Heile ord, same om bokstavane er store eller små.",
+    )
+}
 
 impl SettingsView {
     pub(super) fn render_vocabulary(
@@ -26,6 +43,7 @@ impl SettingsView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let tab = VocabularyTab::of(&self.model);
+        let say = tab.say;
         // A sentence changed elsewhere, by `skald vocab sentence`, shows unless it is being typed.
         let sentence_focused = self.sentence.read(cx).focus_handle(cx).is_focused(window);
         if !sentence_focused && Self::value(&self.sentence, cx) != tab.sentence {
@@ -33,13 +51,20 @@ impl SettingsView {
         }
 
         let sentence = section(
-            "Setningen",
-            Some(SENTENCE_HELP),
+            say.pick("Setningen", "Setninga"),
+            Some(sentence_help(say)),
             p,
             [field(&self.sentence, p, window, cx).into_any_element()]
                 .into_iter()
                 .chain(tab.sentence_dropped.then(|| {
-                    message("Får ikke plass, så modellen ser den ikke.", p).into_any_element()
+                    message(
+                        say.pick(
+                            "Får ikke plass, så modellen ser den ikke.",
+                            "Får ikkje plass, så modellen ser ho ikkje.",
+                        ),
+                        p,
+                    )
+                    .into_any_element()
                 })),
         );
 
@@ -66,6 +91,7 @@ impl SettingsView {
                 )
                 .child(
                     Button::new(("remove-word", index))
+                        // The same in nynorsk.
                         .accessibility_label(format!("Fjern «{}»", word.word))
                         .w(px(22.0))
                         .h(px(24.0))
@@ -100,7 +126,7 @@ impl SettingsView {
                             .flex_none()
                             .text_size(px(SMALL_SIZE))
                             .text_color(p.quiet)
-                            .child(tab.meter.text()),
+                            .child(tab.meter.text(say)),
                     )
                     .child(
                         div()
@@ -108,10 +134,10 @@ impl SettingsView {
                             .child(look::meter(tab.meter.fill(), meter_colour, p)),
                     ),
             )
-            .children(tab.meter.warning().map(|warning| message(warning, p)));
+            .children(tab.meter.warning(say).map(|warning| message(warning, p)));
         let words_section = section(
-            "Ord og navn",
-            Some(WORDS_HELP),
+            say.pick("Ord og navn", "Ord og namn"),
+            Some(words_help(say)),
             p,
             [
                 div()
@@ -121,7 +147,11 @@ impl SettingsView {
                     .pb(px(2.0))
                     .children(words)
                     .when(tab.words.is_empty(), |words| {
-                        words.child(div().text_color(p.quiet).child("Ingen ord ennå."))
+                        words.child(
+                            div()
+                                .text_color(p.quiet)
+                                .child(say.pick("Ingen ord ennå.", "Ingen ord enno.")),
+                        )
                     })
                     .into_any_element(),
                 div()
@@ -129,9 +159,14 @@ impl SettingsView {
                     .gap(px(8.0))
                     .child(field(&self.new_word, p, window, cx).flex_1())
                     .child(
-                        button("add-word", "Legg til", Kind::Primary, p)
-                            .h(px(30.0))
-                            .on_click(move |event, window, cx| add_word(event, window, cx)),
+                        button(
+                            "add-word",
+                            say.pick("Legg til", "Legg til"),
+                            Kind::Primary,
+                            p,
+                        )
+                        .h(px(30.0))
+                        .on_click(move |event, window, cx| add_word(event, window, cx)),
                     )
                     .into_any_element(),
                 meter.into_any_element(),
@@ -146,8 +181,8 @@ impl SettingsView {
         );
 
         let corrections_section = section(
-            "Rettinger",
-            Some(CORRECTIONS_HELP),
+            say.pick("Rettinger", "Rettingar"),
+            Some(corrections_help(say)),
             p,
             [self.corrections(&tab, p, window, cx)],
         );
@@ -155,8 +190,11 @@ impl SettingsView {
         let tried = try_corrections(&self.model.config, &Self::value(&self.try_text, cx));
         let typed = !Self::value(&self.try_text, cx).trim().is_empty();
         let try_section = section(
-            "Prøv på en tekst",
-            Some("Slik blir teksten med rettingene du har nå."),
+            say.pick("Prøv på en tekst", "Prøv på ein tekst"),
+            Some(say.pick(
+                "Slik blir teksten med rettingene du har nå.",
+                "Slik blir teksten med rettingane du har no.",
+            )),
             p,
             [field(&self.try_text, p, window, cx).into_any_element()]
                 .into_iter()
@@ -165,8 +203,10 @@ impl SettingsView {
                         .child(div().child(tried.text.clone()))
                         .child(div().text_size(px(SMALL_SIZE)).text_color(p.quiet).child(
                             if tried.applied.is_empty() {
-                                "Ingen retting passer.".to_owned()
+                                say.pick("Ingen retting passer.", "Ingen retting passar.")
+                                    .to_owned()
                             } else {
+                                // The same in nynorsk.
                                 format!("Brukt: {}", tried.applied.join(", "))
                             },
                         ))
@@ -188,6 +228,7 @@ impl SettingsView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let say = tab.say;
         let rows = tab.corrections.iter().enumerate().map(|(index, rule)| {
             if self.editing == Some(Editing::Rule(index)) {
                 return self.correction_editor(p, window, cx);
@@ -227,12 +268,22 @@ impl SettingsView {
                         ),
                 )
                 .child(
-                    button(("edit-correction", index), "Endre", Kind::Quiet, p)
-                        .on_click(move |event, window, cx| on_edit(event, window, cx)),
+                    button(
+                        ("edit-correction", index),
+                        say.pick("Endre", "Endre"),
+                        Kind::Quiet,
+                        p,
+                    )
+                    .on_click(move |event, window, cx| on_edit(event, window, cx)),
                 )
                 .child(
-                    button(("remove-correction", index), "Fjern", Kind::Quiet, p)
-                        .on_click(move |event, window, cx| on_remove(event, window, cx)),
+                    button(
+                        ("remove-correction", index),
+                        say.pick("Fjern", "Fjern"),
+                        Kind::Quiet,
+                        p,
+                    )
+                    .on_click(move |event, window, cx| on_remove(event, window, cx)),
                 )
                 .into_any_element()
         });
@@ -254,13 +305,22 @@ impl SettingsView {
                 column.child(list(p, rows.into_iter().chain(new)))
             })
             .when(empty, |column| {
-                column.child(div().text_color(p.quiet).child("Ingen rettinger ennå."))
+                column.child(
+                    div()
+                        .text_color(p.quiet)
+                        .child(say.pick("Ingen rettinger ennå.", "Ingen rettingar enno.")),
+                )
             })
             .when(self.editing.is_none(), |column| {
                 column.child(
                     div().flex().child(
-                        button("new-correction", "+ Ny retting", Kind::Secondary, p)
-                            .on_click(move |event, window, cx| on_new(event, window, cx)),
+                        button(
+                            "new-correction",
+                            say.pick("+ Ny retting", "+ Ny retting"),
+                            Kind::Secondary,
+                            p,
+                        )
+                        .on_click(move |event, window, cx| on_new(event, window, cx)),
                     ),
                 )
             })
@@ -273,6 +333,7 @@ impl SettingsView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let say = self.model.config.language;
         let on_save = self.on_click(cx, |view, window, cx| view.save_correction(window, cx));
         let on_cancel = self.on_click(cx, |view, _, cx| {
             view.editing = None;
@@ -300,12 +361,22 @@ impl SettingsView {
                     .items_center()
                     .gap(px(8.0))
                     .child(
-                        button("save-correction", "Lagre", Kind::Primary, p)
-                            .on_click(move |event, window, cx| on_save(event, window, cx)),
+                        button(
+                            "save-correction",
+                            say.pick("Lagre", "Lagre"),
+                            Kind::Primary,
+                            p,
+                        )
+                        .on_click(move |event, window, cx| on_save(event, window, cx)),
                     )
                     .child(
-                        button("cancel-correction", "Avbryt", Kind::Quiet, p)
-                            .on_click(move |event, window, cx| on_cancel(event, window, cx)),
+                        button(
+                            "cancel-correction",
+                            say.pick("Avbryt", "Avbryt"),
+                            Kind::Quiet,
+                            p,
+                        )
+                        .on_click(move |event, window, cx| on_cancel(event, window, cx)),
                     )
                     .children(
                         self.vocabulary_message

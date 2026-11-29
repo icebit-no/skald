@@ -16,6 +16,7 @@ use crate::agents::{self, Command, Setup};
 use crate::history::{HistoryTab, Pick};
 use crate::model::SettingsModel;
 use crate::vocabulary::VocabularyTab;
+use skald_core::config::Language;
 use skald_ui::Palette;
 use skald_ui::look;
 
@@ -34,6 +35,9 @@ pub(crate) struct SettingsView {
     on_action: OnAction,
     focus: FocusHandle,
     styled_dark: Option<bool>,
+    /// The written standard the window's title, the fields' placeholders and the messages are in, so they
+    /// change at once with Skriftspråk (D-66).
+    worded_in: Option<Language>,
 
     pub(super) sentence: Entity<InputState>,
     pub(super) new_word: Entity<InputState>,
@@ -70,19 +74,17 @@ impl SettingsView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let input = |placeholder: &'static str, window: &mut Window, cx: &mut Context<Self>| {
-            cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
-        };
+        // The placeholders are set in the window's language as it is drawn (`word_in`).
+        let input =
+            |window: &mut Window, cx: &mut Context<Self>| cx.new(|cx| InputState::new(window, cx));
         let sentence = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder("Ingrid hentet ungene på Lade før kampen til Rosenborg.")
-                .default_value(model.config.vocabulary.sentence.clone())
+            InputState::new(window, cx).default_value(model.config.vocabulary.sentence.clone())
         });
-        let new_word = input("Et ord eller navn", window, cx);
-        let correction_from = input("Slik modellen skriver det", window, cx);
-        let correction_to = input("Slik det skal stå", window, cx);
-        let try_text = input("Skriv eller lim inn en tekst", window, cx);
-        let replacement = input("Riktig ord", window, cx);
+        let new_word = input(window, cx);
+        let correction_from = input(window, cx);
+        let correction_to = input(window, cx);
+        let try_text = input(window, cx);
+        let replacement = input(window, cx);
 
         let subscriptions = vec![
             cx.subscribe_in(&sentence, window, Self::on_sentence),
@@ -112,6 +114,7 @@ impl SettingsView {
             on_action,
             focus,
             styled_dark: None,
+            worded_in: None,
             sentence,
             new_word,
             correction_from,
@@ -402,6 +405,35 @@ impl SettingsView {
         }
     }
 
+    /// Words the window keeps outside the tab it draws, in the configuration's language, once each time
+    /// it changes: the title and the fields' placeholders. A message written in the other language, as a
+    /// refused word, is cleared.
+    fn word_in(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let say = self.model.config.language;
+        if self.worded_in == Some(say) {
+            return;
+        }
+        if self.worded_in.is_some() {
+            self.vocabulary_message = None;
+            self.history_message = None;
+            self.skill_message = None;
+        }
+        self.worded_in = Some(say);
+        window.set_window_title(super::window_title(say));
+        for (input, placeholder) in [
+            (&self.sentence, placeholders::sentence(say)),
+            (&self.new_word, placeholders::new_word(say)),
+            (&self.correction_from, placeholders::correction_from(say)),
+            (&self.correction_to, placeholders::correction_to(say)),
+            (&self.try_text, placeholders::try_text(say)),
+            (&self.replacement, placeholders::replacement(say)),
+        ] {
+            input.update(cx, |input, cx| {
+                input.set_placeholder(placeholder, window, cx)
+            });
+        }
+    }
+
     /// The band along the top: the wordmark, and the five tabs with their runes.
     fn tab_bar(&self, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let p = *palette;
@@ -415,7 +447,7 @@ impl SettingsView {
                     look::tab(
                         ("tab", tab as usize),
                         look::tab_marker(tab.rune(), selected, &p),
-                        tab.label(),
+                        tab.label(self.model.config.language),
                         selected,
                         &p,
                     )
@@ -435,6 +467,7 @@ impl Render for SettingsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = Palette::of(window.appearance());
         self.style_inputs(&palette, cx);
+        self.word_in(window, cx);
         let content: AnyElement = match self.tab {
             Tab::General => self.render_general(&palette, window, cx),
             Tab::Vocabulary => self.render_vocabulary(&palette, window, cx),
@@ -461,5 +494,65 @@ impl Render for SettingsView {
                             .child(content),
                     ),
             )
+    }
+}
+
+/// What the empty fields say.
+mod placeholders {
+    use skald_core::config::Language;
+
+    /// A sentence with words in it inflected, as Kenningar's sentence should be.
+    pub(super) fn sentence(say: Language) -> &'static str {
+        say.pick(
+            "Ingrid hentet ungene på Lade før kampen til Rosenborg.",
+            "Ingrid henta ungane på Lade før kampen til Rosenborg.",
+        )
+    }
+
+    pub(super) fn new_word(say: Language) -> &'static str {
+        say.pick("Et ord eller navn", "Eit ord eller namn")
+    }
+
+    pub(super) fn correction_from(say: Language) -> &'static str {
+        say.pick("Slik modellen skriver det", "Slik modellen skriv det")
+    }
+
+    pub(super) fn correction_to(say: Language) -> &'static str {
+        say.pick("Slik det skal stå", "Slik det skal stå")
+    }
+
+    pub(super) fn try_text(say: Language) -> &'static str {
+        say.pick(
+            "Skriv eller lim inn en tekst",
+            "Skriv eller lim inn ein tekst",
+        )
+    }
+
+    pub(super) fn replacement(say: Language) -> &'static str {
+        say.pick("Riktig ord", "Riktig ord")
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn every_placeholder_has_its_nynorsk_form() {
+            let all = |say| {
+                [
+                    sentence(say),
+                    new_word(say),
+                    correction_from(say),
+                    correction_to(say),
+                    try_text(say),
+                    replacement(say),
+                ]
+            };
+            for text in all(Language::Nynorsk) {
+                skald_core::nynorsk_check::assert_nynorsk(text);
+            }
+            assert_eq!(new_word(Language::Nynorsk), "Eit ord eller namn");
+            assert_ne!(all(Language::Bokmal), all(Language::Nynorsk));
+        }
     }
 }

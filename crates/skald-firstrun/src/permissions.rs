@@ -330,19 +330,19 @@ mod tests {
                             row.hint.as_deref(),
                         ];
                         for text in words.into_iter().flatten() {
-                            crate::nynorsk::assert_nynorsk(text);
+                            skald_core::nynorsk_check::assert_nynorsk(text);
                         }
                     }
                 }
             }
         }
         for listed in &listings {
-            crate::nynorsk::assert_nynorsk(&come_back_note(listed, Language::Nynorsk));
+            skald_core::nynorsk_check::assert_nynorsk(&come_back_note(listed, Language::Nynorsk));
             if let Some(note) = started_from_note(listed, Language::Nynorsk) {
-                crate::nynorsk::assert_nynorsk(&note);
+                skald_core::nynorsk_check::assert_nynorsk(&note);
             }
         }
-        crate::nynorsk::assert_nynorsk(clipboard_note(Language::Nynorsk));
+        skald_core::nynorsk_check::assert_nynorsk(clipboard_note(Language::Nynorsk));
 
         let herdr = ListedAs::StartedFrom(Some("Herdr Core".into()));
         assert_eq!(

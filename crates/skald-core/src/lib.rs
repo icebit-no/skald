@@ -10,6 +10,8 @@ pub mod corrections;
 pub mod futhark;
 pub mod history;
 pub mod hold_key;
+#[cfg(any(test, feature = "test-support"))]
+pub mod nynorsk_check;
 pub mod paths;
 pub mod silence;
 pub mod silence_gate;

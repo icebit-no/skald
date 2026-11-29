@@ -2,6 +2,7 @@
 //! «+ Ny retting» and «Prøv på en tekst» (docs/design.md, Vocabulary and corrections).
 
 use skald_core::Config;
+use skald_core::config::Language;
 
 use crate::action::Change;
 use crate::model::SettingsModel;
@@ -9,6 +10,8 @@ use crate::words;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VocabularyTab {
+    /// The written standard of the tab's words and messages (D-66).
+    pub say: Language,
     pub sentence: String,
     /// The prompt is too long and the model never sees the sentence: it is dropped first.
     pub sentence_dropped: bool,
@@ -37,17 +40,25 @@ pub enum Meter {
 }
 
 impl Meter {
-    pub fn text(self) -> String {
+    pub fn text(self, say: Language) -> String {
         match self {
-            Self::Uncounted => "Tokens: telles når talemodellen er lastet.".to_owned(),
+            Self::Uncounted => say
+                .pick(
+                    "Tokens: telles når talemodellen er lastet.",
+                    "Tokens: blir talde når talemodellen er lasta.",
+                )
+                .to_owned(),
+            // The same in nynorsk.
             Self::Counted { used, limit } => format!("Tokens: {used} av {limit}"),
         }
     }
 
     /// What the user should know beside the count, when anything.
-    pub fn warning(self) -> Option<&'static str> {
-        self.is_over()
-            .then_some("Modellen beholder bare slutten, så starten faller bort.")
+    pub fn warning(self, say: Language) -> Option<&'static str> {
+        self.is_over().then_some(say.pick(
+            "Modellen beholder bare slutten, så starten faller bort.",
+            "Modellen beheld berre slutten, så starten fell bort.",
+        ))
     }
 
     pub fn is_over(self) -> bool {
@@ -82,6 +93,7 @@ pub struct Tried {
 
 impl VocabularyTab {
     pub fn of(model: &SettingsModel) -> Self {
+        let say = model.config.language;
         let vocabulary = &model.config.vocabulary;
         let prompt = vocabulary.prompt();
         let has_sentence = !vocabulary.sentence.trim().is_empty();
@@ -113,6 +125,7 @@ impl VocabularyTab {
             .collect();
         let counts = &model.state.counts;
         Self {
+            say,
             sentence: vocabulary.sentence.clone(),
             sentence_dropped: has_sentence && dropped > 0,
             words,
@@ -128,7 +141,7 @@ impl VocabularyTab {
                         from: rule.from.clone(),
                         to: rule.to.clone(),
                         count,
-                        applied: words::times_applied(count),
+                        applied: words::times_applied(count, say),
                     }
                 })
                 .collect(),
@@ -148,7 +161,10 @@ impl VocabularyTab {
             return Ok(None);
         }
         if self.words.iter().any(|row| row.word == word) {
-            return Err(format!("«{word}» står allerede i Kenningar."));
+            return Err(self.say.pick(
+                format!("«{word}» står allerede i Kenningar."),
+                format!("«{word}» står allereie i Kenningar."),
+            ));
         }
         Ok(Some(Change::AddWord(word.to_owned())))
     }
@@ -160,7 +176,7 @@ impl VocabularyTab {
 
     /// A new correction, or a new replacement for the correction of the same words.
     pub fn add_correction(&self, from: &str, to: &str) -> Result<Change, String> {
-        let (from, to) = checked(from, to)?;
+        let (from, to) = checked(from, to, self.say)?;
         Ok(Change::AddCorrection { from, to })
     }
 
@@ -174,7 +190,7 @@ impl VocabularyTab {
         let Some(row) = self.corrections.get(index) else {
             return Ok(None);
         };
-        let (from, to) = checked(from, to)?;
+        let (from, to) = checked(from, to, self.say)?;
         if from == row.from && to == row.to {
             return Ok(None);
         }
@@ -197,13 +213,23 @@ impl VocabularyTab {
     }
 }
 
-fn checked(from: &str, to: &str) -> Result<(String, String), String> {
+fn checked(from: &str, to: &str, say: Language) -> Result<(String, String), String> {
     let (from, to) = (from.trim(), to.trim());
     if from.is_empty() {
-        return Err("Skriv ordene slik modellen skriver dem.".to_owned());
+        return Err(say
+            .pick(
+                "Skriv ordene slik modellen skriver dem.",
+                "Skriv orda slik modellen skriv dei.",
+            )
+            .to_owned());
     }
     if to.is_empty() {
-        return Err("Skriv hva de skal byttes med.".to_owned());
+        return Err(say
+            .pick(
+                "Skriv hva de skal byttes med.",
+                "Skriv kva dei skal bytast med.",
+            )
+            .to_owned());
     }
     Ok((from.to_owned(), to.to_owned()))
 }
@@ -265,8 +291,8 @@ mod tests {
                 limit: 223
             }
         );
-        assert_eq!(tab.meter.text(), "Tokens: 9 av 223");
-        assert_eq!(tab.meter.warning(), None);
+        assert_eq!(tab.meter.text(Language::Bokmal), "Tokens: 9 av 223");
+        assert_eq!(tab.meter.warning(Language::Bokmal), None);
         assert!(!tab.sentence_dropped);
         assert!(tab.words.iter().all(|row| !row.dropped));
     }
@@ -280,7 +306,7 @@ mod tests {
         ));
         assert!(tab.meter.is_over());
         assert_eq!(
-            tab.meter.warning(),
+            tab.meter.warning(Language::Bokmal),
             Some("Modellen beholder bare slutten, så starten faller bort.")
         );
         assert!(tab.sentence_dropped);
@@ -301,7 +327,7 @@ mod tests {
         let tab = VocabularyTab::of(&settings("", &["Skald"], None));
         assert_eq!(tab.meter, Meter::Uncounted);
         assert_eq!(
-            tab.meter.text(),
+            tab.meter.text(Language::Bokmal),
             "Tokens: telles når talemodellen er lastet."
         );
         assert!(!tab.words[0].dropped);
@@ -435,5 +461,45 @@ mod tests {
                 .applied
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn in_nynorsk_kenningar_counts_warns_and_refuses_in_nynorsk() {
+        let mut model = settings("Vi merget den.", &["Postgres", "Kubernetes"], Some(5));
+        model.config.language = Language::Nynorsk;
+        model.config.corrections.add("mercha", "merget").unwrap();
+        let tab = VocabularyTab::of(&model);
+        assert_eq!(tab.say, Language::Nynorsk);
+        assert_eq!(
+            tab.meter.warning(tab.say),
+            Some("Modellen beheld berre slutten, så starten fell bort.")
+        );
+        assert_eq!(
+            Meter::Uncounted.text(Language::Nynorsk),
+            "Tokens: blir talde når talemodellen er lasta."
+        );
+        assert_eq!(tab.corrections[0].applied, "ikkje brukt enno");
+        assert_eq!(
+            tab.add_word("Postgres"),
+            Err("«Postgres» står allereie i Kenningar.".to_owned())
+        );
+        assert_eq!(
+            tab.add_correction(" ", "x"),
+            Err("Skriv orda slik modellen skriv dei.".to_owned())
+        );
+        assert_eq!(
+            tab.add_correction("mercha", ""),
+            Err("Skriv kva dei skal bytast med.".to_owned())
+        );
+        let refused = [
+            tab.add_word("Postgres").unwrap_err(),
+            tab.add_correction(" ", "x").unwrap_err(),
+            tab.add_correction("mercha", "").unwrap_err(),
+            tab.meter.text(tab.say),
+            Meter::Uncounted.text(tab.say),
+        ];
+        for text in &refused {
+            skald_core::nynorsk_check::assert_nynorsk(text);
+        }
     }
 }

@@ -8,15 +8,16 @@ use super::controls::{Kind, SMALL_SIZE, button, message, section};
 use super::general::tab_column;
 use super::view::SettingsView;
 use crate::agents::{
-    AgentsTab, Command, INSTALL_SKILL, INTRO, MCP_COMMAND, MCP_HEADING, MCP_HELP, PATH_HEADING,
-    PATH_HELP, SKILL_COMMAND, SKILL_HEADING, SKILL_HELP,
+    AgentsTab, Command, INSTALL_SKILL, MCP_COMMAND, MCP_HEADING, PATH_HEADING, SKILL_COMMAND,
+    SKILL_HEADING, intro, mcp_help, path_help, skill_help,
 };
 use skald_ui::Palette;
 use skald_ui::look;
 
 impl SettingsView {
     pub(super) fn render_agents(&mut self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
-        let tab = AgentsTab::of(&self.setup);
+        let say = self.model.config.language;
+        let tab = AgentsTab::of(&self.setup, say);
 
         let mut path: Vec<AnyElement> = vec![status(&tab.path.status, tab.path.found, p)];
         if let Some(how) = &tab.path.how {
@@ -47,12 +48,12 @@ impl SettingsView {
 
         tab_column()
             .pt(px(2.0))
-            .child(div().line_height(relative(1.35)).child(INTRO))
-            .child(section(PATH_HEADING, Some(PATH_HELP), p, path))
-            .child(section(SKILL_HEADING, Some(SKILL_HELP), p, skill))
+            .child(div().line_height(relative(1.35)).child(intro(say)))
+            .child(section(PATH_HEADING, Some(path_help(say)), p, path))
+            .child(section(SKILL_HEADING, Some(skill_help(say)), p, skill))
             .child(section(
                 MCP_HEADING,
-                Some(MCP_HELP),
+                Some(mcp_help(say)),
                 p,
                 [self.command_box(Command::Mcp, MCP_COMMAND.into(), p, cx)],
             ))
@@ -69,6 +70,7 @@ impl SettingsView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let copied = self.copied_command == Some(which);
+        let say = self.model.config.language;
         let text = command.clone();
         let on_copy = self.on_click(cx, move |view, _, cx| {
             cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));
@@ -104,7 +106,11 @@ impl SettingsView {
             .child(
                 button(
                     ("copy-command", which as usize),
-                    if copied { "Kopiert" } else { "Kopier" },
+                    if copied {
+                        say.pick("Kopiert", "Kopiert")
+                    } else {
+                        say.pick("Kopier", "Kopier")
+                    },
                     Kind::Secondary,
                     p,
                 )

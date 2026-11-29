@@ -505,10 +505,10 @@ mod tests {
                 view.button.as_ref().map(|button| button.label),
             ];
             for text in words.into_iter().flatten() {
-                crate::nynorsk::assert_nynorsk(text);
+                skald_core::nynorsk_check::assert_nynorsk(text);
             }
         }
-        crate::nynorsk::assert_nynorsk(field_placeholder(Language::Nynorsk));
+        skald_core::nynorsk_check::assert_nynorsk(field_placeholder(Language::Nynorsk));
     }
 
     #[test]

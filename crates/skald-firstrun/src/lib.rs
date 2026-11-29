@@ -46,8 +46,6 @@ mod button;
 pub mod download;
 mod format;
 mod model;
-#[cfg(test)]
-mod nynorsk;
 pub mod permissions;
 pub mod steps;
 pub mod test_step;

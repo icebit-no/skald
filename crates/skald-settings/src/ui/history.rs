@@ -6,10 +6,19 @@ use gpui_kit::{AnyElement, ClickEvent, ClipboardItem, Context, Window, div, px};
 use super::controls::{Kind, SMALL_SIZE, button, checkbox_row, field, list, message, section};
 use super::view::SettingsView;
 use crate::history::{self, HistoryRow, HistoryTab};
+use skald_core::config::Language;
 use skald_ui::{Palette, with_alpha};
 
-const HELP: &str =
-    "Klikk på et ord som ble feil for å rette det. Hold ⇧ og klikk for å ta med flere ord.";
+fn help(say: Language) -> &'static str {
+    say.pick(
+        "Klikk på et ord som ble feil for å rette det. Hold ⇧ og klikk for å ta med flere ord.",
+        "Klikk på eit ord som vart feil, for å rette det. Hald ⇧ og klikk for å ta med fleire ord.",
+    )
+}
+
+fn latest_texts(say: Language) -> &'static str {
+    say.pick("Siste tekster", "Siste tekstar")
+}
 
 impl SettingsView {
     pub(super) fn render_history(
@@ -19,14 +28,15 @@ impl SettingsView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let tab = HistoryTab::of(&self.model, Self::now_ms());
+        let say = tab.say;
         if tab.entries.is_empty() {
             return section(
-                "Siste tekster",
+                latest_texts(say),
                 None,
                 p,
                 [div()
                     .text_color(p.quiet)
-                    .child("Ingen tekster ennå.")
+                    .child(say.pick("Ingen tekster ennå.", "Ingen tekstar enno."))
                     .into_any_element()],
             )
             .into_any_element();
@@ -38,8 +48,8 @@ impl SettingsView {
             .map(|(index, entry)| self.entry(&tab, index, entry, p, window, cx))
             .collect();
         section(
-            "Siste tekster",
-            Some(HELP),
+            latest_texts(say),
+            Some(help(say)),
             p,
             [list(p, entries).mt(px(2.0)).into_any_element()],
         )
@@ -137,7 +147,11 @@ impl SettingsView {
                     .child(
                         button(
                             ("copy", index),
-                            if copied { "Kopiert" } else { "Kopier" },
+                            if copied {
+                                tab.say.pick("Kopiert", "Kopiert")
+                            } else {
+                                tab.say.pick("Kopier", "Kopier")
+                            },
                             Kind::Secondary,
                             p,
                         )
@@ -157,6 +171,7 @@ impl SettingsView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let say = tab.say;
         let wrong = tab.picked(pick).unwrap_or_default();
         let replacement = Self::value(&self.replacement, cx);
         let on_fix = self.on_click(cx, |view, _, cx| view.fix(cx));
@@ -182,23 +197,28 @@ impl SettingsView {
                     .flex()
                     .items_center()
                     .gap(px(8.0))
-                    .child(div().flex_none().child(history::replace_label(&wrong)))
+                    .child(div().flex_none().child(history::replace_label(&wrong, say)))
                     .child(
                         field(&self.replacement, p, window, cx)
                             .flex_1()
                             .bg(p.surface),
                     )
                     .child(
-                        button("fix", "Bytt", Kind::Primary, p)
+                        button("fix", say.pick("Bytt", "Byt"), Kind::Primary, p)
                             .h(px(30.0))
                             .px(px(14.0))
                             .on_click(move |event, window, cx| on_fix(event, window, cx)),
                     )
                     .child(
-                        button("cancel-fix", "Avbryt", Kind::Secondary, p)
-                            .h(px(30.0))
-                            .bg(p.surface)
-                            .on_click(move |event, window, cx| on_cancel(event, window, cx)),
+                        button(
+                            "cancel-fix",
+                            say.pick("Avbryt", "Avbryt"),
+                            Kind::Secondary,
+                            p,
+                        )
+                        .h(px(30.0))
+                        .bg(p.surface)
+                        .on_click(move |event, window, cx| on_cancel(event, window, cx)),
                     ),
             )
             .child(
@@ -209,7 +229,7 @@ impl SettingsView {
                     .gap_y(px(4.0))
                     .child(checkbox_row(
                         "correct-next-time",
-                        history::CORRECT_NEXT_TIME,
+                        history::correct_next_time(say),
                         self.correct_next_time,
                         p,
                         self.on_click(cx, move |view, _, cx| {

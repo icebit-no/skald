@@ -1,15 +1,37 @@
 //! Om: the version, the models and the engine with their licences and who made them, and the source
 //! (docs/design.md, Settings).
 
+use skald_core::config::Language;
 use skald_models::MODELS;
 
 use crate::model::{Compute, SettingsModel};
 
 pub const SOURCE: &str = "https://github.com/icebit-no/skald";
-pub const LICENCE: &str = "Fri programvare med åpen kildekode, under MIT-lisensen.";
-pub const ON_METAL: &str = "Talemodellen regner på skjermkortet med Metal.";
-pub const ON_VULKAN: &str = "Talemodellen regner på skjermkortet med Vulkan.";
-pub const ON_CPU: &str = "Talemodellen regner på prosessoren.";
+
+pub fn licence(say: Language) -> &'static str {
+    say.pick(
+        "Fri programvare med åpen kildekode, under MIT-lisensen.",
+        "Fri programvare med open kjeldekode, under MIT-lisensen.",
+    )
+}
+
+/// What the loaded model computes on, as «Motoren» says it.
+pub fn computes_on(compute: Compute, say: Language) -> &'static str {
+    match compute {
+        Compute::Metal => say.pick(
+            "Talemodellen regner på skjermkortet med Metal.",
+            "Talemodellen reknar på skjermkortet med Metal.",
+        ),
+        Compute::Vulkan => say.pick(
+            "Talemodellen regner på skjermkortet med Vulkan.",
+            "Talemodellen reknar på skjermkortet med Vulkan.",
+        ),
+        Compute::Cpu => say.pick(
+            "Talemodellen regner på prosessoren.",
+            "Talemodellen reknar på prosessoren.",
+        ),
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AboutTab {
@@ -30,31 +52,44 @@ pub struct Credit {
     pub link: &'static str,
 }
 
-/// What runs the models, beside them in the app. Silero VAD ships inside the app (docs/design.md, First
-/// run); transcribe.cpp carries ggml.
-const ENGINE: &[Credit] = &[
-    Credit {
-        name: "transcribe.cpp",
-        licence: "MIT",
-        credit: "Kjører talemodellen på maskinen. Laget av handy-computer.",
-        link: "https://github.com/handy-computer/transcribe.cpp",
-    },
-    Credit {
-        name: "ggml",
-        licence: "MIT",
-        credit: "Regnebiblioteket under transcribe.cpp. Laget av Georgi Gerganov og ggml-prosjektet.",
-        link: "https://github.com/ggml-org/ggml",
-    },
-    Credit {
-        name: "Silero VAD",
-        licence: "MIT",
-        credit: "Finner talen i opptaket. Laget av Silero-teamet.",
-        link: "https://github.com/snakers4/silero-vad",
-    },
-];
+/// What runs the models, beside them in the app, in `say`. Silero VAD ships inside the app (docs/design.md,
+/// First run); transcribe.cpp carries ggml.
+fn engine(say: Language) -> Vec<Credit> {
+    vec![
+        Credit {
+            name: "transcribe.cpp",
+            licence: "MIT",
+            credit: say.pick(
+                "Kjører talemodellen på maskinen. Laget av handy-computer.",
+                "Køyrer talemodellen på maskina. Laga av handy-computer.",
+            ),
+            link: "https://github.com/handy-computer/transcribe.cpp",
+        },
+        Credit {
+            name: "ggml",
+            licence: "MIT",
+            credit: say.pick(
+                "Regnebiblioteket under transcribe.cpp. Laget av Georgi Gerganov og ggml-prosjektet.",
+                "Reknebiblioteket under transcribe.cpp. Laga av Georgi Gerganov og ggml-prosjektet.",
+            ),
+            link: "https://github.com/ggml-org/ggml",
+        },
+        Credit {
+            name: "Silero VAD",
+            licence: "MIT",
+            credit: say.pick(
+                "Finner talen i opptaket. Laget av Silero-teamet.",
+                "Finn talen i opptaket. Laga av Silero-teamet.",
+            ),
+            link: "https://github.com/snakers4/silero-vad",
+        },
+    ]
+}
 
 impl AboutTab {
+    /// In the interface's language (D-66).
     pub fn of(model: &SettingsModel) -> Self {
+        let say = model.config.language;
         Self {
             title: format!("Skald {}", model.version),
             models: MODELS
@@ -62,16 +97,12 @@ impl AboutTab {
                 .map(|entry| Credit {
                     name: entry.name,
                     licence: entry.licence,
-                    credit: entry.credit,
+                    credit: say.pick(entry.credit, entry.credit_nynorsk),
                     link: entry.card,
                 })
                 .collect(),
-            engine: ENGINE.to_vec(),
-            compute: model.compute.map(|compute| match compute {
-                Compute::Metal => ON_METAL,
-                Compute::Vulkan => ON_VULKAN,
-                Compute::Cpu => ON_CPU,
-            }),
+            engine: engine(say),
+            compute: model.compute.map(|compute| computes_on(compute, say)),
         }
     }
 }
@@ -90,9 +121,44 @@ mod tests {
             .compute
         };
         assert_eq!(on(None), None);
-        assert_eq!(on(Some(Compute::Metal)), Some(ON_METAL));
-        assert_eq!(on(Some(Compute::Vulkan)), Some(ON_VULKAN));
-        assert_eq!(on(Some(Compute::Cpu)), Some(ON_CPU));
+        assert_eq!(
+            on(Some(Compute::Metal)),
+            Some("Talemodellen regner på skjermkortet med Metal.")
+        );
+        assert_eq!(
+            on(Some(Compute::Vulkan)),
+            Some("Talemodellen regner på skjermkortet med Vulkan.")
+        );
+        assert_eq!(
+            on(Some(Compute::Cpu)),
+            Some("Talemodellen regner på prosessoren.")
+        );
+    }
+
+    #[test]
+    fn in_nynorsk_om_credits_and_computes_in_nynorsk() {
+        let mut model = SettingsModel {
+            compute: Some(Compute::Metal),
+            ..SettingsModel::default()
+        };
+        model.config.language = Language::Nynorsk;
+        let tab = AboutTab::of(&model);
+        assert_eq!(
+            tab.compute,
+            Some("Talemodellen reknar på skjermkortet med Metal.")
+        );
+        for credit in tab.models.iter().chain(&tab.engine) {
+            assert!(credit.credit.starts_with("Laga av") || credit.credit.contains(". Laga av"));
+        }
+        assert!(
+            tab.models
+                .iter()
+                .all(|credit| credit.credit.contains("Nasjonalbiblioteket"))
+        );
+        assert_eq!(
+            licence(Language::Nynorsk),
+            "Fri programvare med open kjeldekode, under MIT-lisensen."
+        );
     }
 
     #[test]

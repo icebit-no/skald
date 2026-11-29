@@ -324,8 +324,8 @@ socket (`fix_add`, `mic_use`), takes the same arguments and answers with the sam
 
 ## Audio in
 
-Spacing errors (compounds split, words joined) grow with a distant or poor microphone. Skald decodes with beam
-search 5. Level normalisation, an 80 Hz high-pass, RNNoise and the choice of model are kept only where
+Spacing errors (compounds split, words joined) grow with a distant or poor microphone. Skald decodes greedily;
+beam search 5 comes only if `skald bench` shows it helps (D-71). Level normalisation, an 80 Hz high-pass, RNNoise and the choice of model are kept only where
 `skald bench` shows they help (M3).
 
 ## Site

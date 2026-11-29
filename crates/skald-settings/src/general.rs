@@ -317,10 +317,10 @@ fn overlay_themes(current: &OverlayTheme) -> Choices<OverlayTheme> {
     Choices {
         // Usynlig first, as nothing drawn at all; then the default and the rest (D-69).
         options: [
-            (OverlayTheme::Gjennomsiktig, "Usynlig"),
+            (OverlayTheme::Usynlig, "Usynlig"),
             (OverlayTheme::Runepinne, "Runepinne (standard)"),
             (OverlayTheme::SmiddJern, "Smidd jern"),
-            (OverlayTheme::Kjedelig, "System"),
+            (OverlayTheme::System, "System"),
         ]
         .into_iter()
         .map(|(value, label)| Choice {
@@ -543,7 +543,7 @@ mod tests {
             config.language = Language::Nynorsk;
             config.copy_to_clipboard = true;
             config.set_sound_set(SoundSet::Off);
-            config.overlay_theme = OverlayTheme::Kjedelig;
+            config.overlay_theme = OverlayTheme::System;
         }));
         let selected: Vec<&str> = general
             .language
@@ -593,7 +593,7 @@ mod tests {
         );
         assert_eq!(
             general.overlay_theme.choose(0, Change::OverlayTheme),
-            Some(Change::OverlayTheme(OverlayTheme::Gjennomsiktig))
+            Some(Change::OverlayTheme(OverlayTheme::Usynlig))
         );
     }
 

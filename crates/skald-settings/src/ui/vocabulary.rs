@@ -1,4 +1,4 @@
-//! Skaldens ord, drawn.
+//! Kenningar, drawn.
 
 use gpui_kit::base::Button;
 use gpui_kit::prelude::*;

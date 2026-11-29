@@ -5,10 +5,10 @@
 //!
 //! ```sh
 //! cargo run -p skald-settings --example settings
-//! cargo run -p skald-settings --example settings -- --tab skaldens-ord
+//! cargo run -p skald-settings --example settings -- --tab kenningar
 //! ```
 //!
-//! `--tab generelt|skaldens-ord|historikk|om` opens that tab.
+//! `--tab generelt|kenningar|historikk|om` opens that tab.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -35,7 +35,7 @@ fn main() {
         .and_then(|at| arguments.get(at + 1))
         .map(String::as_str)
     {
-        Some("skaldens-ord") => Tab::Vocabulary,
+        Some("kenningar") => Tab::Vocabulary,
         Some("historikk") => Tab::History,
         Some("om") => Tab::About,
         _ => Tab::General,

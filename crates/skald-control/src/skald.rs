@@ -31,7 +31,7 @@ pub trait Skald {
 
     fn correction_counts(&self) -> Result<Counts, Error>;
 
-    /// The tokens the prompt takes for the model in use, for the token meter of Skaldens ord; `None` without a loaded
+    /// The tokens the prompt takes for the model in use, for the token meter of Kenningar; `None` without a loaded
     /// model to count with.
     fn prompt_tokens(&self, prompt: &Prompt) -> Option<Tokens>;
 
@@ -41,7 +41,7 @@ pub trait Skald {
     fn models(&self) -> Result<Vec<Model>, Error>;
 
     /// Transcribes a WAV file as a take, through the silence gate, with the configuration's language,
-    /// Skaldens ord and known phrases. Corrections are not applied: the command applies them.
+    /// Kenningar and known phrases. Corrections are not applied: the command applies them.
     fn transcribe(&self, wav: &Path) -> Result<Transcribed, Error>;
 
     /// Presses the hold key (`down`) or releases it, for a key binding of the desktop where Skald cannot

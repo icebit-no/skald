@@ -57,10 +57,19 @@ same in every theme that shows them. The settings window has no themes.
 |---|---|
 | Runepinne (standard) | A rune stick of dark oak: the level bars are knife notches, and the runes are cut with a knife behind the chisel |
 | Smidd jern | A hammered iron plate with domed rivets; the gold edge is two Urnes-style serpents biting each other's tails |
-| Kjedelig | Looks like the rest of the system: on macOS a HUD panel in the system's material and type, on Windows 11 its acrylic surface and Segoe UI, on Linux the desktop's own colours. No ornament and no runes: the chisel line crosses the bars in the system's accent colour |
-| Gjennomsiktig | Shows nothing, and the overlay's window never opens. The sounds and the menu bar item's dots still tell the state |
+| System | Looks like the rest of the system: on macOS a HUD panel in the system's material and type, on Windows 11 its acrylic surface and Segoe UI, on Linux the desktop's own colours. No ornament and no runes: the chisel line crosses the bars in the Viking themes' gold, a darker gold on a light panel |
+| Usynlig | Shows nothing, and the overlay's window never opens. The sounds and the menu bar item's dots still tell the state |
 
-The colours named below are the two Viking themes'; Kjedelig uses the system's accent and label colours.
+The configuration writes them `runepinne`, `smidd-jern`, `system` and `usynlig`; System and Usynlig were
+called Kjedelig and Gjennomsiktig, and `kjedelig`, `gjennomsiktig` and nynorsk `usynleg` are still read as them.
+
+The colours named below are the two Viking themes'; System uses the system's label colours, and their gold
+where it carves.
+
+The settings window shows each theme as a still miniature of the pill, drawn by the overlay's own code at the
+moment that tells the themes apart: halfway through Rister, with runes cut behind the chisel and the bars still
+to come in front of it. System's material cannot be seen through another window, so there it is one flat
+colour of the panel; Usynlig draws no pill.
 
 | State | What it shows |
 |---|---|
@@ -139,9 +148,9 @@ suggests putting them last.
 
 ## Vocabulary and corrections
 
-**Skaldens ord** is the context sent to the model before each take: a sentence that shows inflected forms, then
-words and names. A meter shows tokens used of 223; Whisper keeps the end, so the most important names go last.
-With Bokfink the same words are sent as keyword context.
+**Kenningar**, after the skalds' kennings, is the context sent to the model before each take: a sentence that
+shows inflected forms, then words and names. A meter shows tokens used of 223; Whisper keeps the end, so the
+most important names go last. With Bokfink the same words are sent as keyword context.
 
 **Rettinger** are exact replacements for words the model hears right but writes wrong: «Post gres SQL» →
 «PostgreSQL», «mercha» → «merget». Each rule counts how often it applies, so the rules that work are visible.
@@ -153,7 +162,7 @@ place, the longer match wins, and a replacement is never corrected again.
 
 The five latest texts, kept on this machine only. They are in the menu under «Siste tekster» (click to copy) and
 in the History tab, where a word can be clicked to correct it: «Bytt "mercha" med [merget]», with «Rett dette
-automatisk neste gang» and «Legg "merget" i Skaldens ord».
+automatisk neste gang» and «Legg til "merget" i Kenningar».
 
 ## Menu
 
@@ -163,7 +172,7 @@ dot while recording and a gold dot while transcribing.
 - Skald · <bokmål|nynorsk>
 - «Hold høyre ⌘ for å snakke» (greyed)
 - Mikrofon ▸ · Siste tekster ▸ · Skriftspråk ▸
-- Skaldens ord … · Innstillinger … ⌘,
+- Kenningar … · Innstillinger … ⌘,
 - Avslutt Skald ⌘Q
 
 A separator stands after the hint, after «Skriftspråk» and before «Avslutt Skald». On Windows and Linux the hint
@@ -184,13 +193,13 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 | Tab | Holds |
 |---|---|
 | Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open); the sound set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, System) |
-| Skaldens ord | The sentence, the words with the token meter, the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
+| Kenningar | The sentence, the words with the token meter, the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Historikk | The five latest texts, «Kopier», correct a word |
 | Om | Version, models and engine with their licences, what the model computes on, source link, «Ingenting sendes fra maskinen» |
 
 The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Talemodell», «Lyd
 når opptaket starter og slutter», «Kopier også teksten til utklippstavlen», «Start Skald ved innlogging» and
-«Overleggets utseende»; Skaldens ord holds «Setningen», «Ord og navn» and «Rettinger». «Lyd når opptaket starter
+«Overleggets utseende»; Kenningar holds «Setningen», «Ord og navn» and «Rettinger». «Lyd når opptaket starter
 og slutter» is a choice of «Av», «Systemets», «Runepinne», «Smidd jern» and «Tromme» ([Sounds](#sounds)) as radio
 buttons side by side; choosing one, with the mouse or the keyboard, plays its start and then its end, and «Av»
 plays nothing. Om says under «Motoren» what the loaded model computes on:
@@ -208,7 +217,7 @@ the chosen one, and VoiceOver reads each by the theme's name. The sound set's ra
 
 **Look: Linosnitt.** The settings window and the first-run window share the site's flat linocut print: the
 identity's colours, Eczar for headings with the heading echoed in Younger Futhark runes beside it, Alegreya Sans
-for text, carved rules between sections, and the runes ᚴ, ᛋ, ᚼ and ᚨ marking Generelt, Skaldens ord, Historikk and
+for text, carved rules between sections, and the runes ᚴ, ᛋ, ᚼ and ᚨ marking Generelt, Kenningar, Historikk and
 Om. Controls stay plain controls with plain labels and visible focus; the Viking character comes from colour,
 type, rules and runes, never from renaming. The drawings are in the sketch round «Skald – innstillinger»,
 direction A.
@@ -263,7 +272,7 @@ writes the configuration file directly. Every command takes `--json`.
 |---|---|
 | `skald last`, `skald history` | The latest text, or the five latest |
 | `skald fix list\|add\|remove` | Corrections |
-| `skald vocab list\|add\|remove\|sentence` | Skaldens ord, with the token count while Skald runs, and the sentence it opens with |
+| `skald vocab list\|add\|remove\|sentence` | Kenningar: the words, with the token count while Skald runs, and the sentence at the start |
 | `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, the sound set (`off`, `system`, `runepinne`, `smidd-jern`, `tromme`) |
 | `skald mic list\|use\|order` | Microphones and their order |
 | `skald model list\|use` | Models, and which are downloaded |
@@ -340,5 +349,5 @@ free ends are square at every size. The files from 64 px up are the large drawin
 drawn again with a wider groove, half the grain at 32 px and none at 16 px. The menu bar icon is the flat rune in
 one colour with a 2 pt stroke, without stone.
 
-**Words.** Viking words appear only in «rister …», «Skaldens ord», «Sagaen» and the site's tagline. Everything else
+**Words.** Viking words appear only in «rister …», «Kenningar», «Sagaen» and the site's tagline. Everything else
 says plainly what it does.

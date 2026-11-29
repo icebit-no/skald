@@ -1,6 +1,6 @@
 //! What GPUI leaves to the platform: letting clicks through the window, finding the active screen,
-//! reading the accent colour and whether the user asked for reduced motion, and giving the system's
-//! material the pill's shape, and on Wayland making the window a layer-shell surface. macOS, Windows and
+//! reading whether the user asked for reduced motion, and giving the system's material the pill's shape,
+//! and on Wayland making the window a layer-shell surface. macOS, Windows and
 //! Linux each have theirs; elsewhere these do nothing.
 
 /// The pill's rectangle inside its window, in points from the window's top left, and its corner radius.
@@ -41,12 +41,12 @@ mod windows;
 #[cfg(target_os = "macos")]
 mod macos {
     use block2::RcBlock;
-    use gpui_kit::{Rgba, Window};
+    use gpui_kit::Window;
     use objc2::MainThreadMarker;
     use objc2::rc::Retained;
     use objc2::runtime::Bool;
     use objc2_app_kit::{
-        NSAutoresizingMaskOptions, NSBezierPath, NSColor, NSColorSpace, NSImage, NSScreen, NSView,
+        NSAutoresizingMaskOptions, NSBezierPath, NSColor, NSImage, NSScreen, NSView,
         NSVisualEffectView, NSWindow, NSWorkspace,
     };
     use objc2_foundation::{NSNumber, NSPoint, NSRect, NSSize, NSString};
@@ -85,18 +85,6 @@ mod macos {
             .downcast::<NSNumber>()
             .ok()?;
         Some(u64::from(number.unsignedIntValue()))
-    }
-
-    /// The accent colour chosen in System Settings, in sRGB.
-    pub(crate) fn accent_color() -> Option<Rgba> {
-        let accent =
-            NSColor::controlAccentColor().colorUsingColorSpace(&NSColorSpace::sRGBColorSpace())?;
-        Some(Rgba {
-            r: accent.redComponent() as f32,
-            g: accent.greenComponent() as f32,
-            b: accent.blueComponent() as f32,
-            a: 1.0,
-        })
     }
 
     pub(crate) fn prefers_reduced_motion() -> bool {
@@ -145,17 +133,13 @@ mod macos {
 
 #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 mod elsewhere {
-    use gpui_kit::{Rgba, Window};
+    use gpui_kit::Window;
 
     use super::PillFrame;
 
     pub(crate) fn let_clicks_through(_: &Window) {}
 
     pub(crate) fn active_display() -> Option<u64> {
-        None
-    }
-
-    pub(crate) fn accent_color() -> Option<Rgba> {
         None
     }
 

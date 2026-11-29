@@ -7,6 +7,7 @@ use gpui_kit::base::{Button, RadioGroup};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, ElementId, FontWeight, Window, div, px};
 use skald_core::config::OverlayTheme;
+use skald_overlay::ThemePreview;
 
 use super::controls::{
     self, Kind, OnChoose, SMALL_SIZE, button, disabled, list, radio_option, radio_row, row,
@@ -552,69 +553,23 @@ fn unknown_note(value: &str, p: &Palette) -> AnyElement {
     )
 }
 
-/// The pill as `theme` draws it, `width` wide and in the pill's proportions, 430 × 58; Usynlig is an empty
-/// frame, since it draws nothing. A stand-in until skald-overlay's `ThemePreview` draws it with the
-/// overlay's own code.
+/// The pill as `theme` draws it, `width` wide, by the overlay's own code. Usynlig draws nothing, so its tile
+/// shows an empty frame of the pill's size.
 fn theme_preview(theme: &OverlayTheme, width: f32, p: &Palette) -> AnyElement {
-    let height = width * 58.0 / 430.0;
-    let pill = div()
-        .flex_none()
-        .w(px(width))
-        .h(px(height))
-        .rounded(px(height / 2.0))
-        .flex()
-        .items_center()
-        .gap(px(height * 0.22))
-        .px(px(height * 0.4));
-    let (ground, edge, mark, ember) = match theme {
-        OverlayTheme::Gjennomsiktig => {
-            return pill
-                .border_1()
-                .border_dashed()
-                .border_color(p.edge)
-                .into_any_element();
-        }
-        OverlayTheme::Runepinne | OverlayTheme::Unknown(_) => {
-            (rgb(0x4a3322), rgb(0x2a1b10), rgb(0xdcc08a), rgb(0xe2664e))
-        }
-        OverlayTheme::SmiddJern => (rgb(0x2e2d2b), rgb(0xd3a349), rgb(0xd3a349), rgb(0xe2664e)),
-        OverlayTheme::Kjedelig if p.dark => {
-            (rgb(0x2a2a2c), rgb(0x48484a), rgb(0xe8e8ea), rgb(0xff453a))
-        }
-        OverlayTheme::Kjedelig => (rgb(0xf2f2f2), rgb(0xc8c8c8), rgb(0x2a2a2a), rgb(0xff3b30)),
-    };
-    // A still of a take: the ember and the level of the last words as bars.
-    const LEVELS: [f32; 24] = [
-        0.25, 0.4, 0.7, 0.5, 0.35, 0.8, 0.95, 0.6, 0.45, 0.3, 0.55, 0.75, 0.9, 0.65, 0.4, 0.3, 0.5,
-        0.85, 0.7, 0.45, 0.35, 0.6, 0.4, 0.25,
-    ];
-    pill.bg(ground)
-        .border_1()
-        .border_color(edge)
-        .child(
-            div()
-                .flex_none()
-                .size(px(height * 0.3))
-                .rounded_full()
-                .bg(ember),
-        )
-        .child(
-            div()
-                .flex_1()
-                .flex()
-                .items_center()
-                .justify_between()
-                .children(LEVELS.iter().map(|level| {
-                    div()
-                        .w(px(2.0))
-                        .h(px(height * 0.62 * level))
-                        .rounded(px(1.0))
-                        .bg(mark)
-                })),
-        )
+    if *theme == OverlayTheme::Usynlig {
+        let height = ThemePreview::height_for(px(width));
+        return div()
+            .flex_none()
+            .w(px(width))
+            .h(height)
+            .rounded(height / 2.0)
+            .border_1()
+            .border_dashed()
+            .border_color(p.edge)
+            .into_any_element();
+    }
+    ThemePreview::new(theme)
+        .width(px(width))
+        .dark(p.dark)
         .into_any_element()
-}
-
-fn rgb(hex: u32) -> gpui_kit::Hsla {
-    gpui_kit::rgb(hex).into()
 }

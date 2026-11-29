@@ -430,7 +430,7 @@ impl Summary {
             .map_or_else(|| "ingen".to_owned(), |p| format!("`{}`", p.display()));
         let _ = writeln!(
             out,
-            "- Språk: {}; setningen i Skaldens ord: {prompt}",
+            "- Språk: {}; setningen i Kenningar: {prompt}",
             about.language
         );
         let _ = writeln!(

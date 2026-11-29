@@ -26,7 +26,7 @@ use crate::sounds::{Chime, Sound};
 use crate::wav;
 
 /// Counts the tokens a text takes for the loaded model, from any thread and at once, as the token meter of
-/// Skaldens ord counts them; `None` once the model is dropped.
+/// Kenningar counts them; `None` once the model is dropped.
 pub(crate) type Counter = Arc<dyn Fn(&str) -> Option<usize> + Send + Sync>;
 
 /// The speech model and the silence gate around it.
@@ -129,7 +129,7 @@ pub(crate) struct Timings {
     pub(crate) vad: Duration,
     pub(crate) model: Option<skald_engine::Timings>,
     pub(crate) prompt_tokens: Option<usize>,
-    /// Whole parts of Skaldens ord dropped from its front to fit.
+    /// Whole parts dropped from the front of Kenningar to fit.
     pub(crate) prompt_dropped: usize,
     /// From the end of the take until the text was ready to insert.
     pub(crate) ready: Option<Duration>,
@@ -303,7 +303,7 @@ pub(crate) struct Corrected {
 
 impl<T: Transcribe, I> Pipeline<T, I> {
     /// Transcribes a file's samples as a take, through the silence gate, with the configuration's language,
-    /// Skaldens ord and known phrases; nothing is corrected, inserted or kept.
+    /// Kenningar and known phrases; nothing is corrected, inserted or kept.
     pub(crate) fn transcribe(&mut self, samples: &[f32], config: &Config) -> Result<Take, String> {
         let prompt = config.vocabulary.prompt();
         let options = TakeOptions {

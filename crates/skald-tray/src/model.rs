@@ -53,7 +53,7 @@ pub enum Action {
     /// One of «Siste tekster», whole, for the clipboard.
     CopyText(String),
     SetLanguage(Language),
-    /// «Skaldens ord …»
+    /// «Kenningar …»
     OpenVocabulary,
     /// «Innstillinger …»
     OpenSettings,

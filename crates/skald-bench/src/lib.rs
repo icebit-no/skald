@@ -51,7 +51,7 @@ Valg:
                    Det som ikke nevnes, er som i Skald: nb-whisper-large,greedy,trim.
   --model ID=FIL   Filen til en modell. NB-Whisper leses ellers fra Skalds modellmappe.
   --vad FIL        Silero VAD. Leses ellers fra Skalds modellmappe.
-  --prompt FIL     En tekst som sendes til modellen som setningen i Skaldens ord. Ellers ingen.
+  --prompt FIL     En tekst som sendes til modellen som setningen i Kenningar. Ellers ingen.
   --nynorsk        Transkriber til nynorsk i stedet for bokmål.
   --out MAPPE      Hvor resultatene skrives. Ellers <mappe>/bench-results/<UTC-tid>.
   --json           Skriv sammendraget, eller feilen, som JSON i stedet for Markdown.

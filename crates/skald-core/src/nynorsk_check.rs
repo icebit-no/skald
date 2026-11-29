@@ -1,6 +1,8 @@
-//! A check for the tests: a text the window shows in nynorsk holds none of the bokmål words it is most
-//! likely to slip into it with (D-66). It is no spell checker; it catches a bokmål string left where its
-//! nynorsk pair should be.
+//! A check for the tests of the crates that draw the app's words: a text shown in nynorsk holds none of
+//! the bokmål words it is most likely to slip into it with (D-66). It is no spell checker; it catches a
+//! bokmål string left where its nynorsk pair should be. Words in «» are names, as macOS's own settings
+//! («Gjør ingenting») or a word the user wrote, and are left out. Built for tests only, with the feature
+//! `test-support`.
 
 /// Words that are bokmål and not nynorsk, each with the nynorsk form beside it.
 const BOKMAL_ONLY: &[(&str, &str)] = &[
@@ -84,8 +86,18 @@ const BOKMAL_ONLY: &[(&str, &str)] = &[
 
 /// Panics, naming the word and its nynorsk form, if `text` holds a word that is bokmål only.
 #[track_caller]
-pub(crate) fn assert_nynorsk(text: &str) {
-    for word in text.split(|c: char| !c.is_alphanumeric()) {
+pub fn assert_nynorsk(text: &str) {
+    let mut unquoted = String::new();
+    let mut depth = 0usize;
+    for c in text.chars() {
+        match c {
+            '«' => depth += 1,
+            '»' => depth = depth.saturating_sub(1),
+            _ if depth == 0 => unquoted.push(c),
+            _ => {}
+        }
+    }
+    for word in unquoted.split(|c: char| !c.is_alphanumeric()) {
         let word = word.to_lowercase();
         if let Some((_, nynorsk)) = BOKMAL_ONLY.iter().find(|(bokmal, _)| *bokmal == word) {
             panic!("«{word}» is bokmål, nynorsk is «{nynorsk}», in: {text}");
@@ -93,10 +105,16 @@ pub(crate) fn assert_nynorsk(text: &str) {
     }
 }
 
-#[test]
-fn the_check_finds_a_bokmal_word_and_passes_nynorsk() {
-    assert_nynorsk("Prøva kan starte når modellen er lasta ned og tilgangane er gitt.");
-    assert_nynorsk("Slå på Herdr Core under Personvern og sikkerhet › Mikrofon.");
-    let caught = std::panic::catch_unwind(|| assert_nynorsk("Modellen er ikke lastet ned."));
-    assert!(caught.is_err());
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_check_finds_a_bokmal_word_and_passes_nynorsk() {
+        assert_nynorsk("Prøva kan starte når modellen er lasta ned og tilgangane er gitt.");
+        assert_nynorsk("Slå på Herdr Core under Personvern og sikkerhet › Mikrofon.");
+        assert_nynorsk("Vel «Gjør ingenting» der om du brukar 🌐 til Skald.");
+        let caught = std::panic::catch_unwind(|| assert_nynorsk("Modellen er ikke lastet ned."));
+        assert!(caught.is_err());
+    }
 }

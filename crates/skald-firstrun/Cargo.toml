@@ -17,3 +17,7 @@ skald-core.workspace = true
 skald-models.workspace = true
 # The identity's colours in light and dark mode, and gpui-kit set up once.
 skald-ui = { path = "../skald-ui" }
+
+[dev-dependencies]
+# The check that a text shown in nynorsk holds no bokmål word (D-66).
+skald-core = { workspace = true, features = ["test-support"] }

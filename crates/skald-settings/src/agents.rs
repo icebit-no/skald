@@ -11,21 +11,49 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use skald_control::skill::{self, Installed};
+use skald_core::config::Language;
 
-pub const INTRO: &str = "Alt du kan stille inn i Skald, kan en agent stille inn med kommandoen skald, og du \
-     kan bruke den selv i terminalen. Med skillen for Claude Code kan du skrive til agenten at Skald skrev \
-     «Rosen borg» der det skulle stå «Rosenborg», så legger agenten inn rettingen.";
+/// What the tab opens with.
+pub fn intro(say: Language) -> &'static str {
+    say.pick(
+        "Alt du kan stille inn i Skald, kan en agent stille inn med kommandoen skald, og du kan bruke den \
+         selv i terminalen. Med skillen for Claude Code kan du skrive til agenten at Skald skrev «Rosen \
+         borg» der det skulle stå «Rosenborg», så legger agenten inn rettingen.",
+        "Alt du kan stille inn i Skald, kan ein agent stille inn med kommandoen skald, og du kan bruke han \
+         sjølv i terminalen. Med skillen for Claude Code kan du skrive til agenten at Skald skreiv «Rosen \
+         borg» der det skulle stå «Rosenborg», så legg agenten inn rettinga.",
+    )
+}
 
+/// The headings and the button read the same in nynorsk.
 pub const PATH_HEADING: &str = "Kommandoen skald";
-pub const PATH_HELP: &str = "Skillen og MCP-verktøyene trenger at terminalen finner den.";
 pub const SKILL_HEADING: &str = "Skillen for Claude Code";
-pub const SKILL_HELP: &str =
-    "Lærer agenten kommandoene, så den kan rette ordene Skald skriver feil.";
 pub const INSTALL_SKILL: &str = "Installer skillen";
 pub const SKILL_COMMAND: &str = "skald skill install";
 pub const MCP_HEADING: &str = "MCP-verktøy";
-pub const MCP_HELP: &str = "En agent som bruker MCP, får de samme kommandoene som verktøy. Slik legger du \
-     dem til i Claude Code:";
+
+pub fn path_help(say: Language) -> &'static str {
+    say.pick(
+        "Skillen og MCP-verktøyene trenger at terminalen finner den.",
+        "Skillen og MCP-verktøya treng at terminalen finn han.",
+    )
+}
+
+pub fn skill_help(say: Language) -> &'static str {
+    say.pick(
+        "Lærer agenten kommandoene, så den kan rette ordene Skald skriver feil.",
+        "Lærer agenten kommandoane, så han kan rette orda Skald skriv feil.",
+    )
+}
+
+pub fn mcp_help(say: Language) -> &'static str {
+    say.pick(
+        "En agent som bruker MCP, får de samme kommandoene som verktøy. Slik legger du dem til i Claude \
+         Code:",
+        "Ein agent som brukar MCP, får dei same kommandoane som verktøy. Slik legg du dei til i Claude \
+         Code:",
+    )
+}
 /// The form packaging/skills/skald/SKILL.md gives.
 pub const MCP_COMMAND: &str = "claude mcp add --scope user skald -- skald mcp";
 
@@ -127,18 +155,21 @@ pub struct SkillSection {
 }
 
 impl AgentsTab {
-    pub fn of(setup: &Setup) -> Self {
+    /// In `say`, the interface's language. A message from skald-control, why the skills folder cannot be
+    /// read, is the command line's and stays bokmål (D-66).
+    pub fn of(setup: &Setup, say: Language) -> Self {
         Self {
-            path: path_section(setup),
-            skill: skill_section(setup),
+            path: path_section(setup, say),
+            skill: skill_section(setup, say),
         }
     }
 }
 
-fn path_section(setup: &Setup) -> PathSection {
+fn path_section(setup: &Setup, say: Language) -> PathSection {
     if let Some(found) = &setup.found {
         return PathSection {
             found: true,
+            // The same in nynorsk.
             status: format!("På PATH: {}", setup.shown(found)),
             how: None,
             command: None,
@@ -147,7 +178,13 @@ fn path_section(setup: &Setup) -> PathSection {
     let (how, command) = match (&setup.install, setup.system) {
         (None, _) => (None, None),
         (Some(Install::Scoop), _) => (
-            Some("Scoop lager snarveien til skald på nytt med denne linjen:".to_owned()),
+            Some(
+                say.pick(
+                    "Scoop lager snarveien til skald på nytt med denne linjen:",
+                    "Scoop lagar snarvegen til skald på nytt med denne linja:",
+                )
+                .to_owned(),
+            ),
             Some("scoop reset skald".to_owned()),
         ),
         (Some(Install::MacApp(program) | Install::Program(program)), System::Windows) => {
@@ -158,9 +195,13 @@ fn path_section(setup: &Setup) -> PathSection {
                 .map_or(&*program, |(folder, _)| folder);
             (
                 Some(
-                    "Denne linjen i PowerShell legger mappen Skald ligger i, til PATH. Åpne en ny \
-                     terminal etterpå."
-                        .to_owned(),
+                    say.pick(
+                        "Denne linjen i PowerShell legger mappen Skald ligger i, til PATH. Åpne en ny \
+                         terminal etterpå.",
+                        "Denne linja i PowerShell legg mappa Skald ligg i, til PATH. Opne ein ny \
+                         terminal etterpå.",
+                    )
+                    .to_owned(),
                 ),
                 Some(add_to_windows_path(folder)),
             )
@@ -168,16 +209,26 @@ fn path_section(setup: &Setup) -> PathSection {
         (Some(Install::MacApp(program) | Install::Program(program)), _) => {
             let (folder, command) = link(program, setup.local_bin_on_path);
             let what = if matches!(setup.install, Some(Install::MacApp(_))) {
-                format!(
-                    "Kommandoen er programmet inne i Skald.app. Denne linjen lenker det inn i {folder}, \
-                     så det alltid er samme versjon som appen."
+                say.pick(
+                    format!(
+                        "Kommandoen er programmet inne i Skald.app. Denne linjen lenker det inn i \
+                         {folder}, så det alltid er samme versjon som appen."
+                    ),
+                    format!(
+                        "Kommandoen er programmet inne i Skald.app. Denne linja lenkar det inn i \
+                         {folder}, så det alltid er same versjon som appen."
+                    ),
                 )
             } else {
-                format!("Denne linjen lenker programmet inn i {folder}.")
+                say.pick(
+                    format!("Denne linjen lenker programmet inn i {folder}."),
+                    format!("Denne linja lenkar programmet inn i {folder}."),
+                )
             };
             let password = if setup.local_bin_on_path {
                 ""
             } else {
+                // The same in nynorsk.
                 " Terminalen spør om passordet ditt."
             };
             (Some(format!("{what}{password}")), Some(command))
@@ -185,25 +236,38 @@ fn path_section(setup: &Setup) -> PathSection {
     };
     PathSection {
         found: false,
-        status: "Ikke funnet på PATH.".to_owned(),
+        status: say
+            .pick("Ikke funnet på PATH.", "Ikkje funne på PATH.")
+            .to_owned(),
         how,
         command,
     }
 }
 
-fn skill_section(setup: &Setup) -> SkillSection {
+fn skill_section(setup: &Setup, say: Language) -> SkillSection {
     let (status, can_install) = match &setup.skill {
         Err(message) => (message.clone(), false),
         Ok((dir, installed)) => {
             let dir = setup.shown(dir);
             match installed {
-                Installed::No => ("Ikke installert.".to_owned(), true),
+                Installed::No => (
+                    say.pick("Ikke installert.", "Ikkje installert.").to_owned(),
+                    true,
+                ),
+                // The same in nynorsk.
                 Installed::Current => (format!("Installert i {dir}."), false),
-                Installed::Changed => {
-                    (format!("En annen versjon av skillen ligger i {dir}."), true)
-                }
+                Installed::Changed => (
+                    say.pick(
+                        format!("En annen versjon av skillen ligger i {dir}."),
+                        format!("Ein annan versjon av skillen ligg i {dir}."),
+                    ),
+                    true,
+                ),
                 Installed::Another => (
-                    format!("{dir} holder en annen skill, så Skald rører den ikke."),
+                    say.pick(
+                        format!("{dir} holder en annen skill, så Skald rører den ikke."),
+                        format!("{dir} held ein annan skill, så Skald rører han ikkje."),
+                    ),
                     false,
                 ),
             }
@@ -400,6 +464,10 @@ fn runnable(program: &Path) -> bool {
 mod tests {
     use super::*;
 
+    fn tab_of(setup: &Setup) -> AgentsTab {
+        AgentsTab::of(setup, Language::Bokmal)
+    }
+
     fn setup(system: System) -> Setup {
         Setup {
             system,
@@ -439,7 +507,7 @@ mod tests {
 
     #[test]
     fn skald_found_on_the_path_is_shown_with_no_command() {
-        let tab = AgentsTab::of(&Setup {
+        let tab = tab_of(&Setup {
             found: Some(PathBuf::from("/opt/homebrew/bin/skald")),
             install: Some(Install::MacApp(APP.into())),
             ..setup(System::MacOs)
@@ -448,7 +516,7 @@ mod tests {
         assert_eq!(tab.path.status, "På PATH: /opt/homebrew/bin/skald");
         assert_eq!(tab.path.command, None);
 
-        let tab = AgentsTab::of(&Setup {
+        let tab = tab_of(&Setup {
             found: Some(PathBuf::from("/Users/kari/.local/bin/skald")),
             ..setup(System::Linux)
         });
@@ -461,7 +529,7 @@ mod tests {
             install: Some(Install::MacApp(APP.into())),
             ..setup(System::MacOs)
         };
-        let tab = AgentsTab::of(&app);
+        let tab = tab_of(&app);
         assert!(!tab.path.found);
         assert_eq!(tab.path.status, "Ikke funnet på PATH.");
         assert_eq!(
@@ -475,7 +543,7 @@ mod tests {
         assert!(how.contains("inne i Skald.app"), "{how}");
         assert!(how.contains("passordet"), "{how}");
 
-        let tab = AgentsTab::of(&Setup {
+        let tab = tab_of(&Setup {
             local_bin_on_path: true,
             ..app
         });
@@ -491,7 +559,7 @@ mod tests {
 
     #[test]
     fn a_program_built_from_the_source_is_linked_and_quoted_for_the_shell() {
-        let tab = AgentsTab::of(&Setup {
+        let tab = tab_of(&Setup {
             install: Some(Install::Program("/home/kari/mine ting/skald".into())),
             local_bin_on_path: true,
             ..setup(System::Linux)
@@ -512,7 +580,7 @@ mod tests {
 
     #[test]
     fn windows_adds_skalds_folder_to_the_path_or_lets_scoop_make_its_shim_again() {
-        let tab = AgentsTab::of(&Setup {
+        let tab = tab_of(&Setup {
             install: Some(Install::Program(
                 r"C:\Users\kari\Programs\Kari's Skald\skald.exe".into(),
             )),
@@ -526,7 +594,7 @@ mod tests {
         );
         assert!(tab.path.how.unwrap().contains("PowerShell"));
 
-        let tab = AgentsTab::of(&Setup {
+        let tab = tab_of(&Setup {
             install: Some(Install::Scoop),
             ..setup(System::Windows)
         });
@@ -536,7 +604,7 @@ mod tests {
     #[test]
     fn the_skill_says_where_it_is_and_whether_it_can_be_installed() {
         let with = |installed| {
-            AgentsTab::of(&Setup {
+            tab_of(&Setup {
                 skill: Ok(("/Users/kari/.claude/skills/skald".into(), installed)),
                 ..setup(System::MacOs)
             })
@@ -563,7 +631,7 @@ mod tests {
         assert!(!with(Installed::Another).can_install);
         assert!(!with(Installed::Another).installed);
 
-        let nowhere = AgentsTab::of(&Setup {
+        let nowhere = tab_of(&Setup {
             skill: Err("Finner ingen hjemmemappe".into()),
             ..setup(System::Linux)
         });
@@ -621,5 +689,79 @@ mod tests {
             None
         );
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn in_nynorsk_agenter_says_where_and_how_in_nynorsk() {
+        let say = Language::Nynorsk;
+        let mut cases = vec![setup(System::MacOs)];
+        for install in [
+            Install::MacApp("/Applications/Skald.app/Contents/MacOS/skald".into()),
+            Install::Program("/home/kari/src/skald/target/release/skald".into()),
+        ] {
+            for local_bin_on_path in [false, true] {
+                cases.push(Setup {
+                    install: Some(install.clone()),
+                    local_bin_on_path,
+                    ..setup(System::Linux)
+                });
+            }
+        }
+        cases.push(Setup {
+            install: Some(Install::Scoop),
+            ..setup(System::Windows)
+        });
+        cases.push(Setup {
+            install: Some(Install::Program(r"C:\Programs\Skald\skald.exe".into())),
+            ..setup(System::Windows)
+        });
+        for installed in [
+            Installed::No,
+            Installed::Current,
+            Installed::Changed,
+            Installed::Another,
+        ] {
+            cases.push(Setup {
+                found: Some("/opt/homebrew/bin/skald".into()),
+                skill: Ok(("/Users/kari/.claude/skills/skald".into(), installed)),
+                ..setup(System::MacOs)
+            });
+        }
+        for setup in &cases {
+            let tab = AgentsTab::of(setup, say);
+            let texts = [
+                Some(tab.path.status.as_str()),
+                tab.path.how.as_deref(),
+                Some(tab.skill.status.as_str()),
+            ];
+            for text in texts.into_iter().flatten() {
+                skald_core::nynorsk_check::assert_nynorsk(text);
+            }
+        }
+        for text in [intro(say), path_help(say), skill_help(say), mcp_help(say)] {
+            skald_core::nynorsk_check::assert_nynorsk(text);
+        }
+        let app = Setup {
+            install: Some(Install::MacApp(
+                "/Applications/Skald.app/Contents/MacOS/skald".into(),
+            )),
+            ..setup(System::MacOs)
+        };
+        let tab = AgentsTab::of(&app, say);
+        assert_eq!(tab.path.status, "Ikkje funne på PATH.");
+        assert_eq!(
+            tab.path.how.as_deref(),
+            Some(
+                "Kommandoen er programmet inne i Skald.app. Denne linja lenkar det inn i \
+                 /usr/local/bin, så det alltid er same versjon som appen. Terminalen spør om \
+                 passordet ditt."
+            )
+        );
+        assert_eq!(
+            tab.path.command,
+            AgentsTab::of(&app, Language::Bokmal).path.command,
+            "the command itself is the same in both"
+        );
+        assert_eq!(tab.skill.status, "Ikkje installert.");
     }
 }

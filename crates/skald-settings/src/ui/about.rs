@@ -7,16 +7,21 @@ use gpui_kit::{AnyElement, Context, FontWeight, div, px, relative};
 use super::controls::{SMALL_SIZE, link, list, section, tag};
 use super::general::tab_column;
 use super::view::SettingsView;
-use crate::about::{AboutTab, Credit, LICENCE, SOURCE};
+use crate::about::{AboutTab, Credit, SOURCE, licence};
+use skald_core::config::Language;
 use skald_ui::look::{self, TITLE_SIZE};
 use skald_ui::{Palette, wordmark};
 
-/// The site's tagline in bokmål, carved under the title as ornament (docs/design.md, Words).
-const TAGLINE: &str = "Du snakker. Skalden skriver.";
+/// The site's tagline in the interface's language, carved under the title as ornament (docs/design.md,
+/// Words).
+fn tagline(say: Language) -> &'static str {
+    say.pick("Du snakker. Skalden skriver.", "Du snakkar. Skalden skriv.")
+}
 
 impl SettingsView {
     pub(super) fn render_about(&mut self, p: &Palette, _: &mut Context<Self>) -> AnyElement {
         let tab = AboutTab::of(&self.model);
+        let say = self.model.config.language;
         let title = div()
             .flex_none()
             .w(px(262.0))
@@ -35,7 +40,7 @@ impl SettingsView {
                     .text_size(px(13.5))
                     .line_height(relative(1.25))
                     .text_color(p.quiet)
-                    .child(LICENCE),
+                    .child(licence(say)),
             )
             .child(div().flex().child(link("source", SOURCE, 13.5, p)));
         tab_column()
@@ -49,11 +54,16 @@ impl SettingsView {
                     .child(wordmark(138.0, p.text))
                     .child(title),
             )
-            .child(look::rune_rule(TAGLINE, p))
+            .child(look::rune_rule(tagline(say), p))
             .child(look::columns(
-                section("Talemodeller", None, p, [credits("model", &tab.models, p)]),
                 section(
-                    "Motoren",
+                    say.pick("Talemodeller", "Talemodellar"),
+                    None,
+                    p,
+                    [credits("model", &tab.models, p)],
+                ),
+                section(
+                    say.pick("Motoren", "Motoren"),
                     tab.compute,
                     p,
                     [credits("engine", &tab.engine, p)],

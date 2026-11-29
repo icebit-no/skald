@@ -17,6 +17,7 @@ use gpui_kit::{
 
 use crate::action::Action;
 use crate::model::SettingsModel;
+use skald_core::config::Language;
 use skald_ui::TabRune;
 use view::SettingsView;
 
@@ -46,13 +47,14 @@ impl Tab {
         Tab::About,
     ];
 
-    pub fn label(self) -> &'static str {
+    /// The tab's name in `say` (D-66).
+    pub fn label(self, say: Language) -> &'static str {
         match self {
-            Tab::General => "Generelt",
-            Tab::Vocabulary => "Kenningar",
-            Tab::History => "Historikk",
-            Tab::Agents => "Agenter",
-            Tab::About => "Om",
+            Tab::General => say.pick("Generelt", "Generelt"),
+            Tab::Vocabulary => say.pick("Kenningar", "Kenningar"),
+            Tab::History => say.pick("Historikk", "Historikk"),
+            Tab::Agents => say.pick("Agenter", "Agentar"),
+            Tab::About => say.pick("Om", "Om"),
         }
     }
 
@@ -66,6 +68,11 @@ impl Tab {
             Tab::About => TabRune::Ansuz,
         }
     }
+}
+
+/// The window's title in `say`.
+fn window_title(say: Language) -> &'static str {
+    say.pick("Innstillinger", "Innstillingar")
 }
 
 /// The settings window, opened on demand and closed by the user. The app keeps one, shows it from the
@@ -117,7 +124,7 @@ impl SettingsWindow {
         }
         let options = WindowOptions {
             titlebar: Some(TitlebarOptions {
-                title: Some("Innstillinger".into()),
+                title: Some(window_title(model.config.language).into()),
                 ..TitlebarOptions::default()
             }),
             // The name a Wayland compositor knows Skald's windows by, as in a Hyprland window rule.
@@ -153,5 +160,25 @@ impl SettingsWindow {
         {
             view.update(cx, |view, cx| view.set_model(model.clone(), cx));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_tabs_and_the_title_follow_the_language() {
+        let names = |say| Tab::ALL.map(|tab| tab.label(say));
+        assert_eq!(
+            names(Language::Bokmal),
+            ["Generelt", "Kenningar", "Historikk", "Agenter", "Om"]
+        );
+        assert_eq!(
+            names(Language::Nynorsk),
+            ["Generelt", "Kenningar", "Historikk", "Agentar", "Om"]
+        );
+        assert_eq!(window_title(Language::Bokmal), "Innstillinger");
+        assert_eq!(window_title(Language::Nynorsk), "Innstillingar");
     }
 }

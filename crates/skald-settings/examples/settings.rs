@@ -8,7 +8,9 @@
 //! cargo run -p skald-settings --example settings -- --tab kenningar
 //! ```
 //!
-//! `--tab generelt|kenningar|historikk|agenter|om` opens that tab. Agenter looks at this machine as the app
+//! `--tab generelt|kenningar|historikk|agenter|om` opens that tab. `--nynorsk` starts with Skriftspråk set
+//! to nynorsk, so the window is in nynorsk (D-66), and `--switch` turns Skriftspråk between bokmål and
+//! nynorsk every three seconds, as the menu would. Agenter looks at this machine as the app
 //! does and installs the Claude skill into Claude Code's own folder, so give it another one to try the
 //! button: `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
 
@@ -18,6 +20,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::{App, QuitMode};
 use skald_core::Config;
+use skald_core::config::Language;
 use skald_core::history::Entry;
 use skald_core::state::State;
 use skald_models::Status;
@@ -43,11 +46,17 @@ fn main() {
         Some("om") => Tab::About,
         _ => Tab::General,
     };
+    let nynorsk = arguments.iter().any(|argument| argument == "--nynorsk");
+    let switch = arguments.iter().any(|argument| argument == "--switch");
 
     let application = gpui_kit::application().with_quit_mode(QuitMode::LastWindowClosed);
     application.run(move |cx: &mut App| {
+        let mut model = sample();
+        if nynorsk {
+            model.config.language = Language::Nynorsk;
+        }
         let app = Rc::new(Example {
-            model: RefCell::new(sample()),
+            model: RefCell::new(model),
             window: RefCell::new(None),
             download: Cell::new(0),
         });
@@ -56,6 +65,9 @@ fn main() {
         app.window.replace(Some(window));
         if let Some(window) = app.window.borrow_mut().as_mut() {
             window.show(&app.model.borrow(), Some(tab), cx);
+        }
+        if switch {
+            app.switch_language(cx);
         }
     });
 }
@@ -116,6 +128,28 @@ impl Example {
             }
         }
         self.show(cx);
+    }
+
+    /// Turns Skriftspråk to the other written standard, and again three seconds later, as choosing it in
+    /// the menu would.
+    fn switch_language(self: &Rc<Self>, cx: &mut App) {
+        let app = self.clone();
+        cx.spawn(async move |cx| {
+            cx.background_executor().timer(Duration::from_secs(3)).await;
+            cx.update(|cx| {
+                {
+                    let mut model = app.model.borrow_mut();
+                    model.config.language = model
+                        .config
+                        .language
+                        .pick(Language::Nynorsk, Language::Bokmal);
+                    println!("── {:?}", model.config.language);
+                }
+                app.show(cx);
+                app.switch_language(cx);
+            });
+        })
+        .detach();
     }
 
     fn show(&self, cx: &mut App) {

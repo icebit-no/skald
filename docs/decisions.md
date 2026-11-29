@@ -175,6 +175,14 @@ are (Runepinne, Smidd jern, System, Kenningar, Sagaen), except «Usynlig», whic
 site's tagline in the interface's language. Changed:
 CLAUDE.md, [design.md](design.md), [plan.md](plan.md).
 
+The settings window followed in a pull request of its own. «Systemets» is «Frå systemet» in nynorsk, which
+does not put an s-genitive on a word like «systemet», and «Overleggets utseende» is «Utsjånaden på
+overlegget», the site's phrase. The tabs are Generelt, Kenningar, Historikk, Agentar and Om. A message the
+window wrote in the other language, as a word refused, is cleared when the language changes. When Agenter cannot
+read Claude Code's skills folder or install the skill, it shows skald-control's reason as the command line words
+it, in bokmål. The tests check every text a tab shows in nynorsk against a list of bokmål words, kept in
+skald-core behind the feature `test-support` for the crates that draw the app's words.
+
 ## D-65 — The overlay leaves once the text is inserted; Gjennomsiktig shows nothing
 
 2026-11-28, Thomas; keeping the rune row's stand and drawing the choice as radio buttons by Claude, both

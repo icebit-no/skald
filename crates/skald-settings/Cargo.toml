@@ -22,3 +22,7 @@ skald-ui = { path = "../skald-ui" }
 # `ThemePreview` alone: the pill drawn small by the overlay's own code, for Generelt's theme tiles (D-69).
 # The app already depends on it, so nothing new comes into the tree.
 skald-overlay = { path = "../skald-overlay" }
+
+[dev-dependencies]
+# The check that a text shown in nynorsk holds no bokmål word (D-66).
+skald-core = { workspace = true, features = ["test-support"] }

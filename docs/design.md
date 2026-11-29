@@ -217,6 +217,13 @@ its right edge, and says under «Motoren» what the loaded model computes on: «
 skjermkortet med Metal», «… med Vulkan» or «Talemodellen regner på prosessoren». The window follows the
 system's light or dark mode and looks the same on every system.
 
+In nynorsk (D-66) the window is «Innstillingar», its tabs Generelt, Kenningar, Historikk, Agentar and Om, and the
+settings «Tasten du held inne for å snakke», «Skriftspråk», «Mikrofonar», «Talemodell», «Lyd når opptaket
+startar og sluttar», «Kopier også teksten til utklippstavla», «Start Skald ved innlogging» and «Utsjånaden på
+overlegget»; Kenningar holds «Setninga», «Ord og namn» and «Rettingar», the system's sound set is «Frå systemet»,
+the themes are Usynleg, Runepinne, Smidd jern and System, and Om says «Talemodellen reknar på …». Choosing
+Skriftspråk turns the whole window at once, its title and the empty fields' words with it.
+
 Generelt shows whole without scrolling in the window as it opens, in light and dark mode: two columns, the hold
 key, Skriftspråk and the microphones on the left and the talemodell, the sound set and the two switches on the
 right, then «Overleggets utseende» across the window. Its four themes are tiles, two to a row, in the order

@@ -54,18 +54,29 @@ pub enum Choosing {
 }
 
 /// What the field shows while it waits for the key.
-pub const PRESS_A_KEY: &str = "Trykk tasten du vil holde inne …";
+pub fn press_a_key(say: Language) -> &'static str {
+    say.pick(
+        "Trykk tasten du vil holde inne …",
+        "Trykk tasten du vil halde inne …",
+    )
+}
 
 /// The keys the field takes, under it while it waits.
-pub const KEYS_TAKEN: &str = "En modifikatortast alene, som høyre ⌘, ⇧, ⌥ eller fn, eller en funksjonstast \
-     fra F1 til F19. Esc avbryter.";
+pub fn keys_taken(say: Language) -> &'static str {
+    say.pick(
+        "En modifikatortast alene, som høyre ⌘, ⇧, ⌥ eller fn, eller en funksjonstast fra F1 til F19. \
+         Esc avbryter.",
+        "Ein modifikatortast åleine, som høgre ⌘, ⇧, ⌥ eller fn, eller ein funksjonstast frå F1 til F19. \
+         Esc avbryt.",
+    )
+}
 
 impl HoldKeyField {
-    fn of(key: &HoldKey, waiting: bool) -> Self {
+    fn of(key: &HoldKey, waiting: bool, say: Language) -> Self {
         Self {
-            label: key.label(),
-            name: key.name(),
-            warning: key.warning(),
+            label: key.label_in(say),
+            name: key.name_in(say),
+            warning: key.warning_in(say),
             unknown: (!key.is_known()).then(|| String::from(key.clone())),
             choosing: if cfg!(target_os = "linux") {
                 Choosing::Bound(hyprland_binding(key))
@@ -147,18 +158,18 @@ pub struct MicrophoneRow {
 }
 
 impl MicrophoneRow {
-    /// What the row says after the name, as `skald mic list` says it.
-    pub fn details(&self) -> String {
+    /// What the row says after the name, as `skald mic list` says it, in `say`.
+    pub fn details(&self, say: Language) -> String {
         let mut parts = vec![if self.connected {
-            "koblet til"
+            say.pick("koblet til", "kopla til")
         } else {
-            "ikke koblet til"
+            say.pick("ikke koblet til", "ikkje kopla til")
         }];
         if self.in_use {
-            parts.push("brukes nå");
+            parts.push(say.pick("brukes nå", "blir brukt no"));
         }
         if !self.in_order && self.connected {
-            parts.push("ikke i rekkefølgen");
+            parts.push(say.pick("ikke i rekkefølgen", "ikkje i rekkjefølgja"));
         }
         parts.join(" · ")
     }
@@ -190,12 +201,12 @@ pub enum ModelButton {
 }
 
 impl ModelButton {
-    pub fn label(self) -> &'static str {
+    pub fn label(self, say: Language) -> &'static str {
         match self {
-            Self::Download => "Last ned",
-            Self::Resume => "Fortsett",
-            Self::Check => "Sjekk filen",
-            Self::Stop => "Stopp",
+            Self::Download => say.pick("Last ned", "Last ned"),
+            Self::Resume => say.pick("Fortsett", "Hald fram"),
+            Self::Check => say.pick("Sjekk filen", "Sjekk fila"),
+            Self::Stop => say.pick("Stopp", "Stopp"),
         }
     }
 
@@ -212,8 +223,9 @@ impl ModelButton {
 impl General {
     pub fn of(model: &SettingsModel) -> Self {
         let config = &model.config;
+        let say = config.language;
         Self {
-            hold_key: HoldKeyField::of(&config.hold_key, model.capturing_hold_key),
+            hold_key: HoldKeyField::of(&config.hold_key, model.capturing_hold_key, say),
             language: Choices {
                 options: [(Language::Bokmal, "Bokmål"), (Language::Nynorsk, "Nynorsk")]
                     .into_iter()
@@ -228,7 +240,7 @@ impl General {
             microphones: microphones(model),
             pinned: config.pinned_microphone.is_some(),
             models: models(model),
-            sound_set: sound_sets(config),
+            sound_set: sound_sets(config, say),
             overlay_theme: overlay_themes(&config.overlay_theme, config.language),
             copy_to_clipboard: config.copy_to_clipboard,
             start_at_login: config.start_at_login,
@@ -344,7 +356,7 @@ fn overlay_themes(current: &OverlayTheme, language: Language) -> Choices<Overlay
     }
 }
 
-fn sound_sets(config: &Config) -> Choices<SoundSet> {
+fn sound_sets(config: &Config, say: Language) -> Choices<SoundSet> {
     // A set from a newer Skald plays as the system's or none, so that one shows as chosen.
     let played = config.played_sound_set();
     Choices {
@@ -353,11 +365,11 @@ fn sound_sets(config: &Config) -> Choices<SoundSet> {
             .map(|value| Choice {
                 selected: value == played,
                 label: match value {
-                    SoundSet::Off => "Av",
-                    SoundSet::System => "Systemets (standard)",
-                    SoundSet::Runepinne => "Runepinne",
-                    SoundSet::SmiddJern => "Smidd jern",
-                    SoundSet::Tromme => "Tromme",
+                    SoundSet::Off => say.pick("Av", "Av"),
+                    SoundSet::System => say.pick("Systemets (standard)", "Frå systemet (standard)"),
+                    SoundSet::Runepinne => say.pick("Runepinne", "Runepinne"),
+                    SoundSet::SmiddJern => say.pick("Smidd jern", "Smidd jern"),
+                    SoundSet::Tromme => say.pick("Tromme", "Tromme"),
                     SoundSet::Unknown(_) => unreachable!("ALL holds the sets this version knows"),
                 }
                 .into(),
@@ -420,6 +432,7 @@ fn microphones(model: &SettingsModel) -> Vec<MicrophoneRow> {
 
 fn models(model: &SettingsModel) -> Vec<ModelRow> {
     let chosen = model.config.model.as_str();
+    let say = model.config.language;
     let mut rows: Vec<ModelRow> = MODELS
         .iter()
         .map(|entry| {
@@ -437,11 +450,15 @@ fn models(model: &SettingsModel) -> Vec<ModelRow> {
             };
             match &entry.availability {
                 Availability::NotHosted => ModelRow {
-                    status: "Kan ikke lastes ned ennå".to_owned(),
+                    status: say
+                        .pick("Kan ikke lastes ned ennå", "Kan ikkje lastast ned enno")
+                        .to_owned(),
                     ..base
                 },
                 Availability::NotOpen => ModelRow {
-                    status: "Ikke åpnet for alle ennå".to_owned(),
+                    status: say
+                        .pick("Ikke åpnet for alle ennå", "Ikkje opna for alle enno")
+                        .to_owned(),
                     greyed: true,
                     ..base
                 },
@@ -451,7 +468,7 @@ fn models(model: &SettingsModel) -> Vec<ModelRow> {
                         .get(entry.id)
                         .copied()
                         .unwrap_or(ModelState::OnDisk(Status::Missing));
-                    downloadable(base, state, file.size)
+                    downloadable(base, state, file.size, say)
                 }
             }
         })
@@ -464,7 +481,12 @@ fn models(model: &SettingsModel) -> Vec<ModelRow> {
             selected: true,
             selectable: false,
             greyed: false,
-            status: "Ukjent modell, fra en nyere Skald".to_owned(),
+            status: say
+                .pick(
+                    "Ukjent modell, fra en nyere Skald",
+                    "Ukjend modell, frå ein nyare Skald",
+                )
+                .to_owned(),
             progress: None,
             button: None,
         });
@@ -472,39 +494,58 @@ fn models(model: &SettingsModel) -> Vec<ModelRow> {
     rows
 }
 
-fn downloadable(row: ModelRow, state: ModelState, size: u64) -> ModelRow {
+fn downloadable(row: ModelRow, state: ModelState, size: u64, say: Language) -> ModelRow {
+    let total = words::size(size);
     let (status, button, progress) = match state {
-        ModelState::OnDisk(Status::Ready) => ("Lastet ned".to_owned(), None, None),
+        ModelState::OnDisk(Status::Ready) => {
+            (say.pick("Lastet ned", "Lasta ned").to_owned(), None, None)
+        }
         ModelState::OnDisk(Status::Missing) => (
-            format!("Ikke lastet ned · {}", words::size(size)),
+            say.pick(
+                format!("Ikke lastet ned · {total}"),
+                format!("Ikkje lasta ned · {total}"),
+            ),
             Some(ModelButton::Download),
             None,
         ),
-        ModelState::OnDisk(Status::Partial { received }) => (
-            format!("Stoppet ved {}", words::part_of(received, size)),
-            Some(ModelButton::Resume),
-            None,
-        ),
+        ModelState::OnDisk(Status::Partial { received }) => {
+            let part = words::part_of(received, size);
+            (
+                say.pick(format!("Stoppet ved {part}"), format!("Stoppa ved {part}")),
+                Some(ModelButton::Resume),
+                None,
+            )
+        }
         ModelState::OnDisk(Status::Unchecked) => (
-            "Filen er her, men ikke sjekket".to_owned(),
+            say.pick(
+                "Filen er her, men ikke sjekket",
+                "Fila er her, men ikkje sjekka",
+            )
+            .to_owned(),
             Some(ModelButton::Check),
             None,
         ),
         ModelState::OnDisk(Status::Other { .. }) => (
-            format!("En annen fil ligger her · {}", words::size(size)),
+            say.pick(
+                format!("En annen fil ligger her · {total}"),
+                format!("Ei anna fil ligg her · {total}"),
+            ),
             Some(ModelButton::Download),
             None,
         ),
         ModelState::Downloading { received } if received >= size => (
-            "Sjekker filen …".to_owned(),
+            say.pick("Sjekker filen …", "Sjekkar fila …").to_owned(),
             Some(ModelButton::Stop),
             Some(1.0),
         ),
-        ModelState::Downloading { received } => (
-            format!("Laster ned {}", words::part_of(received, size)),
-            Some(ModelButton::Stop),
-            Some(received as f32 / size.max(1) as f32),
-        ),
+        ModelState::Downloading { received } => {
+            let part = words::part_of(received, size);
+            (
+                say.pick(format!("Laster ned {part}"), format!("Lastar ned {part}")),
+                Some(ModelButton::Stop),
+                Some(received as f32 / size.max(1) as f32),
+            )
+        }
     };
     ModelRow {
         selectable: state == ModelState::OnDisk(Status::Ready),
@@ -834,10 +875,16 @@ mod tests {
                 ("Yeti", false, false, true),
             ]
         );
-        assert_eq!(general.microphones[0].details(), "koblet til");
-        assert_eq!(general.microphones[1].details(), "ikke koblet til");
         assert_eq!(
-            general.microphones[2].details(),
+            general.microphones[0].details(Language::Bokmal),
+            "koblet til"
+        );
+        assert_eq!(
+            general.microphones[1].details(Language::Bokmal),
+            "ikke koblet til"
+        );
+        assert_eq!(
+            general.microphones[2].details(Language::Bokmal),
             "koblet til · brukes nå · ikke i rekkefølgen"
         );
         assert!(general.pinned);
@@ -981,5 +1028,149 @@ mod tests {
         let last = rows.last().unwrap();
         assert_eq!(last.id, "nordlyd-large");
         assert!(last.selected && !last.selectable);
+    }
+
+    /// Every text of Generelt in `say`, for the given settings.
+    fn texts(model: &SettingsModel, say: Language) -> Vec<String> {
+        let general = General::of(model);
+        let mut texts = vec![
+            general.hold_key.label.clone(),
+            general.hold_key.name.clone(),
+            press_a_key(say).to_owned(),
+            keys_taken(say).to_owned(),
+        ];
+        texts.extend(general.hold_key.warning.clone());
+        texts.extend(general.language.options.iter().map(|c| c.label.to_string()));
+        texts.extend(
+            general
+                .sound_set
+                .options
+                .iter()
+                .map(|c| c.label.to_string()),
+        );
+        texts.extend(
+            general
+                .overlay_theme
+                .options
+                .iter()
+                .map(|c| c.label.to_string()),
+        );
+        texts.extend(general.microphones.iter().map(|row| row.details(say)));
+        for row in &general.models {
+            texts.push(row.status.clone());
+            texts.extend(row.button.map(|button| button.label(say).to_owned()));
+        }
+        texts
+    }
+
+    #[test]
+    fn in_nynorsk_every_text_of_generelt_is_nynorsk() {
+        let size = skald_models::find("nb-whisper-large")
+            .and_then(|model| model.file())
+            .map(|file| file.size)
+            .unwrap();
+        let states = [
+            ModelState::OnDisk(Status::Missing),
+            ModelState::OnDisk(Status::Partial { received: size / 3 }),
+            ModelState::OnDisk(Status::Unchecked),
+            ModelState::OnDisk(Status::Other { size: 1 }),
+            ModelState::OnDisk(Status::Ready),
+            ModelState::Downloading { received: size / 2 },
+            ModelState::Downloading { received: size },
+        ];
+        let keys = [
+            HoldKey::RightCommand,
+            HoldKey::LeftShift,
+            HoldKey::RightOption,
+            HoldKey::Fn,
+            HoldKey::Unknown("right-hyper".into()),
+        ];
+        for (state, key) in states.into_iter().zip(keys.into_iter().cycle()) {
+            let mut settings =
+                with_microphones(&["AirPods", "Shure MV7"], &["Shure MV7", "Yeti"], None);
+            settings.config.language = Language::Nynorsk;
+            settings.config.hold_key = key;
+            settings.models.insert("nb-whisper-large".to_owned(), state);
+            for text in texts(&settings, Language::Nynorsk) {
+                skald_core::nynorsk_check::assert_nynorsk(&text);
+            }
+        }
+        let unknown_model = model(|config| {
+            config.language = Language::Nynorsk;
+            config.model = "nordlys-large".into();
+        });
+        for text in texts(&unknown_model, Language::Nynorsk) {
+            skald_core::nynorsk_check::assert_nynorsk(&text);
+        }
+    }
+
+    #[test]
+    fn in_nynorsk_the_parts_are_set_into_nynorsk_sentences() {
+        let mut settings =
+            with_microphones(&["AirPods", "Shure MV7"], &["Shure MV7", "Yeti"], None);
+        settings.config.language = Language::Nynorsk;
+        settings.config.hold_key = HoldKey::RightControl;
+        settings.models.insert(
+            "nb-whisper-large".to_owned(),
+            ModelState::OnDisk(Status::Partial {
+                received: 1_200_000_000,
+            }),
+        );
+        let general = General::of(&settings);
+        let details: Vec<String> = general
+            .microphones
+            .iter()
+            .map(|row| row.details(Language::Nynorsk))
+            .collect();
+        assert_eq!(
+            details,
+            [
+                "ikkje kopla til",
+                "kopla til · blir brukt no",
+                "kopla til · ikkje i rekkjefølgja"
+            ]
+        );
+        assert_eq!(
+            general.hold_key.label,
+            HoldKey::RightControl.label_in(Language::Nynorsk)
+        );
+        assert!(general.hold_key.label.starts_with("Høgre "));
+        let whisper = &general.models[0];
+        assert_eq!(whisper.status, "Stoppa ved 1,2 av 3,1 GB");
+        assert_eq!(
+            whisper.button.map(|button| button.label(Language::Nynorsk)),
+            Some("Hald fram")
+        );
+        let system: Vec<&str> = general
+            .sound_set
+            .options
+            .iter()
+            .filter(|choice| choice.value == SoundSet::System)
+            .map(|choice| choice.label.as_ref())
+            .collect();
+        assert_eq!(system, ["Frå systemet (standard)"]);
+    }
+
+    #[test]
+    fn choosing_nynorsk_turns_every_text_of_generelt_that_differs() {
+        let bokmal = with_microphones(&["AirPods"], &["Shure MV7"], None);
+        let mut nynorsk = bokmal.clone();
+        nynorsk.config.language = Language::Nynorsk;
+        let (before, after) = (
+            texts(&bokmal, Language::Bokmal),
+            texts(&nynorsk, Language::Nynorsk),
+        );
+        assert_eq!(before.len(), after.len());
+        assert!(before.contains(&"Systemets (standard)".to_owned()));
+        assert!(after.contains(&"Frå systemet (standard)".to_owned()));
+        assert!(before.contains(&"Usynlig".to_owned()) && after.contains(&"Usynleg".to_owned()));
+        // Applying the change the Skriftspråk control sends turns the tab at once.
+        let mut config = bokmal.config.clone();
+        Change::Language(Language::Nynorsk).apply(&mut config);
+        let applied = SettingsModel {
+            config,
+            ..bokmal.clone()
+        };
+        assert_eq!(texts(&applied, Language::Nynorsk), after);
     }
 }

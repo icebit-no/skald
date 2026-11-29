@@ -6,16 +6,16 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::sync::Arc;
 
+use skald_audio::CaptureError;
 use skald_core::Config;
-use skald_core::config::{HoldKey, OverlayTheme};
+use skald_core::config::{HoldKey, Language, OverlayTheme};
 use skald_core::state::State;
-use skald_firstrun::TestDictation;
+use skald_firstrun::{MicrophoneProblem, TestDictation, TestFailure};
 use skald_models::MODELS;
 use skald_settings::{Change, ModelState, SettingsModel, TokenCounter};
 use skald_tray::{Action as TrayAction, Activity, Microphone, TrayModel};
 
 use crate::events::{Ending, Event, MicrophoneList};
-use crate::say::Line;
 
 /// One call to skald-overlay's `Overlay`.
 #[derive(Debug, Clone, PartialEq)]
@@ -42,6 +42,9 @@ pub(crate) struct Changed {
     pub(crate) theme: bool,
     /// The key held to talk, which the overlay's hint names.
     pub(crate) hold_key: bool,
+    /// The written standard, which the overlay's words and the first-run window are in (D-66); the
+    /// menu and the settings window follow it through their own models.
+    pub(crate) language: bool,
     /// Anything the settings window shows.
     pub(crate) settings: bool,
 }
@@ -86,6 +89,10 @@ impl Screen {
 
     pub(crate) fn hold_key(&self) -> &HoldKey {
         &self.config.hold_key
+    }
+
+    pub(crate) fn language(&self) -> Language {
+        self.config.language
     }
 
     pub(crate) fn apply(&mut self, event: Event) -> Changed {
@@ -164,6 +171,7 @@ impl Screen {
             pills: Vec::new(),
             theme: config.overlay_theme != self.config.overlay_theme,
             hold_key: config.hold_key != self.config.hold_key,
+            language: config.language != self.config.language,
             settings: config != self.config,
         };
         self.config = config;
@@ -272,16 +280,21 @@ pub(crate) fn test_dictation(event: &Event) -> Option<TestDictation> {
         Event::ModelLoaded(_) | Event::Cancelled { .. } => TestDictation::Listening,
         Event::Recording { .. } => TestDictation::Recording,
         Event::Carving { .. } => TestDictation::Transcribing,
-        Event::NoMicrophone => TestDictation::Failed {
-            reason: Line::NoMicrophone.to_string(),
-        },
-        Event::MicrophoneNotOpened { microphone, error } => TestDictation::Failed {
-            reason: Line::CaptureFailed {
+        Event::NoMicrophone => TestDictation::Failed(TestFailure::NoMicrophone),
+        Event::MicrophoneNotOpened { microphone, error } => {
+            TestDictation::Failed(TestFailure::MicrophoneNotOpened {
                 microphone: microphone.clone(),
-                error: error.clone(),
-            }
-            .to_string(),
-        },
+                why: match error {
+                    CaptureError::NotConnected => MicrophoneProblem::NotConnected,
+                    CaptureError::PermissionDenied => MicrophoneProblem::PermissionDenied,
+                    CaptureError::Busy => MicrophoneProblem::Busy,
+                    CaptureError::UnsupportedFormat(detail) => {
+                        MicrophoneProblem::UnsupportedFormat(detail.clone())
+                    }
+                    CaptureError::System(detail) => MicrophoneProblem::System(detail.clone()),
+                },
+            })
+        }
         Event::Ended { ending, .. } => match ending {
             Ending::Inserted(text)
             | Ending::NotInserted(text)
@@ -289,9 +302,9 @@ pub(crate) fn test_dictation(event: &Event) -> Option<TestDictation> {
             Ending::HeardNothing { microphone } => TestDictation::HeardNothing {
                 microphone: microphone.clone(),
             },
-            Ending::Failed(reason) => TestDictation::Failed {
-                reason: Line::TranscriptionFailed(reason.clone()).to_string(),
-            },
+            Ending::Failed(reason) => {
+                TestDictation::Failed(TestFailure::TranscriptionFailed(reason.clone()))
+            }
         },
         Event::Level(_)
         | Event::MicrophoneChanged(_)
@@ -606,7 +619,7 @@ mod tests {
         config.set_sound_set(skald_core::config::SoundSet::Lur);
         let changed = screen.apply(Event::Settings(Arc::new(config.clone())));
         assert!(changed.settings);
-        assert!(!changed.theme && !changed.hold_key);
+        assert!(!changed.theme && !changed.hold_key && !changed.language);
         config.overlay_theme = OverlayTheme::System;
         let changed = screen.set_config(Arc::new(config.clone()));
         assert!(changed.theme && changed.settings && !changed.hold_key);
@@ -628,6 +641,49 @@ mod tests {
                 .apply(Event::ModelLoaded(skald_engine::Compute::Metal))
                 .settings
         );
+    }
+
+    #[test]
+    fn choosing_nynorsk_turns_the_menu_the_overlay_and_the_windows_at_once() {
+        let mut screen = Screen::default();
+        let mut config = Config::default();
+        screen.apply(Event::Settings(Arc::new(config.clone())));
+        assert_eq!(screen.language(), Language::Bokmal);
+
+        // As the menu's «Skriftspråk ▸ Nynorsk» and the settings window write it.
+        config.language = Language::Nynorsk;
+        let changed = screen.set_config(Arc::new(config.clone()));
+        assert!(
+            changed.language,
+            "the overlay and the first-run window are told"
+        );
+        assert!(
+            changed.settings,
+            "the settings window is handed its model again"
+        );
+        assert!(!changed.theme && !changed.hold_key);
+        assert_eq!(screen.language(), Language::Nynorsk);
+        assert_eq!(screen.tray().language, Language::Nynorsk);
+        assert_eq!(
+            screen.settings(BTreeMap::new(), None).config.language,
+            Language::Nynorsk
+        );
+        let menu = screen.tray().menu();
+        assert!(
+            menu.iter().any(|entry| matches!(
+                entry,
+                skald_tray::menu::Entry::Choice(choice) if choice.title == "Innstillingar …"
+            )),
+            "{menu:?}"
+        );
+
+        // Read back from the file by the loop, the same language changes nothing more.
+        let again = screen.apply(Event::Settings(Arc::new(config.clone())));
+        assert!(!again.language && !again.settings);
+
+        config.language = Language::Bokmal;
+        assert!(screen.set_config(Arc::new(config)).language);
+        assert_eq!(screen.tray().language, Language::Bokmal);
     }
 
     #[test]
@@ -713,24 +769,24 @@ mod tests {
                 take: 1,
                 ending: Ending::Failed("out of memory".into())
             }),
-            Some(TestDictation::Failed {
-                reason: "Transkriberingen feilet: out of memory".into()
-            })
+            Some(TestDictation::Failed(TestFailure::TranscriptionFailed(
+                "out of memory".into()
+            )))
         );
         assert_eq!(
             test_dictation(&Event::NoMicrophone),
-            Some(TestDictation::Failed {
-                reason: "Ingen mikrofon er koblet til.".into()
-            })
+            Some(TestDictation::Failed(TestFailure::NoMicrophone))
         );
         assert_eq!(
             test_dictation(&Event::MicrophoneNotOpened {
                 microphone: "Shure MV7".into(),
-                error: skald_audio::CaptureError::Busy,
+                error: skald_audio::CaptureError::UnsupportedFormat("24-bit".into()),
             }),
-            Some(TestDictation::Failed {
-                reason: "Kunne ikke åpne Shure MV7: et annet program bruker den.".into()
-            })
+            Some(TestDictation::Failed(TestFailure::MicrophoneNotOpened {
+                microphone: "Shure MV7".into(),
+                why: MicrophoneProblem::UnsupportedFormat("24-bit".into()),
+            })),
+            "the window words the reason in its own language"
         );
         assert_eq!(
             test_dictation(&Event::Cancelled { take: 1 }),

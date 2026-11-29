@@ -4,6 +4,7 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+use skald_core::config::Language;
 use skald_models::{Error, Event, Status};
 
 use crate::action::Action;
@@ -256,7 +257,8 @@ pub struct DownloadView {
 }
 
 impl DownloadView {
-    pub fn of(download: &Download, card: &ModelCard) -> Self {
+    /// The step's words are in `say`, bokmål or nynorsk.
+    pub fn of(download: &Download, card: &ModelCard, say: Language) -> Self {
         let size = card.size;
         let share = |received: u64| Some(format::fraction(received, size));
         let blank = DownloadView {
@@ -270,37 +272,70 @@ impl DownloadView {
         };
         match download {
             Download::NotStarted => DownloadView {
-                status: format!("{} lastes ned én gang.", format::bytes(size)),
-                button: Some(ButtonSpec::primary("Last ned", Action::StartDownload)),
+                status: say.pick(
+                    format!("{} lastes ned én gang.", format::bytes(size)),
+                    format!("{} blir lasta ned éin gong.", format::bytes(size)),
+                ),
+                button: Some(ButtonSpec::primary(
+                    say.pick("Last ned", "Last ned"),
+                    Action::StartDownload,
+                )),
                 ..blank
             },
             Download::Unchecked => DownloadView {
-                status: "Modellfilen ligger her allerede, men er ikke kontrollert.".to_owned(),
-                detail: Some("Den kontrolleres mot SHA-256 før den brukes.".to_owned()),
+                status: say
+                    .pick(
+                        "Modellfilen ligger her allerede, men er ikke kontrollert.",
+                        "Modellfila ligg her allereie, men er ikkje kontrollert.",
+                    )
+                    .to_owned(),
+                detail: Some(
+                    say.pick(
+                        "Den kontrolleres mot SHA-256 før den brukes.",
+                        "Ho blir kontrollert mot SHA-256 før ho blir brukt.",
+                    )
+                    .to_owned(),
+                ),
                 button: Some(ButtonSpec::primary(
-                    "Kontroller filen",
+                    say.pick("Kontroller filen", "Kontroller fila"),
                     Action::StartDownload,
                 )),
                 ..blank
             },
             Download::Stopped { received } => DownloadView {
                 progress: share(*received),
-                status: format!("{} er lastet ned.", format::bytes_of(*received, size)),
-                detail: Some("Nedlastingen fortsetter der den stoppet.".to_owned()),
-                button: Some(ButtonSpec::primary("Fortsett", Action::StartDownload)),
+                status: downloaded(*received, size, say),
+                detail: Some(
+                    say.pick(
+                        "Nedlastingen fortsetter der den stoppet.",
+                        "Nedlastinga held fram der ho stoppa.",
+                    )
+                    .to_owned(),
+                ),
+                button: Some(ButtonSpec::primary(
+                    say.pick("Fortsett", "Hald fram"),
+                    Action::StartDownload,
+                )),
                 ..blank
             },
             Download::Starting { received } => DownloadView {
                 progress: share(*received),
                 busy: true,
                 status: if *received == 0 {
-                    "Kobler til …".to_owned()
+                    say.pick("Kobler til …", "Koplar til …")
                 } else if *received >= size {
-                    "Kontrollerer filen mot SHA-256 …".to_owned()
+                    checking_file(say)
                 } else {
-                    "Kontrollerer det som allerede er lastet ned …".to_owned()
-                },
-                button: Some(ButtonSpec::secondary("Avbryt", Action::CancelDownload)),
+                    say.pick(
+                        "Kontrollerer det som allerede er lastet ned …",
+                        "Kontrollerer det som allereie er lasta ned …",
+                    )
+                }
+                .to_owned(),
+                button: Some(ButtonSpec::secondary(
+                    say.pick("Avbryt", "Avbryt"),
+                    Action::CancelDownload,
+                )),
                 ..blank
             },
             Download::Running {
@@ -313,24 +348,27 @@ impl DownloadView {
                     return DownloadView {
                         progress: share(*received),
                         busy: true,
-                        status: "Kontrollerer filen mot SHA-256 …".to_owned(),
+                        status: checking_file(say).to_owned(),
                         ..blank
                     };
                 }
                 let detail = if *stopping {
-                    "Stopper …".to_owned()
+                    say.pick("Stopper …", "Stoppar …").to_owned()
                 } else if let Some(Retry { attempt, of }) = retry {
-                    format!("Forbindelsen brøt. Prøver igjen ({attempt} av {of}) …")
+                    say.pick(
+                        format!("Forbindelsen brøt. Prøver igjen ({attempt} av {of}) …"),
+                        format!("Sambandet fall ut. Prøver igjen ({attempt} av {of}) …"),
+                    )
                 } else {
                     match (
                         throughput.bytes_per_second(),
                         throughput.time_left(*received, size),
                     ) {
                         (Some(rate), Some(left)) => {
-                            format!("{} · {}", format::speed(rate), format::time_left(left))
+                            format!("{} · {}", format::speed(rate), format::time_left(left, say))
                         }
                         (Some(rate), None) => format::speed(rate),
-                        _ => "Måler farten …".to_owned(),
+                        _ => say.pick("Måler farten …", "Måler farten …").to_owned(),
                     }
                 };
                 DownloadView {
@@ -341,59 +379,113 @@ impl DownloadView {
                         format::percent(*received, size)
                     ),
                     detail: Some(detail),
-                    button: (!*stopping)
-                        .then(|| ButtonSpec::secondary("Avbryt", Action::CancelDownload)),
+                    button: (!*stopping).then(|| {
+                        ButtonSpec::secondary(say.pick("Avbryt", "Avbryt"), Action::CancelDownload)
+                    }),
                     ..blank
                 }
             }
             Download::Ready => DownloadView {
-                status: "Lastet ned og kontrollert mot SHA-256.".to_owned(),
+                status: say
+                    .pick(
+                        "Lastet ned og kontrollert mot SHA-256.",
+                        "Lasta ned og kontrollert mot SHA-256.",
+                    )
+                    .to_owned(),
                 done: true,
                 ..blank
             },
             Download::Failed { received, error } => DownloadView {
                 progress: (*received > 0).then(|| format::fraction(*received, size)),
                 status: if *received > 0 {
-                    format!("{} er lastet ned.", format::bytes_of(*received, size))
+                    downloaded(*received, size, say)
                 } else {
-                    "Modellen er ikke lastet ned.".to_owned()
+                    say.pick(
+                        "Modellen er ikke lastet ned.",
+                        "Modellen er ikkje lasta ned.",
+                    )
+                    .to_owned()
                 },
-                error: Some(message(error, *received)),
-                button: Some(ButtonSpec::primary("Prøv igjen", Action::StartDownload)),
+                error: Some(message(error, *received, say)),
+                button: Some(ButtonSpec::primary(
+                    say.pick("Prøv igjen", "Prøv igjen"),
+                    Action::StartDownload,
+                )),
                 ..blank
             },
         }
     }
 }
 
-fn message(error: &DownloadError, kept: u64) -> String {
+/// «1,2 av 3,1 GB er lastet ned.»
+fn downloaded(received: u64, size: u64, say: Language) -> String {
+    let bytes = format::bytes_of(received, size);
+    say.pick(
+        format!("{bytes} er lastet ned."),
+        format!("{bytes} er lasta ned."),
+    )
+}
+
+fn checking_file(say: Language) -> &'static str {
+    say.pick(
+        "Kontrollerer filen mot SHA-256 …",
+        "Kontrollerer fila mot SHA-256 …",
+    )
+}
+
+fn message(error: &DownloadError, kept: u64, say: Language) -> String {
     let kept = if kept > 0 {
-        " Det som er lastet ned, er tatt vare på."
+        say.pick(
+            " Det som er lastet ned, er tatt vare på.",
+            " Det som er lasta ned, er teke vare på.",
+        )
     } else {
         ""
     };
     match error {
-        DownloadError::NoConnection => {
-            format!("Fikk ikke kontakt med serveren. Sjekk nettforbindelsen og prøv igjen.{kept}")
-        }
-        DownloadError::NotEnoughSpace { needed, available } => format!(
-            "Det er ikke nok plass på disken: nedlastingen trenger {}, og {} er ledig.",
-            format::bytes(*needed),
-            format::bytes(*available)
+        DownloadError::NoConnection => say.pick(
+            format!("Fikk ikke kontakt med serveren. Sjekk nettforbindelsen og prøv igjen.{kept}"),
+            format!("Fekk ikkje kontakt med serveren. Sjekk nettsambandet og prøv igjen.{kept}"),
         ),
-        DownloadError::Server { status } => {
-            format!("Serveren svarte med en feil (HTTP {status}). Prøv igjen senere.{kept}")
+        DownloadError::NotEnoughSpace { needed, available } => {
+            let (needed, available) = (format::bytes(*needed), format::bytes(*available));
+            say.pick(
+                format!(
+                    "Det er ikke nok plass på disken: nedlastingen trenger {needed}, og {available} \
+                     er ledig."
+                ),
+                format!(
+                    "Det er ikkje nok plass på disken: nedlastinga treng {needed}, og {available} er \
+                     ledig."
+                ),
+            )
         }
-        DownloadError::WrongSize => {
-            "Filen på serveren har ikke størrelsen Skald venter. Prøv igjen senere.".to_owned()
-        }
-        DownloadError::HashMismatch => {
-            "Filen som kom, stemte ikke med SHA-256-summen og er slettet. Prøv igjen.".to_owned()
-        }
-        DownloadError::Disk { path } => format!("Kunne ikke lagre modellen i {path}.{kept}"),
-        DownloadError::NotHttps => {
-            "Adressen til modellen er ikke HTTPS, så Skald laster den ikke ned.".to_owned()
-        }
+        DownloadError::Server { status } => say.pick(
+            format!("Serveren svarte med en feil (HTTP {status}). Prøv igjen senere.{kept}"),
+            format!("Serveren svarte med ein feil (HTTP {status}). Prøv igjen seinare.{kept}"),
+        ),
+        DownloadError::WrongSize => say
+            .pick(
+                "Filen på serveren har ikke størrelsen Skald venter. Prøv igjen senere.",
+                "Fila på serveren har ikkje storleiken Skald ventar. Prøv igjen seinare.",
+            )
+            .to_owned(),
+        DownloadError::HashMismatch => say
+            .pick(
+                "Filen som kom, stemte ikke med SHA-256-summen og er slettet. Prøv igjen.",
+                "Fila som kom, stemde ikkje med SHA-256-summen og er sletta. Prøv igjen.",
+            )
+            .to_owned(),
+        DownloadError::Disk { path } => say.pick(
+            format!("Kunne ikke lagre modellen i {path}.{kept}"),
+            format!("Kunne ikkje lagre modellen i {path}.{kept}"),
+        ),
+        DownloadError::NotHttps => say
+            .pick(
+                "Adressen til modellen er ikke HTTPS, så Skald laster den ikke ned.",
+                "Adressa til modellen er ikkje HTTPS, så Skald lastar han ikkje ned.",
+            )
+            .to_owned(),
     }
 }
 
@@ -490,7 +582,7 @@ mod tests {
         download.event(progress(0), start);
         download.event(progress(10_000_000), start + Duration::from_secs(1));
         download.event(Event::Retrying { attempt: 2, of: 5 }, start);
-        let view = DownloadView::of(&download, &card());
+        let view = DownloadView::of(&download, &card(), Language::Bokmal);
         assert_eq!(
             view.detail.as_deref(),
             Some("Forbindelsen brøt. Prøver igjen (2 av 5) …")
@@ -616,7 +708,7 @@ mod tests {
     #[test]
     fn each_state_shows_its_words_and_button() {
         let card = card();
-        let view = |download: Download| DownloadView::of(&download, &card);
+        let view = |download: Download| DownloadView::of(&download, &card, Language::Bokmal);
 
         let not_started = view(Download::NotStarted);
         assert_eq!(not_started.status, "3,1 GB lastes ned én gang.");
@@ -705,6 +797,7 @@ mod tests {
                 error: DownloadError::NoConnection,
             },
             &card,
+            Language::Bokmal,
         );
         assert_eq!(
             failed.error.as_deref(),
@@ -724,6 +817,7 @@ mod tests {
                 error: DownloadError::HashMismatch,
             },
             &card,
+            Language::Bokmal,
         );
         assert_eq!(mismatch.progress, None);
         assert_eq!(mismatch.status, "Modellen er ikke lastet ned.");
@@ -741,12 +835,151 @@ mod tests {
                 },
             },
             &card,
+            Language::Bokmal,
         );
         assert_eq!(
             space.error.as_deref(),
             Some(
                 "Det er ikke nok plass på disken: nedlastingen trenger 3,1 GB, og 1,2 GB er ledig."
             )
+        );
+    }
+
+    /// Every state the step can show, with each error, for a sweep through its words.
+    fn every_state() -> Vec<Download> {
+        let running = |received, retry, stopping, throughput| Download::Running {
+            received,
+            throughput,
+            retry,
+            stopping,
+        };
+        let mut measured = Throughput::default();
+        let start = Instant::now();
+        measured.add(start, 0);
+        measured.add(start + Duration::from_secs(2), 40_000_000);
+        let mut states = vec![
+            Download::NotStarted,
+            Download::Unchecked,
+            Download::Stopped { received: 1_000 },
+            Download::Starting { received: 0 },
+            Download::Starting { received: 1_000 },
+            Download::Starting { received: SIZE },
+            running(1_000, None, false, Throughput::default()),
+            running(1_000, None, false, measured),
+            running(
+                1_000,
+                Some(Retry { attempt: 2, of: 5 }),
+                false,
+                Throughput::default(),
+            ),
+            running(1_000, None, true, Throughput::default()),
+            running(SIZE, None, false, Throughput::default()),
+            Download::Ready,
+        ];
+        for error in [
+            DownloadError::NoConnection,
+            DownloadError::NotEnoughSpace {
+                needed: SIZE,
+                available: 1_000,
+            },
+            DownloadError::Server { status: 503 },
+            DownloadError::WrongSize,
+            DownloadError::HashMismatch,
+            DownloadError::Disk {
+                path: "/tmp/modeller".into(),
+            },
+            DownloadError::NotHttps,
+        ] {
+            for received in [0, 1_000] {
+                states.push(Download::Failed {
+                    received,
+                    error: error.clone(),
+                });
+            }
+        }
+        states
+    }
+
+    #[test]
+    fn in_nynorsk_every_state_of_the_download_is_worded_in_nynorsk() {
+        let card = card();
+        for download in every_state() {
+            let view = DownloadView::of(&download, &card, Language::Nynorsk);
+            let words = [
+                Some(view.status.as_str()),
+                view.detail.as_deref(),
+                view.error.as_deref(),
+                view.button.as_ref().map(|button| button.label),
+            ];
+            for text in words.into_iter().flatten() {
+                crate::nynorsk::assert_nynorsk(text);
+            }
+        }
+    }
+
+    #[test]
+    fn in_nynorsk_the_sizes_and_reasons_are_set_into_the_sentences() {
+        let card = card();
+        let view = |download| DownloadView::of(&download, &card, Language::Nynorsk);
+        assert_eq!(
+            view(Download::NotStarted).status,
+            "3,1 GB blir lasta ned éin gong."
+        );
+        assert_eq!(
+            view(Download::Stopped {
+                received: 1_240_000_000
+            })
+            .status,
+            "1,2 av 3,1 GB er lasta ned."
+        );
+        let failed = view(Download::Failed {
+            received: 500_000_000,
+            error: DownloadError::NoConnection,
+        });
+        assert_eq!(
+            failed.error.as_deref(),
+            Some(
+                "Fekk ikkje kontakt med serveren. Sjekk nettsambandet og prøv igjen. \
+                 Det som er lasta ned, er teke vare på."
+            )
+        );
+        assert_eq!(
+            view(Download::Running {
+                received: 1_000,
+                throughput: Throughput::default(),
+                retry: Some(Retry { attempt: 2, of: 5 }),
+                stopping: false,
+            })
+            .detail
+            .as_deref(),
+            Some("Sambandet fall ut. Prøver igjen (2 av 5) …")
+        );
+        assert_eq!(
+            view(Download::Stopped { received: 1 }).button,
+            Some(ButtonSpec::primary("Hald fram", Action::StartDownload))
+        );
+    }
+
+    #[test]
+    fn every_state_reads_differently_in_the_two_standards_or_has_no_words_to_change() {
+        let card = card();
+        let unchanged: Vec<String> = every_state()
+            .into_iter()
+            .map(|download| {
+                (
+                    DownloadView::of(&download, &card, Language::Bokmal),
+                    DownloadView::of(&download, &card, Language::Nynorsk),
+                )
+            })
+            .filter(|(bokmal, nynorsk)| bokmal == nynorsk)
+            .map(|(bokmal, _)| bokmal.status)
+            .collect();
+        // A running download shows its figures and speed, which read the same in both.
+        assert!(
+            unchanged
+                .iter()
+                .all(|status| status.ends_with('%') || status.is_empty()),
+            "{unchanged:?}"
         );
     }
 }

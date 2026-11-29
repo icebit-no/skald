@@ -1,6 +1,9 @@
 //! Sizes, speeds and times as a Norwegian reads them: a decimal comma, decimal units as Finder counts them.
+//! Only the time left has words that differ between bokmål and nynorsk.
 
 use std::time::Duration;
+
+use skald_core::config::Language;
 
 const KB: f64 = 1e3;
 const MB: f64 = 1e6;
@@ -48,11 +51,13 @@ pub fn speed(bytes_per_second: f64) -> String {
     }
 }
 
-/// «under ett minutt igjen», «ca. 4 min igjen», «ca. 1 t 20 min igjen».
-pub fn time_left(left: Duration) -> String {
+/// «under ett minutt igjen», «ca. 4 min igjen», «ca. 1 t 20 min igjen»; «under eitt minutt igjen» in
+/// nynorsk, and the rest alike.
+pub fn time_left(left: Duration, say: Language) -> String {
     let minutes = (left.as_secs_f64() / 60.0).round() as u64;
     if left < Duration::from_secs(60) {
-        "under ett minutt igjen".to_owned()
+        say.pick("under ett minutt igjen", "under eitt minutt igjen")
+            .to_owned()
     } else if minutes < 60 {
         format!("ca. {minutes} min igjen")
     } else if minutes.is_multiple_of(60) {
@@ -125,11 +130,20 @@ mod tests {
 
     #[test]
     fn time_left_is_rounded_to_minutes() {
-        assert_eq!(time_left(Duration::from_secs(35)), "under ett minutt igjen");
-        assert_eq!(time_left(Duration::from_secs(60)), "ca. 1 min igjen");
-        assert_eq!(time_left(Duration::from_secs(250)), "ca. 4 min igjen");
-        assert_eq!(time_left(Duration::from_secs(3600)), "ca. 1 t igjen");
-        assert_eq!(time_left(Duration::from_secs(4800)), "ca. 1 t 20 min igjen");
+        let left = |seconds| time_left(Duration::from_secs(seconds), Language::Bokmal);
+        assert_eq!(left(35), "under ett minutt igjen");
+        assert_eq!(left(60), "ca. 1 min igjen");
+        assert_eq!(left(250), "ca. 4 min igjen");
+        assert_eq!(left(3600), "ca. 1 t igjen");
+        assert_eq!(left(4800), "ca. 1 t 20 min igjen");
+    }
+
+    #[test]
+    fn time_left_in_nynorsk_differs_only_under_a_minute() {
+        let left = |seconds| time_left(Duration::from_secs(seconds), Language::Nynorsk);
+        assert_eq!(left(35), "under eitt minutt igjen");
+        assert_eq!(left(250), "ca. 4 min igjen");
+        assert_eq!(left(4800), "ca. 1 t 20 min igjen");
     }
 
     #[test]

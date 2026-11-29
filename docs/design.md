@@ -1,7 +1,9 @@
 # Design
 
-How Skald behaves and looks. Everything a user reads is Norwegian bokmål; the quoted texts below are the app's
-own words.
+How Skald behaves and looks. Everything a user reads in the app is Norwegian: the windows, the menu and the
+overlay are in nynorsk when «Skriftspråk» is nynorsk, and in bokmål otherwise (D-66); the terminal, the command
+line and the agents' tools stay bokmål. The quoted texts below are the app's own words in bokmål; each has its
+nynorsk form beside it in the code.
 
 ## Recording
 
@@ -97,6 +99,11 @@ ikke stand 2 s, and Mikrofon byttet 2.5 s.
 With reduced motion asked for, the pill shows each state without movement; the recording bars are a still picture
 of the last 2.4 s, replaced once a second.
 
+In nynorsk the hint is «slepp ⌘» and «⌃⌘X stoppar», and the messages read «Høyrde ingenting · lytta på
+<mikrofon>», «Ikkje sett inn · ligg i Siste tekstar», «Administratorvindauge · ligg i Siste tekstar»,
+«Transkriberinga feila», «Ingen mikrofon er kopla til», «<mikrofon> · kunne ikkje opnast» and «<mikrofon> ·
+kopla til, blir brukt no»; «rister …» is nynorsk too.
+
 Transliteration to the Younger Futhark: a ᛅ, b/p ᛒ, c/g/k/q ᚴ, d/t ᛏ, e/i/j ᛁ, f ᚠ, h ᚼ, l ᛚ, m ᛘ, n ᚾ,
 o/u/v/w/y/ø ᚢ, r ᚱ, s/x/z ᛋ, æ ᛅ, å ᚬ, and ᛫ between words.
 
@@ -177,8 +184,10 @@ dot while recording and a gold dot while transcribing.
 - Avslutt Skald ⌘Q
 
 A separator stands after the hint, after «Skriftspråk» and before «Avslutt Skald». On Windows and Linux the hint
-reads «Hold høyre Ctrl for å snakke». «Skriftspråk» holds «Bokmål» and «Nynorsk». VoiceOver reads the item as
-«Skald», during a take «Skald · Opptak» or «Skald · Rister», and the pin as «Festet».
+reads «Hold høyre Ctrl for å snakke». «Skriftspråk» holds «Bokmål» and «Nynorsk», and the choice turns the
+menu, the windows and the overlay with the text: in nynorsk the hint reads «Hald høgre ⌘ for å snakke», and
+«Siste tekstar» and «Innstillingar …» change with it. VoiceOver reads the item as
+«Skald», during a take «Skald · Opptak» or «Skald · Rister», and the pin as «Festet», «Festa» in nynorsk.
 
 In «Mikrofon» the microphone in use is ticked and the pinned one carries a pin; a pinned microphone that is
 unplugged stays listed, greyed, and «Bruk den første som er koblet til» is ticked while nothing is pinned.

@@ -79,7 +79,7 @@ impl StatusItem {
             target,
             shown: model.clone(),
         };
-        status.show_activity(model.activity);
+        status.show_activity(model);
         Ok(status)
     }
 
@@ -88,32 +88,22 @@ impl StatusItem {
             return;
         }
         if model.activity != self.shown.activity {
-            self.show_activity(model.activity);
+            self.show_activity(model);
         }
         self.target.set_entries(model.menu());
         self.shown = model.clone();
     }
 
-    fn show_activity(&self, activity: Activity) {
-        self.dot.show(activity);
+    fn show_activity(&self, model: &TrayModel) {
+        self.dot.show(model.activity);
         self.rune
-            .setAccessibilityDescription(Some(&NSString::from_str(spoken_name(activity))));
+            .setAccessibilityDescription(Some(&NSString::from_str(model.spoken_name())));
     }
 }
 
 impl Drop for StatusItem {
     fn drop(&mut self) {
         NSStatusBar::systemStatusBar().removeStatusItem(&self.item);
-    }
-}
-
-/// What VoiceOver says for the item: the app's name and, during a take, the state as the overlay
-/// names it (docs/design.md, Overlay).
-fn spoken_name(activity: Activity) -> &'static str {
-    match activity {
-        Activity::Idle => "Skald",
-        Activity::Recording => "Skald · Opptak",
-        Activity::Transcribing => "Skald · Rister",
     }
 }
 
@@ -324,8 +314,8 @@ impl Target {
                 } else {
                     NSControlStateValueOff
                 });
-                if choice.pinned {
-                    item.setImage(pin().as_deref());
+                if let Some(word) = choice.pinned {
+                    item.setImage(pin(word).as_deref());
                 }
                 if let Some(tooltip) = &choice.tooltip {
                     item.setToolTip(Some(&NSString::from_str(tooltip)));
@@ -373,11 +363,12 @@ fn has_section_headers() -> bool {
         .responds_to(sel!(sectionHeaderWithTitle:))
 }
 
-/// The system's pin symbol, which marks the microphone held ahead of the order.
-fn pin() -> Option<Retained<NSImage>> {
+/// The system's pin symbol, which marks the microphone held ahead of the order, with the word VoiceOver
+/// says for it in the menu's language.
+fn pin(word: &str) -> Option<Retained<NSImage>> {
     NSImage::imageWithSystemSymbolName_accessibilityDescription(
         &NSString::from_str("pin.fill"),
-        Some(&NSString::from_str("Festet")),
+        Some(&NSString::from_str(word)),
     )
 }
 
@@ -557,5 +548,18 @@ mod tests {
         let rebuilt = menu.itemAtIndex(0).unwrap();
         assert!(!std::ptr::eq(&*first, &*rebuilt));
         assert_eq!(rebuilt.title().to_string(), "Skald · nynorsk");
+        // The whole menu turns nynorsk with it (D-66).
+        let titles: Vec<String> = (0..menu.numberOfItems())
+            .filter_map(|index| menu.itemAtIndex(index))
+            .map(|item| item.title().to_string())
+            .collect();
+        assert!(
+            titles.iter().any(|title| title == "Siste tekstar"),
+            "{titles:?}"
+        );
+        assert!(
+            titles.iter().any(|title| title == "Innstillingar …"),
+            "{titles:?}"
+        );
     }
 }

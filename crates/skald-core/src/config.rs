@@ -157,6 +157,19 @@ impl From<String> for OverlayTheme {
     }
 }
 
+impl OverlayTheme {
+    /// The theme's name as a user reads it, in `language` (D-66): the same in both standards, but Usynlig,
+    /// which is Usynleg in nynorsk. A theme from a newer Skald is drawn as Runepinne and named so.
+    pub fn label_in(&self, language: Language) -> &'static str {
+        match self {
+            Self::Runepinne | Self::Unknown(_) => language.pick("Runepinne", "Runepinne"),
+            Self::SmiddJern => language.pick("Smidd jern", "Smidd jern"),
+            Self::System => language.pick("System", "System"),
+            Self::Usynlig => language.pick("Usynlig", "Usynleg"),
+        }
+    }
+}
+
 impl From<OverlayTheme> for String {
     fn from(theme: OverlayTheme) -> Self {
         match theme {
@@ -231,7 +244,8 @@ impl From<SoundSet> for String {
     }
 }
 
-/// The written standard of the text: Norwegian only (D-6).
+/// The written standard of the text, and of the windows, the menu and the overlay: Norwegian only (D-6,
+/// D-66).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Language {
@@ -240,6 +254,27 @@ pub enum Language {
     #[serde(alias = "bokmål")]
     Bokmal,
     Nynorsk,
+}
+
+impl Language {
+    /// Of a text written in both standards, the one this language reads (D-66). Every text the windows,
+    /// the menu and the overlay show is written as a pair where it is used, so none can lack its nynorsk
+    /// form:
+    ///
+    /// ```
+    /// # use skald_core::config::Language;
+    /// let language = Language::Nynorsk;
+    /// assert_eq!(language.pick("Innstillinger …", "Innstillingar …"), "Innstillingar …");
+    /// ```
+    ///
+    /// A text built from parts picks whole sentences, with the parts set into each, since word order and
+    /// endings differ between the two.
+    pub fn pick<T>(self, bokmal: T, nynorsk: T) -> T {
+        match self {
+            Self::Bokmal => bokmal,
+            Self::Nynorsk => nynorsk,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -265,6 +300,40 @@ mod tests {
                 .unwrap()
                 .contains("pinned_microphone")
         );
+    }
+
+    #[test]
+    fn a_theme_is_named_alike_in_both_standards_but_usynlig() {
+        let named = |theme: OverlayTheme| {
+            (
+                theme.label_in(Language::Bokmal),
+                theme.label_in(Language::Nynorsk),
+            )
+        };
+        assert_eq!(named(OverlayTheme::Runepinne), ("Runepinne", "Runepinne"));
+        assert_eq!(named(OverlayTheme::SmiddJern), ("Smidd jern", "Smidd jern"));
+        assert_eq!(named(OverlayTheme::System), ("System", "System"));
+        assert_eq!(named(OverlayTheme::Usynlig), ("Usynlig", "Usynleg"));
+        assert_eq!(
+            named(OverlayTheme::Unknown("nordlys".into())),
+            ("Runepinne", "Runepinne"),
+            "drawn as the default, so named as it"
+        );
+    }
+
+    #[test]
+    fn a_pair_of_texts_gives_the_one_the_language_reads() {
+        assert_eq!(Language::Bokmal.pick("ikke", "ikkje"), "ikke");
+        assert_eq!(Language::Nynorsk.pick("ikke", "ikkje"), "ikkje");
+        let key = "⌘";
+        let said = |language: Language| {
+            language.pick(
+                format!("Hold {key} for å snakke"),
+                format!("Hald {key} for å snakke"),
+            )
+        };
+        assert_eq!(said(Language::Nynorsk), "Hald ⌘ for å snakke");
+        assert_eq!(said(Language::default()), "Hold ⌘ for å snakke");
     }
 
     #[test]

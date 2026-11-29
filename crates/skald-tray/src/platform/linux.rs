@@ -28,15 +28,6 @@ const BONE: u32 = 0xede4d0;
 const OCHRE: u32 = 0xe2664e;
 const GOLD: u32 = 0xf0c674;
 
-/// What the item tells a screen reader, and shows when the pointer rests on it (docs/design.md, Menu).
-fn title(activity: Activity) -> &'static str {
-    match activity {
-        Activity::Idle => "Skald",
-        Activity::Recording => "Skald · Opptak",
-        Activity::Transcribing => "Skald · Rister",
-    }
-}
-
 pub(crate) struct StatusItem {
     handle: Handle<Item>,
 }
@@ -85,7 +76,7 @@ impl ksni::Tray for Item {
     }
 
     fn title(&self) -> String {
-        title(self.model.activity).into()
+        self.model.spoken_name().into()
     }
 
     fn icon_pixmap(&self) -> Vec<Icon> {
@@ -97,7 +88,7 @@ impl ksni::Tray for Item {
 
     fn tool_tip(&self) -> ToolTip {
         ToolTip {
-            title: title(self.model.activity).into(),
+            title: self.model.spoken_name().into(),
             ..ToolTip::default()
         }
     }
@@ -131,8 +122,9 @@ fn menu_item(entry: Entry) -> MenuItem<Item> {
 /// otherwise a plain entry. dbusmenu has no pin, so the pinned microphone says so in words.
 fn choice_item(choice: Choice) -> MenuItem<Item> {
     let mut title = label(&choice.title);
-    if choice.pinned {
-        title.push_str(" · festet");
+    if let Some(pin) = choice.pinned {
+        title.push_str(" · ");
+        title.push_str(&pin.to_lowercase());
     }
     let action = choice.action;
     let checkable = matches!(
@@ -258,9 +250,34 @@ mod tests {
     }
 
     #[test]
+    fn in_nynorsk_the_pinned_microphone_says_so_in_nynorsk() {
+        let model = TrayModel {
+            language: skald_core::config::Language::Nynorsk,
+            microphones: vec![Microphone {
+                id: "usb".into(),
+                name: "Shure MV7".into(),
+                connected: true,
+            }],
+            pinned: Some("usb".into()),
+            ..TrayModel::default()
+        };
+        let menu: Vec<MenuItem<Item>> = model.menu().into_iter().map(menu_item).collect();
+        let MenuItem::SubMenu(microphones) = &menu[3] else {
+            panic!("the microphones' submenu");
+        };
+        let MenuItem::Checkmark(first) = &microphones.submenu[0] else {
+            panic!("a microphone has a tick");
+        };
+        assert_eq!(first.label, "Shure MV7 · festa");
+    }
+
+    #[test]
     fn the_title_says_what_a_take_is_doing() {
-        assert_eq!(title(Activity::Idle), "Skald");
-        assert_eq!(title(Activity::Recording), "Skald · Opptak");
-        assert_eq!(title(Activity::Transcribing), "Skald · Rister");
+        let mut model = TrayModel::default();
+        assert_eq!(model.spoken_name(), "Skald");
+        model.activity = Activity::Recording;
+        assert_eq!(model.spoken_name(), "Skald · Opptak");
+        model.activity = Activity::Transcribing;
+        assert_eq!(model.spoken_name(), "Skald · Rister");
     }
 }

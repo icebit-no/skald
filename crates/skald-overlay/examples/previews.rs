@@ -6,29 +6,31 @@
 //! cargo run -p skald-overlay --example previews -- --width 430
 //! ```
 //!
-//! `--width` draws the pills that wide instead of 140 pt; at 430 they are the overlay's own size. Close
-//! the window or press Ctrl-C to end it.
+//! `--width` draws the pills that wide instead of 140 pt; at 430 they are the overlay's own size.
+//! `--nynorsk` names the themes and carves the words in nynorsk. Close the window or press Ctrl-C to end
+//! it.
 
 use gpui_kit::{
     App, AppContext, Bounds, Context, FontWeight, IntoElement, ParentElement, Render, Styled,
     Window, WindowBounds, WindowOptions, div, point, px, rgb, size,
 };
-use skald_core::config::OverlayTheme;
+use skald_core::config::{Language, OverlayTheme};
 use skald_overlay::ThemePreview;
 
 /// The settings window's grounds and text in light and dark mode (skald-ui's palette).
 const LIGHT: (u32, u32) = (0xf3eee3, 0x12100d);
 const DARK: (u32, u32) = (0x12100d, 0xede4d0);
 
-const THEMES: [(OverlayTheme, &str); 4] = [
-    (OverlayTheme::Runepinne, "Runepinne"),
-    (OverlayTheme::SmiddJern, "Smidd jern"),
-    (OverlayTheme::System, "System"),
-    (OverlayTheme::Usynlig, "Usynlig"),
+const THEMES: [OverlayTheme; 4] = [
+    OverlayTheme::Runepinne,
+    OverlayTheme::SmiddJern,
+    OverlayTheme::System,
+    OverlayTheme::Usynlig,
 ];
 
 struct Previews {
     width: f32,
+    language: Language,
 }
 
 impl Previews {
@@ -40,18 +42,23 @@ impl Previews {
             .p(px(20.0))
             .bg(rgb(ground))
             .text_color(rgb(text))
-            .children(THEMES.iter().map(|(theme, name)| {
+            .children(THEMES.iter().map(|theme| {
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(10.0))
                     .p(px(8.0))
-                    .child(ThemePreview::new(theme).width(px(self.width)).dark(dark))
+                    .child(
+                        ThemePreview::new(theme)
+                            .width(px(self.width))
+                            .dark(dark)
+                            .language(self.language),
+                    )
                     .child(
                         div()
                             .text_size(px(13.0))
                             .font_weight(FontWeight::MEDIUM)
-                            .child(*name),
+                            .child(theme.label_in(self.language)),
                     )
             }))
     }
@@ -76,6 +83,11 @@ fn main() {
         .and_then(|at| arguments.get(at + 1))
         .and_then(|width| width.parse().ok())
         .unwrap_or(140.0);
+    let language = if arguments.iter().any(|argument| argument == "--nynorsk") {
+        Language::Nynorsk
+    } else {
+        Language::Bokmal
+    };
     gpui_kit::application().run(move |cx: &mut App| {
         let window = size(
             px(4.0 * (width + 32.0) + 40.0),
@@ -88,7 +100,7 @@ fn main() {
             })),
             ..WindowOptions::default()
         };
-        cx.open_window(options, |_, cx| cx.new(|_| Previews { width }))
+        cx.open_window(options, |_, cx| cx.new(|_| Previews { width, language }))
             .expect("the window opens");
         cx.activate(true);
     });

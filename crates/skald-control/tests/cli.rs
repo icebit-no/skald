@@ -117,7 +117,7 @@ fn a_change_without_a_file_writes_one() {
     assert_eq!(ran.code, 0, "{ran:?}");
     assert_eq!(
         ran.out,
-        "La til «PostgreSQL» sist i Skaldens ord.\nSkald kjører ikke. Endringen gjelder når Skald \
+        "La til «PostgreSQL» sist i Kenningar.\nSkald kjører ikke. Endringen gjelder når Skald \
          starter.\n"
     );
     let config = Config::from_toml(&fs::read_to_string(paths.config_file()).unwrap()).unwrap();
@@ -157,7 +157,7 @@ fn a_change_that_changes_nothing_leaves_the_file_as_it_is() {
     }
     assert_eq!(
         skald(&paths, &["vocab", "add", "Skald"]).out,
-        "«Skald» står allerede i Skaldens ord.\n"
+        "«Skald» står allerede i Kenningar.\n"
     );
     assert_eq!(
         skald(&paths, &["fix", "add", "mercha", "merget"]).out,
@@ -232,7 +232,7 @@ fn errors_say_what_is_wrong_in_bokmål() {
             &["vocab", "remove", "finnes"],
             1,
             "not_found",
-            "«finnes» står ikke i Skaldens ord.",
+            "«finnes» står ikke i Kenningar.",
         ),
         (
             &["config", "set", "language", "svensk"],

@@ -157,7 +157,7 @@ fn vocabulary_list(skald: &dyn Skald, vocabulary: &Vocabulary) -> VocabularyList
 fn vocab_add(skald: &dyn Skald, word: &str) -> Result<Output, Error> {
     let word = word.trim();
     if word.is_empty() {
-        return Err(invalid("Gi ordet som skal inn i Skaldens ord."));
+        return Err(invalid("Gi ordet som skal inn i Kenningar."));
     }
     let mut added = false;
     let mut vocabulary = Vocabulary::default();
@@ -176,12 +176,12 @@ fn vocab_add(skald: &dyn Skald, word: &str) -> Result<Output, Error> {
 fn vocab_remove(skald: &dyn Skald, word: &str) -> Result<Output, Error> {
     let word = word.trim();
     if word.is_empty() {
-        return Err(invalid("Gi ordet som skal ut av Skaldens ord."));
+        return Err(invalid("Gi ordet som skal ut av Kenningar."));
     }
     let mut vocabulary = Vocabulary::default();
     skald.change_config(&mut |config| {
         if !config.vocabulary.remove_word(word) {
-            return Err(not_found(format!("«{word}» står ikke i Skaldens ord.")));
+            return Err(not_found(format!("«{word}» står ikke i Kenningar.")));
         }
         vocabulary = config.vocabulary.clone();
         Ok(())
@@ -515,7 +515,7 @@ impl SettingKey {
             "microphones" | "pinned_microphone" => {
                 Some("Mikrofonene styres med «skald mic order» og «skald mic use».")
             }
-            "vocabulary" => Some("Skaldens ord endres med «skald vocab»."),
+            "vocabulary" => Some("Kenningar endres med «skald vocab»."),
             "corrections" => Some("Rettingene endres med «skald fix»."),
             "sounds" => Some("Lydene velges med «skald config set sound_set»."),
             _ => None,

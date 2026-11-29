@@ -35,6 +35,27 @@ skalden skriver». System's material is the system's blur behind the overlay's o
 inside another window, so the preview flattens it to one colour per appearance under the same tint, rim and
 edge. Usynlig has no pill to show. Changed: [design.md](design.md#overlay) (Overlay), [plan.md](plan.md) M2.
 
+## D-67 — The vocabulary is called «Kenningar»
+
+2026-11-29, Thomas; the tab's rune and the wording around the name by Claude.
+
+The sentence and the words and names sent to the model before each take are called «Kenningar», after the
+skalds' kennings, wherever a user or an agent reads it, in place of «Skaldens ord» (D-63): the settings tab, the
+menu entry «Kenningar …», the command line's help and messages, the MCP tools' titles and descriptions, the
+Claude skill, the Windows README and the token count in the verbose log. The word is the same in bokmål and
+nynorsk, so it needs no second form. It takes the place of «Skaldens ord» among the few Viking words D-13
+allows. Norwegian verbs do not change with number, so most sentences keep their shape with the plural name:
+«står allerede i Kenningar», «Ta et ord ut av Kenningar». Historikk's button reads «Legg til "merget" i
+Kenningar», and English text says «the sentence at the start of Kenningar» rather than give the name a
+pronoun.
+
+The tab keeps ᛋ. Kenningar's own first rune, ᚴ, already marks Generelt, since g and k share it in the overlay's
+table, and two tabs with one rune would not tell them apart. ᛋ opens «skald», and kennings are the skalds'
+craft, so it still belongs to the tab. As with D-63, the command stays `skald vocab`, the MCP tools stay `vocab_*` and the
+configuration keeps `[vocabulary]`; the settings example opens the tab with `--tab kenningar`. Changed:
+[design.md](design.md#vocabulary-and-corrections), CLAUDE.md, [plan.md](plan.md), packaging/skills/skald and
+packaging/windows/README.txt.
+
 ## D-65 — The overlay leaves once the text is inserted; Gjennomsiktig shows nothing
 
 2026-11-28, Thomas; keeping the rune row's stand and drawing the choice as radio buttons by Claude, both
@@ -113,6 +134,8 @@ and the configuration keeps `[vocabulary]`, so scripts, agents and files written
 settings window's tab follows in a pull request of its own, after the window's new look (D-62). Changed:
 [design.md](design.md#vocabulary-and-corrections), CLAUDE.md, [plan.md](plan.md), packaging/skills/skald and
 packaging/windows/README.txt.
+
+«Skaldens ord» is called «Kenningar»: D-67.
 
 ## D-62 — The settings window takes the site's linocut look
 
@@ -1282,7 +1305,7 @@ grain of wood. The icon is ᚨ, ansuz, cut into stone and painted red in the gro
 the branches poked out past the stem, and a "blood on stone" variant, were rejected. Viking words appear in a
 few places only; buttons and settings say plainly what they do. Changed: [design.md](design.md#identity).
 
-«Ordskatt» is called «Skaldens ord»: D-63.
+«Ordskatt» is called «Skaldens ord»: D-63, and then «Kenningar»: D-67.
 
 ## D-12 — `skald` command line and a Claude skill
 

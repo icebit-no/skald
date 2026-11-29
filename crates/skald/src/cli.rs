@@ -143,7 +143,7 @@ Valg:
   -h, --help       vis denne hjelpen
   -V, --version    vis versjonen
 
-Kommandoene for Skaldens ord, rettinger, innstillinger og historikk: skald help
+Kommandoene for Kenningar, rettinger, innstillinger og historikk: skald help
 Testsett gjennom konfigurasjonene: skald bench --help"
 );
 

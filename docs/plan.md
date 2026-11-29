@@ -76,9 +76,9 @@ The binary joins them.
 - [x] The themes Kjedelig and Gjennomsiktig renamed System and Usynlig, the old words still read; System
       carves in the Viking gold; a still preview of each theme for the settings window, drawn by the
       overlay's code (D-68).
-- [x] Menu bar item with the ᚨ template icon: microphone, latest texts, bokmål or nynorsk, Skaldens ord,
+- [x] Menu bar item with the ᚨ template icon: microphone, latest texts, bokmål or nynorsk, Kenningar,
       settings, quit.
-- [x] Settings window with the tabs Generelt, Skaldens ord, Historikk and Om.
+- [x] Settings window with the tabs Generelt, Kenningar, Historikk and Om.
 - [ ] The app: `skald` runs the overlay, the menu bar item and the settings window on GPUI, the dictation loop
       on a thread of its own and the socket beside them, `--terminal` without them; ⌃⌘X for a hands-free take;
       the overlay's messages for a text not inserted, a failed transcription and no microphone; the first-run

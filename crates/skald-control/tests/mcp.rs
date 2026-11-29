@@ -74,7 +74,7 @@ fn tool_calls(folder: &Folder) -> Vec<(&'static str, Value)> {
         ("vocab_sentence", json!({"sentence": "Vi merget den."})),
         ("config_get", json!({})),
         ("config_set", json!({"key": "language", "value": "nynorsk"})),
-        ("config_set", json!({"key": "sounds", "value": "av"})),
+        ("config_set", json!({"key": "sound_set", "value": "off"})),
         (
             "config_set",
             json!({"key": "overlay-theme", "value": "smidd-jern"}),

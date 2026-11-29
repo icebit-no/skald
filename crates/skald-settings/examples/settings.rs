@@ -80,6 +80,8 @@ impl Example {
                 );
             }
             Action::DownloadModel(id) => self.download(id, cx),
+            // The app plays the set's start and end; the example only prints the action.
+            Action::PlaySounds(_) => {}
             Action::CaptureHoldKey(on) => {
                 // The app's key listener would report the key pressed; here the field only shows that
                 // it waits, until «Avbryt».

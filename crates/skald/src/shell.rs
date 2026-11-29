@@ -40,6 +40,7 @@ use crate::permissions;
 use crate::pipeline::WorkerHandle;
 use crate::say::{self, Exit, Line, Printer};
 use crate::screen::{self, Pill, Screen};
+use crate::sounds::Player;
 
 /// The loop's thread while it runs, shared with the hook that waits for it as the app quits.
 type Running = Rc<RefCell<Option<LoopThread>>>;
@@ -456,6 +457,7 @@ impl Shell {
                     cancel.cancel();
                 }
             }
+            SettingsAction::PlaySounds(set) => Player::new(self.paths.sounds_dir()).preview(&set),
             SettingsAction::CaptureHoldKey(on) => {
                 self.screen.capture_hold_key(on);
                 self.launcher.capture(on);

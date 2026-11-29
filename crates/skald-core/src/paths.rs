@@ -140,6 +140,12 @@ impl Paths {
         self.data_dir.join("models")
     }
 
+    /// Where Skald's own sounds are written for the system's player to read (D-64); they are in the binary,
+    /// so the folder can be emptied at any time.
+    pub fn sounds_dir(&self) -> PathBuf {
+        self.runtime_dir.join("sounds")
+    }
+
     /// The local socket the command line talks to the running Skald over. Unix sockets take paths of at most
     /// 104 bytes on macOS, so this stays short under the folders above.
     pub fn socket(&self) -> PathBuf {

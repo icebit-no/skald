@@ -21,8 +21,8 @@ transcribe.cpp is built with its Vulkan backend (D-50), so the model computes on
 driver's Vulkan (`vulkan-radeon`, `vulkan-intel` or NVIDIA's `nvidia-utils`). Without a Vulkan driver it
 computes on the CPU, several times slower, and Skald says so when the model loads. wtype sends the Ctrl+V that
 pastes the text; the clipboard needs no program of its own, only a compositor with the wlroots data-control
-protocol, as Hyprland has. The start and end sounds are the freedesktop sound theme's
-(`sound-theme-freedesktop`), played with PipeWire's `pw-play`; without them Skald is silent.
+protocol, as Hyprland has. The start and end sounds play with PipeWire's `pw-play`: Skald's own sets from the
+binary, and «Systemets» from the freedesktop sound theme (`sound-theme-freedesktop`), silent without it.
 
 Skald is built for Wayland compositors. X11 is out of scope for now: it is not tried, and insertion needs
 Wayland's data-control protocol and virtual keyboard.

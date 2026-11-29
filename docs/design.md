@@ -25,9 +25,27 @@ own words.
   Norwegian layouts.
   While a hands-free take runs, the hold key starts nothing and other keys cancel nothing, so the user can type
   and use shortcuts; the chord itself never reaches the app in front.
-- A take is capped at 120 seconds. On macOS the system sound Tink plays when a take arms and Pop as its text is
-  inserted; on Linux the freedesktop sound theme's «audio-volume-change» and «complete» play, through pw-play
-  or paplay, where they are installed. The sounds can be turned off.
+- A take is capped at 120 seconds. A sound plays when a take arms and another as its text is inserted, from
+  the set the user chose ([Sounds](#sounds)).
+
+## Sounds
+
+The set is chosen under «Lyd når opptaket starter og slutter». Skald's own sets also have a muted sound for
+«Hørte ingenting». A take cancelled by another key plays nothing more, since a right-⌘ shortcut held a moment
+is common. Every sound of theirs is short, the start under 200 ms and the end under 400 ms, well below full scale and without a click
+at either end. They are synthesized by `scripts/sounds/sounds.py` and built into the binary.
+
+| Set | As a take arms | As its text is inserted | Hørte ingenting |
+|---|---|---|---|
+| Av | Nothing | Nothing | Nothing |
+| Systemets (standard) | macOS's Tink; on Linux the freedesktop sound theme's «audio-volume-change»; on Windows «Speech On» from its Media folder | Pop; «complete»; «Speech Off» | Nothing |
+| Runepinne | A knife's tap on dry oak | A soft wooden knock | A dull knock |
+| Smidd jern | A small, bright anvil ping | A lower clink | A clank damped by the hand |
+| Lur | A short, soft note of a wooden horn | The same note falling a fifth | A low, breathy puff |
+| Tromme | A soft tap near a frame drum's rim | A double tap | A tap with the hand on the skin |
+
+On Linux the sounds play through pw-play or paplay; the system's sounds there play where the theme is
+installed.
 
 ## Overlay
 
@@ -166,14 +184,16 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 
 | Tab | Holds |
 |---|---|
-| Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open); «Overleggets utseende» (Runepinne, Smidd jern, Kjedelig, Gjennomsiktig); «Kopier også teksten til utklippstavlen»; start at login; sounds |
+| Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open); «Overleggets utseende» (Runepinne, Smidd jern, Kjedelig, Gjennomsiktig); «Kopier også teksten til utklippstavlen»; start at login; the sound set |
 | Skaldens ord | The sentence, the words with the token meter, the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Historikk | The five latest texts, «Kopier», correct a word |
 | Om | Version, models and engine with their licences, what the model computes on, source link, «Ingenting sendes fra maskinen» |
 
 The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Talemodell», «Overleggets utseende», «Kopier også teksten til
 utklippstavlen», «Start Skald ved innlogging» and «Lyd når opptaket starter og slutter»; Skaldens ord holds
-«Setningen», «Ord og navn» and «Rettinger». Om says under «Motoren» what the loaded model computes on:
+«Setningen», «Ord og navn» and «Rettinger». «Lyd når opptaket starter og slutter» is a choice of «Av»,
+«Systemets», «Runepinne», «Smidd jern», «Lur» and «Tromme» ([Sounds](#sounds)), with «Spill av», which plays the
+chosen set's start and then its end. Om says under «Motoren» what the loaded model computes on:
 «Talemodellen regner på skjermkortet med Metal», «… med Vulkan» or «Talemodellen regner på prosessoren». The
 window follows the system's light or dark mode and looks the same on every system.
 
@@ -239,7 +259,7 @@ writes the configuration file directly. Every command takes `--json`.
 | `skald last`, `skald history` | The latest text, or the five latest |
 | `skald fix list\|add\|remove` | Corrections |
 | `skald vocab list\|add\|remove\|sentence` | Skaldens ord, with the token count while Skald runs, and the sentence it opens with |
-| `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, sounds |
+| `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, the sound set (`off`, `system`, `runepinne`, `smidd-jern`, `lur`, `tromme`) |
 | `skald mic list\|use\|order` | Microphones and their order |
 | `skald model list\|use` | Models, and which are downloaded |
 | `skald transcribe <file.wav>` | Transcribe a file, so an agent can try a correction |

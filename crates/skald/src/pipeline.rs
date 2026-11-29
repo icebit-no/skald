@@ -176,8 +176,17 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
     /// Transcribes and inserts one take. A take with text updates the history and the correction counts
     /// and writes them to the state file, even when the insertion failed, so the text is not lost.
     /// `pasted` is called with the text as soon as it is pasted, a second before the previous clipboard
-    /// is back and the take is done.
+    /// is back and the take is done. A take that heard nothing plays the set's muted sound.
     pub(crate) fn process(&mut self, job: Job, pasted: impl FnOnce(&str)) -> Report {
+        let set = job.config.played_sound_set();
+        let report = self.transcribe_and_insert(job, pasted);
+        if let Outcome::HeardNothing(_) = report.outcome {
+            self.chime.play(&set, Sound::Nothing);
+        }
+        report
+    }
+
+    fn transcribe_and_insert(&mut self, job: Job, pasted: impl FnOnce(&str)) -> Report {
         let Job {
             take: number,
             recording,
@@ -237,9 +246,7 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
         // The silence gate's rule for a text without a word, applied again after the corrections.
         if text.chars().any(char::is_alphanumeric) {
             report.timings.ready = Some(ended_at.elapsed());
-            if config.sounds {
-                self.chime.play(Sound::Inserted);
-            }
+            self.chime.play(&config.played_sound_set(), Sound::Inserted);
             let options = InsertOptions {
                 keep_text_on_clipboard: config.copy_to_clipboard,
                 ..InsertOptions::default()
@@ -519,7 +526,7 @@ pub(crate) mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use skald_audio::{Ending, MicId, Microphone};
-    use skald_core::config::Language;
+    use skald_core::config::{Language, SoundSet};
     use skald_core::corrections::Correction;
     use skald_core::vocabulary::Fitted;
     use skald_engine::{Speech, Transcript};
@@ -775,7 +782,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn pop_plays_as_text_is_inserted_and_only_with_sounds_on() {
+    fn the_end_sound_plays_as_text_is_inserted_and_the_muted_one_for_nothing_heard() {
         let scratch = Scratch::new("pipeline-pop");
         let state_file = scratch.0.join("state.toml");
         let played = Played::default();
@@ -794,12 +801,18 @@ pub(crate) mod tests {
         );
         pipeline.process(job(config()), |_| {});
         pipeline.process(job(config()), |_| {});
-        assert_eq!(played.sounds(), [Sound::Inserted], "not for silence");
+        assert_eq!(
+            played.sounds(),
+            [
+                (SoundSet::System, Sound::Inserted),
+                (SoundSet::System, Sound::Nothing)
+            ]
+        );
 
-        let mut quiet = config();
-        quiet.sounds = false;
-        pipeline.process(job(quiet), |_| {});
-        assert_eq!(played.sounds(), [Sound::Inserted]);
+        let mut smidd_jern = config();
+        smidd_jern.set_sound_set(SoundSet::SmiddJern);
+        pipeline.process(job(smidd_jern), |_| {});
+        assert_eq!(played.sounds()[2], (SoundSet::SmiddJern, Sound::Inserted));
     }
 
     #[test]

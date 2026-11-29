@@ -28,7 +28,7 @@ depends=(
 optdepends=(
   'vulkan-driver: the speech model on the GPU rather than the processor'
   'pipewire-alsa: the microphone through PipeWire'
-  'sound-theme-freedesktop: the sounds as a take starts and its text is inserted'
+  'sound-theme-freedesktop: the system sounds as a take starts and its text is inserted'
   'xdg-desktop-portal-hyprland: the keys through the GlobalShortcuts portal'
 )
 provides=('skald')

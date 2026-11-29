@@ -102,7 +102,7 @@ Each is one command; [commands.md](commands.md) has them all.
 | «Hva skrev Skald sist?» | `skald last --json` |
 | «Fjern rettingen for mercha» | `skald fix remove "mercha" --json` |
 | «Skriv nynorsk» | `skald config set language nynorsk --json` |
-| «Slå av lydene» | `skald config set sounds false --json` |
+| «Slå av lydene» | `skald config set sound_set off --json` |
 | «Bruk USB-mikrofonen» | `skald mic list --json`, then `skald mic use "…" --json` with the name it lists |
 | «Hvilken talemodell bruker Skald?» | `skald model list --json` |
 

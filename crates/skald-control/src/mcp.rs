@@ -711,7 +711,10 @@ mod tests {
         assert_eq!(key["enum"], json!(names));
         let about = key["description"].as_str().unwrap();
         assert!(about.contains("language (bokmal, nynorsk)"), "{about}");
-        assert!(about.contains("sounds (true, false)"), "{about}");
+        assert!(
+            about.contains("sound_set (off, system, runepinne, smidd-jern, lur, tromme)"),
+            "{about}"
+        );
     }
 
     #[test]

@@ -30,6 +30,44 @@ means: «Ingenting vises på skjermen. Lyden og prikken i menylinjen viser hva S
 notification area («systemfeltet») on Windows and the panel on Linux. Changed: [design.md](design.md#overlay)
 (Overlay, Settings).
 
+## D-64 — Sound sets to choose between: Skald's own four, the system's, or none
+
+2026-11-28, Thomas (the sets and what each sounds like); the lead in review (the muted sound for «Hørte
+ingenting» alone, Windows' «Systemets», `sound_set` before `sounds`); Claude (the files, the key and the
+players).
+
+The system's Tink and Pop say nothing of Skald, and the overlay and the settings window already carry the
+Viking identity. Skald now has four sets of its own, Runepinne, Smidd jern, Lur and Tromme, beside
+«Systemets», which plays what Skald played before and stays the default, and «Av». Each of Skald's sets has a
+third, muted sound for «Hørte ingenting»: the start sound has promised a take, and without an end the user
+cannot tell a take heard as silence from a slow one. A take cancelled by another key plays nothing more: a
+right-⌘ shortcut held a moment past 200 ms is common, and a second sound after each would be noise.
+«Systemets» keeps its two sounds, since the systems have no muted one to match. In the settings window the
+set is a choice of six with «Spill av», which plays the chosen set's start and, half a second later, its end.
+
+The sounds are synthesized by `scripts/sounds/sounds.py` from sines, damped resonators and a seeded noise
+generator, with Python's standard library alone, so they render to the same bytes each time; CI renders them
+twice and compares both runs with the files in `assets/sounds`. They are Skald's own work under its MIT licence,
+so THIRD-PARTY-NOTICES has nothing to add. Loudness is set as the loudest 50 ms through BS.1770's
+K-weighting: the start at -22 LUFS, a little under Tink's -18.7, the end at -24, near Pop's -25.4, and the
+muted sound at -30, with no peak above -9 dBFS, a fade over the first millisecond and the last 30 ms, the start
+under 200 ms and the end under 400 ms.
+
+The configuration names the set in a new key, `sound_set`, rather than changing the type of `sounds` (D-19).
+`sound_set` decides; a file without it, as an older Skald wrote, has «Systemets», or «Av» where `sounds` is
+false. `sounds` is still written, false only for «Av», so an older Skald honours off; a set this version does not
+know is kept as written and plays as `sounds` says. `skald config` takes `sound_set` in place of `sounds`, and
+names `sound_set` when asked for `sounds`.
+
+One player plays every set on a thread of its own, as D-29 asks. macOS's afplay and Linux's pw-play and paplay
+read files, so Skald writes its own sounds into its runtime folder, `$XDG_RUNTIME_DIR/skald/sounds` on Linux
+and Application Support on macOS, and rewrites one that differs from the binary's. Windows plays them from the
+binary's memory with winmm's PlaySoundW. Windows had no sounds before, since it has no afplay; its «Systemets» is
+«Speech On» and «Speech Off» from Windows' Media folder, the sounds it gives speech input, and silent where
+they are missing. Changed: [design.md](design.md#sounds), [design.md](design.md#recording),
+[design.md](design.md#settings), [design.md](design.md#command-line), packaging/skills/skald, packaging/linux,
+packaging/arch.
+
 ## D-63 — The vocabulary is called «Skaldens ord»
 
 2026-11-28, Thomas.

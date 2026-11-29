@@ -5659,6 +5659,7 @@ dependencies = [
  "skald-control",
  "skald-core",
  "skald-models",
+ "skald-overlay",
  "skald-ui",
 ]
 

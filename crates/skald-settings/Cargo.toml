@@ -19,3 +19,6 @@ skald-control.workspace = true
 skald-models = { path = "../skald-models" }
 # The identity's colours in light and dark mode, and gpui-kit set up once.
 skald-ui = { path = "../skald-ui" }
+# `ThemePreview` alone: the pill drawn small by the overlay's own code, for Generelt's theme tiles (D-69).
+# The app already depends on it, so nothing new comes into the tree.
+skald-overlay = { path = "../skald-overlay" }

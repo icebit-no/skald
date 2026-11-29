@@ -609,9 +609,9 @@ mod tests {
         assert_eq!(played.sounds().len(), 1, "no take, no sound");
 
         dictation.microphones.active = Some(mic("Shure MV7"));
-        let mut lur = Config::default();
-        lur.set_sound_set(SoundSet::Lur);
-        dictation.set_config(Arc::new(lur));
+        let mut tromme = Config::default();
+        tromme.set_sound_set(SoundSet::Tromme);
+        dictation.set_config(Arc::new(tromme));
         hold(&mut dictation, &[pressed(), armed(), HoldEvent::Released]);
         let mut quiet = Config::default();
         quiet.set_sound_set(SoundSet::Off);
@@ -619,7 +619,10 @@ mod tests {
         hold(&mut dictation, &[pressed(), armed(), HoldEvent::Released]);
         assert_eq!(
             played.sounds()[1..],
-            [(SoundSet::Lur, Sound::Armed), (SoundSet::Off, Sound::Armed)]
+            [
+                (SoundSet::Tromme, Sound::Armed),
+                (SoundSet::Off, Sound::Armed)
+            ]
         );
     }
 

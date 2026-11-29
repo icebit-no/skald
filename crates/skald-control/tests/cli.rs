@@ -323,7 +323,7 @@ fn help_lists_every_command_and_setting() {
         "  transcribe <fil.wav>             Skriv ut teksten i en lydfil, med rettingene brukt",
         "  bench <mappe> [valg]             Kjør et testsett gjennom konfigurasjonene og tell feilene",
         "  overlay_theme      runepinne, smidd-jern, system eller usynlig",
-        "  sound_set          off, system, runepinne, smidd-jern, lur eller tromme",
+        "  sound_set          off, system, runepinne, smidd-jern eller tromme",
     ] {
         assert!(
             ran.out.lines().any(|l| l == line),

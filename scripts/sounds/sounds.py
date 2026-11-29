@@ -147,57 +147,6 @@ def ring(length, partials, glide=None):
     return out
 
 
-def horn(length, pitch, envelope, seed, harmonics=7, rolloff=1.6, breath=0.04):
-    """A wooden horn: harmonics of `pitch(t)` that grow brighter as `envelope(t)` swells, with a little
-    breath noise. The pitch starts a little flat and settles, as a player's lips do."""
-    noise = Noise(seed)
-    out = []
-    phase = 0.0
-    breathy = 0.0
-    for i in range(round(length * RATE)):
-        t = i / RATE
-        level = envelope(t)
-        settle = 1.0 - 0.025 * math.exp(-t / 0.018)
-        frequency = pitch(t) * settle
-        sample = 0.0
-        for n in range(1, harmonics + 1):
-            # The upper harmonics need more breath to speak, so a soft note is mellow.
-            sample += level ** (1.0 + 0.45 * (n - 1)) * math.sin(n * phase) / n**rolloff
-        breathy = 0.82 * breathy + 0.18 * noise.next()
-        out.append(sample + breath * level * breathy)
-        phase += 2.0 * math.pi * frequency / RATE
-    return out
-
-
-def envelope(attack, hold, release):
-    """Rises in `attack`, holds, then falls in `release`, each a half cosine."""
-
-    def level(t):
-        if t < attack:
-            return 0.5 - 0.5 * math.cos(math.pi * t / attack)
-        if t < attack + hold:
-            return 1.0
-        if t < attack + hold + release:
-            return 0.5 + 0.5 * math.cos(math.pi * (t - attack - hold) / release)
-        return 0.0
-
-    return level
-
-
-def glide_between(start, end, at, over):
-    """A pitch that holds `start`, then slides to `end` over `over` seconds from `at`."""
-
-    def pitch(t):
-        if t <= at:
-            return start
-        if t >= at + over:
-            return end
-        x = (t - at) / over
-        return start + (end - start) * (0.5 - 0.5 * math.cos(math.pi * x))
-
-    return pitch
-
-
 # --- The sets ---------------------------------------------------------------------------------------------
 
 
@@ -261,24 +210,6 @@ def smidd_jern(event):
     return mix(ring(length, partials), hammer)
 
 
-D4, G4, D5 = 293.66, 392.00, 587.33
-
-
-def lur(event):
-    """A wooden horn: a short soft note as a take arms, the same note falling to the fifth below as its text is
-    inserted, so the end sounds settled, and a low breathy puff for nothing."""
-    if event == "armed":
-        length = 0.19
-        return horn(length, lambda t: D5, envelope(0.025, 0.085, 0.075), seed=71)
-    if event == "inserted":
-        length = 0.38
-        return horn(length, glide_between(D5, G4, 0.06, 0.14), envelope(0.025, 0.215, 0.135), seed=81)
-    length = 0.22
-    return horn(
-        length, lambda t: D4, envelope(0.035, 0.06, 0.12), seed=91, harmonics=4, rolloff=2.2, breath=0.35
-    )
-
-
 # A circular membrane's modes as multiples of its lowest.
 MEMBRANE = (1.0, 1.594, 2.136, 2.296, 2.653, 2.918, 3.156)
 
@@ -306,7 +237,7 @@ def tromme(event):
     return tap(0.15, 150.0, (0.9, 0.6, 0.35, 0.25, 0.15, 0.08, 0.04), 0.028, seed=121, slap=0.15)
 
 
-SETS = {"runepinne": runepinne, "smidd-jern": smidd_jern, "lur": lur, "tromme": tromme}
+SETS = {"runepinne": runepinne, "smidd-jern": smidd_jern, "tromme": tromme}
 
 
 # --- Finishing ----------------------------------------------------------------------------------------------

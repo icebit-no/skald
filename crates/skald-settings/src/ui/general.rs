@@ -1,17 +1,22 @@
-//! Generelt, drawn.
+//! Generelt, drawn: two columns, then «Overleggets utseende» across the window as one tile per theme with
+//! the pill drawn in it, so the whole tab shows without scrolling (D-69).
 
-use gpui_kit::base::Button;
+use std::rc::Rc;
+
+use gpui_kit::base::{Button, RadioGroup};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, ElementId, FontWeight, div, px};
+use gpui_kit::{AnyElement, Context, Div, ElementId, FontWeight, SharedString, Window, div, px};
+use skald_core::config::{Language, OverlayTheme};
+use skald_overlay::ThemePreview;
 
 use super::controls::{
-    self, Kind, SMALL_SIZE, button, disabled, list, radio_group, row, section, segmented,
-    switch_row, tag,
+    self, Kind, OnChoose, SMALL_SIZE, button, disabled, list, radio_option, radio_row, row,
+    section, segmented, switch_row, tag,
 };
 use super::view::SettingsView;
 use crate::action::Change;
 use crate::general::{
-    Choosing, General, HoldKeyField, KEYS_TAKEN, MicrophoneRow, ModelRow, PRESS_A_KEY,
+    Choices, Choosing, General, HoldKeyField, KEYS_TAKEN, MicrophoneRow, ModelRow, PRESS_A_KEY,
 };
 use skald_ui::Palette;
 use skald_ui::look::{self, focus_ring};
@@ -19,8 +24,16 @@ use skald_ui::look::{self, focus_ring};
 const MICROPHONE_HELP: &str = "Skald bruker den første som er koblet til. Bluetooth-hodesett får \
      telefonlyd mens mikrofonen er åpen, så sett dem sist.";
 
+/// How wide the pill is drawn in a theme's tile: wide enough to read its runes, two tiles to a row.
+const PREVIEW_WIDTH: f32 = 260.0;
+
 impl SettingsView {
-    pub(super) fn render_general(&mut self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_general(
+        &mut self,
+        p: &Palette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let general = General::of(&self.model);
         let hold_key = self.hold_key_field(&general.hold_key, p, cx);
         let language = segmented("language", &general.language, p, |index| {
@@ -31,37 +44,23 @@ impl SettingsView {
                 view.change(change, cx);
             })
         });
-        let theme = radio_group("overlay-theme", &general.overlay_theme, p, |index| {
-            self.on_click(cx, move |view, _, cx| {
-                let change = General::of(&view.model)
-                    .overlay_theme
-                    .choose(index, Change::OverlayTheme);
-                view.change(change, cx);
-            })
-        });
-        let unknown_theme = general.overlay_theme.unknown.clone();
-        let sound_sets = radio_group("sound-set", &general.sound_set, p, |index| {
-            self.on_click(cx, move |view, _, cx| {
-                let change = General::of(&view.model)
-                    .sound_set
-                    .choose(index, Change::SoundSet);
-                view.change(change, cx);
-            })
-        });
-        let play_sounds = {
-            let button = button("play-sounds", "Spill av", Kind::Secondary, p);
-            if general.play_sounds().is_some() {
-                let on_click = self.on_click(cx, |view, _, cx| {
-                    if let Some(action) = General::of(&view.model).play_sounds() {
-                        view.send(action, cx);
-                    }
-                });
-                button.on_click(move |event, window, cx| on_click(event, window, cx))
-            } else {
-                disabled(button)
+        let choose_sound_set = self.on_choose(cx, |view, index, cx| {
+            for action in General::of(&view.model).choose_sound_set(index) {
+                view.send(action, cx);
             }
-        };
+        });
+        let sound_sets = radio_row(
+            "sound-set",
+            "Lyd når opptaket starter og slutter",
+            &general.sound_set,
+            p,
+            window,
+            cx,
+            choose_sound_set,
+        );
         let unknown_sound_set = general.sound_set.unknown.clone();
+        let themes = self.theme_tiles(&general.overlay_theme, p, window, cx);
+        let unknown_theme = general.overlay_theme.unknown.clone();
 
         let microphones: Vec<AnyElement> = general
             .microphones
@@ -162,37 +161,12 @@ impl SettingsView {
                 [list(p, models).into_any_element()],
             ))
             .child(section(
-                "Overleggets utseende",
-                None,
-                p,
-                [theme.into_any_element()]
-                    .into_iter()
-                    .chain(unknown_theme.map(|theme| {
-                        note(
-                            &format!("Satt til «{theme}», som denne versjonen ikke kjenner."),
-                            p,
-                        )
-                    })),
-            ))
-            .child(section(
                 "Lyd når opptaket starter og slutter",
                 None,
                 p,
-                [
-                    sound_sets.into_any_element(),
-                    div()
-                        .flex()
-                        .pt(px(1.0))
-                        .child(play_sounds)
-                        .into_any_element(),
-                ]
-                .into_iter()
-                .chain(unknown_sound_set.map(|set| {
-                    note(
-                        &format!("Satt til «{set}», som denne versjonen ikke kjenner."),
-                        p,
-                    )
-                })),
+                [sound_sets.into_any_element()]
+                    .into_iter()
+                    .chain(unknown_sound_set.map(|set| unknown_note(&set, p))),
             ))
             .child(
                 div()
@@ -202,7 +176,84 @@ impl SettingsView {
                     .border_color(p.line)
                     .children(switches),
             );
-        look::columns(left, right).into_any_element()
+        tab_column()
+            .child(look::columns(left, right))
+            .child(section(
+                "Overleggets utseende",
+                None,
+                p,
+                [themes.into_any_element()]
+                    .into_iter()
+                    .chain(unknown_theme.map(|theme| unknown_note(&theme, p))),
+            ))
+            .into_any_element()
+    }
+
+    /// A handler for choosing an option of a radio group, by its place, that runs `act` on the view.
+    fn on_choose(
+        &self,
+        cx: &Context<Self>,
+        act: impl Fn(&mut Self, usize, &mut Context<Self>) + 'static,
+    ) -> OnChoose {
+        let listener = cx.listener(move |view, index: &usize, _, cx| act(view, *index, cx));
+        Rc::new(move |index, window, cx| listener(&index, window, cx))
+    }
+
+    /// «Overleggets utseende»: a tile per theme with the pill drawn small and the theme's name under it,
+    /// two to a row; the chosen tile has a gold edge. A radio group to the keyboard and to VoiceOver.
+    fn theme_tiles(
+        &self,
+        themes: &Choices<OverlayTheme>,
+        p: &Palette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> RadioGroup {
+        const ID: &str = "overlay-theme";
+        let focus = controls::focus_handles(ID, themes.options.len(), window, cx);
+        let on_choose = self.on_choose(cx, |view, index, cx| {
+            let change = General::of(&view.model)
+                .overlay_theme
+                .choose(index, Change::OverlayTheme);
+            view.change(change, cx);
+        });
+        let pp = *p;
+        let language = self.model.config.language;
+        RadioGroup::new(ID)
+            .aria_label("Overleggets utseende")
+            .grid()
+            .grid_cols(2)
+            .gap(px(10.0))
+            .children(themes.options.iter().enumerate().map(|(index, choice)| {
+                let selected = choice.selected;
+                radio_option(ID, index, themes, choice.label.clone(), &focus, &on_choose)
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap(px(7.0))
+                    // Room for the pill's shadow, which falls outside it.
+                    .pt(px(PREVIEW_WIDTH / 20.0))
+                    .pb(px(6.0))
+                    .rounded(px(5.0))
+                    .bg(p.surface)
+                    .map(|tile| {
+                        if selected {
+                            tile.border_2().border_color(p.gold_edge)
+                        } else {
+                            tile.border_1()
+                                .border_color(p.line)
+                                .hover(move |style| style.border_color(pp.edge))
+                        }
+                    })
+                    .cursor_pointer()
+                    .focus_visible(move |style| style.shadow(focus_ring(&pp)))
+                    .child(theme_preview(&choice.value, PREVIEW_WIDTH, language, p))
+                    .child(
+                        div()
+                            .text_color(p.text)
+                            .when(selected, |name| name.font_weight(FontWeight::BOLD))
+                            .child(SharedString::from(choice.label.clone())),
+                    )
+            }))
     }
 
     /// The key set in a box, with «Velg tast …» to press another in its place, or on Linux the lines that
@@ -492,4 +543,35 @@ fn arrow_button(id: impl Into<ElementId>, label: &'static str, p: &Palette) -> B
 
 fn note(text: &str, p: &Palette) -> AnyElement {
     look::help(text.to_owned(), p).into_any_element()
+}
+
+/// Under a setting whose value a newer Skald wrote, or one this version no longer has, as the sound set
+/// `lur` (D-69).
+fn unknown_note(value: &str, p: &Palette) -> AnyElement {
+    note(
+        &format!("Satt til «{value}», som denne versjonen ikke kjenner."),
+        p,
+    )
+}
+
+/// The pill as `theme` draws it, `width` wide, by the overlay's own code, carving the tagline in the
+/// interface's language (D-66). Usynlig draws nothing, so its tile shows an empty frame of the pill's size.
+fn theme_preview(theme: &OverlayTheme, width: f32, language: Language, p: &Palette) -> AnyElement {
+    if *theme == OverlayTheme::Usynlig {
+        let height = ThemePreview::height_for(px(width));
+        return div()
+            .flex_none()
+            .w(px(width))
+            .h(height)
+            .rounded(height / 2.0)
+            .border_1()
+            .border_dashed()
+            .border_color(p.edge)
+            .into_any_element();
+    }
+    ThemePreview::new(theme)
+        .width(px(width))
+        .dark(p.dark)
+        .language(language)
+        .into_any_element()
 }

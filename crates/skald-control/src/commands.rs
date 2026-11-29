@@ -469,7 +469,7 @@ impl SettingKey {
             Self::Language => Choices::Words(&["bokmal", "nynorsk"]),
             Self::OverlayTheme => Choices::Words(&["runepinne", "smidd-jern", "system", "usynlig"]),
             Self::SoundSet => {
-                Choices::Words(&["off", "system", "runepinne", "smidd-jern", "lur", "tromme"])
+                Choices::Words(&["off", "system", "runepinne", "smidd-jern", "tromme"])
             }
             Self::CopyToClipboard | Self::StartAtLogin => Choices::Bool,
         }
@@ -697,8 +697,15 @@ mod tests {
             written.contains("sounds = false\n"),
             "an older Skald still reads off: {written}"
         );
-        SettingKey::SoundSet.set(&mut config, "lur").unwrap();
-        assert_eq!(config.sound_set(), SoundSet::Lur);
+        SettingKey::SoundSet.set(&mut config, "tromme").unwrap();
+        assert_eq!(config.sound_set(), SoundSet::Tromme);
+        let error = SettingKey::SoundSet.set(&mut config, "lur").unwrap_err();
+        assert_eq!(
+            error.message,
+            "«lur» er ikke en verdi for sound_set. Velg off, system, runepinne, smidd-jern eller tromme.",
+            "Lur is no longer a set (D-69)"
+        );
+        assert_eq!(config.sound_set(), SoundSet::Tromme);
 
         let error = SettingKey::find("sounds").unwrap_err();
         assert_eq!(

@@ -34,7 +34,7 @@ pub(crate) fn segmented<T>(
                 let on_click = on_choose(index);
                 look::segment(
                     (id, index),
-                    choice.label,
+                    choice.label.clone(),
                     choice.selected,
                     index == 0,
                     palette,
@@ -144,7 +144,7 @@ pub(crate) fn radio_row<T>(
         .gap_x(px(16.0))
         .gap_y(px(2.0))
         .children(choices.options.iter().enumerate().map(|(index, choice)| {
-            radio_option(id, index, choices, choice.label, &focus, &on_choose)
+            radio_option(id, index, choices, choice.label.clone(), &focus, &on_choose)
                 .flex()
                 .items_center()
                 .gap(px(7.0))
@@ -159,7 +159,7 @@ pub(crate) fn radio_row<T>(
                         .text_color(palette.text)
                         .whitespace_nowrap()
                         .when(choice.selected, |label| label.font_weight(FontWeight::BOLD))
-                        .child(choice.label),
+                        .child(SharedString::from(choice.label.clone())),
                 )
         }))
 }

@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use gpui_kit::base::{Button, RadioGroup};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, ElementId, FontWeight, Window, div, px};
-use skald_core::config::OverlayTheme;
+use gpui_kit::{AnyElement, Context, Div, ElementId, FontWeight, SharedString, Window, div, px};
+use skald_core::config::{Language, OverlayTheme};
 use skald_overlay::ThemePreview;
 
 use super::controls::{
@@ -217,6 +217,7 @@ impl SettingsView {
             view.change(change, cx);
         });
         let pp = *p;
+        let language = self.model.config.language;
         RadioGroup::new(ID)
             .aria_label("Overleggets utseende")
             .grid()
@@ -224,7 +225,7 @@ impl SettingsView {
             .gap(px(10.0))
             .children(themes.options.iter().enumerate().map(|(index, choice)| {
                 let selected = choice.selected;
-                radio_option(ID, index, themes, choice.label, &focus, &on_choose)
+                radio_option(ID, index, themes, choice.label.clone(), &focus, &on_choose)
                     .flex()
                     .flex_col()
                     .items_center()
@@ -245,12 +246,12 @@ impl SettingsView {
                     })
                     .cursor_pointer()
                     .focus_visible(move |style| style.shadow(focus_ring(&pp)))
-                    .child(theme_preview(&choice.value, PREVIEW_WIDTH, p))
+                    .child(theme_preview(&choice.value, PREVIEW_WIDTH, language, p))
                     .child(
                         div()
                             .text_color(p.text)
                             .when(selected, |name| name.font_weight(FontWeight::BOLD))
-                            .child(choice.label),
+                            .child(SharedString::from(choice.label.clone())),
                     )
             }))
     }
@@ -553,9 +554,9 @@ fn unknown_note(value: &str, p: &Palette) -> AnyElement {
     )
 }
 
-/// The pill as `theme` draws it, `width` wide, by the overlay's own code. Usynlig draws nothing, so its tile
-/// shows an empty frame of the pill's size.
-fn theme_preview(theme: &OverlayTheme, width: f32, p: &Palette) -> AnyElement {
+/// The pill as `theme` draws it, `width` wide, by the overlay's own code, carving the tagline in the
+/// interface's language (D-66). Usynlig draws nothing, so its tile shows an empty frame of the pill's size.
+fn theme_preview(theme: &OverlayTheme, width: f32, language: Language, p: &Palette) -> AnyElement {
     if *theme == OverlayTheme::Usynlig {
         let height = ThemePreview::height_for(px(width));
         return div()
@@ -571,5 +572,6 @@ fn theme_preview(theme: &OverlayTheme, width: f32, p: &Palette) -> AnyElement {
     ThemePreview::new(theme)
         .width(px(width))
         .dark(p.dark)
+        .language(language)
         .into_any_element()
 }

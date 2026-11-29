@@ -2,6 +2,8 @@
 //! what of it is downloaded, the sound set, «Overleggets utseende», copying to the clipboard and starting at
 //! login (docs/design.md, Settings, Microphones and Sounds).
 
+use std::borrow::Cow;
+
 use skald_core::Config;
 use skald_core::config::{HoldKey, Language, OverlayTheme, SoundSet};
 use skald_models::{Availability, MODELS, Status};
@@ -115,7 +117,7 @@ pub struct Choices<T> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Choice<T> {
     pub value: T,
-    pub label: &'static str,
+    pub label: Cow<'static, str>,
     pub selected: bool,
 }
 
@@ -218,7 +220,7 @@ impl General {
                     .map(|(value, label)| Choice {
                         selected: value == config.language,
                         value,
-                        label,
+                        label: label.into(),
                     })
                     .collect(),
                 unknown: None,
@@ -227,7 +229,7 @@ impl General {
             pinned: config.pinned_microphone.is_some(),
             models: models(model),
             sound_set: sound_sets(config),
-            overlay_theme: overlay_themes(&config.overlay_theme),
+            overlay_theme: overlay_themes(&config.overlay_theme, config.language),
             copy_to_clipboard: config.copy_to_clipboard,
             start_at_login: config.start_at_login,
         }
@@ -308,7 +310,8 @@ impl General {
     }
 }
 
-fn overlay_themes(current: &OverlayTheme) -> Choices<OverlayTheme> {
+/// The themes by their names in the interface's language (D-66), the default marked as such.
+fn overlay_themes(current: &OverlayTheme, language: Language) -> Choices<OverlayTheme> {
     // A theme from a newer Skald is drawn as the default, so the default shows as chosen.
     let drawn = match current {
         OverlayTheme::Unknown(_) => &OverlayTheme::Runepinne,
@@ -317,16 +320,21 @@ fn overlay_themes(current: &OverlayTheme) -> Choices<OverlayTheme> {
     Choices {
         // Usynlig first, as nothing drawn at all; then the default and the rest (D-69).
         options: [
-            (OverlayTheme::Usynlig, "Usynlig"),
-            (OverlayTheme::Runepinne, "Runepinne (standard)"),
-            (OverlayTheme::SmiddJern, "Smidd jern"),
-            (OverlayTheme::System, "System"),
+            OverlayTheme::Usynlig,
+            OverlayTheme::Runepinne,
+            OverlayTheme::SmiddJern,
+            OverlayTheme::System,
         ]
         .into_iter()
-        .map(|(value, label)| Choice {
+        .map(|value| Choice {
             selected: &value == drawn,
+            label: match value {
+                OverlayTheme::Runepinne => {
+                    format!("{} (standard)", value.label_in(language)).into()
+                }
+                _ => value.label_in(language).into(),
+            },
             value,
-            label,
         })
         .collect(),
         unknown: match current {
@@ -351,7 +359,8 @@ fn sound_sets(config: &Config) -> Choices<SoundSet> {
                     SoundSet::SmiddJern => "Smidd jern",
                     SoundSet::Tromme => "Tromme",
                     SoundSet::Unknown(_) => unreachable!("ALL holds the sets this version knows"),
-                },
+                }
+                .into(),
                 value,
             })
             .collect(),
@@ -550,7 +559,7 @@ mod tests {
             .options
             .iter()
             .filter(|choice| choice.selected)
-            .map(|choice| choice.label)
+            .map(|choice| choice.label.as_ref())
             .collect();
         assert_eq!(selected, ["Nynorsk"]);
         assert!(general.copy_to_clipboard);
@@ -560,17 +569,33 @@ mod tests {
             .overlay_theme
             .options
             .iter()
-            .map(|choice| (choice.label, choice.selected))
+            .map(|choice| (choice.label.as_ref(), choice.selected))
             .collect();
         assert_eq!(
             themes,
             [
-                ("Usynlig", false),
+                ("Usynleg", false),
                 ("Runepinne (standard)", false),
                 ("Smidd jern", false),
                 ("System", true),
             ],
-            "Usynlig first, then the default (D-69)"
+            "Usynlig first, then the default (D-69), named in nynorsk as the text is (D-66)"
+        );
+    }
+
+    #[test]
+    fn the_themes_are_named_in_the_interfaces_language() {
+        let general = General::of(&model(|config| config.language = Language::Nynorsk));
+        let names: Vec<&str> = general
+            .overlay_theme
+            .options
+            .iter()
+            .map(|choice| choice.label.as_ref())
+            .collect();
+        assert_eq!(
+            names,
+            ["Usynleg", "Runepinne (standard)", "Smidd jern", "System"],
+            "D-66"
         );
     }
 
@@ -618,7 +643,7 @@ mod tests {
             .sound_set
             .options
             .iter()
-            .map(|choice| (choice.label, choice.selected))
+            .map(|choice| (choice.label.as_ref(), choice.selected))
             .collect();
         assert_eq!(
             sets,

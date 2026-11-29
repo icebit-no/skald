@@ -47,7 +47,8 @@ The borrowed verbs are not in Nynorskordboka and are bent as a-verbs, as «booka
 
 Look through `sentences.txt` before reading it; a take keeps the reference it was read with, so a sentence
 changed later only changes the takes read after. `skald bench record` shows one sentence at a time and records
-it while Enter is held:
+it while Enter is held, or from one press of Enter to the next in a terminal that does not report the
+release (Skald finds out by itself and says so):
 
 ```sh
 cargo run --release -p skald-bench --example bench -- record ~/skald-testsett --microphone usb --device "…"

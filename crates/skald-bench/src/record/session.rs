@@ -94,6 +94,9 @@ pub(super) struct Session<'a, K, C, W> {
     take_end: TakeEnd,
     screen: W,
     manifest_ready: bool,
+    /// Whether the terminal has reported Enter's release this sitting. Some terminals say they speak
+    /// the kitty keyboard protocol and never send a release (Herdr's, in November 2026).
+    released: bool,
 }
 
 enum Taken {
@@ -119,6 +122,7 @@ impl<'a, K: Keys, C: Capture, W: Write> Session<'a, K, C, W> {
             take_end,
             screen,
             manifest_ready: false,
+            released: false,
         }
     }
 
@@ -179,7 +183,10 @@ impl<'a, K: Keys, C: Capture, W: Write> Session<'a, K, C, W> {
             self.line(&format!("{recorded} av {count} setninger er tatt opp."))?;
         }
         self.line(match self.take_end {
-            TakeEnd::Release => "Hold Enter mens du leser setningen, og slipp når du er ferdig.",
+            TakeEnd::Release => {
+                "Hold Enter mens du leser setningen, og slipp når du er ferdig, eller trykk Enter én \
+                 gang før og én gang etter."
+            }
             TakeEnd::SecondPress => {
                 "Trykk Enter, les setningen, og trykk Enter igjen når du er ferdig."
             }
@@ -223,6 +230,19 @@ impl<'a, K: Keys, C: Capture, W: Write> Session<'a, K, C, W> {
             match (self.key(REDRAW)?, self.take_end) {
                 (Some(Key::EnterReleased), TakeEnd::Release)
                 | (Some(Key::Enter), TakeEnd::SecondPress) => break,
+                // Enter down again with no release reported: the terminal promised releases and does
+                // not send them, so a take runs from one press to the next for the rest of the sitting.
+                (Some(Key::Enter), TakeEnd::Release) if !self.released => {
+                    self.take_end = TakeEnd::SecondPress;
+                    self.status("")?;
+                    self.line(
+                        "Terminalen sier ikke fra når Enter slippes. Trykk Enter, les setningen, og \
+                         trykk Enter igjen når du er ferdig.",
+                    )?;
+                    break;
+                }
+                // A second press ends the take in any terminal.
+                (Some(Key::Enter), TakeEnd::Release) => break,
                 (Some(Key::Quit), _) => {
                     drop(take.stop());
                     self.line("Opptaket ble ikke lagret.")?;
@@ -261,9 +281,14 @@ impl<'a, K: Keys, C: Capture, W: Write> Session<'a, K, C, W> {
     }
 
     fn key(&mut self, timeout: Duration) -> Result<Option<Key>, String> {
-        self.keys
+        let key = self
+            .keys
             .next(timeout)
-            .map_err(|e| format!("Kunne ikke lese tastene: {e}"))
+            .map_err(|e| format!("Kunne ikke lese tastene: {e}"))?;
+        if key == Some(Key::EnterReleased) {
+            self.released = true;
+        }
+        Ok(key)
     }
 
     /// Writes a line of its own over whatever the current line shows. A terminal in raw mode neither
@@ -471,6 +496,48 @@ mod tests {
         );
         assert!(sitting.screen.contains("Setning 3 av 3:\r\n"));
         assert!(sitting.screen.contains("Lagret som usb-03.wav (1,0 s)."));
+    }
+
+    #[test]
+    fn a_terminal_that_never_reports_the_release_falls_back_to_a_second_press() {
+        let scratch = Scratch::new("no-release");
+        let folder = Folder::new(scratch.path().to_owned(), Label::BuiltIn, 3);
+        // Promised releases, sent none: the second press ends the first take, and the next take
+        // runs from press to press too.
+        let presses = [Some(Key::Enter), None, Some(Key::Enter)];
+        let sitting = sit(
+            &folder,
+            3,
+            TakeEnd::Release,
+            &keys(&[&presses, &presses, &[Some(Key::Quit)]]),
+            &[spoken(1.0, 0.3), spoken(1.0, 0.3)],
+        );
+        sitting.result.unwrap();
+        assert_eq!(folder.recorded(3), BTreeSet::from([1, 2]));
+        assert_eq!(
+            sitting
+                .screen
+                .matches("Terminalen sier ikke fra når Enter slippes.")
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn a_second_press_also_ends_the_take_where_releases_are_reported() {
+        let scratch = Scratch::new("release-then-press");
+        let folder = Folder::new(scratch.path().to_owned(), Label::Usb, 3);
+        let presses = [Some(Key::Enter), None, Some(Key::Enter)];
+        let sitting = sit(
+            &folder,
+            3,
+            TakeEnd::Release,
+            &keys(&[&HOLD, &presses, &[Some(Key::Quit)]]),
+            &[spoken(1.0, 0.3), spoken(1.0, 0.3)],
+        );
+        sitting.result.unwrap();
+        assert_eq!(folder.recorded(3), BTreeSet::from([1, 2]));
+        assert!(!sitting.screen.contains("Terminalen sier ikke fra"));
     }
 
     #[test]

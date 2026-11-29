@@ -80,10 +80,9 @@ struct KeysBound;
 
 impl Global for KeysBound {}
 
-/// The sketch's window, where Generelt shows whole in two columns, made 40 pt wider for the band's fifth
-/// tab, Agenter (D-70). Narrower than the minimum, the band's wordmark and five tabs, 680 pt with «Skaldens
-/// ord», would not fit, and the last tabs could not be reached.
-const WINDOW_SIZE: (f32, f32) = (720.0, 520.0);
+/// The window as it opens, where Generelt shows whole in two columns and its theme tiles without
+/// scrolling (D-69); narrower than the minimum, the band's wordmark and tabs would not fit.
+const WINDOW_SIZE: (f32, f32) = (720.0, 704.0);
 const MIN_SIZE: (f32, f32) = (680.0, 420.0);
 
 impl SettingsWindow {

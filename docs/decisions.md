@@ -20,9 +20,11 @@ A new tab before Om shows what `skald` and the Claude skill let the user and an 
 `skald` on the PATH, the skill and the MCP tools, each command with «Kopier». The brief named it «Kommandolinje»
 if that fitted the band; it needs about 150 pt there, and the band had 98 pt free at 680 pt, so it is
 «Agenter», which needs about 100. Its rune is ᛅ, the overlay's rune for its first letter, as ᚴ, ᛋ and ᚼ are for
-theirs, and unlike every other tab's. The window is 720 pt wide rather than 680, and at least 680 rather than
-560: the wordmark and five tabs take 680 pt with «Skaldens ord», and at 560 the last two tabs were cut off and
-could not be clicked (Om was already cut at 560 before).
+theirs, and unlike every other tab's. The window opens at 720 × 704 pt, the size D-69 gives it so Generelt fits,
+which holds Agenter without scrolling too, and is at least 680 pt wide rather than 560: the wordmark and five
+tabs take 680 pt with «Skaldens ord», and at 560 the last two tabs were cut off and could not be clicked (Om was
+already cut at 560 before). Each command stands on one line in its box; one too long for it, as a link to a
+program deep in the home folder, is cut in the middle on screen, and «Kopier» copies all of it.
 
 An app started from the Dock, Finder or at login on macOS runs with a PATH of only /usr/bin, /bin, /usr/sbin and
 /sbin, so the tab looks for `skald` there and also in the folders every terminal on macOS has: those

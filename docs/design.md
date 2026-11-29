@@ -200,7 +200,7 @@ and the source link at its right edge, and says under «Motoren» what the loade
 window follows the system's light or dark mode and looks the same on every system.
 
 Agenter opens with what `skald` and the Claude skill let the user and an agent do, then three sections, each
-command in a box with «Kopier». «Kommandoen skald» shows where `skald` is found on the PATH, or «Ikke funnet på
+command on one line in a box with «Kopier», cut in the middle on screen when it is too long and copied whole. «Kommandoen skald» shows where `skald` is found on the PATH, or «Ikke funnet på
 PATH.» and the line that puts it there for how this Skald was installed: the program inside Skald.app, or one
 built from the source, is linked into `~/.local/bin` when that is on the PATH and else into /usr/local/bin
 with `sudo`; Scoop makes its shim again with `scoop reset skald`; any other copy on Windows adds its folder to

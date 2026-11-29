@@ -8,8 +8,8 @@ use super::controls::{Kind, SMALL_SIZE, button, message, section};
 use super::general::tab_column;
 use super::view::SettingsView;
 use crate::agents::{
-    AgentsTab, Command, FROM_TERMINAL, INSTALL_SKILL, INTRO, MCP_COMMAND, MCP_HEADING, MCP_HELP,
-    PATH_HEADING, PATH_HELP, SKILL_COMMAND, SKILL_HEADING, SKILL_HELP,
+    AgentsTab, Command, INSTALL_SKILL, INTRO, MCP_COMMAND, MCP_HEADING, MCP_HELP, PATH_HEADING,
+    PATH_HELP, SKILL_COMMAND, SKILL_HEADING, SKILL_HELP,
 };
 use skald_ui::Palette;
 use skald_ui::look;
@@ -43,7 +43,6 @@ impl SettingsView {
         if let Some(problem) = &self.skill_message {
             skill.push(message(problem.clone(), p).into_any_element());
         }
-        skill.push(look::help(FROM_TERMINAL, p).mt(px(2.0)).into_any_element());
         skill.push(self.command_box(Command::Skill, SKILL_COMMAND.into(), p, cx));
 
         tab_column()
@@ -60,8 +59,8 @@ impl SettingsView {
             .into_any_element()
     }
 
-    /// A command in its box, with «Kopier», which says «Kopiert» once it has put the command on the
-    /// clipboard.
+    /// A command on one line in its box, with «Kopier», which says «Kopiert» once it has put the whole
+    /// command on the clipboard.
     fn command_box(
         &self,
         which: Command,
@@ -89,9 +88,14 @@ impl SettingsView {
             .border_1()
             .border_color(p.edge)
             .child(
+                // One line: a command too long for it is cut in the middle on screen, and «Kopier» still
+                // copies all of it.
                 div()
                     .flex_1()
                     .min_w(px(0.0))
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis_middle()
                     .text_size(px(SMALL_SIZE + 0.5))
                     .line_height(relative(1.3))
                     .text_color(p.text)

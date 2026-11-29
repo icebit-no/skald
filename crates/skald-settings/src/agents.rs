@@ -22,7 +22,6 @@ pub const SKILL_HEADING: &str = "Skillen for Claude Code";
 pub const SKILL_HELP: &str =
     "Lærer agenten kommandoene, så den kan rette ordene Skald skriver feil.";
 pub const INSTALL_SKILL: &str = "Installer skillen";
-pub const FROM_TERMINAL: &str = "Fra terminalen:";
 pub const SKILL_COMMAND: &str = "skald skill install";
 pub const MCP_HEADING: &str = "MCP-verktøy";
 pub const MCP_HELP: &str = "En agent som bruker MCP, får de samme kommandoene som verktøy. Slik legger du \

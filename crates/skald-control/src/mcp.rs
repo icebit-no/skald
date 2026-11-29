@@ -712,7 +712,7 @@ mod tests {
         let about = key["description"].as_str().unwrap();
         assert!(about.contains("language (bokmal, nynorsk)"), "{about}");
         assert!(
-            about.contains("sound_set (off, system, runepinne, smidd-jern, lur, tromme)"),
+            about.contains("sound_set (off, system, runepinne, smidd-jern, tromme)"),
             "{about}"
         );
     }

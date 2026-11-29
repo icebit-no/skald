@@ -11,7 +11,8 @@ pub enum Action {
     /// already there before fetching anything.
     DownloadModel(String),
     StopDownload(String),
-    /// «Spill av»: play the set's start and then its end, so the user hears it without dictating.
+    /// A sound set just chosen: play its start and then its end, so the user hears it without dictating
+    /// (D-69). «Av» plays nothing, but keeps the end of a set chosen a moment before from following.
     PlaySounds(SoundSet),
     /// Wait for the key the user presses to choose the hold key, which comes back as
     /// [`Change::HoldKey`]; `false` stops waiting.

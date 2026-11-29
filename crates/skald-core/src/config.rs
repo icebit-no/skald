@@ -180,23 +180,20 @@ pub enum SoundSet {
     Runepinne,
     /// `smidd-jern`
     SmiddJern,
-    /// `lur`
-    Lur,
     /// `tromme`
     Tromme,
-    /// A set this version does not know, written by a newer Skald, kept as written; it plays as
-    /// [`Config::played_sound_set`] says.
+    /// A set this version does not know, written by a newer Skald or one this version no longer has, as
+    /// `lur` (D-69), kept as written; it plays as [`Config::played_sound_set`] says.
     Unknown(String),
 }
 
 impl SoundSet {
     /// Every set this version knows, in the settings window's order.
-    pub const ALL: [SoundSet; 6] = [
+    pub const ALL: [SoundSet; 5] = [
         SoundSet::Off,
         SoundSet::System,
         SoundSet::Runepinne,
         SoundSet::SmiddJern,
-        SoundSet::Lur,
         SoundSet::Tromme,
     ];
 
@@ -207,7 +204,6 @@ impl SoundSet {
             Self::System => "system",
             Self::Runepinne => "runepinne",
             Self::SmiddJern => "smidd-jern",
-            Self::Lur => "lur",
             Self::Tromme => "tromme",
             Self::Unknown(name) => name,
         }
@@ -527,13 +523,25 @@ mod tests {
     }
 
     #[test]
+    fn lur_is_kept_as_written_and_plays_the_systems_sounds() {
+        // Lur was a set until D-69; a file that still names it is kept for an older Skald that has it.
+        let config = Config::from_toml("sounds = true\nsound_set = \"lur\"").unwrap();
+        assert_eq!(config.sound_set(), SoundSet::Unknown("lur".into()));
+        assert_eq!(config.played_sound_set(), SoundSet::System);
+        assert!(
+            config.to_toml().unwrap().contains("sound_set = \"lur\""),
+            "written back as it was"
+        );
+    }
+
+    #[test]
     fn each_sound_set_reads_back_as_its_name() {
         for set in SoundSet::ALL {
             assert_eq!(SoundSet::from(set.name().to_owned()), set);
         }
         assert_eq!(
-            SoundSet::from("Lur".to_owned()),
-            SoundSet::Unknown("Lur".into()),
+            SoundSet::from("Tromme".to_owned()),
+            SoundSet::Unknown("Tromme".into()),
             "names are written in lower case"
         );
     }

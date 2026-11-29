@@ -397,7 +397,7 @@ impl Render for SettingsView {
         let palette = Palette::of(window.appearance());
         self.style_inputs(&palette, cx);
         let content: AnyElement = match self.tab {
-            Tab::General => self.render_general(&palette, cx),
+            Tab::General => self.render_general(&palette, window, cx),
             Tab::Vocabulary => self.render_vocabulary(&palette, window, cx),
             Tab::History => self.render_history(&palette, window, cx),
             Tab::About => self.render_about(&palette, cx),

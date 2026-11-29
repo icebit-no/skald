@@ -5,10 +5,47 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-69 — Generelt fits without scrolling; the themes are tiles, a chosen sound set plays, Lur goes
+
+2026-11-29, Thomas (Lur out, the radio button playing in place of «Spill av», tiles for the themes in their
+order, no scrolling); Claude (the layout and the window's height, `lur` read by D-19, the arrow keys, a newer
+preview taking over).
+
+Thomas tried Skald and asked for four things in Generelt. **Lur** is gone from the sets: its files, its voice
+in `scripts/sounds/sounds.py`, the value `lur` and the help that lists it. A file that still says `lur` is read
+by D-19 like a set from a newer Skald: kept as written, so an older Skald that has Lur still plays it, while
+this one plays the system's sounds, as `sounds` is true, and the settings window shows «Systemets» chosen with
+«Satt til «lur», som denne versjonen ikke kjenner.» under it. Choosing a set writes it in place. Reading `lur`
+as another of Skald's sets would choose for the user, and an older Skald would then lose the word.
+`skald config set sound_set lur` is refused, as any word it does not know.
+
+**Choosing a set plays it**, its start and then its end, so the radio button is the preview and «Spill av» is
+gone. It plays only when the choice changes, by mouse or keyboard, and «Av» plays nothing. The arrow keys can
+walk through the sets faster than a preview lasts, so a set chosen while another's preview waits for its end
+takes over, «Av» too, and the earlier end is not played.
+
+**Generelt fits the window** as it opens, in light and dark mode: it needed about 760 pt in a window 520 pt
+tall. The hold key, Skriftspråk and the microphones stand on the left, the talemodell, the sound set and the
+two switches on the right, and «Overleggets utseende» runs across the window under both. The sound sets stand
+side by side in two lines instead of one under the other, and the line under Usynlig goes, since its tile shows
+that nothing is drawn. The window opens 704 pt tall, from 520, and 720 pt wide as D-70 sets it; with its title
+bar that is 736 pt, inside the about 800 pt a 13-inch MacBook Air's 1440 × 900 screen leaves under the menu
+bar and the Dock.
+
+**The themes are tiles**, in the order Usynlig, Runepinne (standard), Smidd jern, System (the names of D-68).
+Each tile has the pill drawn by skald-overlay's own code and the name under it; Usynlig's is an empty frame. Two
+tiles stand to a row: a pill 140 pt wide is 19 pt tall, too small to read its runes, and 260 pt gives 35 pt.
+The chosen tile has a gold edge and its name in bold. gpui-kit's headless radio takes a click, Space and Enter
+but not the arrows, so the window adds them: an arrow moves the choice and the focus to the next option or the
+previous, round from the last, and Tab stops only at the chosen option, so a group is one stop. The sound sets
+behave the same way. VoiceOver reads each group as a radio group named by its heading, and each option by its
+name. Changed: [design.md](design.md#settings) (Settings, Sounds, Command line), packaging/skills/skald.
+
 ## D-65 — The overlay leaves once the text is inserted; Gjennomsiktig shows nothing
 
 2026-11-28, Thomas; keeping the rune row's stand and drawing the choice as radio buttons by Claude, both
-settled by the lead in review, who also gave the line under Gjennomsiktig.
+settled by the lead in review, who also gave the line under Gjennomsiktig. D-69 draws the themes as tiles in
+place of the radio buttons and drops the line under Gjennomsiktig.
 
 Satt inn showed a gold tick and the start of the text for about 1.5 s after the carving, while the text was
 already being inserted at the cursor, where the user is looking. Once the text is inserted Skald is done, so
@@ -34,7 +71,7 @@ notification area («systemfeltet») on Windows and the panel on Linux. Changed:
 
 2026-11-28, Thomas (the sets and what each sounds like); the lead in review (the muted sound for «Hørte
 ingenting» alone, Windows' «Systemets», `sound_set` before `sounds`); Claude (the files, the key and the
-players).
+players). D-69 removes Lur and plays a set as it is chosen in place of «Spill av».
 
 The system's Tink and Pop say nothing of Skald, and the overlay and the settings window already carry the
 Viking identity. Skald now has four sets of its own, Runepinne, Smidd jern, Lur and Tromme, beside

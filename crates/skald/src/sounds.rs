@@ -8,6 +8,7 @@
 //! insertion.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 
 use skald_core::config::SoundSet;
@@ -60,7 +61,6 @@ macro_rules! files {
 
 const RUNEPINNE: Files = files!("runepinne");
 const SMIDD_JERN: Files = files!("smidd-jern");
-const LUR: Files = files!("lur");
 const TROMME: Files = files!("tromme");
 
 /// The sound `set` plays for `sound`, or none: «Av» plays nothing, and the system's sounds have none for
@@ -72,7 +72,6 @@ pub(crate) fn source(set: &SoundSet, sound: Sound) -> Option<Source> {
         SoundSet::System => return system_file(sound).map(Source::System),
         SoundSet::Runepinne => &RUNEPINNE,
         SoundSet::SmiddJern => &SMIDD_JERN,
-        SoundSet::Lur => &LUR,
         SoundSet::Tromme => &TROMME,
     };
     let index = match sound {
@@ -141,19 +140,25 @@ impl Player {
         Self { dir }
     }
 
-    /// «Spill av» in the settings window: the set's start, a pause, then its end, on a thread of their own.
+    /// A set chosen in the settings window: its start, a pause, then its end, on a thread of their own
+    /// (D-69). A set chosen meanwhile, as when the arrow keys walk the list, takes over: the earlier one's
+    /// end is not played. «Av» has nothing to play, so choosing it only silences that end.
     pub(crate) fn preview(&self, set: &SoundSet) {
         let sources: Vec<Source> = [Sound::Armed, Sound::Inserted]
             .into_iter()
             .filter_map(|sound| source(set, sound))
             .collect();
         let dir = self.dir.clone();
+        let this = PREVIEWS.fetch_add(1, Ordering::SeqCst) + 1;
         let _ = thread::Builder::new()
             .name("skald-sound".into())
             .spawn(move || {
                 for (index, source) in sources.iter().enumerate() {
                     if index > 0 {
                         thread::sleep(PREVIEW_PAUSE);
+                    }
+                    if !latest_preview(this) {
+                        return;
                     }
                     play(source, &dir);
                 }
@@ -163,6 +168,13 @@ impl Player {
 
 /// Between the start and the end in a preview, where a take would be.
 const PREVIEW_PAUSE: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// Counts the previews started, so one knows whether another has started since.
+static PREVIEWS: AtomicU64 = AtomicU64::new(0);
+
+fn latest_preview(preview: u64) -> bool {
+    PREVIEWS.load(Ordering::SeqCst) == preview
+}
 
 impl Chime for Player {
     fn play(&self, set: &SoundSet, sound: Sound) {
@@ -308,7 +320,6 @@ pub(crate) mod tests {
         for (set, prefix) in [
             (SoundSet::Runepinne, "runepinne"),
             (SoundSet::SmiddJern, "smidd-jern"),
-            (SoundSet::Lur, "lur"),
             (SoundSet::Tromme, "tromme"),
         ] {
             for (sound, suffix) in SOUNDS.into_iter().zip(["armed", "inserted", "nothing"]) {
@@ -370,12 +381,7 @@ pub(crate) mod tests {
     /// Every one of Skald's sounds is short, gentle and silent at both ends, as docs/design.md asks.
     #[test]
     fn skalds_sounds_are_short_and_gentle() {
-        for set in [
-            SoundSet::Runepinne,
-            SoundSet::SmiddJern,
-            SoundSet::Lur,
-            SoundSet::Tromme,
-        ] {
+        for set in [SoundSet::Runepinne, SoundSet::SmiddJern, SoundSet::Tromme] {
             for sound in SOUNDS {
                 let Some(Source::Skald { name, wav }) = source(&set, sound) else {
                     unreachable!()
@@ -404,21 +410,34 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_newer_preview_takes_over_from_one_still_playing() {
+        let scratch = Scratch::new("sounds-preview");
+        let player = Player::new(scratch.0.join("sounds"));
+        // «Av» has nothing to play, so the test makes no sound.
+        player.preview(&SoundSet::Off);
+        let first = PREVIEWS.load(Ordering::SeqCst);
+        assert!(latest_preview(first));
+        player.preview(&SoundSet::Off);
+        assert!(!latest_preview(first), "the first one's end is not played");
+        assert!(latest_preview(first + 1));
+    }
+
+    #[test]
     fn a_sound_is_written_once_and_replaced_when_it_changed() {
         let scratch = Scratch::new("sounds-written");
         let dir = scratch.0.join("sounds");
-        let file = written(&dir, "lur-armed.wav", b"RIFF one").unwrap();
-        assert_eq!(file, dir.join("lur-armed.wav"));
+        let file = written(&dir, "tromme-armed.wav", b"RIFF one").unwrap();
+        assert_eq!(file, dir.join("tromme-armed.wav"));
         assert_eq!(fs::read(&file).unwrap(), b"RIFF one");
 
         let before = fs::metadata(&file).unwrap().modified().unwrap();
         assert_eq!(
-            written(&dir, "lur-armed.wav", b"RIFF one"),
+            written(&dir, "tromme-armed.wav", b"RIFF one"),
             Some(file.clone())
         );
         assert_eq!(fs::metadata(&file).unwrap().modified().unwrap(), before);
 
-        written(&dir, "lur-armed.wav", b"RIFF two").unwrap();
+        written(&dir, "tromme-armed.wav", b"RIFF two").unwrap();
         assert_eq!(fs::read(&file).unwrap(), b"RIFF two");
         assert_eq!(
             fs::read_dir(&dir).unwrap().count(),

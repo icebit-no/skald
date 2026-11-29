@@ -1,6 +1,7 @@
 //! The window on GPUI: one view that draws the tab chosen from the model it was last given.
 
 mod about;
+mod agents;
 mod controls;
 mod general;
 mod history;
@@ -23,7 +24,7 @@ gpui_kit::actions!(skald_settings, [CloseWindow]);
 
 type OnAction = Rc<dyn Fn(Action, &mut App)>;
 
-/// The four tabs, in the order they stand.
+/// The five tabs, in the order they stand.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Tab {
     #[default]
@@ -31,17 +32,26 @@ pub enum Tab {
     /// Skaldens ord, which the menu's «Skaldens ord …» opens.
     Vocabulary,
     History,
+    /// What `skald` and the Claude skill let the user and an agent do, and how to set them up (D-70).
+    Agents,
     About,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 4] = [Tab::General, Tab::Vocabulary, Tab::History, Tab::About];
+    pub const ALL: [Tab; 5] = [
+        Tab::General,
+        Tab::Vocabulary,
+        Tab::History,
+        Tab::Agents,
+        Tab::About,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             Tab::General => "Generelt",
             Tab::Vocabulary => "Skaldens ord",
             Tab::History => "Historikk",
+            Tab::Agents => "Agenter",
             Tab::About => "Om",
         }
     }
@@ -52,6 +62,7 @@ impl Tab {
             Tab::General => TabRune::Kaun,
             Tab::Vocabulary => TabRune::Sol,
             Tab::History => TabRune::Hagall,
+            Tab::Agents => TabRune::Ar,
             Tab::About => TabRune::Ansuz,
         }
     }
@@ -69,10 +80,11 @@ struct KeysBound;
 
 impl Global for KeysBound {}
 
-/// The sketch's window, where Generelt shows whole in two columns; narrower than the minimum, the band's
-/// wordmark and tabs would not fit.
-const WINDOW_SIZE: (f32, f32) = (680.0, 520.0);
-const MIN_SIZE: (f32, f32) = (560.0, 420.0);
+/// The sketch's window, where Generelt shows whole in two columns, made 40 pt wider for the band's fifth
+/// tab, Agenter (D-70). Narrower than the minimum, the band's wordmark and five tabs, 680 pt with «Skaldens
+/// ord», would not fit, and the last tabs could not be reached.
+const WINDOW_SIZE: (f32, f32) = (720.0, 520.0);
+const MIN_SIZE: (f32, f32) = (680.0, 420.0);
 
 impl SettingsWindow {
     /// `on_action` runs once the window's own update is done, so it may hand the window a new model

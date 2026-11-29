@@ -15,6 +15,8 @@ pub enum TabRune {
     Kaun,
     Sol,
     Hagall,
+    /// ᛅ, the first letter's rune for Agenter (D-70).
+    Ar,
     Ansuz,
 }
 
@@ -25,6 +27,7 @@ impl TabRune {
             TabRune::Kaun => Rune::Kaun.strokes(),
             TabRune::Sol => Rune::Sol.strokes(),
             TabRune::Hagall => Rune::Hagall.strokes(),
+            TabRune::Ar => Rune::Ar.strokes(),
             TabRune::Ansuz => &ANSUZ,
         }
     }

@@ -11,7 +11,8 @@
 //! and `--json` prints the same object, whether Skald runs or not.
 //!
 //! `skald mcp` serves the same commands as MCP tools over standard input and output ([`mcp`]), and
-//! `skald skill install` writes the Claude skill that teaches an agent to use them.
+//! `skald skill install` writes the Claude skill that teaches an agent to use them ([`skill`]), which the
+//! settings window's Agenter tab also installs.
 
 mod cli;
 mod commands;
@@ -19,7 +20,7 @@ pub mod mcp;
 mod offline;
 pub mod protocol;
 mod skald;
-mod skill;
+pub mod skill;
 #[cfg(unix)]
 mod socket;
 // The same server and client over a named pipe.

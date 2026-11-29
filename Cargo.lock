@@ -5656,6 +5656,7 @@ name = "skald-settings"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "skald-control",
  "skald-core",
  "skald-models",
  "skald-ui",

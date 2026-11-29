@@ -12,6 +12,7 @@ use gpui_kit::{
 use super::controls::OnClick;
 use super::{CloseWindow, OnAction, Tab};
 use crate::action::{Action, Change};
+use crate::agents::{self, Command, Setup};
 use crate::history::{HistoryTab, Pick};
 use crate::model::SettingsModel;
 use crate::vocabulary::VocabularyTab;
@@ -50,6 +51,14 @@ pub(crate) struct SettingsView {
     /// The entry last copied, by when it ended, so its button says so.
     pub(super) copied: Option<i64>,
 
+    /// What Agenter shows: looked for again each time the tab is chosen and the window comes to the front
+    /// on it, so a command run in a terminal meanwhile shows.
+    pub(super) setup: Setup,
+    /// Agenter's command last copied, so its button says so.
+    pub(super) copied_command: Option<Command>,
+    /// Why «Installer skillen» failed.
+    pub(super) skill_message: Option<String>,
+
     _subscriptions: Vec<Subscription>,
 }
 
@@ -86,6 +95,11 @@ impl SettingsView {
             }),
             cx.subscribe_in(&replacement, window, Self::on_replacement),
             cx.observe_window_appearance(window, |_, _, cx| cx.notify()),
+            cx.observe_window_activation(window, |view: &mut Self, window, cx| {
+                if window.is_window_active() && view.tab == Tab::Agents {
+                    view.look_again(cx);
+                }
+            }),
         ];
 
         // The window's keys, ⌘W among them, reach the view only once something in it has the focus.
@@ -111,15 +125,43 @@ impl SettingsView {
             add_to_vocabulary: false,
             history_message: None,
             copied: None,
+            setup: Setup::find(),
+            copied_command: None,
+            skill_message: None,
             _subscriptions: subscriptions,
         }
     }
 
     pub(super) fn show(&mut self, model: SettingsModel, tab: Option<Tab>, cx: &mut Context<Self>) {
         if let Some(tab) = tab {
-            self.tab = tab;
+            self.choose(tab, cx);
         }
         self.set_model(model, cx);
+    }
+
+    fn choose(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        self.tab = tab;
+        if tab == Tab::Agents {
+            self.skill_message = None;
+            self.look_again(cx);
+        }
+        cx.notify();
+    }
+
+    /// Looks again for `skald` on the PATH and the Claude skill's folder.
+    pub(super) fn look_again(&mut self, cx: &mut Context<Self>) {
+        let setup = Setup::find();
+        if setup != self.setup {
+            self.setup = setup;
+            cx.notify();
+        }
+    }
+
+    /// «Installer skillen», as `skald skill install` does it.
+    pub(super) fn install_skill(&mut self, cx: &mut Context<Self>) {
+        self.skill_message = agents::install_skill(&self.setup).err();
+        self.look_again(cx);
+        cx.notify();
     }
 
     pub(super) fn set_model(&mut self, model: SettingsModel, cx: &mut Context<Self>) {
@@ -360,7 +402,7 @@ impl SettingsView {
         }
     }
 
-    /// The band along the top: the wordmark, and the four tabs with their runes.
+    /// The band along the top: the wordmark, and the five tabs with their runes.
     fn tab_bar(&self, palette: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
         let p = *palette;
         look::band(&p).child(
@@ -369,10 +411,7 @@ impl SettingsView {
                 .gap(px(2.0))
                 .children(Tab::ALL.into_iter().map(|tab| {
                     let selected = tab == self.tab;
-                    let on_click = self.on_click(cx, move |view, _, cx| {
-                        view.tab = tab;
-                        cx.notify();
-                    });
+                    let on_click = self.on_click(cx, move |view, _, cx| view.choose(tab, cx));
                     look::tab(
                         ("tab", tab as usize),
                         look::tab_marker(tab.rune(), selected, &p),
@@ -400,6 +439,7 @@ impl Render for SettingsView {
             Tab::General => self.render_general(&palette, cx),
             Tab::Vocabulary => self.render_vocabulary(&palette, window, cx),
             Tab::History => self.render_history(&palette, window, cx),
+            Tab::Agents => self.render_agents(&palette, cx),
             Tab::About => self.render_about(&palette, cx),
         };
         look::window(&palette)

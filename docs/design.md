@@ -187,15 +187,28 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 | Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open); «Overleggets utseende» (Runepinne, Smidd jern, Kjedelig, Gjennomsiktig); «Kopier også teksten til utklippstavlen»; start at login; the sound set |
 | Skaldens ord | The sentence, the words with the token meter, the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Historikk | The five latest texts, «Kopier», correct a word |
-| Om | Version, models and engine with their licences, what the model computes on, source link, «Ingenting sendes fra maskinen» |
+| Agenter | What `skald` and the Claude skill let the user and an agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; the MCP command; each command with «Kopier» |
+| Om | Version, models and engine with their licences, what the model computes on, source link |
 
 The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Talemodell», «Overleggets utseende», «Kopier også teksten til
 utklippstavlen», «Start Skald ved innlogging» and «Lyd når opptaket starter og slutter»; Skaldens ord holds
 «Setningen», «Ord og navn» and «Rettinger». «Lyd når opptaket starter og slutter» is a choice of «Av»,
 «Systemets», «Runepinne», «Smidd jern», «Lur» and «Tromme» ([Sounds](#sounds)), with «Spill av», which plays the
-chosen set's start and then its end. Om says under «Motoren» what the loaded model computes on:
+chosen set's start and then its end. Om has the wordmark at its left and «Skald» with the version, the licence
+and the source link at its right edge, and says under «Motoren» what the loaded model computes on:
 «Talemodellen regner på skjermkortet med Metal», «… med Vulkan» or «Talemodellen regner på prosessoren». The
 window follows the system's light or dark mode and looks the same on every system.
+
+Agenter opens with what `skald` and the Claude skill let the user and an agent do, then three sections, each
+command in a box with «Kopier». «Kommandoen skald» shows where `skald` is found on the PATH, or «Ikke funnet på
+PATH.» and the line that puts it there for how this Skald was installed: the program inside Skald.app, or one
+built from the source, is linked into `~/.local/bin` when that is on the PATH and else into /usr/local/bin
+with `sudo`; Scoop makes its shim again with `scoop reset skald`; any other copy on Windows adds its folder to
+the user's Path in PowerShell. Homebrew's cask, skald-bin and the Linux tarball put `skald` on the PATH
+themselves. «Skillen for Claude Code» says whether the skill is installed and where, with «Installer skillen»,
+which does what `skald skill install` does, and that command for a terminal. «MCP-verktøy» gives `claude mcp
+add --scope user skald -- skald mcp`. The tab looks again each time it is chosen and when the window comes to
+the front on it. Nothing on it is a setting: an agent does all of it through `skald` already.
 
 «Overleggets utseende» lists its four themes as radio buttons, one under the other. Under «Gjennomsiktig» a
 quiet line says «Ingenting vises på skjermen. Lyden og prikken i menylinjen viser hva Skald gjør.», with
@@ -203,8 +216,8 @@ quiet line says «Ingenting vises på skjermen. Lyden og prikken i menylinjen vi
 
 **Look: Linosnitt.** The settings window and the first-run window share the site's flat linocut print: the
 identity's colours, Eczar for headings with the heading echoed in Younger Futhark runes beside it, Alegreya Sans
-for text, carved rules between sections, and the runes ᚴ, ᛋ, ᚼ and ᚨ marking Generelt, Skaldens ord, Historikk and
-Om. Controls stay plain controls with plain labels and visible focus; the Viking character comes from colour,
+for text, carved rules between sections, and the runes ᚴ, ᛋ, ᚼ, ᛅ and ᚨ marking Generelt, Skaldens ord, Historikk,
+Agenter and Om. Controls stay plain controls with plain labels and visible focus; the Viking character comes from colour,
 type, rules and runes, never from renaming. The drawings are in the sketch round «Skald – innstillinger»,
 direction A.
 
@@ -273,7 +286,8 @@ An exchange it is made for: «Skald skrev "mercha", det skal være "merget"» �
 and `skald vocab add merget`.
 
 The skill goes into Claude Code's own skills, `~/.claude/skills/skald`, or the folder named; an install replaces
-Skald's files and leaves anything else in the folder alone. Each MCP tool is a command named as it is on the
+Skald's files and leaves anything else in the folder alone. Agenter in the settings window installs it the same
+way (Settings). Each MCP tool is a command named as it is on the
 socket (`fix_add`, `mic_use`), takes the same arguments and answers with the same JSON as `--json`.
 
 ## Audio in

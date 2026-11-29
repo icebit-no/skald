@@ -1,15 +1,11 @@
-//! Om: the version, the models and the engine with their licences and who made them, the source and
-//! «Ingenting sendes fra maskinen» (docs/design.md, Settings).
+//! Om: the version, the models and the engine with their licences and who made them, and the source
+//! (docs/design.md, Settings).
 
 use skald_models::MODELS;
 
 use crate::model::{Compute, SettingsModel};
 
 pub const SOURCE: &str = "https://github.com/icebit-no/skald";
-pub const NOTHING_LEAVES: &str = "Ingenting sendes fra maskinen";
-/// What the network is used for, the only two things (CLAUDE.md).
-pub const NETWORK: &str =
-    "Nettet brukes bare til å laste ned en talemodell og til å se etter en ny versjon.";
 pub const LICENCE: &str = "Fri programvare med åpen kildekode, under MIT-lisensen.";
 pub const ON_METAL: &str = "Talemodellen regner på skjermkortet med Metal.";
 pub const ON_VULKAN: &str = "Talemodellen regner på skjermkortet med Vulkan.";

@@ -580,18 +580,16 @@ mod tests {
             &["/usr/local/bin".into(), "/usr/bin".into()],
             Some(home),
         );
-        let folders: Vec<&str> = folders.iter().map(|f| f.to_str().unwrap()).collect();
-        assert_eq!(
-            folders,
-            [
-                "/usr/bin",
-                "/bin",
-                "/usr/local/bin",
-                "/opt/homebrew/bin",
-                "/Users/kari/.local/bin",
-                "/Users/kari/bin"
-            ]
-        );
+        // The home folders are joined by the system the test runs on, as `search_folders` joins them.
+        let expected: Vec<PathBuf> = vec![
+            "/usr/bin".into(),
+            "/bin".into(),
+            "/usr/local/bin".into(),
+            "/opt/homebrew/bin".into(),
+            home.join(".local").join("bin"),
+            home.join("bin"),
+        ];
+        assert_eq!(folders, expected);
         let windows = search_folders(System::Windows, &[r"C:\bin".into()], &[], Some(home));
         assert_eq!(windows, [PathBuf::from(r"C:\bin")]);
     }

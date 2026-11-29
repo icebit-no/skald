@@ -10,6 +10,8 @@ use gpui_kit::{
     WeakEntity, WindowBounds, WindowOptions, px, size,
 };
 
+use skald_core::config::Language;
+
 use crate::action::Action;
 use crate::model::{FirstRunModel, PermissionChecks};
 use view::FirstRunView;
@@ -29,6 +31,11 @@ pub struct FirstRunWindow {
 struct KeysBound;
 
 impl Global for KeysBound {}
+
+/// The window's title, which reads the same in nynorsk.
+fn window_title(say: Language) -> &'static str {
+    say.pick("Kom i gang med Skald", "Kom i gang med Skald")
+}
 
 const WINDOW_SIZE: (f32, f32) = (620.0, 620.0);
 const MIN_SIZE: (f32, f32) = (540.0, 540.0);
@@ -67,7 +74,7 @@ impl FirstRunWindow {
         }
         let options = WindowOptions {
             titlebar: Some(TitlebarOptions {
-                title: Some("Kom i gang med Skald".into()),
+                title: Some(window_title(model.language).into()),
                 ..TitlebarOptions::default()
             }),
             // The name a Wayland compositor knows Skald's windows by, as in a Hyprland window rule.

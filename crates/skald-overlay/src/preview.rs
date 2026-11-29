@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use gpui_kit::{Canvas, IntoElement, Pixels, Styled, canvas, px};
-use skald_core::config::{HoldKey, OverlayTheme};
+use skald_core::config::{HoldKey, Language, OverlayTheme};
 use skald_core::futhark::{Mark, transliterate};
 
 use crate::assets;
@@ -28,13 +28,16 @@ pub struct ThemePreview {
     theme: Option<Theme>,
     width: Pixels,
     dark: Option<bool>,
+    language: Language,
 }
 
 /// The width a preview takes when none is given.
 const DEFAULT_WIDTH: f32 = 140.0;
 
-/// The words carved: the site's tagline in bokmål.
-const WORDS: &str = "Du snakker, skalden skriver";
+/// The words carved: the site's tagline, in the interface's language (D-66).
+fn words(say: Language) -> &'static str {
+    say.pick("Du snakker, skalden skriver", "Du snakkar, skalden skriv")
+}
 
 /// How far across the take the chisel stands.
 const CHISEL: f32 = 0.55;
@@ -56,7 +59,14 @@ impl ThemePreview {
             theme: Theme::of(theme),
             width: px(DEFAULT_WIDTH),
             dark: None,
+            language: Language::default(),
         }
+    }
+
+    /// The written standard of the words carved and shown, bokmål by default (D-66).
+    pub fn language(mut self, language: Language) -> Self {
+        self.language = language;
+        self
     }
 
     /// How wide the pill is drawn; its height follows.
@@ -81,7 +91,12 @@ impl IntoElement for ThemePreview {
     type Element = Canvas<()>;
 
     fn into_element(self) -> Self::Element {
-        let Self { theme, width, dark } = self;
+        let Self {
+            theme,
+            width,
+            dark,
+            language,
+        } = self;
         canvas(
             |_, _, _| (),
             move |bounds, (), window, cx| {
@@ -93,7 +108,7 @@ impl IntoElement for ThemePreview {
                 let face = assets::face(theme, scale * window.scale_factor(), cx);
                 let dark = dark.unwrap_or_else(|| is_dark(window.appearance()));
                 let style = Style::of(theme, dark);
-                let take = Take::new();
+                let take = Take::new(language);
                 let mut painter = Painter::scaled(window, cx, bounds.origin, scale);
                 draw::plate(&mut painter, &style, face.as_ref(), Behind::Window);
                 draw::states(
@@ -102,6 +117,7 @@ impl IntoElement for ThemePreview {
                     &style,
                     theme.carves_runes(),
                     HeldKey::of(&HoldKey::default()),
+                    language,
                 );
             },
         )
@@ -117,8 +133,8 @@ struct Take {
 }
 
 impl Take {
-    fn new() -> Self {
-        let mut runes = transliterate(WORDS);
+    fn new(say: Language) -> Self {
+        let mut runes = transliterate(words(say));
         runes.truncate(LIVE_BARS);
         Self {
             // The bars have folded into the take, so where they came from no longer shows.
@@ -186,8 +202,14 @@ mod tests {
             TAKE.iter()
                 .all(|height| (LOWEST_BAR..=HIGHEST_BAR).contains(height))
         );
-        let take = Take::new();
         let carved = (CHISEL * LIVE_BARS as f32).ceil() as usize;
-        assert!(take.runes.len() >= carved, "{} runes", take.runes.len());
+        for say in [Language::Bokmal, Language::Nynorsk] {
+            let take = Take::new(say);
+            assert!(
+                take.runes.len() >= carved,
+                "{} runes in {say:?}",
+                take.runes.len()
+            );
+        }
     }
 }

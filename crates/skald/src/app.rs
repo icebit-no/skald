@@ -157,10 +157,11 @@ impl Launcher {
     }
 }
 
-/// How the screen starts: with the loop running and ready, or with the first-run window.
+/// How the screen starts: with the loop running and ready, or with the first-run window, whose model is
+/// boxed since it is several times the size of the other.
 pub(crate) enum Start {
     Ready(Ready, LoopThread),
-    FirstRun(FirstRun),
+    FirstRun(Box<FirstRun>),
 }
 
 /// The first run, for a model or permission found missing.
@@ -186,7 +187,7 @@ fn run_app(options: Options) -> Result<(), Exit> {
         capture: async_channel::unbounded(),
     };
     let start = match first_run {
-        Some(first_run) => Start::FirstRun(first_run),
+        Some(first_run) => Start::FirstRun(Box::new(first_run)),
         None => {
             let (thread, readied) = launcher.start()?;
             match readied.recv_blocking() {
@@ -220,6 +221,7 @@ fn first_run(options: &Options, paths: &Paths) -> Result<Option<FirstRun>, Exit>
     Ok(needed.then(|| {
         let mut first_run = FirstRunModel::new(card, status);
         first_run.hold_key = config.hold_key.clone();
+        first_run.language = config.language;
         first_run.listed_as = permissions::listed_as();
         // Asking loads the backends, which the model would load anyway; a Mac always has Metal.
         first_run.no_vulkan = computes_on_vulkan() && !skald_engine::gpu_available();

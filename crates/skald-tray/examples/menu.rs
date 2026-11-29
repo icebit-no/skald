@@ -2,10 +2,12 @@
 //! plays on the icon every ten seconds: the red dot for four seconds, the gold dot for two, then a new
 //! text under «Siste tekster». Choosing a microphone, «Bruk den første som er koblet til» or a written
 //! standard changes the menu as the app would; «Avslutt Skald» ends the example. It needs no
-//! permissions. On Windows the item is the icon in the notification area.
+//! permissions. On Windows the item is the icon in the notification area. `--nynorsk` starts it with
+//! nynorsk chosen, so the menu is in nynorsk (D-66).
 //!
 //! ```sh
 //! cargo run -p skald-tray --example menu
+//! cargo run -p skald-tray --example menu -- --nynorsk
 //! ```
 
 #[cfg(target_os = "macos")]
@@ -97,7 +99,11 @@ mod sample {
             } else {
                 HoldKey::RightControl
             },
-            language: Language::Bokmal,
+            language: if std::env::args().any(|argument| argument == "--nynorsk") {
+                Language::Nynorsk
+            } else {
+                Language::Bokmal
+            },
             microphones: vec![
                 microphone("airpods", "AirPods Pro", false),
                 microphone("usb", "Shure MV7", true),

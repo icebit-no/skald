@@ -92,6 +92,44 @@ configuration keeps `[vocabulary]`; the settings example opens the tab with `--t
 [design.md](design.md#vocabulary-and-corrections), CLAUDE.md, [plan.md](plan.md), packaging/skills/skald and
 packaging/windows/README.txt.
 
+## D-66 — The app's words follow Skriftspråk: nynorsk when the text is nynorsk
+
+2026-11-29, Thomas; the scope and the mechanism set by the lead's brief; the nynorsk words by Claude, after
+the site's and checked against Nynorskordboka.
+
+Skald wrote nynorsk but spoke bokmål, so a user who had chosen nynorsk for the text read «navn» and «ikke»
+everywhere else. The one choice, `language` in the configuration («Skriftspråk»), now sets both: the settings
+window, the first-run window, the menu (in the menu bar, the notification area on Windows, Waybar on Linux)
+and the overlay are in nynorsk when it is nynorsk, and in bokmål otherwise. There is still no third language
+(D-6). Changed in the settings window, the menu or with `skald config set language`, it redraws the open
+windows and the menu at once, and the overlay draws its words in it from its next frame. This pull request
+turns the first-run window, the menu and the overlay; the settings window follows in one of its own, once the
+texts the other pull requests of this round change in it have settled.
+
+Some words stay bokmål. The terminal's lines (`skald --terminal`), the command line's and the MCP tools'
+output and the Claude skill are read in terminals and by agents, not in the app, and an agent's commands and
+answers stay the same whatever the user chose. Info.plist's reason for the microphone is read by macOS before
+Skald runs, so it cannot follow a setting. When the first-run window says why the dictation loop stopped, it
+shows the terminal's line for it as it is. macOS's own settings, «Systeminnstillinger», «Personvern og
+sikkerhet», «Tilgjengelighet», are named as macOS names them, which is bokmål, in nynorsk text too.
+
+Every text a window, the menu or the overlay shows is written as a pair where it is used, with skald-core's
+`Language::pick`: `language.pick("Innstillinger …", "Innstillingar …")`. A text built from parts picks whole
+sentences with the parts set in, since word order and endings differ. No i18n crate and no catalogue read at
+run time: a missing nynorsk form shows as half a pair in review, and nothing more is loaded or shipped. The
+first-run window words the test dictation's failures itself from what the app found, rather than showing the
+terminal's line, so they follow its language. The models' credits gain a nynorsk form in skald-models.
+
+The nynorsk is standard modern nynorsk with the site's word choices: namn, ikkje, berre, høyrde, opptak,
+innstillingar, tilgangar, rettingar. «Sett inn» replaces «satt inn», «høgre ⌘» «høyre ⌘» (in nynorsk «høyre»
+is to hear), «Hald» and «slepp» «Hold» and «slipp», «kjenner att» «gjenkjenner», which nynorsk does not have,
+and «vindauge» «vindu». «Rister» stays, since Nynorskordboka has both «ristar» and «rister». Names stay as they
+are (Runepinne, Smidd jern, System, Kenningar, Sagaen), except «Usynlig», which is «Usynleg»; skald-core's
+`OverlayTheme::label_in` names the themes for the settings window and the overlay's previews, which carve the
+site's tagline in the interface's language. Changed:
+CLAUDE.md, [design.md](design.md), [plan.md](plan.md).
+
+
 ## D-65 — The overlay leaves once the text is inserted; Gjennomsiktig shows nothing
 
 2026-11-28, Thomas; keeping the rune row's stand and drawing the choice as radio buttons by Claude, both
@@ -1391,7 +1429,7 @@ Omarchy and Hyprland first.
 
 ## D-6 — Norwegian only
 
-2026-11-27, Thomas.
+2026-11-27, Thomas. Changed by D-66.
 
 The output is bokmål or nynorsk, the interface is bokmål, and no other language is added.
 

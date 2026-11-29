@@ -170,11 +170,7 @@ impl State {
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
         data.uCallbackMessage = ICON_MESSAGE;
         data.hIcon = self.icon.get();
-        let tip = match self.model.borrow().activity {
-            Activity::Idle => "Skald",
-            Activity::Recording => "Skald · Opptak",
-            Activity::Transcribing => "Skald · Rister",
-        };
+        let tip = self.model.borrow().spoken_name();
         for (slot, unit) in data.szTip.iter_mut().zip(tip.encode_utf16()) {
             *slot = unit;
         }
@@ -275,7 +271,7 @@ fn build(entries: &[Entry], actions: &mut Vec<Action>) -> HMENU {
                     if choice.checked {
                         flags |= MF_CHECKED;
                     }
-                    let title = if choice.pinned {
+                    let title = if choice.pinned.is_some() {
                         format!("{} 📌", choice.title)
                     } else {
                         choice.title.clone()

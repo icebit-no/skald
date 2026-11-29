@@ -27,6 +27,7 @@ use skald_core::paths::Paths;
 use skald_engine::PROMPT_TOKENS;
 use skald_firstrun::{
     Action as FirstRunAction, Download as FirstRunDownload, FirstRunWindow, TestDictation,
+    TestFailure,
 };
 use skald_models::{Cancel, Downloader, Status};
 use skald_overlay::Overlay;
@@ -94,7 +95,7 @@ pub(crate) fn run(
                 *running.borrow_mut() = Some(thread);
                 shell.borrow_mut().on_ready(ready, cx);
             }
-            Start::FirstRun(first_run) => shell.borrow_mut().open_first_run(first_run, cx),
+            Start::FirstRun(first_run) => shell.borrow_mut().open_first_run(*first_run, cx),
         }
 
         let on_events = Rc::clone(&shell);
@@ -293,9 +294,8 @@ impl Shell {
     fn loop_failed(&mut self, exit: Exit, cx: &mut App) {
         self.printer.say(Line::LoopStopped(exit.to_string()));
         if let Some(window) = &mut self.first_run {
-            window.first_run.model.test = TestDictation::Failed {
-                reason: exit.to_string(),
-            };
+            window.first_run.model.test =
+                TestDictation::Failed(TestFailure::Stopped(exit.to_string()));
             window.window.update(&window.first_run.model, cx);
         }
     }
@@ -402,6 +402,15 @@ impl Shell {
         }
         if changed.hold_key {
             self.overlay.set_hold_key(self.screen.hold_key(), cx);
+        }
+        if changed.language {
+            // The menu and the settings window follow through their models below (D-66).
+            let language = self.screen.language();
+            self.overlay.set_language(language, cx);
+            if let Some(window) = &mut self.first_run {
+                window.first_run.model.language = language;
+                window.window.update(&window.first_run.model, cx);
+            }
         }
         for pill in changed.pills {
             match pill {

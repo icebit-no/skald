@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui_kit::{FontWeight, RenderImage, Rgba};
-use skald_core::config::HoldKey;
+use skald_core::config::{HoldKey, Language};
 
 use crate::bars::{LIVE_BARS, LiveBar};
 use crate::geometry::{
@@ -152,12 +152,14 @@ impl HeldKey {
     }
 }
 
+/// The states on screen, with their words in `say`, bokmål or nynorsk (D-66).
 pub(crate) fn states(
     painter: &mut Painter,
     scene: &Scene,
     style: &Style,
     runes: bool,
     key: HeldKey,
+    say: Language,
 ) {
     let layout = Layout::of(style);
     for layer in &scene.layers {
@@ -170,9 +172,9 @@ pub(crate) fn states(
                 bars,
             } => {
                 head(painter, style, &layout, *elapsed, *hands_free, *pulse, 1.0);
-                let end = bars_end(painter, style, &layout, *hands_free, key);
+                let end = bars_end(painter, style, &layout, *hands_free, key, say);
                 live_bars(painter, style, &layout, bars, end);
-                hint(painter, style, &layout, *hands_free, key, 1.0);
+                hint(painter, style, &layout, *hands_free, key, say, 1.0);
             }
             Look::Carving {
                 hands_free,
@@ -202,11 +204,11 @@ pub(crate) fn states(
                     *head_alpha,
                 );
                 carve(painter, style, &layout, &carving);
-                hint(painter, style, &layout, *hands_free, key, 1.0 - label);
+                hint(painter, style, &layout, *hands_free, key, say, 1.0 - label);
                 rister(painter, style, &layout, *label);
             }
             look => {
-                if let Some(words) = Message::of(look) {
+                if let Some(words) = Message::of(look, say) {
                     message(painter, style, &layout, &words);
                 }
             }
@@ -225,7 +227,7 @@ struct Message<'a> {
 }
 
 impl<'a> Message<'a> {
-    fn of(look: &Look<'a>) -> Option<Self> {
+    fn of(look: &Look<'a>, say: Language) -> Option<Self> {
         let fixed = |first, rest: &str| {
             Some(Self {
                 first,
@@ -234,22 +236,45 @@ impl<'a> Message<'a> {
             })
         };
         match look {
-            Look::HeardNothing { microphone } => {
-                fixed("Hørte ingenting", &format!(" · lyttet på {microphone}"))
-            }
+            Look::HeardNothing { microphone } => fixed(
+                say.pick("Hørte ingenting", "Høyrde ingenting"),
+                &say.pick(
+                    format!(" · lyttet på {microphone}"),
+                    format!(" · lytta på {microphone}"),
+                ),
+            ),
             Look::MicrophoneChanged { microphone } => Some(Self {
                 first: microphone,
                 first_fixed: false,
-                rest: " · koblet til, brukes nå".to_owned(),
+                rest: say
+                    .pick(" · koblet til, brukes nå", " · kopla til, blir brukt no")
+                    .to_owned(),
             }),
-            Look::NotInserted => fixed("Ikke satt inn", " · ligger i Siste tekster"),
-            Look::AdministratorWindow => fixed("Administratorvindu", " · ligger i Siste tekster"),
-            Look::TranscriptionFailed => fixed("Transkriberingen feilet", ""),
-            Look::NoMicrophone => fixed("Ingen mikrofon er koblet til", ""),
+            Look::NotInserted => fixed(
+                say.pick("Ikke satt inn", "Ikkje sett inn"),
+                say.pick(" · ligger i Siste tekster", " · ligg i Siste tekstar"),
+            ),
+            Look::AdministratorWindow => fixed(
+                say.pick("Administratorvindu", "Administratorvindauge"),
+                say.pick(" · ligger i Siste tekster", " · ligg i Siste tekstar"),
+            ),
+            Look::TranscriptionFailed => fixed(
+                say.pick("Transkriberingen feilet", "Transkriberinga feila"),
+                "",
+            ),
+            Look::NoMicrophone => fixed(
+                say.pick(
+                    "Ingen mikrofon er koblet til",
+                    "Ingen mikrofon er kopla til",
+                ),
+                "",
+            ),
             Look::MicrophoneNotOpened { microphone } => Some(Self {
                 first: microphone,
                 first_fixed: false,
-                rest: " · kunne ikke åpnes".to_owned(),
+                rest: say
+                    .pick(" · kunne ikke åpnes", " · kunne ikkje opnast")
+                    .to_owned(),
             }),
             Look::Recording { .. } | Look::Carving { .. } => None,
         }
@@ -443,11 +468,12 @@ fn bars_end(
     layout: &Layout,
     hands_free: bool,
     key: HeldKey,
+    say: Language,
 ) -> f32 {
     if keys_drawn(hands_free, key) {
         return f32::INFINITY;
     }
-    worded_hint_left(painter, style, layout, hands_free, key) - HINT_GAP
+    worded_hint_left(painter, style, layout, hands_free, key, say) - HINT_GAP
 }
 
 fn live_bars(painter: &mut Painter, style: &Style, layout: &Layout, bars: &[LiveBar], end: f32) {
@@ -591,22 +617,33 @@ const HANDS_FREE_KEYS: &str = if cfg!(windows) {
     "Ctrl+Super+X"
 };
 
+/// The word before the key to let go of: «slipp», «slepp» in nynorsk.
+fn let_go(say: Language) -> &'static str {
+    say.pick("slipp", "slepp")
+}
+
+/// The word after the chord that stops a hands-free take: «stopper», «stoppar» in nynorsk.
+fn stops(say: Language) -> &'static str {
+    say.pick("stopper", "stoppar")
+}
+
 /// At the right end, the key to let go of: «slipp ⌘» with ⌘ drawn, or «slipp Ctrl», «slipp F13» in words. In a
 /// hands-free take the chord that stops it: drawn on macOS, «⌃⌘X stopper»; in words on Windows and Linux,
-/// «Ctrl+Win+X stopper» or «Ctrl+Super+X stopper».
+/// «Ctrl+Win+X stopper» or «Ctrl+Super+X stopper». In nynorsk «slepp» and «stoppar».
 fn hint(
     painter: &mut Painter,
     style: &Style,
     layout: &Layout,
     hands_free: bool,
     key: HeldKey,
+    say: Language,
     alpha: f32,
 ) {
     faded(painter, alpha, |painter| {
         if keys_drawn(hands_free, key) {
-            drawn_hint(painter, style, layout, hands_free);
+            drawn_hint(painter, style, layout, hands_free, say);
         } else {
-            worded_hint(painter, style, layout, hands_free, key);
+            worded_hint(painter, style, layout, hands_free, key, say);
         }
     });
 }
@@ -626,11 +663,12 @@ fn worded_hint_left(
     layout: &Layout,
     hands_free: bool,
     key: HeldKey,
+    say: Language,
 ) -> f32 {
     let (quiet, keys) = if hands_free {
-        ("stopper", HANDS_FREE_KEYS)
+        (stops(say), HANDS_FREE_KEYS)
     } else {
-        ("slipp", key.word())
+        (let_go(say), key.word())
     };
     let quiet = painter.measure(quiet, look(style, FontWeight::NORMAL));
     let keys = painter.measure(keys, look(style, style.strong));
@@ -643,16 +681,17 @@ fn worded_hint(
     layout: &Layout,
     hands_free: bool,
     held: HeldKey,
+    say: Language,
 ) {
     let right = layout.right;
     if hands_free {
-        let stopper = painter.measure("stopper", look(style, FontWeight::NORMAL));
+        let stopper = painter.measure(stops(say), look(style, FontWeight::NORMAL));
         let keys = painter.measure(HANDS_FREE_KEYS, look(style, style.strong));
         let x = right - stopper;
         words(
             painter,
             style,
-            "stopper",
+            stops(say),
             x,
             style.quiet_text,
             FontWeight::NORMAL,
@@ -668,12 +707,12 @@ fn worded_hint(
     } else {
         let word = held.word();
         let key = painter.measure(word, look(style, style.strong));
-        let slipp = painter.measure("slipp", look(style, FontWeight::NORMAL));
+        let slipp = painter.measure(let_go(say), look(style, FontWeight::NORMAL));
         words(painter, style, word, right - key, style.text, style.strong);
         words(
             painter,
             style,
-            "slipp",
+            let_go(say),
             right - key - 5.0 - slipp,
             style.quiet_text,
             FontWeight::NORMAL,
@@ -682,28 +721,34 @@ fn worded_hint(
 }
 
 /// The keys drawn as macOS draws them.
-fn drawn_hint(painter: &mut Painter, style: &Style, layout: &Layout, hands_free: bool) {
+fn drawn_hint(
+    painter: &mut Painter,
+    style: &Style,
+    layout: &Layout,
+    hands_free: bool,
+    say: Language,
+) {
     let right = layout.right;
     if !hands_free {
         command_key(painter, style, right - 5.6);
-        let width = painter.measure("slipp", look(style, FontWeight::NORMAL));
+        let width = painter.measure(let_go(say), look(style, FontWeight::NORMAL));
         words(
             painter,
             style,
-            "slipp",
+            let_go(say),
             right - 16.5 - width,
             style.quiet_text,
             FontWeight::NORMAL,
         );
         return;
     }
-    let stopper = painter.measure("stopper", look(style, FontWeight::NORMAL));
+    let stopper = painter.measure(stops(say), look(style, FontWeight::NORMAL));
     let key = painter.measure("X", look(style, style.strong));
     let mut x = right - stopper;
     words(
         painter,
         style,
-        "stopper",
+        stops(say),
         x,
         style.quiet_text,
         FontWeight::NORMAL,
@@ -716,6 +761,8 @@ fn drawn_hint(painter: &mut Painter, style: &Style, layout: &Layout, hands_free:
     control_key(painter, style, x + 3.5);
 }
 
+/// «rister …» while the take is carved, in nynorsk as well: Nynorskordboka gives both «ristar» and
+/// «rister».
 fn rister(painter: &mut Painter, style: &Style, layout: &Layout, alpha: f32) {
     faded(painter, alpha, |painter| {
         let width = painter.measure("rister …", look(style, FontWeight::NORMAL));
@@ -1084,7 +1131,7 @@ mod tests {
     #[test]
     fn each_message_reads_as_design_md_gives_it() {
         let read = |look: Look| {
-            let message = Message::of(&look).expect("words alone");
+            let message = Message::of(&look, Language::Bokmal).expect("words alone");
             (
                 format!("{}{}", message.first, message.rest),
                 message.first_fixed,
@@ -1130,10 +1177,67 @@ mod tests {
     }
 
     #[test]
+    fn in_nynorsk_each_message_is_nynorsk_with_the_microphone_set_in() {
+        let read = |look: Look| {
+            let message = Message::of(&look, Language::Nynorsk).expect("words alone");
+            (
+                format!("{}{}", message.first, message.rest),
+                message.first_fixed,
+            )
+        };
+        let microphone = "Shure MV7";
+        assert_eq!(
+            read(Look::HeardNothing { microphone }),
+            ("Høyrde ingenting · lytta på Shure MV7".to_owned(), true)
+        );
+        assert_eq!(
+            read(Look::MicrophoneChanged { microphone }),
+            ("Shure MV7 · kopla til, blir brukt no".to_owned(), false)
+        );
+        assert_eq!(
+            read(Look::NotInserted),
+            ("Ikkje sett inn · ligg i Siste tekstar".to_owned(), true)
+        );
+        assert_eq!(
+            read(Look::AdministratorWindow),
+            (
+                "Administratorvindauge · ligg i Siste tekstar".to_owned(),
+                true
+            )
+        );
+        assert_eq!(
+            read(Look::TranscriptionFailed),
+            ("Transkriberinga feila".to_owned(), true)
+        );
+        assert_eq!(
+            read(Look::NoMicrophone),
+            ("Ingen mikrofon er kopla til".to_owned(), true)
+        );
+        assert_eq!(
+            read(Look::MicrophoneNotOpened { microphone }),
+            ("Shure MV7 · kunne ikkje opnast".to_owned(), false)
+        );
+    }
+
+    #[test]
+    fn the_hint_lets_go_and_stops_in_the_language_chosen() {
+        assert_eq!(
+            (let_go(Language::Bokmal), stops(Language::Bokmal)),
+            ("slipp", "stopper")
+        );
+        assert_eq!(
+            (let_go(Language::Nynorsk), stops(Language::Nynorsk)),
+            ("slepp", "stoppar")
+        );
+    }
+
+    #[test]
     fn every_message_fits_the_pill_in_every_theme() {
         // Measured with Core Text, these words take at most 0.46 em a letter in Alegreya Sans Medium and
         // SF Pro (204 pt of the 376 pt there is); 0.6 leaves a third more for a wider system font, such as
-        // Segoe UI in System on Windows.
+        // Segoe UI in System on Windows. The Viking themes draw in the Alegreya Sans Skald ships, where
+        // the longest, nynorsk's «Administratorvindauge · ligg i Siste tekstar», takes 239 pt, 0.37 em a
+        // letter, so 0.5 is margin enough there.
         for theme in [
             crate::theme::Theme::Runepinne,
             crate::theme::Theme::SmiddJern,
@@ -1141,15 +1245,26 @@ mod tests {
         ] {
             let style = crate::theme::Style::of(theme, false);
             let room = W - 2.0 * style.pad;
+            let em_a_letter = if style.family == crate::theme::ALEGREYA_SANS {
+                0.5
+            } else {
+                0.6
+            };
             for look in [
                 Look::NotInserted,
                 Look::AdministratorWindow,
                 Look::TranscriptionFailed,
                 Look::NoMicrophone,
             ] {
-                let message = Message::of(&look).unwrap();
-                let letters = (message.first.chars().count() + message.rest.chars().count()) as f32;
-                assert!(letters * style.size * 0.6 < room, "{look:?} in {theme:?}");
+                for say in [Language::Bokmal, Language::Nynorsk] {
+                    let message = Message::of(&look, say).unwrap();
+                    let letters =
+                        (message.first.chars().count() + message.rest.chars().count()) as f32;
+                    assert!(
+                        letters * style.size * em_a_letter < room,
+                        "{look:?} in {theme:?}, {say:?}"
+                    );
+                }
             }
         }
     }

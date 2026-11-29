@@ -3,8 +3,8 @@
 //!
 //! ```text
 //! setning-01-usb.wav   the take
-//! setning-01-usb.txt   what was said, in bokmål, one line or several
-//! manifest.toml        optional: the microphone of each take
+//! setning-01-usb.txt   what was said, one line or several
+//! manifest.toml        optional: the microphone of each take, and the written standard
 //! ```
 //!
 //! The manifest names the microphone each take was recorded with, by the take's name (its file name
@@ -13,14 +13,21 @@
 //! matches no take, is an error, since either is a mistake in the manifest.
 //!
 //! ```toml
+//! language = "nynorsk"
+//!
 //! [microphones]
 //! "*-usb" = "usb"
 //! "*-mac" = "built-in"
 //! "*-far" = "distance"
 //! ```
 //!
-//! `skald bench record` names its takes after the microphone and the sentence (`usb-07`) and writes one
-//! line per microphone (`"usb-*" = "usb"`).
+//! `language` is the written standard of every reference in the folder, `bokmål` (or `bokmal`) or
+//! `nynorsk`, and the one the bench transcribes the takes to; without it they are bokmål. It stands above
+//! the tables, since a line below `[microphones]` belongs to that table. One folder holds one standard,
+//! so bokmål and nynorsk takes are kept in folders of their own (D-72).
+//!
+//! `skald bench record` names its takes after the microphone and the sentence (`usb-07`), writes one
+//! line per microphone (`"usb-*" = "usb"`), and with `--nynorsk` the `language` line.
 //!
 //! Only the folder itself is read, not folders inside it, and files whose names start with a full stop
 //! are skipped.
@@ -29,8 +36,18 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
+use skald_core::config::Language;
 
 pub const MANIFEST: &str = "manifest.toml";
+
+/// The takes of a folder and the written standard of their references.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TestSet {
+    /// In the order of their names.
+    pub clips: Vec<Clip>,
+    /// Bokmål unless the manifest says otherwise.
+    pub language: Language,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Clip {
@@ -44,6 +61,9 @@ pub struct Clip {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Manifest {
+    /// The written standard of the references; bokmål when it is not given.
+    #[serde(default)]
+    pub(crate) language: Option<Language>,
     /// The microphone of each take, by a name pattern.
     #[serde(default)]
     pub(crate) microphones: BTreeMap<String, String>,
@@ -55,25 +75,9 @@ impl Manifest {
     }
 }
 
-/// The takes of a test set, in the order of their names.
-pub fn load(folder: &Path) -> Result<Vec<Clip>, String> {
-    let unreadable = |e: std::io::Error| format!("Kan ikke lese mappen {}: {e}", folder.display());
-    let entries = std::fs::read_dir(folder).map_err(unreadable)?;
-    let mut wavs = Vec::new();
-    for entry in entries {
-        let path = entry.map_err(unreadable)?.path();
-        let is_wav = path
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("wav"));
-        let hidden = path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .is_none_or(|name| name.starts_with('.'));
-        if is_wav && !hidden && path.is_file() {
-            wavs.push(path);
-        }
-    }
-    wavs.sort();
+/// The takes of a test set, in the order of their names, and the standard their references are in.
+pub fn load(folder: &Path) -> Result<TestSet, String> {
+    let wavs = wavs(folder)?;
     if wavs.is_empty() {
         return Err(format!("Ingen WAV-filer i {}.", folder.display()));
     }
@@ -111,17 +115,41 @@ pub fn load(folder: &Path) -> Result<Vec<Clip>, String> {
     }
 
     let manifest_path = folder.join(MANIFEST);
+    let mut language = Language::Bokmal;
     if manifest_path.is_file() {
-        let text = std::fs::read_to_string(&manifest_path)
-            .map_err(|e| format!("{}: {e}", manifest_path.display()))?;
-        assign_microphones(&mut clips, &text)
-            .map_err(|e| format!("{}: {e}", manifest_path.display()))?;
+        let in_manifest = |e: String| format!("{}: {e}", manifest_path.display());
+        let text =
+            std::fs::read_to_string(&manifest_path).map_err(|e| in_manifest(e.to_string()))?;
+        let manifest = Manifest::parse(&text).map_err(in_manifest)?;
+        assign_microphones(&mut clips, &manifest).map_err(in_manifest)?;
+        language = manifest.language.unwrap_or_default();
     }
-    Ok(clips)
+    Ok(TestSet { clips, language })
 }
 
-fn assign_microphones(clips: &mut [Clip], manifest: &str) -> Result<(), String> {
-    let manifest = Manifest::parse(manifest)?;
+/// The takes in the folder, as `load` finds them: its WAV files, sorted, with hidden files left out.
+pub(crate) fn wavs(folder: &Path) -> Result<Vec<PathBuf>, String> {
+    let unreadable = |e: std::io::Error| format!("Kan ikke lese mappen {}: {e}", folder.display());
+    let entries = std::fs::read_dir(folder).map_err(unreadable)?;
+    let mut wavs = Vec::new();
+    for entry in entries {
+        let path = entry.map_err(unreadable)?.path();
+        let is_wav = path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("wav"));
+        let hidden = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_none_or(|name| name.starts_with('.'));
+        if is_wav && !hidden && path.is_file() {
+            wavs.push(path);
+        }
+    }
+    wavs.sort();
+    Ok(wavs)
+}
+
+fn assign_microphones(clips: &mut [Clip], manifest: &Manifest) -> Result<(), String> {
     let mut used: BTreeMap<&str, bool> = manifest
         .microphones
         .keys()
@@ -202,6 +230,10 @@ mod tests {
         }
     }
 
+    fn assign(clips: &mut [Clip], manifest: &str) -> Result<(), String> {
+        assign_microphones(clips, &Manifest::parse(manifest)?)
+    }
+
     fn clip(name: &str, microphone: Option<&str>) -> Clip {
         Clip {
             name: name.to_owned(),
@@ -222,7 +254,9 @@ mod tests {
             .write("notes.txt", "not a take")
             .write(".hidden.wav", "");
         std::fs::create_dir(folder.0.join(".download")).unwrap();
-        let clips = load(&folder.0).unwrap();
+        let set = load(&folder.0).unwrap();
+        assert_eq!(set.language, Language::Bokmal);
+        let clips = set.clips;
         let names: Vec<&str> = clips.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(names, ["a", "b"]);
         assert_eq!(clips[0].reference, "Første\nsetning.");
@@ -263,7 +297,7 @@ mod tests {
             MANIFEST,
             "[microphones]\n\"*-usb\" = \"usb\"\n\"*-mac\" = \"built-in\"\n\"s01-far\" = \"distance\"\n",
         );
-        let clips = load(&folder.0).unwrap();
+        let clips = load(&folder.0).unwrap().clips;
         let microphones: Vec<(&str, Option<&str>)> = clips
             .iter()
             .map(|c| (c.name.as_str(), c.microphone.as_deref()))
@@ -282,7 +316,7 @@ mod tests {
     #[test]
     fn a_take_matched_twice_is_an_error() {
         let mut clips = [clip("s01-usb", None)];
-        let error = assign_microphones(
+        let error = assign(
             &mut clips,
             "[microphones]\n\"s01-*\" = \"a\"\n\"*-usb\" = \"b\"\n",
         )
@@ -296,7 +330,7 @@ mod tests {
     #[test]
     fn a_line_that_matches_no_take_is_an_error() {
         let mut clips = [clip("s01-usb", None)];
-        let error = assign_microphones(
+        let error = assign(
             &mut clips,
             "[microphones]\n\"*-usb\" = \"usb\"\n\"s02-mac\" = \"built-in\"\n",
         )
@@ -307,8 +341,33 @@ mod tests {
     #[test]
     fn an_unknown_section_is_an_error() {
         let mut clips = [clip("s01-usb", None)];
-        assert!(assign_microphones(&mut clips, "[microphone]\n\"*\" = \"usb\"\n").is_err());
-        assert!(assign_microphones(&mut clips, "").is_ok());
+        assert!(assign(&mut clips, "[microphone]\n\"*\" = \"usb\"\n").is_err());
+        assert!(assign(&mut clips, "").is_ok());
+    }
+
+    #[test]
+    fn the_manifest_names_the_written_standard() {
+        let folder = Folder::new("language");
+        folder.write("usb-01.wav", "").write("usb-01.txt", "Hei.");
+        let language = |manifest: &str| {
+            folder.write(MANIFEST, manifest);
+            load(&folder.0).map(|set| set.language)
+        };
+        assert_eq!(language(""), Ok(Language::Bokmal));
+        assert_eq!(
+            language("language = \"nynorsk\"\n\n[microphones]\n\"usb-*\" = \"usb\"\n"),
+            Ok(Language::Nynorsk)
+        );
+        assert_eq!(language("language = \"bokmål\"\n"), Ok(Language::Bokmal));
+        assert_eq!(language("language = \"bokmal\"\n"), Ok(Language::Bokmal));
+        assert!(language("language = \"svensk\"\n").is_err());
+        // Below the table, the line is a microphone pattern that matches no take.
+        let error =
+            language("[microphones]\n\"usb-*\" = \"usb\"\nlanguage = \"nynorsk\"\n").unwrap_err();
+        assert!(
+            error.ends_with("Ingen opptak passer med «language»."),
+            "{error}"
+        );
     }
 
     #[test]

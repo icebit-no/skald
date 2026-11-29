@@ -37,7 +37,7 @@ Bruk: skald bench <mappe> [valg]
 
 Kjører hvert opptak i <mappe> gjennom hver konfigurasjon og teller ordfeil, særskrivinger og
 sammenskrivinger. Mappen har WAV-filer, hver med referanseteksten i en .txt-fil med samme navn, og kan ha
-en manifest.toml som sier hvilken mikrofon hvert opptak er gjort med.
+en manifest.toml som sier hvilken mikrofon hvert opptak er gjort med, og om opptakene er på nynorsk.
 
 Valg:
   --config ORD     En konfigurasjon å kjøre, som ord skilt med komma. Gjenta for flere. Uten den kjøres
@@ -52,7 +52,8 @@ Valg:
   --model ID=FIL   Filen til en modell. NB-Whisper leses ellers fra Skalds modellmappe.
   --vad FIL        Silero VAD. Leses ellers fra Skalds modellmappe.
   --prompt FIL     En tekst som sendes til modellen som setningen i Kenningar. Ellers ingen.
-  --nynorsk        Transkriber til nynorsk i stedet for bokmål.
+  --nynorsk        Transkriber til nynorsk i stedet for bokmål. Står det language = \"nynorsk\" i
+                   manifest.toml, slik «skald bench record --nynorsk» skriver, gjøres det uten valget.
   --out MAPPE      Hvor resultatene skrives. Ellers <mappe>/bench-results/<UTC-tid>.
   --json           Skriv sammendraget, eller feilen, som JSON i stedet for Markdown.
 
@@ -198,15 +199,28 @@ impl Args {
     }
 }
 
+/// The standard the takes are transcribed to: nynorsk when `--nynorsk` asks for it or the takes' references
+/// are nynorsk (the manifest's `language`, D-72), and else bokmål.
+fn language(nynorsk: bool, references: Language) -> Language {
+    if nynorsk {
+        Language::Nynorsk
+    } else {
+        references
+    }
+}
+
 /// Runs the bench; false when a configuration failed.
 fn bench(args: Args) -> Result<bool, Failure> {
     let failed = Failure::new(Code::Failed);
-    let clips = set::load(&args.folder).map_err(Failure::new(Code::Invalid))?;
+    let set = set::load(&args.folder).map_err(Failure::new(Code::Invalid))?;
+    let clips = set.clips;
+    let language = language(args.nynorsk, set.language);
     let with_microphone = clips.iter().filter(|c| c.microphone.is_some()).count();
     eprintln!(
-        "{} opptak ({with_microphone} med mikrofon), {} konfigurasjoner",
+        "{} opptak ({with_microphone} med mikrofon), {} konfigurasjoner, transkribert til {}",
         clips.len(),
-        args.configurations.len()
+        args.configurations.len(),
+        language.pick("bokmål", "nynorsk")
     );
 
     let models_dir = Paths::for_os(Os::CURRENT, &Env::from_process()).map(|p| p.models_dir());
@@ -239,11 +253,6 @@ fn bench(args: Args) -> Result<bool, Failure> {
         vocabulary.sentence = std::fs::read_to_string(path)
             .map_err(|e| failed(format!("{}: {e}", path.display())))?;
     }
-    let language = if args.nynorsk {
-        Language::Nynorsk
-    } else {
-        Language::Bokmal
-    };
     let setup = Setup {
         models,
         vad,
@@ -294,10 +303,7 @@ fn bench(args: Args) -> Result<bool, Failure> {
                 .filter(|(model, _)| used.contains(model))
                 .map(|(model, path)| (model.id().to_owned(), path.clone()))
                 .collect(),
-            language: match language {
-                Language::Bokmal => "bokmål",
-                Language::Nynorsk => "nynorsk",
-            },
+            language: language.pick("bokmål", "nynorsk"),
             prompt: args.prompt.clone(),
             started,
             results: out.clone(),
@@ -373,6 +379,14 @@ mod tests {
         assert_eq!(args.vad, Some(PathBuf::from("/models/vad.gguf")));
         assert_eq!(args.out, Some(PathBuf::from("/tmp/out")));
         assert!(args.json && args.nynorsk);
+    }
+
+    #[test]
+    fn nynorsk_takes_are_transcribed_to_nynorsk_without_being_told() {
+        assert_eq!(language(false, Language::Bokmal), Language::Bokmal);
+        assert_eq!(language(false, Language::Nynorsk), Language::Nynorsk);
+        assert_eq!(language(true, Language::Bokmal), Language::Nynorsk);
+        assert_eq!(language(true, Language::Nynorsk), Language::Nynorsk);
     }
 
     #[test]

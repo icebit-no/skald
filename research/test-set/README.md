@@ -5,7 +5,9 @@ sentences read with a good USB microphone, with the Mac's built-in microphone an
 through `skald bench` to see which settings and models split or join fewer words.
 
 `sentences.txt` holds one sentence per line, numbered from the top. Each line is also the reference the take
-is scored against, in bokmål, so it is written the way Skald should write what was said.
+is scored against, in bokmål, so it is written the way Skald should write what was said. `sentences-nn.txt`
+holds the same 60 sentences in nynorsk, line for line: line n is sentence n in both files ([På
+nynorsk](#på-nynorsk)).
 
 ## How the sentences were made
 
@@ -27,6 +29,19 @@ They are chosen to provoke what M3 measures:
 `skald bench` turns no numbers into words (docs/decisions.md, D-32), so «tre» and «3» differ. The sentences
 write numbers as digits and clock times in words, and avoid forms bokmål allows two ways («i stedet» and
 «isteden», «havna» and «havnen»), so a word counted wrong is wrong.
+
+The nynorsk sentences keep what each bokmål sentence provokes. Where a trap exists only in bokmål, the line
+has another of the same kind: Garborg's «Haugtussa» for «Et dukkehjem», a title a model writing nynorsk might
+bend; «Nord-Noreg»; «om lag» and «med ein gong» for «i hvert fall», since nynorsk also writes «iallfall».
+They avoid what nynorsk allows two ways: no infinitive in -e or -a beside the one-syllable ones («sjå», «gå»,
+«få»), no «vi»/«me», no «kome»/«komme», and no word whose form here could take another gender, verb class
+or spelling («skule»/«skole», «sommar»/«sumar», «klassen»/«klassa», «flytta»/«flytt»), checked word by
+word against Nynorskordboka (https://ordbokene.no). Two are left, written the way NB-Whisper most likely
+writes them: «så» (also «so») in lines 5, 6, 31 and 55, and «prosent» after a number (also «prosentar») in
+line 18. Every
+configuration is scored against the same reference, so a word written the other way costs them all alike.
+The borrowed verbs are not in Nynorskordboka and are bent as a-verbs, as «booka» is: «merga», «deploya»,
+«pusha», «committa».
 
 ## Recording
 
@@ -57,3 +72,26 @@ cargo run --release -p skald-bench --example bench -- ~/skald-testsett
 
 Recordings of anyone's voice are never committed; the repository ignores `.wav`. Keep the folder outside the
 repository.
+
+## På nynorsk
+
+`--nynorsk` reads `sentences-nn.txt` instead, and writes `language = "nynorsk"` at the top of the folder's
+`manifest.toml`. Look through the sentences first, and record into a folder of its own, once per
+microphone, as above; `distance` is again about 1 m away (D-71):
+
+```sh
+cargo run --release -p skald-bench --example bench -- record ~/skald-testsett-nn --nynorsk --microphone usb --device "…"
+cargo run --release -p skald-bench --example bench -- record ~/skald-testsett-nn --nynorsk --microphone built-in --device "…"
+cargo run --release -p skald-bench --example bench -- record ~/skald-testsett-nn --nynorsk --microphone distance --device "…"
+```
+
+Read each sentence in your own natural way of speaking, dialect and all, as you would dictate it. The text on
+screen is what Skald should write, not how it must be said. Then measure the set; the bench reads the
+manifest and transcribes the takes to nynorsk without being told:
+
+```sh
+cargo run --release -p skald-bench --example bench -- ~/skald-testsett-nn
+```
+
+One folder holds one written standard. `skald bench record` refuses nynorsk takes in a folder of bokmål
+takes, and bokmål in a nynorsk folder, and says so (D-72).

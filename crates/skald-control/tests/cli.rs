@@ -117,7 +117,7 @@ fn a_change_without_a_file_writes_one() {
     assert_eq!(ran.code, 0, "{ran:?}");
     assert_eq!(
         ran.out,
-        "La til «PostgreSQL» sist i Skaldens ord.\nSkald kjører ikke. Endringen gjelder når Skald \
+        "La til «PostgreSQL» sist i Kenningar.\nSkald kjører ikke. Endringen gjelder når Skald \
          starter.\n"
     );
     let config = Config::from_toml(&fs::read_to_string(paths.config_file()).unwrap()).unwrap();
@@ -157,7 +157,7 @@ fn a_change_that_changes_nothing_leaves_the_file_as_it_is() {
     }
     assert_eq!(
         skald(&paths, &["vocab", "add", "Skald"]).out,
-        "«Skald» står allerede i Skaldens ord.\n"
+        "«Skald» står allerede i Kenningar.\n"
     );
     assert_eq!(
         skald(&paths, &["fix", "add", "mercha", "merget"]).out,
@@ -167,6 +167,20 @@ fn a_change_that_changes_nothing_leaves_the_file_as_it_is() {
         fs::read_to_string(paths.config_file()).unwrap(),
         with_comment
     );
+}
+
+#[test]
+fn a_theme_set_by_its_old_name_is_written_by_its_new_one() {
+    let (_folder, paths) = folder();
+    for (old, new) in [("kjedelig", "system"), ("gjennomsiktig", "usynlig")] {
+        let ran = skald(&paths, &["config", "set", "overlay_theme", old]);
+        assert_eq!(ran.code, 0, "{old}: {ran:?}");
+        let written = fs::read_to_string(paths.config_file()).unwrap();
+        assert!(
+            written.contains(&format!("overlay_theme = \"{new}\"")),
+            "{written}"
+        );
+    }
 }
 
 #[test]
@@ -218,7 +232,7 @@ fn errors_say_what_is_wrong_in_bokmål() {
             &["vocab", "remove", "finnes"],
             1,
             "not_found",
-            "«finnes» står ikke i Skaldens ord.",
+            "«finnes» står ikke i Kenningar.",
         ),
         (
             &["config", "set", "language", "svensk"],
@@ -308,7 +322,7 @@ fn help_lists_every_command_and_setting() {
         "  fix add <fra> <til>              Skriv <til> der modellen skriver <fra>",
         "  transcribe <fil.wav>             Skriv ut teksten i en lydfil, med rettingene brukt",
         "  bench <mappe> [valg]             Kjør et testsett gjennom konfigurasjonene og tell feilene",
-        "  overlay_theme      runepinne, smidd-jern, kjedelig eller gjennomsiktig",
+        "  overlay_theme      runepinne, smidd-jern, system eller usynlig",
         "  sound_set          off, system, runepinne, smidd-jern, lur eller tromme",
     ] {
         assert!(

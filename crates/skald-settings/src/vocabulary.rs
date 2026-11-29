@@ -1,4 +1,4 @@
-//! Skaldens ord: the sentence, the words with the token meter, the corrections with how often each applied,
+//! Kenningar: the sentence, the words with the token meter, the corrections with how often each applied,
 //! «+ Ny retting» and «Prøv på en tekst» (docs/design.md, Vocabulary and corrections).
 
 use skald_core::Config;
@@ -148,7 +148,7 @@ impl VocabularyTab {
             return Ok(None);
         }
         if self.words.iter().any(|row| row.word == word) {
-            return Err(format!("«{word}» står allerede i Skaldens ord."));
+            return Err(format!("«{word}» står allerede i Kenningar."));
         }
         Ok(Some(Change::AddWord(word.to_owned())))
     }
@@ -317,7 +317,7 @@ mod tests {
         );
         assert_eq!(
             tab.add_word("Skald"),
-            Err("«Skald» står allerede i Skaldens ord.".into())
+            Err("«Skald» står allerede i Kenningar.".into())
         );
         assert_eq!(tab.remove_word(0), Some(Change::RemoveWord("Skald".into())));
         assert_eq!(tab.remove_word(1), None);

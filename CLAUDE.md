@@ -8,9 +8,12 @@ before starting.
 
 ## Rules
 
-- Code, comments, docs and commit messages are in English. Everything a user reads in the app is Norwegian
-  bokmål. The site is nynorsk first, with bokmål under `/nb`.
-- Norwegian only. No other interface languages; the one language choice is bokmål or nynorsk output.
+- Code, comments, docs and commit messages are in English. Everything a user reads in the app is Norwegian:
+  bokmål, or nynorsk when Skriftspråk is nynorsk, each text written as a pair where it is used with
+  `Language::pick` (D-66). The terminal's lines, the command line's and MCP's output, the Claude skill and
+  Info.plist stay bokmål. The site is nynorsk first, with bokmål under `/nb`.
+- Norwegian only. No other interface languages; the one language choice, bokmål or nynorsk, sets the output
+  and the app's words alike.
 - Nothing leaves the machine: no telemetry, no cloud. The network is used for two things only: downloading a
   model (pinned revision, SHA-256 checked) and checking for a new release.
 - Only free, open-source dependencies, pinned to exact versions. A pull request that adds one says how much of
@@ -22,7 +25,7 @@ before starting.
 - Anything a user can set in the settings window, an agent can set through `skald`; both change the same
   configuration.
 - User-facing words: the text is «satt inn» where the cursor is; never «innliming». Viking words appear only
-  where docs/design.md puts them (rister, Skaldens ord, Sagaen); buttons and settings say plainly what they do.
+  where docs/design.md puts them (rister, Kenningar, Sagaen); buttons and settings say plainly what they do.
 - Work on a branch `thomastvedt/<slug>` created from local `main` (no upstream on `origin/main`), one pull
   request per plan item. Tick its checklist in `docs/plan.md` in the same pull request; a decision gets an
   entry in `docs/decisions.md` in the pull request that makes it.

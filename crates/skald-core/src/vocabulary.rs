@@ -1,4 +1,4 @@
-//! Skaldens ord: the sentence and words sent to the model before each take, and the prompt built from
+//! Kenningar: the sentence and words sent to the model before each take, and the prompt built from
 //! them.
 //!
 //! The prompt opens with the sentence, which shows the inflected forms the words take («merget»,

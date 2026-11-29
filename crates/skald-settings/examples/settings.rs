@@ -5,11 +5,11 @@
 //!
 //! ```sh
 //! cargo run -p skald-settings --example settings
-//! cargo run -p skald-settings --example settings -- --tab skaldens-ord
+//! cargo run -p skald-settings --example settings -- --tab kenningar
 //! ```
 //!
-//! `--tab generelt|skaldens-ord|historikk|agenter|om` opens that tab. Agenter looks at this machine as the
-//! app does and installs the Claude skill into Claude Code's own folder, so give it another one to try the
+//! `--tab generelt|kenningar|historikk|agenter|om` opens that tab. Agenter looks at this machine as the app
+//! does and installs the Claude skill into Claude Code's own folder, so give it another one to try the
 //! button: `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
 
 use std::cell::{Cell, RefCell};
@@ -37,7 +37,7 @@ fn main() {
         .and_then(|at| arguments.get(at + 1))
         .map(String::as_str)
     {
-        Some("skaldens-ord") => Tab::Vocabulary,
+        Some("kenningar") => Tab::Vocabulary,
         Some("historikk") => Tab::History,
         Some("agenter") => Tab::Agents,
         Some("om") => Tab::About,

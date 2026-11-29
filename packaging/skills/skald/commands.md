@@ -35,7 +35,7 @@ again.
 **`skald fix remove <from>`** · tool `fix_remove` with `from`. `{"running", "from", "to"}`, the rule removed;
 `not_found` when no rule has those words.
 
-## Skaldens ord
+## Kenningar
 
 **`skald vocab list`** · tool `vocab_list`. `{"running", "sentence", "words", "tokens"}`. `words` are in prompt
 order, the most important last. `tokens` is `{"used", "limit"}` while Skald runs and null when it does not,
@@ -49,7 +49,7 @@ keeps its place. One word or name at a time.
 `vocab list` shows it. Answers like `vocab add`.
 
 **`skald vocab sentence <sentence>`** · tool `vocab_sentence` with `sentence`. Replaces the sentence
-Skaldens ord opens with; an empty one removes it. Answers like `vocab list`.
+at the start of Kenningar; an empty one removes it. Answers like `vocab list`.
 
 ## Settings
 
@@ -63,15 +63,16 @@ with the value as stored: a string, or true or false.
 |---|---|
 | `hold_key` | `right-command`, `right-control`, `right-shift`, `right-option`, `left-command`, `left-control`, `left-shift`, `left-option`, `fn`, `f1–f19` |
 | `language` | `bokmal`, `nynorsk` |
-| `overlay_theme` | `runepinne`, `smidd-jern`, `kjedelig`, `gjennomsiktig` |
+| `overlay_theme` | `runepinne`, `smidd-jern`, `system`, `usynlig` |
 | `copy_to_clipboard` | `true`, `false` |
 | `start_at_login` | `true`, `false` |
 | `sound_set` | `off`, `system`, `runepinne`, `smidd-jern`, `lur`, `tromme` |
 
-`gjennomsiktig` shows no overlay at all; the sounds and the menu bar item's dots still tell the state.
+`usynlig` shows no overlay at all; the sounds and the menu bar item's dots still tell the state. The old
+names `kjedelig` and `gjennomsiktig` are still taken, and read back as `system` and `usynlig`.
 `true` and `false` are also taken as `ja` and `nei`, or `på` and `av`. A key may be written with hyphens.
 The rest of the configuration has commands of its own: the model `skald model use`, the microphones
-`skald mic`, Skaldens ord `skald vocab`, the corrections `skald fix`.
+`skald mic`, Kenningar `skald vocab`, the corrections `skald fix`.
 
 ## Microphones
 

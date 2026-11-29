@@ -1,18 +1,11 @@
 //! The menu as data (docs/design.md, Menu): what it holds for a given [`TrayModel`], with its texts,
 //! checks and shortcuts. Each platform draws these entries as they are; none of them decides what the
-//! menu holds.
+//! menu holds. Its texts are in the written standard the model names, bokmål or nynorsk (D-66), so the
+//! menu changes language with the setting.
 
 use skald_core::config::{HoldKey, Language};
 
-use crate::model::{Action, TrayModel};
-
-const MICROPHONE: &str = "Mikrofon";
-const FIRST_CONNECTED: &str = "Bruk den første som er koblet til";
-const LATEST_TEXTS: &str = "Siste tekster";
-const WRITTEN_LANGUAGE: &str = "Skriftspråk";
-const VOCABULARY: &str = "Skaldens ord …";
-const SETTINGS: &str = "Innstillinger …";
-const QUIT: &str = "Avslutt Skald";
+use crate::model::{Action, Activity, TrayModel};
 
 /// How many characters of a latest text its entry shows before it is cut with «…»; the whole text is
 /// its tooltip and what it copies.
@@ -41,8 +34,9 @@ pub struct Choice {
     pub enabled: bool,
     /// A tick before the title.
     pub checked: bool,
-    /// The microphone held ahead of the order (D-20), marked with a pin.
-    pub pinned: bool,
+    /// The microphone held ahead of the order (D-20), marked with a pin: the word for the pin, which a
+    /// screen reader says and Linux's menu writes, since it has no pin.
+    pub pinned: Option<&'static str>,
     pub tooltip: Option<String>,
     /// The key that chooses it with ⌘ while the menu is open.
     pub shortcut: Option<char>,
@@ -55,7 +49,7 @@ impl Choice {
             action,
             enabled: true,
             checked: false,
-            pinned: false,
+            pinned: None,
             tooltip: None,
             shortcut: None,
         }
@@ -65,12 +59,13 @@ impl Choice {
 impl TrayModel {
     /// The menu, top to bottom. It is the same whatever a take is doing; the icon shows that.
     pub fn menu(&self) -> Vec<Entry> {
+        let say = self.language;
         let heading = format!("Skald · {}", language_in_text(self.language));
         let mut menu = vec![Entry::Label {
             title: heading,
             greyed: false,
         }];
-        if let Some(hint) = hint(&self.hold_key) {
+        if let Some(hint) = hint(&self.hold_key, say) {
             menu.push(Entry::Label {
                 title: hint,
                 greyed: true,
@@ -79,35 +74,54 @@ impl TrayModel {
         menu.extend([
             Entry::Separator,
             Entry::Submenu {
-                title: MICROPHONE.to_owned(),
+                title: say.pick("Mikrofon", "Mikrofon").to_owned(),
                 entries: self.microphone_entries(),
             },
             Entry::Submenu {
-                title: LATEST_TEXTS.to_owned(),
+                title: say.pick("Siste tekster", "Siste tekstar").to_owned(),
                 entries: self.text_entries(),
             },
             Entry::Submenu {
-                title: WRITTEN_LANGUAGE.to_owned(),
+                title: say.pick("Skriftspråk", "Skriftspråk").to_owned(),
                 entries: self.language_entries(),
             },
             Entry::Separator,
-            Entry::Choice(Choice::new(VOCABULARY, Action::OpenVocabulary)),
+            Entry::Choice(Choice::new(
+                say.pick("Kenningar …", "Kenningar …"),
+                Action::OpenVocabulary,
+            )),
             Entry::Choice(Choice {
                 shortcut: Some(','),
-                ..Choice::new(SETTINGS, Action::OpenSettings)
+                ..Choice::new(
+                    say.pick("Innstillinger …", "Innstillingar …"),
+                    Action::OpenSettings,
+                )
             }),
             Entry::Separator,
             Entry::Choice(Choice {
                 shortcut: Some('q'),
-                ..Choice::new(QUIT, Action::Quit)
+                ..Choice::new(say.pick("Avslutt Skald", "Avslutt Skald"), Action::Quit)
             }),
         ]);
         menu
     }
 
+    /// What the item tells a screen reader, and shows when the pointer rests on it: the app's name and,
+    /// during a take, the state as the overlay names it (docs/design.md, Menu).
+    pub fn spoken_name(&self) -> &'static str {
+        let say = self.language;
+        match self.activity {
+            Activity::Idle => "Skald",
+            Activity::Recording => say.pick("Skald · Opptak", "Skald · Opptak"),
+            // «rister» is nynorsk as well as bokmål.
+            Activity::Transcribing => say.pick("Skald · Rister", "Skald · Rister"),
+        }
+    }
+
     /// Each microphone, ticked where it is in use and pinned where it is pinned, then the line that
     /// removes the pin, ticked while there is none.
     fn microphone_entries(&self) -> Vec<Entry> {
+        let say = self.language;
         let mut entries: Vec<Entry> = self
             .microphones
             .iter()
@@ -115,7 +129,8 @@ impl TrayModel {
                 Entry::Choice(Choice {
                     enabled: microphone.connected,
                     checked: self.in_use.as_ref() == Some(&microphone.id),
-                    pinned: self.pinned.as_ref() == Some(&microphone.id),
+                    pinned: (self.pinned.as_ref() == Some(&microphone.id))
+                        .then(|| say.pick("Festet", "Festa")),
                     ..Choice::new(
                         &microphone.name,
                         Action::PinMicrophone(microphone.id.clone()),
@@ -128,7 +143,13 @@ impl TrayModel {
         }
         entries.push(Entry::Choice(Choice {
             checked: self.pinned.is_none(),
-            ..Choice::new(FIRST_CONNECTED, Action::UnpinMicrophone)
+            ..Choice::new(
+                say.pick(
+                    "Bruk den første som er koblet til",
+                    "Bruk den første som er kopla til",
+                ),
+                Action::UnpinMicrophone,
+            )
         }));
         entries
     }
@@ -169,9 +190,12 @@ fn language_in_text(language: Language) -> &'static str {
 
 /// The greyed line under the heading, naming the key held as this system's keyboard labels it; none for
 /// a key this version cannot name.
-fn hint(key: &HoldKey) -> Option<String> {
-    key.is_known()
-        .then(|| format!("Hold {} for å snakke", key.name()))
+fn hint(key: &HoldKey, say: Language) -> Option<String> {
+    let key = key.is_known().then(|| key.name_in(say))?;
+    Some(say.pick(
+        format!("Hold {key} for å snakke"),
+        format!("Hald {key} for å snakke"),
+    ))
 }
 
 /// A latest text on one line, cut at [`TEXT_TITLE_CHARS`] with «…».
@@ -266,7 +290,7 @@ mod tests {
                 ],
             },
             Entry::Separator,
-            Entry::Choice(choice("Skaldens ord …", Action::OpenVocabulary)),
+            Entry::Choice(choice("Kenningar …", Action::OpenVocabulary)),
             Entry::Choice(Choice {
                 shortcut: Some(','),
                 ..choice("Innstillinger …", Action::OpenSettings)
@@ -278,6 +302,138 @@ mod tests {
             }),
         ];
         assert_eq!(menu, expected);
+    }
+
+    #[test]
+    fn in_nynorsk_the_whole_menu_is_nynorsk() {
+        let model = TrayModel {
+            language: Language::Nynorsk,
+            microphones: vec![microphone("usb", "Shure MV7", true)],
+            in_use: Some("usb".to_owned()),
+            pinned: Some("usb".to_owned()),
+            ..mac_model()
+        };
+        let hint = format!(
+            "Hald {} for å snakke",
+            HoldKey::RightCommand.name_in(Language::Nynorsk)
+        );
+        let expected = vec![
+            label("Skald · nynorsk", false),
+            label(&hint, true),
+            Entry::Separator,
+            Entry::Submenu {
+                title: "Mikrofon".to_owned(),
+                entries: vec![
+                    Entry::Choice(Choice {
+                        checked: true,
+                        pinned: Some("Festa"),
+                        ..choice("Shure MV7", Action::PinMicrophone("usb".to_owned()))
+                    }),
+                    Entry::Separator,
+                    Entry::Choice(choice(
+                        "Bruk den første som er kopla til",
+                        Action::UnpinMicrophone,
+                    )),
+                ],
+            },
+            Entry::Submenu {
+                title: "Siste tekstar".to_owned(),
+                entries: vec![],
+            },
+            Entry::Submenu {
+                title: "Skriftspråk".to_owned(),
+                entries: vec![
+                    Entry::Choice(choice("Bokmål", Action::SetLanguage(Language::Bokmal))),
+                    Entry::Choice(Choice {
+                        checked: true,
+                        ..choice("Nynorsk", Action::SetLanguage(Language::Nynorsk))
+                    }),
+                ],
+            },
+            Entry::Separator,
+            Entry::Choice(choice("Kenningar …", Action::OpenVocabulary)),
+            Entry::Choice(Choice {
+                shortcut: Some(','),
+                ..choice("Innstillingar …", Action::OpenSettings)
+            }),
+            Entry::Separator,
+            Entry::Choice(Choice {
+                shortcut: Some('q'),
+                ..choice("Avslutt Skald", Action::Quit)
+            }),
+        ];
+        assert_eq!(model.menu(), expected);
+    }
+
+    #[test]
+    fn choosing_the_other_language_changes_every_text_but_nothing_else() {
+        let bokmal = mac_model();
+        let nynorsk = TrayModel {
+            language: Language::Nynorsk,
+            ..mac_model()
+        };
+        let (before, after) = (bokmal.menu(), nynorsk.menu());
+        assert_eq!(before.len(), after.len());
+        let changed: Vec<(String, String)> = before
+            .iter()
+            .zip(&after)
+            .filter_map(|(b, n)| {
+                let title = |entry: &Entry| match entry {
+                    Entry::Label { title, .. } | Entry::Submenu { title, .. } => {
+                        Some(title.clone())
+                    }
+                    Entry::Choice(choice) => Some(choice.title.clone()),
+                    Entry::Separator => None,
+                };
+                Some((title(b)?, title(n)?)).filter(|(b, n)| b != n)
+            })
+            .collect();
+        assert_eq!(
+            changed,
+            [
+                ("Skald · bokmål".to_owned(), "Skald · nynorsk".to_owned()),
+                (
+                    format!("Hold {} for å snakke", HoldKey::RightCommand.name()),
+                    format!(
+                        "Hald {} for å snakke",
+                        HoldKey::RightCommand.name_in(Language::Nynorsk)
+                    )
+                ),
+                ("Siste tekster".to_owned(), "Siste tekstar".to_owned()),
+                ("Innstillinger …".to_owned(), "Innstillingar …".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_hint_in_nynorsk_names_the_key_in_nynorsk() {
+        let control = TrayModel {
+            language: Language::Nynorsk,
+            hold_key: HoldKey::RightControl,
+            ..TrayModel::default()
+        };
+        let control_hint = if cfg!(target_os = "macos") {
+            "Hald høgre Control for å snakke"
+        } else {
+            "Hald høgre Ctrl for å snakke"
+        };
+        assert_eq!(control.menu()[1], label(control_hint, true));
+        let f13 = TrayModel {
+            hold_key: HoldKey::Function(13),
+            ..control
+        };
+        assert_eq!(f13.menu()[1], label("Hald F13 for å snakke", true));
+    }
+
+    #[test]
+    fn the_spoken_name_tells_the_take() {
+        let mut model = mac_model();
+        assert_eq!(model.spoken_name(), "Skald");
+        model.activity = Activity::Recording;
+        assert_eq!(model.spoken_name(), "Skald · Opptak");
+        model.activity = Activity::Transcribing;
+        model.language = Language::Nynorsk;
+        assert_eq!(model.spoken_name(), "Skald · Rister");
     }
 
     #[test]
@@ -342,7 +498,7 @@ mod tests {
             [
                 Entry::Choice(Choice {
                     checked: true,
-                    pinned: true,
+                    pinned: Some("Festet"),
                     ..choice("Shure MV7", Action::PinMicrophone("usb".to_owned()))
                 }),
                 Entry::Choice(choice(
@@ -372,9 +528,9 @@ mod tests {
         let menu = model.menu();
         let listed = choices(submenu(&menu, "Mikrofon"));
         let shure = listed[0];
-        assert!(!shure.enabled && shure.pinned && !shure.checked);
+        assert!(!shure.enabled && shure.pinned.is_some() && !shure.checked);
         let built_in = listed[1];
-        assert!(built_in.enabled && !built_in.pinned && built_in.checked);
+        assert!(built_in.enabled && built_in.pinned.is_none() && built_in.checked);
         let first_connected = listed[2];
         assert_eq!(first_connected.action, Action::UnpinMicrophone);
         assert!(!first_connected.checked);
@@ -389,7 +545,7 @@ mod tests {
         };
         let menu = model.menu();
         let listed = choices(submenu(&menu, "Mikrofon"));
-        assert!(listed[0].checked && !listed[0].pinned);
+        assert!(listed[0].checked && listed[0].pinned.is_none());
         assert!(listed[1].checked);
     }
 

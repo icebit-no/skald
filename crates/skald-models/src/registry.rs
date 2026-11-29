@@ -17,8 +17,10 @@ pub struct Model {
     pub availability: Availability,
     /// SPDX identifier.
     pub licence: &'static str,
-    /// Who made the model, in bokmål, for the Om tab.
+    /// Who made the model, in bokmål, for the Om tab and the first-run window.
     pub credit: &'static str,
+    /// The same in nynorsk, for an interface in nynorsk (D-66).
+    pub credit_nynorsk: &'static str,
     /// The model card, shown as a link; Skald never fetches it.
     pub card: &'static str,
 }
@@ -98,6 +100,7 @@ pub static MODELS: &[Model] = &[
         }),
         licence: "Apache-2.0",
         credit: "Laget av Nasjonalbiblioteket, videretrent fra Whisper large-v3 fra OpenAI.",
+        credit_nynorsk: "Laga av Nasjonalbiblioteket, trena vidare frå Whisper large-v3 frå OpenAI.",
         card: "https://huggingface.co/NbAiLab/nb-whisper-large",
     },
     Model {
@@ -108,6 +111,7 @@ pub static MODELS: &[Model] = &[
         availability: Availability::NotHosted,
         licence: "Apache-2.0",
         credit: "Laget av NB-ASR-prosjektet ved Nasjonalbiblioteket, bygd på Qwen3-ASR fra Alibabas Qwen-team.",
+        credit_nynorsk: "Laga av NB-ASR-prosjektet ved Nasjonalbiblioteket, bygd på Qwen3-ASR frå Qwen-teamet til Alibaba.",
         card: "https://huggingface.co/NbAiLab/nb-asr-qwen06b-bokfink02-beta",
     },
     Model {
@@ -117,6 +121,7 @@ pub static MODELS: &[Model] = &[
         availability: Availability::NotOpen,
         licence: "Apache-2.0",
         credit: "Laget av Nasjonalbiblioteket.",
+        credit_nynorsk: "Laga av Nasjonalbiblioteket.",
         card: "https://huggingface.co/NbAiLab/nordlyd-asr-qwen06B-nov26preview",
     },
 ];
@@ -184,6 +189,11 @@ mod tests {
     fn every_model_credits_the_national_library() {
         for model in MODELS {
             assert!(model.credit.contains("Nasjonalbiblioteket"), "{}", model.id);
+            assert!(
+                model.credit_nynorsk.contains("Nasjonalbiblioteket"),
+                "{}",
+                model.id
+            );
             assert_eq!(model.licence, "Apache-2.0");
         }
     }

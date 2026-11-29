@@ -126,7 +126,8 @@ impl Config {
 }
 
 /// How the overlay looks; the states and their texts are the same in every theme that shows them (D-24).
-/// Gjennomsiktig shows none of them (D-65).
+/// Usynlig shows none of them (D-65). System and Usynlig were called Kjedelig and Gjennomsiktig, and those
+/// words are still read (D-68).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
 pub enum OverlayTheme {
@@ -135,10 +136,11 @@ pub enum OverlayTheme {
     Runepinne,
     /// `smidd-jern`
     SmiddJern,
-    /// `kjedelig`: looks like the rest of the system.
-    Kjedelig,
-    /// `gjennomsiktig`: the overlay shows nothing; the sounds and the menu bar item's dots tell the state.
-    Gjennomsiktig,
+    /// `system`, read from `kjedelig` too: looks like the rest of the system.
+    System,
+    /// `usynlig`, read from `gjennomsiktig` and nynorsk `usynleg` too: the overlay shows nothing; the
+    /// sounds and the menu bar item's dots tell the state.
+    Usynlig,
     /// A theme this version does not know, written by a newer Skald, kept as written; drawn as the default.
     Unknown(String),
 }
@@ -148,9 +150,22 @@ impl From<String> for OverlayTheme {
         match name.as_str() {
             "runepinne" => Self::Runepinne,
             "smidd-jern" => Self::SmiddJern,
-            "kjedelig" => Self::Kjedelig,
-            "gjennomsiktig" => Self::Gjennomsiktig,
+            "system" | "kjedelig" => Self::System,
+            "usynlig" | "usynleg" | "gjennomsiktig" => Self::Usynlig,
             _ => Self::Unknown(name),
+        }
+    }
+}
+
+impl OverlayTheme {
+    /// The theme's name as a user reads it, in `language` (D-66): the same in both standards, but Usynlig,
+    /// which is Usynleg in nynorsk. A theme from a newer Skald is drawn as Runepinne and named so.
+    pub fn label_in(&self, language: Language) -> &'static str {
+        match self {
+            Self::Runepinne | Self::Unknown(_) => language.pick("Runepinne", "Runepinne"),
+            Self::SmiddJern => language.pick("Smidd jern", "Smidd jern"),
+            Self::System => language.pick("System", "System"),
+            Self::Usynlig => language.pick("Usynlig", "Usynleg"),
         }
     }
 }
@@ -160,8 +175,8 @@ impl From<OverlayTheme> for String {
         match theme {
             OverlayTheme::Runepinne => "runepinne".to_owned(),
             OverlayTheme::SmiddJern => "smidd-jern".to_owned(),
-            OverlayTheme::Kjedelig => "kjedelig".to_owned(),
-            OverlayTheme::Gjennomsiktig => "gjennomsiktig".to_owned(),
+            OverlayTheme::System => "system".to_owned(),
+            OverlayTheme::Usynlig => "usynlig".to_owned(),
             OverlayTheme::Unknown(name) => name,
         }
     }
@@ -229,7 +244,8 @@ impl From<SoundSet> for String {
     }
 }
 
-/// The written standard of the text: Norwegian only (D-6).
+/// The written standard of the text, and of the windows, the menu and the overlay: Norwegian only (D-6,
+/// D-66).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Language {
@@ -238,6 +254,27 @@ pub enum Language {
     #[serde(alias = "bokmål")]
     Bokmal,
     Nynorsk,
+}
+
+impl Language {
+    /// Of a text written in both standards, the one this language reads (D-66). Every text the windows,
+    /// the menu and the overlay show is written as a pair where it is used, so none can lack its nynorsk
+    /// form:
+    ///
+    /// ```
+    /// # use skald_core::config::Language;
+    /// let language = Language::Nynorsk;
+    /// assert_eq!(language.pick("Innstillinger …", "Innstillingar …"), "Innstillingar …");
+    /// ```
+    ///
+    /// A text built from parts picks whole sentences, with the parts set into each, since word order and
+    /// endings differ between the two.
+    pub fn pick<T>(self, bokmal: T, nynorsk: T) -> T {
+        match self {
+            Self::Bokmal => bokmal,
+            Self::Nynorsk => nynorsk,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -266,12 +303,46 @@ mod tests {
     }
 
     #[test]
+    fn a_theme_is_named_alike_in_both_standards_but_usynlig() {
+        let named = |theme: OverlayTheme| {
+            (
+                theme.label_in(Language::Bokmal),
+                theme.label_in(Language::Nynorsk),
+            )
+        };
+        assert_eq!(named(OverlayTheme::Runepinne), ("Runepinne", "Runepinne"));
+        assert_eq!(named(OverlayTheme::SmiddJern), ("Smidd jern", "Smidd jern"));
+        assert_eq!(named(OverlayTheme::System), ("System", "System"));
+        assert_eq!(named(OverlayTheme::Usynlig), ("Usynlig", "Usynleg"));
+        assert_eq!(
+            named(OverlayTheme::Unknown("nordlys".into())),
+            ("Runepinne", "Runepinne"),
+            "drawn as the default, so named as it"
+        );
+    }
+
+    #[test]
+    fn a_pair_of_texts_gives_the_one_the_language_reads() {
+        assert_eq!(Language::Bokmal.pick("ikke", "ikkje"), "ikke");
+        assert_eq!(Language::Nynorsk.pick("ikke", "ikkje"), "ikkje");
+        let key = "⌘";
+        let said = |language: Language| {
+            language.pick(
+                format!("Hold {key} for å snakke"),
+                format!("Hald {key} for å snakke"),
+            )
+        };
+        assert_eq!(said(Language::Nynorsk), "Hald ⌘ for å snakke");
+        assert_eq!(said(Language::default()), "Hold ⌘ for å snakke");
+    }
+
+    #[test]
     fn every_theme_round_trips_by_its_name() {
         for (theme, name) in [
             (OverlayTheme::Runepinne, "runepinne"),
             (OverlayTheme::SmiddJern, "smidd-jern"),
-            (OverlayTheme::Kjedelig, "kjedelig"),
-            (OverlayTheme::Gjennomsiktig, "gjennomsiktig"),
+            (OverlayTheme::System, "system"),
+            (OverlayTheme::Usynlig, "usynlig"),
         ] {
             let config = Config {
                 overlay_theme: theme,
@@ -283,6 +354,24 @@ mod tests {
                 "{text}"
             );
             assert_eq!(Config::from_toml(&text).unwrap(), config);
+        }
+    }
+
+    #[test]
+    fn the_old_theme_names_are_read_and_the_next_save_writes_the_new_ones() {
+        for (old, theme, new) in [
+            ("kjedelig", OverlayTheme::System, "system"),
+            ("gjennomsiktig", OverlayTheme::Usynlig, "usynlig"),
+            ("usynleg", OverlayTheme::Usynlig, "usynlig"),
+        ] {
+            let config = Config::from_toml(&format!("overlay_theme = \"{old}\"")).unwrap();
+            assert_eq!(config.overlay_theme, theme, "{old}");
+            let text = config.to_toml().unwrap();
+            assert!(
+                text.contains(&format!("overlay_theme = \"{new}\"")),
+                "{text}"
+            );
+            assert!(!text.contains(old), "{text}");
         }
     }
 

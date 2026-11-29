@@ -29,7 +29,7 @@ type OnAction = Rc<dyn Fn(Action, &mut App)>;
 pub enum Tab {
     #[default]
     General,
-    /// Skaldens ord, which the menu's «Skaldens ord …» opens.
+    /// Kenningar, which the menu's «Kenningar …» opens.
     Vocabulary,
     History,
     /// What `skald` and the Claude skill let the user and an agent do, and how to set them up (D-70).
@@ -49,7 +49,7 @@ impl Tab {
     pub fn label(self) -> &'static str {
         match self {
             Tab::General => "Generelt",
-            Tab::Vocabulary => "Skaldens ord",
+            Tab::Vocabulary => "Kenningar",
             Tab::History => "Historikk",
             Tab::Agents => "Agenter",
             Tab::About => "Om",
@@ -69,7 +69,7 @@ impl Tab {
 }
 
 /// The settings window, opened on demand and closed by the user. The app keeps one, shows it from the
-/// menu's «Innstillinger …» and «Skaldens ord …», hands it the model whenever the model changes, and receives
+/// menu's «Innstillinger …» and «Kenningar …», hands it the model whenever the model changes, and receives
 /// an [`Action`] for each change the user makes.
 pub struct SettingsWindow {
     on_action: OnAction,

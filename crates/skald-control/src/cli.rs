@@ -27,15 +27,15 @@ pub(crate) const COMMANDS: [(&str, &str); 25] = [
         "Skriv <til> der modellen skriver <fra>",
     ),
     ("fix remove <fra>", "Fjern rettingen for <fra>"),
-    ("vocab list", "Skaldens ord, med antall tokens"),
+    ("vocab list", "Kenningar, med antall tokens"),
     (
         "vocab add <ord>",
-        "Legg et ord sist i Skaldens ord, der det veier mest",
+        "Legg et ord sist i Kenningar, der det veier mest",
     ),
-    ("vocab remove <ord>", "Ta et ord ut av Skaldens ord"),
+    ("vocab remove <ord>", "Ta et ord ut av Kenningar"),
     (
         "vocab sentence <setning>",
-        "Sett setningen Skaldens ord begynner med",
+        "Sett setningen Kenningar begynner med",
     ),
     ("config get [<nøkkel>]", "Innstillingene, eller én av dem"),
     ("config set <nøkkel> <verdi>", "Endre en innstilling"),
@@ -484,17 +484,17 @@ fn render(output: &Output, request: &Request, running: bool) -> String {
         Output::Vocabulary(vocabulary) => text.push_str(&vocabulary_text(vocabulary)),
         Output::WordAdded(change) => {
             if change.changed {
-                line(&format!("La til «{}» sist i Skaldens ord.", change.word));
+                line(&format!("La til «{}» sist i Kenningar.", change.word));
             } else {
                 changed = false;
-                line(&format!("«{}» står allerede i Skaldens ord.", change.word));
+                line(&format!("«{}» står allerede i Kenningar.", change.word));
             }
             if let Some(tokens) = change.tokens {
                 line(&tokens_text(Some(tokens)));
             }
         }
         Output::WordRemoved(change) => {
-            line(&format!("Tok «{}» ut av Skaldens ord.", change.word));
+            line(&format!("Tok «{}» ut av Kenningar.", change.word));
             if let Some(tokens) = change.tokens {
                 line(&tokens_text(Some(tokens)));
             }

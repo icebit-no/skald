@@ -2,28 +2,25 @@
 //!
 //! The window is a PopUp: on macOS a non-activating panel above other windows, so it never takes focus.
 //! It opens when the pill appears and closes once it has faded out, on the active screen each time. It
-//! lets clicks through and draws at the display's rate while it shows, focused or not. While Gjennomsiktig
-//! is chosen the pill shows nothing and the window never opens.
+//! lets clicks through and draws at the display's rate while it shows, focused or not. While Usynlig is
+//! chosen the pill shows nothing and the window never opens.
 
-use std::borrow::Cow;
-use std::collections::HashMap;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::{
     App, AppContext, Bounds, Context, DisplayId, Entity, IntoElement, ParentElement, Pixels,
-    Render, RenderImage, Rgba, Styled, Window, WindowAppearance, WindowBackgroundAppearance,
-    WindowBounds, WindowHandle, WindowKind, WindowOptions, canvas, div, point, px, size,
+    Render, Styled, Window, WindowAppearance, WindowBackgroundAppearance, WindowBounds,
+    WindowHandle, WindowKind, WindowOptions, canvas, div, point, px, size,
 };
-use skald_core::config::{HoldKey, OverlayTheme};
+use skald_core::config::{HoldKey, Language, OverlayTheme};
 
-use crate::draw::{self, Face, HeldKey};
+use crate::assets;
+use crate::draw::{self, Behind, HeldKey};
 use crate::geometry::{ABOVE_BOTTOM, H, SHADOW_ROOM, W};
 use crate::native::{self, PillFrame};
 use crate::paint::Painter;
 use crate::pill::{Motion, Pill};
-use crate::texture;
-use crate::theme::{Style, System, Theme};
+use crate::theme::{Style, Theme};
 
 /// The pill near the bottom of the active screen.
 pub struct Overlay {
@@ -33,77 +30,37 @@ pub struct Overlay {
 
 struct State {
     pill: Pill,
-    /// The theme the pill is drawn in; `None` while Gjennomsiktig is chosen, when it shows nothing.
+    /// The theme the pill is drawn in; `None` while Usynlig is chosen, when it shows nothing.
     theme: Option<Theme>,
     key: HeldKey,
+    /// The written standard of the pill's words (D-66).
+    language: Language,
     /// Motion asked for by the caller; otherwise the system's setting, read as the pill appears.
     motion_override: Option<Motion>,
     motion: Motion,
-    accent: Option<Rgba>,
     clock: Instant,
     frames: u64,
-    faces: HashMap<(texture::Face, u32), Arc<RenderImage>>,
 }
 
 impl State {
     fn now(&self) -> Duration {
         self.clock.elapsed()
     }
-
-    /// The plate's face for the theme at a scale, rendered the first time it is needed.
-    fn face(&mut self, theme: Theme, scale: f32) -> Option<Face> {
-        let face = match theme {
-            Theme::Runepinne => texture::Face::Oak,
-            Theme::SmiddJern => texture::Face::Iron,
-            Theme::Kjedelig => return None,
-        };
-        let key = (face, (scale * 100.0).round() as u32);
-        let image = self
-            .faces
-            .entry(key)
-            .or_insert_with(|| render_face(face, scale));
-        Some(Face {
-            image: image.clone(),
-        })
-    }
 }
-
-fn render_face(face: texture::Face, scale: f32) -> Arc<RenderImage> {
-    let picture = texture::render(face, scale);
-    // GPUI's images hold BGRA in the buffer `image` calls RGBA.
-    let buffer = image::RgbaImage::from_raw(picture.width, picture.height, picture.bgra)
-        .expect("the picture's buffer matches its size");
-    Arc::new(RenderImage::new(vec![image::Frame::new(buffer)]))
-}
-
-/// The Viking themes' type, loaded into GPUI.
-fn load_fonts(cx: &mut App) {
-    let fonts = vec![
-        Cow::Borrowed(ALEGREYA_SANS_REGULAR),
-        Cow::Borrowed(ALEGREYA_SANS_MEDIUM),
-    ];
-    if let Err(error) = cx.text_system().add_fonts(fonts) {
-        eprintln!("skald-overlay: Alegreya Sans did not load, the system font stands in: {error}");
-    }
-}
-
-const ALEGREYA_SANS_REGULAR: &[u8] = include_bytes!("../assets/fonts/AlegreyaSans-Regular.ttf");
-const ALEGREYA_SANS_MEDIUM: &[u8] = include_bytes!("../assets/fonts/AlegreyaSans-Medium.ttf");
 
 impl Overlay {
     /// Loads the Viking themes' type into GPUI and starts hidden.
     pub fn new(theme: &OverlayTheme, cx: &mut App) -> Self {
-        load_fonts(cx);
+        assets::load_fonts(cx);
         let state = cx.new(|_| State {
             pill: Pill::default(),
             theme: Theme::of(theme),
             key: HeldKey::of(&HoldKey::default()),
+            language: Language::default(),
             motion_override: None,
             motion: Motion::Full,
-            accent: None,
             clock: Instant::now(),
             frames: 0,
-            faces: HashMap::new(),
         });
         Self {
             state,
@@ -111,8 +68,8 @@ impl Overlay {
         }
     }
 
-    /// The theme to draw in. Gjennomsiktig takes the pill away at once and closes its window; another
-    /// theme shows from the next take on.
+    /// The theme to draw in. Usynlig takes the pill away at once and closes its window; another theme
+    /// shows from the next take on.
     pub fn set_theme(&mut self, theme: &OverlayTheme, cx: &mut App) {
         let theme = Theme::of(theme);
         self.state.update(cx, |state, cx| {
@@ -138,6 +95,15 @@ impl Overlay {
         let key = HeldKey::of(key);
         self.state.update(cx, |state, cx| {
             state.key = key;
+            cx.notify();
+        });
+    }
+
+    /// The written standard the pill's words are in, bokmål or nynorsk (D-66). A pill on screen is drawn
+    /// in it from its next frame.
+    pub fn set_language(&mut self, language: Language, cx: &mut App) {
+        self.state.update(cx, |state, cx| {
+            state.language = language;
             cx.notify();
         });
     }
@@ -221,7 +187,7 @@ impl Overlay {
 
     fn drive(&mut self, cx: &mut App, change: impl FnOnce(&mut Pill, Duration)) {
         let showing = self.state.update(cx, |state, cx| {
-            // Gjennomsiktig: the pill stays hidden, so its window never opens.
+            // Usynlig: the pill stays hidden, so its window never opens.
             if state.theme.is_none() {
                 return false;
             }
@@ -249,7 +215,6 @@ impl Overlay {
                 } else {
                     Motion::Full
                 });
-            state.accent = native::accent_color();
             state.theme
         }) else {
             return;
@@ -311,7 +276,7 @@ fn placement(cx: &App) -> (Option<DisplayId>, Bounds<Pixels>) {
 
 fn background(theme: Theme) -> WindowBackgroundAppearance {
     match theme {
-        Theme::Kjedelig => WindowBackgroundAppearance::Blurred,
+        Theme::System => WindowBackgroundAppearance::Blurred,
         Theme::Runepinne | Theme::SmiddJern => WindowBackgroundAppearance::Transparent,
     }
 }
@@ -319,7 +284,7 @@ fn background(theme: Theme) -> WindowBackgroundAppearance {
 /// The window's background for the theme: clear, or the system's material in the pill's shape.
 fn dress(window: &mut Window, theme: Theme) {
     window.set_background_appearance(background(theme));
-    if theme == Theme::Kjedelig {
+    if theme == Theme::System {
         native::shape_material(
             window,
             PillFrame {
@@ -349,29 +314,26 @@ impl Render for PillView {
                 state.pill.clone(),
                 now,
                 state.motion,
-                state.accent,
                 theme,
                 state.key,
-                state.face(theme, scale),
+                state.language,
             ))
         });
-        let Some((pill, now, motion, accent, theme, key, face)) = frame else {
+        let Some((pill, now, motion, theme, key, language)) = frame else {
             window.remove_window();
             return div().into_any_element();
         };
         window.request_animation_frame();
-        let dark = matches!(
-            window.appearance(),
-            WindowAppearance::Dark | WindowAppearance::VibrantDark
-        );
-        let style = Style::of(theme, System { dark, accent });
+        let face = assets::face(theme, scale, cx);
+        let style = Style::of(theme, is_dark(window.appearance()));
         let opacity = pill.scene(now, motion).opacity;
         let paint = move |bounds: Bounds<Pixels>, (), window: &mut Window, cx: &mut App| {
             let origin = bounds.origin + point(px(SHADOW_ROOM), px(SHADOW_ROOM));
             let mut painter = Painter::new(window, cx, origin);
             let scene = pill.scene(now, motion);
-            draw::plate(&mut painter, &style, face.as_ref());
-            draw::states(&mut painter, &scene, &style, theme.carves_runes(), key);
+            draw::plate(&mut painter, &style, face.as_ref(), Behind::Material);
+            let runes = theme.carves_runes();
+            draw::states(&mut painter, &scene, &style, runes, key, language);
         };
         div()
             .size_full()
@@ -379,4 +341,12 @@ impl Render for PillView {
             .child(canvas(|_, _, _| (), paint).size_full())
             .into_any_element()
     }
+}
+
+/// Whether the window is drawn in dark mode.
+pub(crate) fn is_dark(appearance: WindowAppearance) -> bool {
+    matches!(
+        appearance,
+        WindowAppearance::Dark | WindowAppearance::VibrantDark
+    )
 }

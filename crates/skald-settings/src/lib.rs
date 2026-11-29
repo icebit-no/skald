@@ -1,4 +1,4 @@
-//! The settings window, with the tabs Generelt, Skaldens ord, Historikk, Agenter and Om (docs/design.md,
+//! The settings window, with the tabs Generelt, Kenningar, Historikk, Agenter and Om (docs/design.md,
 //! Settings).
 //!
 //! The window is a view over a [`SettingsModel`] the app hands it: the configuration, the state, the
@@ -18,7 +18,7 @@
 //!
 //! ```ignore
 //! let settings = SettingsWindow::new(move |action, cx| app.act(action, cx), cx);
-//! // «Innstillinger …» and «Skaldens ord …» in the menu:
+//! // «Innstillinger …» and «Kenningar …» in the menu:
 //! settings.show(&model, None, cx);
 //! settings.show(&model, Some(Tab::Vocabulary), cx);
 //! // Whenever the configuration, the state, the microphones or a download changes:

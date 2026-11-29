@@ -10,6 +10,7 @@ use gpui_kit::{
     AnyElement, ClickEvent, Context, Div, Entity, FocusHandle, FontWeight, Render, Subscription,
     Task, Window, div, px, relative,
 };
+use skald_core::config::Language;
 use skald_ui::Palette;
 use skald_ui::look;
 
@@ -21,7 +22,7 @@ use crate::format;
 use crate::model::{FirstRunModel, PermissionChecks, Permissions, Platform, TestDictation};
 use crate::permissions::{self, PermissionRow};
 use crate::steps::{Footer, Step};
-use crate::test_step::{FIELD_PLACEHOLDER, TestView};
+use crate::test_step::{TestView, field_placeholder};
 
 pub(super) const KEY_CONTEXT: &str = "SkaldFirstRun";
 
@@ -53,7 +54,8 @@ impl FirstRunView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let field = cx.new(|cx| InputState::new(window, cx).placeholder(FIELD_PLACEHOLDER));
+        let placeholder = field_placeholder(model.language);
+        let field = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let subscriptions = vec![
             cx.observe_window_appearance(window, |_, _, cx| cx.notify()),
             cx.observe_window_activation(window, |view, window, cx| {
@@ -115,6 +117,13 @@ impl FirstRunView {
         cx: &mut Context<Self>,
     ) {
         let before = std::mem::replace(&mut self.model, model);
+        if before.language != self.model.language {
+            let say = self.model.language;
+            window.set_window_title(super::window_title(say));
+            self.field.update(cx, |field, cx| {
+                field.set_placeholder(field_placeholder(say), window, cx);
+            });
+        }
         if before.test != self.model.test {
             match self.model.test {
                 // Each take is inserted into an empty field, so what it shows is that take's text.
@@ -213,6 +222,7 @@ impl FirstRunView {
 
     /// The welcome above the step shown.
     fn header(&self, p: &Palette) -> Div {
+        let say = self.model.language;
         div()
             .flex()
             .flex_col()
@@ -224,20 +234,25 @@ impl FirstRunView {
                     .text_size(px(look::TITLE_SIZE))
                     .line_height(relative(1.2))
                     .text_color(p.text)
-                    .child("Velkommen til Skald"),
+                    .child(say.pick("Velkommen til Skald", "Velkomen til Skald")),
             )
             .child(controls::quiet(
-                "Tre steg, så er Skald klar: last ned talemodellen, gi tilgang og prøv.",
+                say.pick(
+                    "Tre steg, så er Skald klar: last ned talemodellen, gi tilgang og prøv.",
+                    "Tre steg, så er Skald klar: last ned talemodellen, gi tilgang og prøv.",
+                ),
                 p,
             ))
     }
 
     /// The band along the top: the wordmark, and the three steps as tabs.
     fn step_bar(&self, p: &Palette, cx: &Context<Self>) -> Div {
+        let say = self.model.language;
         let mut steps = div().flex().gap(px(2.0));
         for (index, step) in Step::ALL.into_iter().enumerate() {
             let current = step == self.step;
-            let label = format!("Steg {} av 3: {}", step.number(), step.label());
+            // The same in nynorsk.
+            let label = format!("Steg {} av 3: {}", step.number(), step.label(say));
             let go = self.go_to(step, cx);
             steps = steps.child(
                 controls::step_tab(
@@ -248,7 +263,7 @@ impl FirstRunView {
                         current,
                         p,
                     ),
-                    step.label(),
+                    step.label(say),
                     label,
                     current,
                     p,
@@ -260,8 +275,9 @@ impl FirstRunView {
     }
 
     fn model_step(&self, p: &Palette, cx: &Context<Self>) -> Vec<AnyElement> {
+        let say = self.model.language;
         let card_info = &self.model.model;
-        let view = DownloadView::of(&self.model.download, card_info);
+        let view = DownloadView::of(&self.model.download, card_info, say);
         let mut card = controls::card(p)
             .child(
                 div()
@@ -278,7 +294,7 @@ impl FirstRunView {
                     .child(div().flex_1())
                     .child(controls::quiet(format::bytes(card_info.size), p)),
             )
-            .child(controls::quiet(card_info.credit, p));
+            .child(controls::quiet(card_info.credit_in(say), p));
 
         if let Some(fraction) = view.progress.or(view.busy.then_some(0.0)) {
             card = card.child(div().pt(px(4.0)).child(controls::progress_bar(
@@ -323,36 +339,36 @@ impl FirstRunView {
         }
         card = card.child(row);
 
+        let intro = say.pick(
+            "Skald gjenkjenner talen din her på maskinen. Modellen lastes ned én gang, og ingenting \
+             sendes fra maskinen.",
+            "Skald kjenner att talen din her på maskina. Modellen blir lasta ned éin gong, og \
+             ingenting blir sendt frå maskina.",
+        );
         let mut elements = vec![
-            controls::heading("Last ned talemodellen", p).into_any_element(),
-            controls::quiet(
-                "Skald gjenkjenner talen din her på maskinen. Modellen lastes ned én gang, og \
-                 ingenting sendes fra maskinen.",
+            controls::heading(
+                say.pick("Last ned talemodellen", "Last ned talemodellen"),
                 p,
             )
             .into_any_element(),
+            controls::quiet(intro, p).into_any_element(),
             card.into_any_element(),
-            controls::quiet(
-                format!(
-                    "Filen kontrolleres mot SHA-256 {} før den tas i bruk.",
-                    format::short_hash(&card_info.sha256)
-                ),
-                p,
-            )
-            .into_any_element(),
+            controls::quiet(checked_against(&card_info.sha256, say), p).into_any_element(),
         ];
         if self.model.no_vulkan {
-            elements.push(controls::warning(crate::NO_VULKAN, p).into_any_element());
+            elements.push(controls::warning(crate::no_vulkan(say), p).into_any_element());
         }
         elements
     }
 
     fn permissions_step(&self, p: &Palette, cx: &Context<Self>) -> Vec<AnyElement> {
+        let say = self.model.language;
         let mac = self.model.platform == Platform::MacOs;
         let rows = permissions::rows(
             self.model.platform,
             &self.permissions,
             &self.model.listed_as,
+            say,
         );
         let all_granted = rows.iter().all(|row| row.granted);
         let mut card = controls::card(p).gap(px(0.0)).p(px(0.0));
@@ -360,12 +376,19 @@ impl FirstRunView {
             card = card.child(self.permission_row(index, row, p, cx));
         }
         let mut elements = vec![
-            controls::heading("Gi Skald tilgang", p).into_any_element(),
+            controls::heading(say.pick("Gi Skald tilgang", "Gi Skald tilgang"), p)
+                .into_any_element(),
             controls::quiet(
                 if mac {
-                    "macOS spør om lov før et program kan bruke mikrofonen og tastaturet."
+                    say.pick(
+                        "macOS spør om lov før et program kan bruke mikrofonen og tastaturet.",
+                        "macOS spør om lov før eit program kan bruke mikrofonen og tastaturet.",
+                    )
                 } else {
-                    "Skald trenger mikrofonen for å høre det du sier."
+                    say.pick(
+                        "Skald trenger mikrofonen for å høre det du sier.",
+                        "Skald treng mikrofonen for å høyre det du seier.",
+                    )
                 },
                 p,
             )
@@ -373,14 +396,14 @@ impl FirstRunView {
             card.into_any_element(),
         ];
         if mac && !all_granted {
-            if let Some(note) = permissions::started_from_note(&self.model.listed_as) {
+            if let Some(note) = permissions::started_from_note(&self.model.listed_as, say) {
                 elements.push(controls::note(note, p).into_any_element());
             }
-            let come_back = permissions::come_back_note(&self.model.listed_as);
+            let come_back = permissions::come_back_note(&self.model.listed_as, say);
             elements.push(controls::quiet(come_back, p).into_any_element());
         }
         if mac {
-            elements.push(controls::note(permissions::CLIPBOARD_NOTE, p).into_any_element());
+            elements.push(controls::note(permissions::clipboard_note(say), p).into_any_element());
         }
         elements
     }
@@ -471,6 +494,7 @@ impl FirstRunView {
     }
 
     fn test_step(&self, p: &Palette, window: &Window, cx: &Context<Self>) -> Vec<AnyElement> {
+        let say = self.model.language;
         let field = self.field.read(cx).value();
         let view = TestView::of(&self.model, &self.permissions, &field);
         let waiting = view.waiting_for.is_some();
@@ -500,7 +524,10 @@ impl FirstRunView {
                     .items_center()
                     .gap(px(6.0))
                     .w_full()
-                    .child(controls::quiet("Skald hørte:", p))
+                    .child(controls::quiet(
+                        say.pick("Skald hørte:", "Skald høyrde:"),
+                        p,
+                    ))
                     .child(
                         div()
                             .w_full()
@@ -533,10 +560,15 @@ impl FirstRunView {
             ));
         }
         let mut elements = vec![
-            controls::heading("Prøv en diktering", p).into_any_element(),
+            controls::heading(say.pick("Prøv en diktering", "Prøv ei diktering"), p)
+                .into_any_element(),
             controls::quiet(
-                "Prøven går hele veien: Skald hører deg, gjenkjenner talen og setter teksten inn i \
-                 feltet nedenfor, slik den blir satt inn der markøren står.",
+                say.pick(
+                    "Prøven går hele veien: Skald hører deg, gjenkjenner talen og setter teksten inn \
+                     i feltet nedenfor, slik den blir satt inn der markøren står.",
+                    "Prøva går heile vegen: Skald høyrer deg, kjenner att talen og set teksten inn i \
+                     feltet nedanfor, slik han blir sett inn der markøren står.",
+                ),
                 p,
             )
             .into_any_element(),
@@ -547,7 +579,7 @@ impl FirstRunView {
             if !Step::Model.is_done(&self.model, &self.permissions) {
                 links = links.child(controls::button(
                     "to-model",
-                    "Til talemodellen",
+                    say.pick("Til talemodellen", "Til talemodellen"),
                     false,
                     true,
                     p,
@@ -557,7 +589,7 @@ impl FirstRunView {
             if !Step::Permissions.is_done(&self.model, &self.permissions) {
                 links = links.child(controls::button(
                     "to-permissions",
-                    "Til tilgangene",
+                    say.pick("Til tilgangene", "Til tilgangane"),
                     false,
                     true,
                     p,
@@ -570,12 +602,13 @@ impl FirstRunView {
     }
 
     fn footer(&self, p: &Palette, cx: &Context<Self>) -> Div {
+        let say = self.model.language;
         let footer = Footer::of(self.step, &self.model, &self.permissions);
         let mut buttons = div().flex().gap(px(8.0));
         if let Some(previous) = self.step.previous() {
             buttons = buttons.child(controls::button(
                 "back",
-                "Tilbake",
+                say.pick("Tilbake", "Tilbake"),
                 false,
                 true,
                 p,
@@ -585,7 +618,7 @@ impl FirstRunView {
         if let Some(next) = self.step.next() {
             buttons = buttons.child(controls::button(
                 "next",
-                "Neste",
+                say.pick("Neste", "Neste"),
                 self.step.is_done(&self.model, &self.permissions),
                 true,
                 p,
@@ -623,6 +656,15 @@ impl FirstRunView {
             )
             .child(buttons)
     }
+}
+
+/// «Filen kontrolleres mot SHA-256 0f2f66f2…a33e76 før den tas i bruk.»
+fn checked_against(sha256: &str, say: Language) -> String {
+    let hash = format::short_hash(sha256);
+    say.pick(
+        format!("Filen kontrolleres mot SHA-256 {hash} før den tas i bruk."),
+        format!("Fila blir kontrollert mot SHA-256 {hash} før ho blir teken i bruk."),
+    )
 }
 
 impl Render for FirstRunView {

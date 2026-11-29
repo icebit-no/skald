@@ -19,11 +19,12 @@ it.
 A new tab before Om shows what `skald` and the Claude skill let the user and an agent do, and how to set up
 `skald` on the PATH, the skill and the MCP tools, each command with «Kopier». The brief named it «Kommandolinje»
 if that fitted the band; it needs about 150 pt there, and the band had 98 pt free at 680 pt, so it is
-«Agenter», which needs about 100. Its rune is ᛅ, the overlay's rune for its first letter, as ᚴ, ᛋ and ᚼ are for
-theirs, and unlike every other tab's. The window opens at 720 × 704 pt, the size D-69 gives it so Generelt fits,
-which holds Agenter without scrolling too, and is at least 680 pt wide rather than 560: the wordmark and five
-tabs take 680 pt with «Skaldens ord», and at 560 the last two tabs were cut off and could not be clicked (Om was
-already cut at 560 before). Each command stands on one line in its box; one too long for it, as a link to a
+«Agenter», which needs about 100. Its rune is ᛅ, the overlay's rune for its first letter, as ᚴ and ᚼ are for
+Generelt and Historikk, and unlike every other tab's. The window opens at 720 × 704 pt, the size D-69 gives it
+so Generelt fits, which holds Agenter without scrolling too, and is at least 680 pt wide rather than 560: the
+wordmark and five tabs took 680 pt while the vocabulary tab was «Skaldens ord», about 657 with «Kenningar»
+(D-67), and at 560 the last two tabs were cut off and could not be clicked (Om was already cut at 560
+before). Each command stands on one line in its box; one too long for it, as a link to a
 program deep in the home folder, is cut in the middle on screen, and «Kopier» copies all of it.
 
 An app started from the Dock, Finder or at login on macOS runs with a PATH of only /usr/bin, /bin, /usr/sbin and
@@ -50,6 +51,94 @@ now depends on skald-control, which brings no crate the app lacks. Nothing on th
 already does all of it through `skald`, so the configuration is unchanged. Changed:
 [design.md](design.md#settings) (Settings, Command line).
 
+## D-68 — Kjedelig is called System and Gjennomsiktig Usynlig; System carves in gold; each theme has a preview
+
+2026-11-29, Thomas (the names, the gold and the preview); Claude for the gold on a light panel, the moment
+the preview shows and what stands in for System's material there.
+
+Thomas tried Skald and asked for two of the overlay's themes to be renamed: Kjedelig is called System and
+Gjennomsiktig Usynlig, which nynorsk calls Usynleg once the interface follows Skriftspråk (D-66). The
+configuration writes `system` and `usynlig`. The old words `kjedelig` and `gjennomsiktig`, and `usynleg`, are
+read as the same themes, in the file and by `skald config set overlay_theme`; the file holds the new word the
+next time a setting changes and it is written, since it is never written for nothing (D-19). An older Skald
+reads `system` and `usynlig` as a theme it does not know and draws Runepinne, keeping the word as written
+(D-19). Usynlig behaves as D-65 says.
+
+System carved in the system's accent colour, so on macOS the bars behind the chisel turned blue, the one
+colour in the pill that was not Skald's. It now carves in the Viking themes' gold: the chisel line and the
+bars it has passed are the identity's `#f0c674` on the dark panel, as in Smidd jern. On the light panel that
+gold stands at 1.4:1 and can hardly be seen, so there it is `#8a6417`, the gold the settings window draws a
+line or a dot in on its light ground, at 4.7:1. Everything else in System stays the system's: its material,
+type and label colours. Nothing else drew the accent colour, so the overlay no longer reads it on macOS,
+Windows or Linux; the Settings portal is still asked about reduced motion.
+
+The settings window shows each theme as a small picture of the pill. skald-overlay's `ThemePreview` draws a
+still miniature with the overlay's own drawing code at a smaller scale, so what the settings window shows is
+what the overlay looks like. It shows the moment just after the text has arrived, with the chisel halfway:
+runes cut behind it, the bars still to come in front of it, and «rister …». That is where the themes differ
+most: the plate, the cut, the chisel and the gold. The take is a fixed sample and the runes spell «Du snakker,
+skalden skriver». System's material is the system's blur behind the overlay's own window and cannot be drawn
+inside another window, so the preview flattens it to one colour per appearance under the same tint, rim and
+edge. Usynlig has no pill to show. Changed: [design.md](design.md#overlay) (Overlay), [plan.md](plan.md) M2.
+
+## D-67 — The vocabulary is called «Kenningar»
+
+2026-11-29, Thomas; the tab's rune and the wording around the name by Claude.
+
+The sentence and the words and names sent to the model before each take are called «Kenningar», after the
+skalds' kennings, wherever a user or an agent reads it, in place of «Skaldens ord» (D-63): the settings tab, the
+menu entry «Kenningar …», the command line's help and messages, the MCP tools' titles and descriptions, the
+Claude skill, the Windows README and the token count in the verbose log. The word is the same in bokmål and
+nynorsk, so it needs no second form. It takes the place of «Skaldens ord» among the few Viking words D-13
+allows. Norwegian verbs do not change with number, so most sentences keep their shape with the plural name:
+«står allerede i Kenningar», «Ta et ord ut av Kenningar». Historikk's button reads «Legg til "merget" i
+Kenningar», and English text says «the sentence at the start of Kenningar» rather than give the name a
+pronoun.
+
+The tab keeps ᛋ. Kenningar's own first rune, ᚴ, already marks Generelt, since g and k share it in the overlay's
+table, and two tabs with one rune would not tell them apart. ᛋ opens «skald», and kennings are the skalds'
+craft, so it still belongs to the tab. As with D-63, the command stays `skald vocab`, the MCP tools stay `vocab_*` and the
+configuration keeps `[vocabulary]`; the settings example opens the tab with `--tab kenningar`. Changed:
+[design.md](design.md#vocabulary-and-corrections), CLAUDE.md, [plan.md](plan.md), packaging/skills/skald and
+packaging/windows/README.txt.
+
+## D-66 — The app's words follow Skriftspråk: nynorsk when the text is nynorsk
+
+2026-11-29, Thomas; the scope and the mechanism set by the lead's brief; the nynorsk words by Claude, after
+the site's and checked against Nynorskordboka.
+
+Skald wrote nynorsk but spoke bokmål, so a user who had chosen nynorsk for the text read «navn» and «ikke»
+everywhere else. The one choice, `language` in the configuration («Skriftspråk»), now sets both: the settings
+window, the first-run window, the menu (in the menu bar, the notification area on Windows, Waybar on Linux)
+and the overlay are in nynorsk when it is nynorsk, and in bokmål otherwise. There is still no third language
+(D-6). Changed in the settings window, the menu or with `skald config set language`, it redraws the open
+windows and the menu at once, and the overlay draws its words in it from its next frame. This pull request
+turns the first-run window, the menu and the overlay; the settings window follows in one of its own, once the
+texts the other pull requests of this round change in it have settled.
+
+Some words stay bokmål. The terminal's lines (`skald --terminal`), the command line's and the MCP tools'
+output and the Claude skill are read in terminals and by agents, not in the app, and an agent's commands and
+answers stay the same whatever the user chose. Info.plist's reason for the microphone is read by macOS before
+Skald runs, so it cannot follow a setting. When the first-run window says why the dictation loop stopped, it
+shows the terminal's line for it as it is. macOS's own settings, «Systeminnstillinger», «Personvern og
+sikkerhet», «Tilgjengelighet», are named as macOS names them, which is bokmål, in nynorsk text too.
+
+Every text a window, the menu or the overlay shows is written as a pair where it is used, with skald-core's
+`Language::pick`: `language.pick("Innstillinger …", "Innstillingar …")`. A text built from parts picks whole
+sentences with the parts set in, since word order and endings differ. No i18n crate and no catalogue read at
+run time: a missing nynorsk form shows as half a pair in review, and nothing more is loaded or shipped. The
+first-run window words the test dictation's failures itself from what the app found, rather than showing the
+terminal's line, so they follow its language. The models' credits gain a nynorsk form in skald-models.
+
+The nynorsk is standard modern nynorsk with the site's word choices: namn, ikkje, berre, høyrde, opptak,
+innstillingar, tilgangar, rettingar. «Sett inn» replaces «satt inn», «høgre ⌘» «høyre ⌘» (in nynorsk «høyre»
+is to hear), «Hald» and «slepp» «Hold» and «slipp», «kjenner att» «gjenkjenner», which nynorsk does not have,
+and «vindauge» «vindu». «Rister» stays, since Nynorskordboka has both «ristar» and «rister». Names stay as they
+are (Runepinne, Smidd jern, System, Kenningar, Sagaen), except «Usynlig», which is «Usynleg»; skald-core's
+`OverlayTheme::label_in` names the themes for the settings window and the overlay's previews, which carve the
+site's tagline in the interface's language. Changed:
+CLAUDE.md, [design.md](design.md), [plan.md](plan.md).
+
 ## D-65 — The overlay leaves once the text is inserted; Gjennomsiktig shows nothing
 
 2026-11-28, Thomas; keeping the rune row's stand and drawing the choice as radio buttons by Claude, both
@@ -74,6 +163,8 @@ under the other, gpui-kit's headless radio in the window's look. Under Gjennomsi
 means: «Ingenting vises på skjermen. Lyden og prikken i menylinjen viser hva Skald gjør.», naming the
 notification area («systemfeltet») on Windows and the panel on Linux. Changed: [design.md](design.md#overlay)
 (Overlay, Settings).
+
+Gjennomsiktig is called Usynlig, and written `usynlig`: D-68.
 
 ## D-64 — Sound sets to choose between: Skald's own four, the system's, or none
 
@@ -126,6 +217,8 @@ and the configuration keeps `[vocabulary]`, so scripts, agents and files written
 settings window's tab follows in a pull request of its own, after the window's new look (D-62). Changed:
 [design.md](design.md#vocabulary-and-corrections), CLAUDE.md, [plan.md](plan.md), packaging/skills/skald and
 packaging/windows/README.txt.
+
+«Skaldens ord» is called «Kenningar»: D-67.
 
 ## D-62 — The settings window takes the site's linocut look
 
@@ -427,6 +520,8 @@ model would load anyway. The overlay shows no message for it. Changed: [design.m
 
 The overlay sets no opacity on its layered window: D-56.
 
+Kjedelig is called System and no longer reads the accent colour: D-68.
+
 ## D-48 — Skald's item on Windows is an icon in the notification area with the rune drawn at its size
 
 2026-11-27, Claude.
@@ -472,6 +567,7 @@ of its own. X11 is out of scope for now, and the README says so. The first-run a
 themselves `app.icebit.skald`, the bundle identifier on macOS (D-34), so a Hyprland window rule can float
 them; the README gives the rule. Changed: [design.md](design.md#recording) (Recording).
 
+The accent colour is no longer read, and Kjedelig is called System: D-68.
 
 ## D-46 — The tray on Linux is a StatusNotifierItem through ksni
 
@@ -1106,6 +1202,8 @@ overlay only. In the rune stick the bars stand 8 pt apart while carving so each 
 
 A fourth theme, Gjennomsiktig, shows nothing: D-65.
 
+Kjedelig is called System, and carves in gold: D-68.
+
 ## D-23 — transcribe.cpp as a vendored crate with Skald's patches; 500 ms kept around the speech
 
 2026-11-27, Claude; the known-phrase limit, the cut and the VAD model settled by the lead in review.
@@ -1290,7 +1388,7 @@ grain of wood. The icon is ᚨ, ansuz, cut into stone and painted red in the gro
 the branches poked out past the stem, and a "blood on stone" variant, were rejected. Viking words appear in a
 few places only; buttons and settings say plainly what they do. Changed: [design.md](design.md#identity).
 
-«Ordskatt» is called «Skaldens ord»: D-63.
+«Ordskatt» is called «Skaldens ord»: D-63, and then «Kenningar»: D-67.
 
 ## D-12 — `skald` command line and a Claude skill
 
@@ -1339,7 +1437,7 @@ Omarchy and Hyprland first.
 
 ## D-6 — Norwegian only
 
-2026-11-27, Thomas.
+2026-11-27, Thomas. Changed by D-66.
 
 The output is bokmål or nynorsk, the interface is bokmål, and no other language is added.
 

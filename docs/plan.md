@@ -71,8 +71,11 @@ The binary joins them.
 
 - [x] Overlay on GPUI: a PopUp window that takes no focus, lets clicks through, is transparent and draws at
       60 fps; the states recording, carving, inserted, heard nothing, microphone changed and hands-free, in the
-      three themes Runepinne (the default), Smidd jern and Kjedelig.
+      three themes Runepinne (the default), Smidd jern and System.
 - [x] Carving paced by the measured seconds of work per second of audio on this machine.
+- [x] The themes Kjedelig and Gjennomsiktig renamed System and Usynlig, the old words still read; System
+      carves in the Viking gold; a still preview of each theme for the settings window, drawn by the
+      overlay's code (D-68).
 - [x] Menu bar item with the ᚨ template icon: microphone, latest texts, bokmål or nynorsk, Kenningar,
       settings, quit.
 - [x] Settings window with the tabs Generelt, Kenningar, Historikk and Om.

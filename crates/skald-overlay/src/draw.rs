@@ -56,7 +56,15 @@ pub(crate) struct Face {
     pub image: Arc<RenderImage>,
 }
 
-pub(crate) fn plate(painter: &mut Painter, style: &Style, face: Option<&Face>) {
+/// What is behind the pill: the overlay's window, which gives System the system's material, or another
+/// window, where System's glass stands on its material flattened to one colour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Behind {
+    Material,
+    Window,
+}
+
+pub(crate) fn plate(painter: &mut Painter, style: &Style, face: Option<&Face>, behind: Behind) {
     let whole = (0.0, 0.0, W, H);
     match style.plate {
         Plate::Oak | Plate::Iron => {
@@ -79,8 +87,16 @@ pub(crate) fn plate(painter: &mut Painter, style: &Style, face: Option<&Face>) {
                 rivets(painter);
             }
         }
-        Plate::Glass { tint, edge, rim } => {
+        Plate::Glass {
+            material,
+            tint,
+            edge,
+            rim,
+        } => {
             painter.shadows(whole, H / 2.0, &[(22.0, 8.0, color(0, 0.26))]);
+            if behind == Behind::Window {
+                painter.rounded(0.0, 0.0, W, H, H / 2.0, material);
+            }
             painter.framed(whole, H / 2.0, tint, (1.2, rim));
             let around = (-0.5, -0.5, W + 1.0, H + 1.0);
             painter.framed(around, H / 2.0 + 0.5, color(0, 0.0), (1.0, edge));
@@ -564,7 +580,7 @@ fn chisel(painter: &mut Painter, style: &Style, x: f32) {
             painter.rect(x + 0.7, top, 1.3, height, color(0, 0.45));
             painter.rect(x - 0.7, top, 1.4, height, color(0xfff0c6, 1.0));
         }
-        Chisel::Line(accent) => painter.rounded(x - 1.0, top, 2.0, height, 1.0, accent),
+        Chisel::Line(line) => painter.rounded(x - 1.0, top, 2.0, height, 1.0, line),
     }
 }
 
@@ -1117,13 +1133,13 @@ mod tests {
     fn every_message_fits_the_pill_in_every_theme() {
         // Measured with Core Text, these words take at most 0.46 em a letter in Alegreya Sans Medium and
         // SF Pro (204 pt of the 376 pt there is); 0.6 leaves a third more for a wider system font, such as
-        // Segoe UI in Kjedelig on Windows.
+        // Segoe UI in System on Windows.
         for theme in [
             crate::theme::Theme::Runepinne,
             crate::theme::Theme::SmiddJern,
-            crate::theme::Theme::Kjedelig,
+            crate::theme::Theme::System,
         ] {
-            let style = crate::theme::Style::of(theme, Default::default());
+            let style = crate::theme::Style::of(theme, false);
             let room = W - 2.0 * style.pad;
             for look in [
                 Look::NotInserted,

@@ -60,10 +60,19 @@ same in every theme that shows them. The settings window has no themes.
 |---|---|
 | Runepinne (standard) | A rune stick of dark oak: the level bars are knife notches, and the runes are cut with a knife behind the chisel |
 | Smidd jern | A hammered iron plate with domed rivets; the gold edge is two Urnes-style serpents biting each other's tails |
-| Kjedelig | Looks like the rest of the system: on macOS a HUD panel in the system's material and type, on Windows 11 its acrylic surface and Segoe UI, on Linux the desktop's own colours. No ornament and no runes: the chisel line crosses the bars in the system's accent colour |
-| Gjennomsiktig | Shows nothing, and the overlay's window never opens. The sounds and the menu bar item's dots still tell the state |
+| System | Looks like the rest of the system: on macOS a HUD panel in the system's material and type, on Windows 11 its acrylic surface and Segoe UI, on Linux the desktop's own colours. No ornament and no runes: the chisel line crosses the bars in the Viking themes' gold, a darker gold on a light panel |
+| Usynlig | Shows nothing, and the overlay's window never opens. The sounds and the menu bar item's dots still tell the state |
 
-The colours named below are the two Viking themes'; Kjedelig uses the system's accent and label colours.
+The configuration writes them `runepinne`, `smidd-jern`, `system` and `usynlig`; System and Usynlig were
+called Kjedelig and Gjennomsiktig, and `kjedelig`, `gjennomsiktig` and nynorsk `usynleg` are still read as them.
+
+The colours named below are the two Viking themes'; System uses the system's label colours, and their gold
+where it carves.
+
+The settings window shows each theme as a still miniature of the pill, drawn by the overlay's own code at the
+moment that tells the themes apart: halfway through Rister, with runes cut behind the chisel and the bars still
+to come in front of it. System's material cannot be seen through another window, so there it is one flat
+colour of the panel; Usynlig draws no pill.
 
 | State | What it shows |
 |---|---|

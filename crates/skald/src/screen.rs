@@ -620,10 +620,10 @@ mod tests {
         let changed = screen.apply(Event::Settings(Arc::new(config.clone())));
         assert!(changed.settings);
         assert!(!changed.theme && !changed.hold_key && !changed.language);
-        config.overlay_theme = OverlayTheme::Kjedelig;
+        config.overlay_theme = OverlayTheme::System;
         let changed = screen.set_config(Arc::new(config.clone()));
         assert!(changed.theme && changed.settings && !changed.hold_key);
-        assert_eq!(screen.theme(), &OverlayTheme::Kjedelig);
+        assert_eq!(screen.theme(), &OverlayTheme::System);
         config.hold_key = HoldKey::Unknown("right-option".into());
         let changed = screen.set_config(Arc::new(config.clone()));
         assert!(changed.hold_key && changed.settings && !changed.theme);

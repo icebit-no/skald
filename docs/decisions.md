@@ -5,6 +5,36 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-68 — Kjedelig is called System and Gjennomsiktig Usynlig; System carves in gold; each theme has a preview
+
+2026-11-29, Thomas (the names, the gold and the preview); Claude for the gold on a light panel, the moment
+the preview shows and what stands in for System's material there.
+
+Thomas tried Skald and asked for two of the overlay's themes to be renamed: Kjedelig is called System and
+Gjennomsiktig Usynlig, which nynorsk calls Usynleg once the interface follows Skriftspråk (D-66). The
+configuration writes `system` and `usynlig`. The old words `kjedelig` and `gjennomsiktig`, and `usynleg`, are
+read as the same themes, in the file and by `skald config set overlay_theme`; the file holds the new word the
+next time a setting changes and it is written, since it is never written for nothing (D-19). An older Skald
+reads `system` and `usynlig` as a theme it does not know and draws Runepinne, keeping the word as written
+(D-19). Usynlig behaves as D-65 says.
+
+System carved in the system's accent colour, so on macOS the bars behind the chisel turned blue, the one
+colour in the pill that was not Skald's. It now carves in the Viking themes' gold: the chisel line and the
+bars it has passed are the identity's `#f0c674` on the dark panel, as in Smidd jern. On the light panel that
+gold stands at 1.4:1 and can hardly be seen, so there it is `#8a6417`, the gold the settings window draws a
+line or a dot in on its light ground, at 4.7:1. Everything else in System stays the system's: its material,
+type and label colours. Nothing else drew the accent colour, so the overlay no longer reads it on macOS,
+Windows or Linux; the Settings portal is still asked about reduced motion.
+
+The settings window shows each theme as a small picture of the pill. skald-overlay's `ThemePreview` draws a
+still miniature with the overlay's own drawing code at a smaller scale, so what the settings window shows is
+what the overlay looks like. It shows the moment just after the text has arrived, with the chisel halfway:
+runes cut behind it, the bars still to come in front of it, and «rister …». That is where the themes differ
+most: the plate, the cut, the chisel and the gold. The take is a fixed sample and the runes spell «Du snakker,
+skalden skriver». System's material is the system's blur behind the overlay's own window and cannot be drawn
+inside another window, so the preview flattens it to one colour per appearance under the same tint, rim and
+edge. Usynlig has no pill to show. Changed: [design.md](design.md#overlay) (Overlay), [plan.md](plan.md) M2.
+
 ## D-67 — The vocabulary is called «Kenningar»
 
 2026-11-29, Thomas; the tab's rune and the wording around the name by Claude.
@@ -58,7 +88,9 @@ The nynorsk is standard modern nynorsk with the site's word choices: namn, ikkje
 innstillingar, tilgangar, rettingar. «Sett inn» replaces «satt inn», «høgre ⌘» «høyre ⌘» (in nynorsk «høyre»
 is to hear), «Hald» and «slepp» «Hold» and «slipp», «kjenner att» «gjenkjenner», which nynorsk does not have,
 and «vindauge» «vindu». «Rister» stays, since Nynorskordboka has both «ristar» and «rister». Names stay as they
-are (Runepinne, Smidd jern, System, Kenningar, Sagaen), except «Usynlig», which is «Usynleg». Changed:
+are (Runepinne, Smidd jern, System, Kenningar, Sagaen), except «Usynlig», which is «Usynleg»; skald-core's
+`OverlayTheme::label_in` names the themes for the settings window and the overlay's previews, which carve the
+site's tagline in the interface's language. Changed:
 CLAUDE.md, [design.md](design.md), [plan.md](plan.md).
 
 
@@ -86,6 +118,8 @@ under the other, gpui-kit's headless radio in the window's look. Under Gjennomsi
 means: «Ingenting vises på skjermen. Lyden og prikken i menylinjen viser hva Skald gjør.», naming the
 notification area («systemfeltet») on Windows and the panel on Linux. Changed: [design.md](design.md#overlay)
 (Overlay, Settings).
+
+Gjennomsiktig is called Usynlig, and written `usynlig`: D-68.
 
 ## D-64 — Sound sets to choose between: Skald's own four, the system's, or none
 
@@ -441,6 +475,8 @@ model would load anyway. The overlay shows no message for it. Changed: [design.m
 
 The overlay sets no opacity on its layered window: D-56.
 
+Kjedelig is called System and no longer reads the accent colour: D-68.
+
 ## D-48 — Skald's item on Windows is an icon in the notification area with the rune drawn at its size
 
 2026-11-27, Claude.
@@ -486,6 +522,7 @@ of its own. X11 is out of scope for now, and the README says so. The first-run a
 themselves `app.icebit.skald`, the bundle identifier on macOS (D-34), so a Hyprland window rule can float
 them; the README gives the rule. Changed: [design.md](design.md#recording) (Recording).
 
+The accent colour is no longer read, and Kjedelig is called System: D-68.
 
 ## D-46 — The tray on Linux is a StatusNotifierItem through ksni
 
@@ -1119,6 +1156,8 @@ overlay only. In the rune stick the bars stand 8 pt apart while carving so each 
 [design.md](design.md#overlay), [plan.md](plan.md) M2.
 
 A fourth theme, Gjennomsiktig, shows nothing: D-65.
+
+Kjedelig is called System, and carves in gold: D-68.
 
 ## D-23 — transcribe.cpp as a vendored crate with Skald's patches; 500 ms kept around the speech
 

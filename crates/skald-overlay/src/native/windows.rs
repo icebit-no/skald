@@ -1,17 +1,14 @@
 //! The overlay on Windows. GPUI's pop-up is a topmost tool window shown without activation; this adds the
 //! rest: clicks go through it to the window below and never activate it, the screen is the one with the
-//! window in front, the accent colour and the system's animation setting are read, and Kjedelig's acrylic
-//! is cut to the pill's shape.
+//! window in front, the system's animation setting is read, and System's acrylic is cut to the pill's
+//! shape.
 
-use std::ptr::null_mut;
-
-use gpui_kit::{Rgba, Window};
+use gpui_kit::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::Graphics::Gdi::{
     CreateRoundRectRgn, MONITOR_DEFAULTTONEAREST, MonitorFromWindow, SetWindowRgn,
 };
-use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GetForegroundWindow, GetWindowLongPtrW, SPI_GETCLIENTAREAANIMATION,
@@ -59,19 +56,6 @@ pub(crate) fn active_display() -> Option<u64> {
     }
 }
 
-/// The accent colour chosen in Windows' settings.
-pub(crate) fn accent_color() -> Option<Rgba> {
-    // Alpha, blue, green and red, a byte each from the top.
-    let abgr = dword(r"Software\Microsoft\Windows\DWM", "AccentColor")?;
-    let channel = |shift: u32| ((abgr >> shift) & 0xFF) as f32 / 255.0;
-    Some(Rgba {
-        r: channel(0),
-        g: channel(8),
-        b: channel(16),
-        a: 1.0,
-    })
-}
-
 /// «Animation effects» turned off in Windows' accessibility settings.
 pub(crate) fn prefers_reduced_motion() -> bool {
     let mut animates = 1i32;
@@ -109,24 +93,4 @@ pub(crate) fn shape_material(window: &Window, pill: PillFrame) {
             SetWindowRgn(hwnd, region, 1);
         }
     }
-}
-
-fn dword(key: &str, value: &str) -> Option<u32> {
-    let key: Vec<u16> = key.encode_utf16().chain([0]).collect();
-    let value: Vec<u16> = value.encode_utf16().chain([0]).collect();
-    let mut data = 0u32;
-    let mut size = size_of::<u32>() as u32;
-    // Safety: NUL-terminated names and an out buffer of the size given.
-    let read = unsafe {
-        RegGetValueW(
-            HKEY_CURRENT_USER,
-            key.as_ptr(),
-            value.as_ptr(),
-            RRF_RT_REG_DWORD,
-            null_mut(),
-            (&mut data as *mut u32).cast(),
-            &mut size,
-        )
-    };
-    (read == 0).then_some(data)
 }

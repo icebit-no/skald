@@ -8,7 +8,9 @@
 //! cargo run -p skald-settings --example settings -- --tab kenningar
 //! ```
 //!
-//! `--tab generelt|kenningar|historikk|om` opens that tab.
+//! `--tab generelt|kenningar|historikk|agenter|om` opens that tab. Agenter looks at this machine as the app
+//! does and installs the Claude skill into Claude Code's own folder, so give it another one to try the
+//! button: `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -37,6 +39,7 @@ fn main() {
     {
         Some("kenningar") => Tab::Vocabulary,
         Some("historikk") => Tab::History,
+        Some("agenter") => Tab::Agents,
         Some("om") => Tab::About,
         _ => Tab::General,
     };

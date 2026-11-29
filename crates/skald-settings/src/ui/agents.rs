@@ -1,0 +1,125 @@
+//! Agenter, drawn: the intro, then a section each for the command on the PATH, the Claude skill and the
+//! MCP tools, each command in a box with its own «Kopier».
+
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, ClipboardItem, Context, FontWeight, SharedString, div, px, relative};
+
+use super::controls::{Kind, SMALL_SIZE, button, message, section};
+use super::general::tab_column;
+use super::view::SettingsView;
+use crate::agents::{
+    AgentsTab, Command, INSTALL_SKILL, INTRO, MCP_COMMAND, MCP_HEADING, MCP_HELP, PATH_HEADING,
+    PATH_HELP, SKILL_COMMAND, SKILL_HEADING, SKILL_HELP,
+};
+use skald_ui::Palette;
+use skald_ui::look;
+
+impl SettingsView {
+    pub(super) fn render_agents(&mut self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let tab = AgentsTab::of(&self.setup);
+
+        let mut path: Vec<AnyElement> = vec![status(&tab.path.status, tab.path.found, p)];
+        if let Some(how) = &tab.path.how {
+            path.push(look::help(how.clone(), p).into_any_element());
+        }
+        if let Some(command) = &tab.path.command {
+            path.push(self.command_box(Command::Path, command.clone().into(), p, cx));
+        }
+
+        let mut skill_row = div().flex().items_center().gap(px(10.0)).child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .child(status(&tab.skill.status, tab.skill.installed, p)),
+        );
+        if tab.skill.can_install {
+            let on_install = self.on_click(cx, |view, _, cx| view.install_skill(cx));
+            skill_row = skill_row.child(
+                button("install-skill", INSTALL_SKILL, Kind::Primary, p)
+                    .on_click(move |event, window, cx| on_install(event, window, cx)),
+            );
+        }
+        let mut skill: Vec<AnyElement> = vec![skill_row.into_any_element()];
+        if let Some(problem) = &self.skill_message {
+            skill.push(message(problem.clone(), p).into_any_element());
+        }
+        skill.push(self.command_box(Command::Skill, SKILL_COMMAND.into(), p, cx));
+
+        tab_column()
+            .pt(px(2.0))
+            .child(div().line_height(relative(1.35)).child(INTRO))
+            .child(section(PATH_HEADING, Some(PATH_HELP), p, path))
+            .child(section(SKILL_HEADING, Some(SKILL_HELP), p, skill))
+            .child(section(
+                MCP_HEADING,
+                Some(MCP_HELP),
+                p,
+                [self.command_box(Command::Mcp, MCP_COMMAND.into(), p, cx)],
+            ))
+            .into_any_element()
+    }
+
+    /// A command on one line in its box, with «Kopier», which says «Kopiert» once it has put the whole
+    /// command on the clipboard.
+    fn command_box(
+        &self,
+        which: Command,
+        command: SharedString,
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let copied = self.copied_command == Some(which);
+        let text = command.clone();
+        let on_copy = self.on_click(cx, move |view, _, cx| {
+            cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));
+            view.copied_command = Some(which);
+            cx.notify();
+        });
+        div()
+            .flex()
+            .items_center()
+            .gap(px(10.0))
+            .min_h(px(38.0))
+            .pl(px(10.0))
+            .pr(px(5.0))
+            .py(px(5.0))
+            .rounded(px(4.0))
+            .bg(p.raised)
+            .border_1()
+            .border_color(p.edge)
+            .child(
+                // One line: a command too long for it is cut in the middle on screen, and «Kopier» still
+                // copies all of it.
+                div()
+                    .flex_1()
+                    .min_w(px(0.0))
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis_middle()
+                    .text_size(px(SMALL_SIZE + 0.5))
+                    .line_height(relative(1.3))
+                    .text_color(p.text)
+                    .child(command),
+            )
+            .child(
+                button(
+                    ("copy-command", which as usize),
+                    if copied { "Kopiert" } else { "Kopier" },
+                    Kind::Secondary,
+                    p,
+                )
+                .bg(p.surface)
+                .on_click(move |event, window, cx| on_copy(event, window, cx)),
+            )
+            .into_any_element()
+    }
+}
+
+/// Whether something is in place, and where: in bold once it is.
+fn status(text: &str, done: bool, p: &Palette) -> AnyElement {
+    div()
+        .text_color(p.text)
+        .when(done, |line| line.font_weight(FontWeight::BOLD))
+        .child(text.to_owned())
+        .into_any_element()
+}

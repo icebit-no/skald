@@ -4,6 +4,9 @@
 //!
 //! The install and uninstall follow Ferric's `ferric skill` (MIT, by Skald's author): Skald's files are
 //! written in place and removed one by one, so a folder that holds anything else keeps it.
+//!
+//! [`dir`], [`install`] and [`installed`] are public for the settings window, whose «Installer skillen»
+//! does what `skald skill install` does (D-70).
 
 use std::fs;
 use std::io;
@@ -14,7 +17,7 @@ use serde::Serialize;
 use crate::protocol::{Error, ErrorCode};
 
 /// The skill's name, which is also its folder's.
-pub(crate) const NAME: &str = "skald";
+pub const NAME: &str = "skald";
 
 pub(crate) struct SkillFile {
     pub(crate) name: &'static str,
@@ -32,25 +35,26 @@ pub(crate) const FILES: [SkillFile; 2] = [
     },
 ];
 
+/// What an install or an uninstall did, file by file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct Report {
+pub struct Report {
     #[serde(serialize_with = "lossy")]
-    pub(crate) dir: PathBuf,
-    pub(crate) files: Vec<FileReport>,
+    pub dir: PathBuf,
+    pub files: Vec<FileReport>,
     /// Whether the folder is gone after an uninstall; it stays while it holds files of its own.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) dir_removed: Option<bool>,
+    pub dir_removed: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct FileReport {
-    pub(crate) name: &'static str,
-    pub(crate) status: Status,
+pub struct FileReport {
+    pub name: &'static str,
+    pub status: Status,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum Status {
+pub enum Status {
     Written,
     /// Already as this version has it.
     Unchanged,
@@ -74,7 +78,7 @@ pub(crate) fn default_dir(home: Option<&Path>, claude_config: Option<&Path>) -> 
 }
 
 /// The folder named, or Claude Code's skills folder for this process's environment.
-pub(crate) fn dir(named: Option<&Path>) -> Result<PathBuf, Error> {
+pub fn dir(named: Option<&Path>) -> Result<PathBuf, Error> {
     if let Some(named) = named {
         return Ok(named.to_path_buf());
     }
@@ -93,7 +97,7 @@ pub(crate) fn dir(named: Option<&Path>) -> Result<PathBuf, Error> {
 }
 
 /// Writes the skill's files into the folder, replacing an older copy of them.
-pub(crate) fn install(dir: &Path) -> Result<Report, Error> {
+pub fn install(dir: &Path) -> Result<Report, Error> {
     refuse_another_skill(dir)?;
     fs::create_dir_all(dir).map_err(|error| cannot_write(dir, &error))?;
     let files = FILES
@@ -117,6 +121,35 @@ pub(crate) fn install(dir: &Path) -> Result<Report, Error> {
         files,
         dir_removed: None,
     })
+}
+
+/// What a folder holds of the skill.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Installed {
+    /// No skill: the folder, or its SKILL.md, is missing.
+    No,
+    /// Skald's skill, every file as this version ships it.
+    Current,
+    /// Skald's skill as another version wrote it, which an install replaces.
+    Changed,
+    /// Another skill, or a SKILL.md that is not a skill, which an install leaves alone.
+    Another,
+}
+
+/// What the folder holds of the skill, read without changing anything.
+pub fn installed(dir: &Path) -> Result<Installed, Error> {
+    let Some(skill) = read(&dir.join("SKILL.md"))? else {
+        return Ok(Installed::No);
+    };
+    if skill_name(&skill) != Some(NAME) {
+        return Ok(Installed::Another);
+    }
+    for file in &FILES {
+        if read(&dir.join(file.name))?.as_deref() != Some(file.text) {
+            return Ok(Installed::Changed);
+        }
+    }
+    Ok(Installed::Current)
 }
 
 /// Removes the skill's files from the folder, and the folder once nothing else is in it.

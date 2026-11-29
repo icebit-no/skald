@@ -246,3 +246,35 @@ fn help_lists_skill_and_mcp() {
         );
     }
 }
+
+#[test]
+fn installed_says_what_the_folder_holds_and_the_window_installs_as_the_command_does() {
+    use skald_control::skill::{self, Installed};
+
+    let (_folder, dir) = skill_folder();
+    assert_eq!(skill::installed(&dir).unwrap(), Installed::No);
+
+    let report = skill::install(&dir).unwrap();
+    assert_eq!(report.dir, dir);
+    assert_eq!(skill::installed(&dir).unwrap(), Installed::Current);
+    for name in SHIPPED {
+        assert_eq!(
+            fs::read_to_string(dir.join(name)).unwrap(),
+            shipped(name),
+            "{name}"
+        );
+    }
+
+    fs::write(dir.join("commands.md"), "Older commands.\n").unwrap();
+    assert_eq!(skill::installed(&dir).unwrap(), Installed::Changed);
+    fs::remove_file(dir.join("commands.md")).unwrap();
+    assert_eq!(skill::installed(&dir).unwrap(), Installed::Changed);
+    skill::install(&dir).unwrap();
+    assert_eq!(skill::installed(&dir).unwrap(), Installed::Current);
+
+    fs::write(dir.join("SKILL.md"), "---\nname: annen\n---\n").unwrap();
+    assert_eq!(skill::installed(&dir).unwrap(), Installed::Another);
+    assert!(skill::install(&dir).is_err(), "another skill is left alone");
+    fs::write(dir.join("SKILL.md"), "# Not a skill\n").unwrap();
+    assert_eq!(skill::installed(&dir).unwrap(), Installed::Another);
+}

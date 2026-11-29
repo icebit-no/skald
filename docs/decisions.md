@@ -5,6 +5,52 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-70 — Om drops the promise box; Agenter shows how to set up `skald`, the skill and MCP
+
+2026-11-29, Thomas (the box gone, Om's layout, a tab for the command line and agents and what it holds); the
+lead (the name «Agenter» with ᛅ, the window's width); Claude (how `skald` is found and which line puts it on
+the PATH).
+
+Om no longer shows the box «Ingenting sendes fra maskinen» with «Nettet brukes bare til …». The wordmark stays
+at the left, and «Skald» with the version, the licence and the source link moves to the right edge, where the
+box stood. The rule stands in CLAUDE.md, and the reason macOS shows when it asks for the microphone still says
+it.
+
+A new tab before Om shows what `skald` and the Claude skill let the user and an agent do, and how to set up
+`skald` on the PATH, the skill and the MCP tools, each command with «Kopier». The brief named it «Kommandolinje»
+if that fitted the band; it needs about 150 pt there, and the band had 98 pt free at 680 pt, so it is
+«Agenter», which needs about 100. Its rune is ᛅ, the overlay's rune for its first letter, as ᚴ and ᚼ are for
+Generelt and Historikk, and unlike every other tab's. The window opens at 720 × 704 pt, the size D-69 gives it
+so Generelt fits, which holds Agenter without scrolling too, and is at least 680 pt wide rather than 560: the
+wordmark and five tabs took 680 pt while the vocabulary tab was «Skaldens ord», about 657 with «Kenningar»
+(D-67), and at 560 the last two tabs were cut off and could not be clicked (Om was already cut at 560
+before). Each command stands on one line in its box; one too long for it, as a link to a
+program deep in the home folder, is cut in the middle on screen, and «Kopier» copies all of it.
+
+An app started from the Dock, Finder or at login on macOS runs with a PATH of only /usr/bin, /bin, /usr/sbin and
+/sbin, so the tab looks for `skald` there and also in the folders every terminal on macOS has: those
+/etc/paths and /etc/paths.d list, which path_helper reads, and Homebrew's. On macOS and Linux it looks in
+`~/.local/bin` and `~/bin` too, which a shell's profile puts on the PATH when they are used. Asking the user's
+shell for its PATH was left out: that runs the user's shell profile from inside Skald, which can hang, and on
+macOS can make the system ask whether Skald may open the folders the profile touches.
+
+When `skald` is not found, the line depends on how this Skald was installed. Homebrew's cask, skald-bin and the
+Linux tarball put it on the PATH, so the tab normally just shows where. The program inside Skald.app, from the
+release's zip, and one built from the source are linked, not copied, so the command stays the same build as
+the app (packaging/macos/README.md): into `~/.local/bin` when that is on the PATH Skald runs with, and else
+into /usr/local/bin with `sudo`, which every terminal's PATH holds on macOS (/etc/paths) and Linux with no change
+to a shell profile; `~/.local/bin` is not on macOS's PATH unless a profile adds it. Scoop makes its shim again
+with `scoop reset skald`. Any other copy on Windows, winget's or a zip unpacked by hand, adds its folder to the
+user's own Path with one line of PowerShell.
+
+«Installer skillen» does what `skald skill install` does, through skald-control's skill module, whose `dir` and
+`install` are now public with a new `installed`, which reads what the folder holds: nothing, this version's
+skill, another version's (which an install replaces) or another skill (which it leaves alone). The window does
+this itself, as it puts text on the clipboard and opens links, so the app hands it nothing new; skald-settings
+now depends on skald-control, which brings no crate the app lacks. Nothing on the tab is a setting: an agent
+already does all of it through `skald`, so the configuration is unchanged. Changed:
+[design.md](design.md#settings) (Settings, Command line).
+
 ## D-69 — Generelt fits without scrolling; the themes are tiles, a chosen sound set plays, Lur goes
 
 2026-11-29, Thomas (Lur out, the radio button playing in place of «Spill av», tiles for the themes in their
@@ -128,7 +174,6 @@ are (Runepinne, Smidd jern, System, Kenningar, Sagaen), except «Usynlig», whic
 `OverlayTheme::label_in` names the themes for the settings window and the overlay's previews, which carve the
 site's tagline in the interface's language. Changed:
 CLAUDE.md, [design.md](design.md), [plan.md](plan.md).
-
 
 ## D-65 — The overlay leaves once the text is inserted; Gjennomsiktig shows nothing
 

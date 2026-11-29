@@ -1,14 +1,16 @@
-//! The settings window, with the tabs Generelt, Kenningar, Historikk and Om (docs/design.md, Settings).
+//! The settings window, with the tabs Generelt, Kenningar, Historikk, Agenter and Om (docs/design.md,
+//! Settings).
 //!
 //! The window is a view over a [`SettingsModel`] the app hands it: the configuration, the state, the
 //! microphones connected, what of each model is downloaded, a token counter and the version. It keeps no
 //! setting of its own and touches no file. Each change the user makes goes to the app as an [`Action`];
 //! a [`Change`] is applied with [`Change::apply`], after which the app writes the configuration file and
-//! hands the window the model again. Two things the window does itself, since they need nothing of the
-//! app: «Kopier» puts a text on the clipboard, and a link opens in the browser.
+//! hands the window the model again. A few things the window does itself, since they need nothing of the
+//! app: «Kopier» puts a text on the clipboard, a link opens in the browser, and Agenter looks for `skald`
+//! on the PATH and installs the Claude skill as `skald skill install` does, through skald-control.
 //!
-//! What each tab shows and what an edit sends is decided in [`general`], [`vocabulary`], [`history`] and
-//! [`about`], as data with no window in it, so it is tested without a screen. The window draws them with
+//! What each tab shows and what an edit sends is decided in [`general`], [`vocabulary`], [`history`],
+//! [`agents`] and [`about`], as data with no window in it, so it is tested without a screen. The window draws them with
 //! GPUI and gpui-kit's headless controls, in the identity's colours, following the system's light or dark
 //! mode.
 //!
@@ -29,6 +31,7 @@
 
 pub mod about;
 mod action;
+pub mod agents;
 pub mod general;
 pub mod history;
 mod model;

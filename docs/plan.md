@@ -73,9 +73,9 @@ The binary joins them.
       60 fps; the states recording, carving, inserted, heard nothing, microphone changed and hands-free, in the
       three themes Runepinne (the default), Smidd jern and Kjedelig.
 - [x] Carving paced by the measured seconds of work per second of audio on this machine.
-- [x] Menu bar item with the ᚨ template icon: microphone, latest texts, bokmål or nynorsk, Skaldens ord,
+- [x] Menu bar item with the ᚨ template icon: microphone, latest texts, bokmål or nynorsk, Kenningar,
       settings, quit.
-- [x] Settings window with the tabs Generelt, Skaldens ord, Historikk and Om.
+- [x] Settings window with the tabs Generelt, Kenningar, Historikk and Om.
 - [ ] The app's words in nynorsk when Skriftspråk is nynorsk (D-66): the first-run window, the menu and the
       overlay done; ticked once the settings window follows.
 - [ ] The app: `skald` runs the overlay, the menu bar item and the settings window on GPUI, the dictation loop

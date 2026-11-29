@@ -25,7 +25,7 @@ before starting.
 - Anything a user can set in the settings window, an agent can set through `skald`; both change the same
   configuration.
 - User-facing words: the text is «satt inn» where the cursor is; never «innliming». Viking words appear only
-  where docs/design.md puts them (rister, Skaldens ord, Sagaen); buttons and settings say plainly what they do.
+  where docs/design.md puts them (rister, Kenningar, Sagaen); buttons and settings say plainly what they do.
 - Work on a branch `thomastvedt/<slug>` created from local `main` (no upstream on `origin/main`), one pull
   request per plan item. Tick its checklist in `docs/plan.md` in the same pull request; a decision gets an
   entry in `docs/decisions.md` in the pull request that makes it.

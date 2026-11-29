@@ -1,5 +1,5 @@
 //! Historikk: the five latest texts, «Kopier», and correcting a word: «Bytt "mercha" med [merget]», with
-//! «Rett dette automatisk neste gang» and «Legg "merget" i Skaldens ord» (docs/design.md, History).
+//! «Rett dette automatisk neste gang» and «Legg til "merget" i Kenningar» (docs/design.md, History).
 
 use crate::action::{Action, Change};
 use crate::model::SettingsModel;
@@ -144,9 +144,9 @@ pub fn replace_label(wrong: &str) -> String {
     format!("Bytt \"{wrong}\" med")
 }
 
-/// «Legg "merget" i Skaldens ord»
+/// «Legg til "merget" i Kenningar»
 pub fn add_word_label(replacement: &str) -> String {
-    format!("Legg \"{}\" i Skaldens ord", replacement.trim())
+    format!("Legg til \"{}\" i Kenningar", replacement.trim())
 }
 
 pub const CORRECT_NEXT_TIME: &str = "Rett dette automatisk neste gang";
@@ -266,7 +266,10 @@ mod tests {
         let tab = tab(&["Mercha du den?"]);
         let pick = tab.pick(0, 0, None).unwrap();
         assert_eq!(replace_label("Mercha"), "Bytt \"Mercha\" med");
-        assert_eq!(add_word_label(" merget "), "Legg \"merget\" i Skaldens ord");
+        assert_eq!(
+            add_word_label(" merget "),
+            "Legg til \"merget\" i Kenningar"
+        );
         assert_eq!(
             tab.fix(pick, "merget", true, true),
             Ok(vec![

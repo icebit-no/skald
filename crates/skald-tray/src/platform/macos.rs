@@ -475,7 +475,7 @@ mod tests {
                 "Siste tekster",
                 "Skriftspråk",
                 "",
-                "Skaldens ord …",
+                "Kenningar …",
                 "Innstillinger …",
                 "",
                 "Avslutt Skald",

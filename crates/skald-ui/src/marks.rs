@@ -8,8 +8,9 @@ use gpui_kit::{
 };
 use skald_core::futhark::{End, Rune, Stroke};
 
-/// The rune that marks a tab: the first letter's rune from the overlay's table, ᚴ Generelt, ᛋ Skaldens ord
-/// and ᚼ Historikk, and the icon's ᚨ for Om.
+/// The rune that marks a tab: ᚴ Generelt and ᚼ Historikk, the first letter's rune from the overlay's table;
+/// ᛋ Kenningar, the rune that opens «skald», since Kenningar's own ᚴ is Generelt's (D-67); and the icon's ᚨ
+/// for Om.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TabRune {
     Kaun,

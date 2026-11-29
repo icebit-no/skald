@@ -1,6 +1,6 @@
 //! Transcription through transcribe.cpp: NB-Whisper loaded once and kept while the app runs, Silero VAD
 //! to find the speech in a take, the silence gate between them, and the model's tokenizer for the
-//! token meter of Skaldens ord.
+//! token meter of Kenningar.
 //!
 //! A take is 16 kHz mono samples, full scale ±1.0. [`Engine::take`] runs it through the silence gate in
 //! the order docs/design.md, Silence, gives, and transcribes it only when there is speech to transcribe.
@@ -67,7 +67,7 @@ pub enum Decoding {
 #[derive(Debug, Clone, Copy)]
 pub struct TakeOptions<'a> {
     pub language: Language,
-    /// Skaldens ord, fitted to [`PROMPT_TOKENS`] before it is sent.
+    /// The prompt made from Kenningar, fitted to [`PROMPT_TOKENS`] before it is sent.
     pub prompt: &'a Prompt,
     pub decoding: Decoding,
 }

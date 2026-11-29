@@ -43,7 +43,7 @@ mod sample {
         "Møtet er flyttet til torsdag klokka ti, og vi tar det på Teams i stedet for på kontoret.",
         "Husk å kjøpe brød og melk på vei hjem.",
         "Rettingen fra «barne hagen» til «barnehagen» virker.",
-        "Skaldens ord har plass til de viktigste navnene til slutt.",
+        "Kenningar har plass til de viktigste navnene til slutt.",
     ];
 
     pub struct Takes {

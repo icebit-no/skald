@@ -2,11 +2,11 @@
 //!
 //! ```sh
 //! cargo run -p skald-overlay --example states
-//! cargo run -p skald-overlay --example states -- --theme kjedelig --still
+//! cargo run -p skald-overlay --example states -- --theme system --still
 //! cargo run -p skald-overlay --example states -- --hold-key right-control
 //! ```
 //!
-//! `--theme runepinne|smidd-jern|kjedelig` shows one theme only, `--still` shows reduced motion, and
+//! `--theme runepinne|smidd-jern|system` shows one theme only, `--still` shows reduced motion, and
 //! `--hold-key right-command|right-control` the hint for that key. The frame rate is printed while the
 //! pill shows. Ctrl-C ends it.
 
@@ -34,7 +34,7 @@ fn main() {
             None => vec![
                 OverlayTheme::Runepinne,
                 OverlayTheme::SmiddJern,
-                OverlayTheme::Kjedelig,
+                OverlayTheme::System,
             ],
         };
     let hold_key = arguments

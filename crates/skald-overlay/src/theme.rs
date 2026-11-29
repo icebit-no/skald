@@ -1,6 +1,6 @@
 //! How each theme draws the same states: its type, colours and the way it makes a mark (docs/design.md,
 //! Overlay; the drawings of round 2). Runepinne and Smidd jern look the same in light and dark mode;
-//! Kjedelig follows the system's appearance and accent colour.
+//! System follows the system's appearance, and carves in the Viking themes' gold (D-68).
 
 use gpui_kit::{FontWeight, Rgba};
 use skald_core::config::OverlayTheme;
@@ -12,28 +12,20 @@ pub(crate) enum Theme {
     #[default]
     Runepinne,
     SmiddJern,
-    Kjedelig,
+    System,
 }
 
 impl Theme {
-    /// The theme the pill is drawn in, or `None` for Gjennomsiktig, which shows nothing. A theme this
-    /// version does not know is drawn as the default.
+    /// The theme the pill is drawn in, or `None` for Usynlig, which shows nothing. A theme this version
+    /// does not know is drawn as the default.
     pub fn of(theme: &OverlayTheme) -> Option<Theme> {
         match theme {
             OverlayTheme::Runepinne | OverlayTheme::Unknown(_) => Some(Theme::Runepinne),
             OverlayTheme::SmiddJern => Some(Theme::SmiddJern),
-            OverlayTheme::Kjedelig => Some(Theme::Kjedelig),
-            OverlayTheme::Gjennomsiktig => None,
+            OverlayTheme::System => Some(Theme::System),
+            OverlayTheme::Usynlig => None,
         }
     }
-}
-
-/// What Kjedelig takes from the system.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) struct System {
-    pub dark: bool,
-    /// The accent colour the user chose, when the platform tells it.
-    pub accent: Option<Rgba>,
 }
 
 pub(crate) struct Style {
@@ -90,7 +82,7 @@ pub(crate) enum Chisel {
     Glow,
     /// A light blade with a dark edge beside it.
     Knife,
-    /// A line in the accent colour.
+    /// A plain line in one colour.
     Line(Rgba),
 }
 
@@ -99,6 +91,9 @@ pub(crate) enum Plate {
     Iron,
     /// The system's material behind a tint, with a light inner rim and a thin edge.
     Glass {
+        /// What the material looks like where it is not behind the pill, as in the settings window's
+        /// preview: the HUD material over an ordinary window, flattened to one colour.
+        material: Rgba,
         tint: Rgba,
         edge: Rgba,
         rim: Rgba,
@@ -115,14 +110,21 @@ pub(crate) fn color(rgb: u32, alpha: f32) -> Rgba {
 }
 
 pub(crate) const ALEGREYA_SANS: &str = "Alegreya Sans";
+
+/// The identity's gold: what Smidd jern beats into the iron, and what System carves on a dark plate.
+const GOLD: u32 = 0xf0c674;
+/// Gold on a light plate, where the identity's gold is too light to be seen as a line: the settings
+/// window's gold for a line or a dot in light mode (skald-ui's palette).
+const GOLD_ON_LIGHT: u32 = 0x8a6417;
 const SYSTEM_FONT: &str = ".SystemUIFont";
 
 impl Style {
-    pub fn of(theme: Theme, system: System) -> Style {
+    /// The theme's style; `dark` is the system's appearance, which only System follows.
+    pub fn of(theme: Theme, dark: bool) -> Style {
         match theme {
             Theme::Runepinne => runepinne(),
             Theme::SmiddJern => smidd_jern(),
-            Theme::Kjedelig => kjedelig(system),
+            Theme::System => system(dark),
         }
     }
 }
@@ -192,9 +194,9 @@ fn smidd_jern() -> Style {
         quiet_text: color(0xb5a98f, 1.0),
         text_shadow: Some(color(0x000000, 0.6)),
         bar: inlay(0xd3a349),
-        passed: inlay(0xf0c674),
-        rune: inlay(0xf0c674),
-        word_divider: color(0xf0c674, 1.0),
+        passed: inlay(GOLD),
+        rune: inlay(GOLD),
+        word_divider: color(GOLD, 1.0),
         ember: Ember::Glowing { burnt_ring: None },
         chisel: Chisel::Glow,
         chisel_span: (5.0, H - 5.0),
@@ -202,17 +204,19 @@ fn smidd_jern() -> Style {
     }
 }
 
-/// macOS: a HUD capsule in the system's material, SF Pro 13 pt, the system's label colours and accent.
-/// Windows 11 and Linux get their own looks in M4 and M5.
-fn kjedelig(system: System) -> Style {
-    let (text, quiet_text, bar, default_accent, red, glass) = if system.dark {
+/// macOS: a HUD capsule in the system's material, SF Pro 13 pt and the system's label colours. The chisel
+/// line and the bars it has passed are the Viking themes' gold, not the system's accent (D-68). Windows 11
+/// and Linux get their own looks in M4 and M5.
+fn system(dark: bool) -> Style {
+    let (text, quiet_text, bar, gold, red, glass) = if dark {
         (
             color(0xffffff, 0.88),
             color(0xffffff, 0.58),
             color(0xffffff, 0.62),
-            color(0x0a84ff, 1.0),
+            color(GOLD, 1.0),
             color(0xff453a, 1.0),
             Plate::Glass {
+                material: color(0x1e1e20, 0.94),
                 tint: color(0x222224, 0.68),
                 edge: color(0x000000, 0.55),
                 rim: color(0xffffff, 0.17),
@@ -223,16 +227,16 @@ fn kjedelig(system: System) -> Style {
             color(0x000000, 0.85),
             color(0x000000, 0.52),
             color(0x000000, 0.5),
-            color(0x007aff, 1.0),
+            color(GOLD_ON_LIGHT, 1.0),
             color(0xff3b30, 1.0),
             Plate::Glass {
+                material: color(0xe4e4e6, 0.94),
                 tint: color(0xf6f6f6, 0.72),
                 edge: color(0x000000, 0.2),
                 rim: color(0xffffff, 0.6),
             },
         )
     };
-    let accent = system.accent.unwrap_or(default_accent);
     Style {
         family: SYSTEM_FONT,
         size: 13.0,
@@ -245,20 +249,20 @@ fn kjedelig(system: System) -> Style {
         quiet_text,
         text_shadow: None,
         bar: Ink::Flat(bar),
-        passed: Ink::Flat(accent),
-        rune: Ink::Flat(accent),
-        word_divider: accent,
+        passed: Ink::Flat(gold),
+        rune: Ink::Flat(gold),
+        word_divider: gold,
         ember: Ember::Flat { red },
-        chisel: Chisel::Line(accent),
+        chisel: Chisel::Line(gold),
         chisel_span: (10.0, H - 10.0),
         plate: glass,
     }
 }
 
 impl Theme {
-    /// Kjedelig has no runes: the chisel line turns the bars it passes to the accent colour.
+    /// System has no runes: the chisel line turns the bars it passes to gold.
     pub fn carves_runes(self) -> bool {
-        self != Theme::Kjedelig
+        self != Theme::System
     }
 }
 
@@ -270,7 +274,7 @@ mod tests {
     fn the_configured_theme_is_drawn_and_an_unknown_one_as_the_default() {
         assert_eq!(Theme::of(&OverlayTheme::Runepinne), Some(Theme::Runepinne));
         assert_eq!(Theme::of(&OverlayTheme::SmiddJern), Some(Theme::SmiddJern));
-        assert_eq!(Theme::of(&OverlayTheme::Kjedelig), Some(Theme::Kjedelig));
+        assert_eq!(Theme::of(&OverlayTheme::System), Some(Theme::System));
         assert_eq!(
             Theme::of(&OverlayTheme::Unknown("stein".into())),
             Some(Theme::Runepinne)
@@ -279,22 +283,59 @@ mod tests {
     }
 
     #[test]
-    fn gjennomsiktig_is_drawn_in_no_theme() {
-        assert_eq!(Theme::of(&OverlayTheme::Gjennomsiktig), None);
+    fn usynlig_is_drawn_in_no_theme() {
+        assert_eq!(Theme::of(&OverlayTheme::Usynlig), None);
     }
 
     #[test]
-    fn kjedelig_takes_the_system_accent() {
-        let accent = color(0xff2d55, 1.0);
-        let style = Style::of(
-            Theme::Kjedelig,
-            System {
-                dark: true,
-                accent: Some(accent),
-            },
-        );
-        assert!(matches!(style.chisel, Chisel::Line(line) if line == accent));
-        assert!(matches!(style.passed, Ink::Flat(passed) if passed == accent));
+    fn system_carves_in_gold_in_light_and_dark_mode() {
+        for (dark, gold) in [(true, GOLD), (false, GOLD_ON_LIGHT)] {
+            let gold = color(gold, 1.0);
+            let style = Style::of(Theme::System, dark);
+            assert!(matches!(style.chisel, Chisel::Line(line) if line == gold));
+            assert!(matches!(style.passed, Ink::Flat(passed) if passed == gold));
+        }
+    }
+
+    #[test]
+    fn systems_gold_stands_out_from_its_glass() {
+        // WCAG's 3:1 for a mark that must be seen, against the glass as the preview flattens it.
+        for dark in [true, false] {
+            let style = Style::of(Theme::System, dark);
+            let (Chisel::Line(gold), Plate::Glass { material, tint, .. }) =
+                (style.chisel, style.plate)
+            else {
+                panic!("System draws a line on glass");
+            };
+            let glass = over(tint, over(material, color(0x808080, 1.0)));
+            let ratio = contrast(gold, glass);
+            assert!(ratio >= 3.0, "{ratio:.2}:1, dark: {dark}");
+        }
+    }
+
+    fn over(top: Rgba, below: Rgba) -> Rgba {
+        let mix = |a: f32, b: f32| a * top.a + b * (1.0 - top.a);
+        Rgba {
+            r: mix(top.r, below.r),
+            g: mix(top.g, below.g),
+            b: mix(top.b, below.b),
+            a: 1.0,
+        }
+    }
+
+    fn contrast(a: Rgba, b: Rgba) -> f32 {
+        let luminance = |c: Rgba| {
+            let linear = |v: f32| {
+                if v <= 0.040_45 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
+        };
+        let (l1, l2) = (luminance(a), luminance(b));
+        (l1.max(l2) + 0.05) / (l1.min(l2) + 0.05)
     }
 
     #[test]

@@ -467,9 +467,7 @@ impl SettingKey {
         match self {
             Self::HoldKey => Choices::Words(&skald_core::hold_key::NAMES),
             Self::Language => Choices::Words(&["bokmal", "nynorsk"]),
-            Self::OverlayTheme => {
-                Choices::Words(&["runepinne", "smidd-jern", "kjedelig", "gjennomsiktig"])
-            }
+            Self::OverlayTheme => Choices::Words(&["runepinne", "smidd-jern", "system", "usynlig"]),
             Self::SoundSet => {
                 Choices::Words(&["off", "system", "runepinne", "smidd-jern", "lur", "tromme"])
             }
@@ -571,10 +569,15 @@ impl SettingKey {
                 }
             }
             Choices::Words(words) => {
-                let word = if self == Self::Language && value == "bokmål" {
-                    "bokmal"
-                } else {
-                    value
+                // A theme's old names are read as the theme and written by its name (D-68).
+                let theme_named;
+                let word = match self {
+                    Self::Language if value == "bokmål" => "bokmal",
+                    Self::OverlayTheme => {
+                        theme_named = String::from(OverlayTheme::from(value.to_owned()));
+                        theme_named.as_str()
+                    }
+                    _ => value,
                 };
                 if !words.contains(&word) {
                     return Err(invalid(format!(
@@ -701,6 +704,30 @@ mod tests {
         assert_eq!(
             error.message,
             "«sounds» endres ikke med «skald config». Lydene velges med «skald config set sound_set»."
+        );
+    }
+
+    #[test]
+    fn a_theme_is_set_by_its_old_names_and_read_by_its_new_one() {
+        for (old, new) in [
+            ("kjedelig", "system"),
+            ("gjennomsiktig", "usynlig"),
+            ("usynleg", "usynlig"),
+        ] {
+            let mut config = Config::default();
+            SettingKey::OverlayTheme.set(&mut config, old).unwrap();
+            assert_eq!(
+                SettingKey::OverlayTheme.get(&config),
+                Value::Text(new.to_owned())
+            );
+        }
+        let error = SettingKey::OverlayTheme
+            .set(&mut Config::default(), "nordlys")
+            .unwrap_err();
+        assert_eq!(
+            error.message,
+            "«nordlys» er ikke en verdi for overlay_theme. Velg runepinne, smidd-jern, system eller \
+             usynlig."
         );
     }
 

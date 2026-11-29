@@ -101,6 +101,8 @@ Design: [Audio in](design.md#audio-in).
 
 - [x] Test set: 60 sentences with references in bokmål (`research/test-set/`), and `skald bench record` to read
       them into a folder `skald bench` reads.
+- [x] The same 60 sentences in nynorsk, recorded with `skald bench record --nynorsk` into a folder of their own
+      that `skald bench` transcribes to nynorsk (D-72).
 - [ ] Test set read with a good USB microphone, with the built-in Mac microphone and from a distance.
 - [x] `skald bench`: word error rate and spacing errors (split or joined compounds), per configuration.
 - [ ] Compare greedy and beam 5, level normalisation, an 80 Hz high-pass, RNNoise, cutting the silence around

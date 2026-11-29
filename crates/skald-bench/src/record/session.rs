@@ -458,7 +458,7 @@ mod tests {
         );
         sitting.result.unwrap();
         assert_eq!(folder.recorded(3), BTreeSet::from([1, 2, 3]));
-        let clips = set::load(scratch.path()).unwrap();
+        let clips = set::load(scratch.path()).unwrap().clips;
         assert_eq!(clips.len(), 3);
         assert_eq!(clips[1].name, "usb-02");
         assert_eq!(clips[1].reference, "Setning nummer 2.");

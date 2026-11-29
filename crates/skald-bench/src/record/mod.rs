@@ -4,7 +4,9 @@
 //! nothing back.
 //!
 //! The folder is all the state there is, so a run that stopped carries on where it stopped
-//! (the `session` module has the order). The sentences are research/test-set/sentences.txt, built in.
+//! (the `session` module has the order). The sentences are research/test-set/sentences.txt, built in, or
+//! with `--nynorsk` research/test-set/sentences-nn.txt, the same sentences in nynorsk line for line; then
+//! the manifest says `language = "nynorsk"`, and the bench transcribes the takes to nynorsk (D-72).
 
 use std::ffi::OsString;
 use std::fmt;
@@ -13,6 +15,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use skald_audio::MicrophoneAccess;
+use skald_core::config::Language;
 
 use crate::{Code, Failure};
 
@@ -26,6 +29,7 @@ use session::Session;
 use terminal::Terminal;
 
 const SENTENCES: &str = include_str!("../../../../research/test-set/sentences.txt");
+const SENTENCES_NN: &str = include_str!("../../../../research/test-set/sentences-nn.txt");
 
 const USAGE: &str = "\
 Bruk: skald bench record <mappe> --microphone <merkelapp> [valg]
@@ -33,7 +37,8 @@ Bruk: skald bench record <mappe> --microphone <merkelapp> [valg]
 Viser testsettets setninger én om gangen og tar opp hver mens du leser den. Opptaket lagres som
 <merkelapp>-<nr>.wav i <mappe>, setningen i <merkelapp>-<nr>.txt, og manifest.toml får en linje som sier
 hvilken mikrofon opptakene er gjort med. Ingenting spilles av. Kjøres kommandoen igjen, fortsetter den
-etter det siste opptaket, og setningene som ble hoppet over, kommer til slutt.
+etter det siste opptaket, og setningene som ble hoppet over, kommer til slutt. En mappe har opptak på
+bokmål eller på nynorsk, ikke begge.
 
 Hold Enter mens du leser, og slipp når du er ferdig. I en terminal som ikke melder fra når en tast
 slippes, varer opptaket fra ett trykk på Enter til det neste. Begynn å lese når «● Tar opp» står på
@@ -44,7 +49,10 @@ Valg:
                           distance (på avstand)
   --device NAVN           Mikrofonen å ta opp fra, med navnet systemet gir den, eller en del av det.
                           Ellers systemets standardmikrofon.
-  --sentences FIL         Setningene, én per linje. Ellers testsettets egne.
+  --nynorsk               Les setningene på nynorsk, og skriv i manifest.toml at opptakene er på
+                          nynorsk, så skald bench transkriberer dem til nynorsk.
+  --sentences FIL         Setningene, én per linje. Ellers testsettets egne, på bokmål eller med
+                          --nynorsk på nynorsk.
   --json                  Skriv sammendraget, eller feilen, som JSON.
 ";
 
@@ -102,6 +110,7 @@ struct Args {
     microphone: Label,
     device: Option<String>,
     sentences: Option<PathBuf>,
+    nynorsk: bool,
     json: bool,
 }
 
@@ -109,7 +118,7 @@ impl Args {
     /// The arguments, or `None` when help was asked for.
     fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Option<Self>, String> {
         let (mut folder, mut microphone, mut device, mut sentences) = (None, None, None, None);
-        let mut json = false;
+        let (mut nynorsk, mut json) = (false, false);
         let mut args = args.into_iter();
         while let Some(arg) = args.next() {
             let mut value = |name: &str| {
@@ -135,6 +144,7 @@ impl Args {
                 }
                 Some("--device") => device = Some(text(value("--device")?)?),
                 Some("--sentences") => sentences = Some(PathBuf::from(value("--sentences")?)),
+                Some("--nynorsk") => nynorsk = true,
                 Some("--json") => json = true,
                 Some(flag) if flag.starts_with('-') => {
                     return Err(format!("Ukjent valg «{flag}»."));
@@ -149,8 +159,27 @@ impl Args {
                 .ok_or("Hvilken mikrofon? Oppgi --microphone usb, built-in eller distance.")?,
             device,
             sentences,
+            nynorsk,
             json,
         }))
+    }
+
+    fn language(&self) -> Language {
+        if self.nynorsk {
+            Language::Nynorsk
+        } else {
+            Language::Bokmal
+        }
+    }
+
+    /// The text of the sentences: the file `--sentences` names, or the test set's own in the language.
+    fn sentences(&self) -> Result<String, String> {
+        match &self.sentences {
+            Some(path) => {
+                std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
+            }
+            None => Ok(self.language().pick(SENTENCES, SENTENCES_NN).to_owned()),
+        }
     }
 }
 
@@ -171,18 +200,16 @@ fn record(args: &Args) -> Result<(), Failure> {
             "skald bench record leser tastene og må kjøres i en terminal.".into(),
         ));
     }
-    let text = match &args.sentences {
-        Some(path) => std::fs::read_to_string(path)
-            .map_err(|e| invalid(format!("{}: {e}", path.display())))?,
-        None => SENTENCES.to_owned(),
-    };
+    let text = args.sentences().map_err(&invalid)?;
     let sentences = sentences(&text);
     if sentences.is_empty() {
         return Err(invalid("Det er ingen setninger å ta opp.".into()));
     }
     std::fs::create_dir_all(&args.folder)
         .map_err(|e| failed(format!("{}: {e}", args.folder.display())))?;
-    let folder = Folder::new(args.folder.clone(), args.microphone, sentences.len());
+    let folder = Folder::new(args.folder.clone(), args.microphone, sentences.len())
+        .in_language(args.language());
+    folder.ensure_language().map_err(&invalid)?;
     if !folder.recorded(sentences.len()).is_empty() {
         folder.ensure_manifest().map_err(&invalid)?;
     }
@@ -215,8 +242,9 @@ fn record(args: &Args) -> Result<(), Failure> {
     })?;
     let chosen = microphone::find(&connected, args.device.as_deref()).map_err(&failed)?;
     eprintln!(
-        "Tar opp «{}» fra {} til {}.",
+        "Tar opp «{}»{} fra {} til {}.",
         args.microphone,
+        args.language().pick("", " på nynorsk"),
         chosen.name,
         args.folder.display()
     );
@@ -246,6 +274,7 @@ fn summarise(folder: &Folder, count: usize, json: bool) {
         let summary = serde_json::json!({
             "folder": folder.path(),
             "microphone": folder.label().as_str(),
+            "language": folder.language().pick("bokmål", "nynorsk"),
             "sentences": count,
             "recorded": recorded.len(),
             "missing": missing,
@@ -260,8 +289,11 @@ fn summarise(folder: &Folder, count: usize, json: bool) {
 fn summary(folder: &Folder, count: usize) -> String {
     let recorded = folder.recorded(count);
     let label = folder.label();
+    let label = folder
+        .language()
+        .pick(format!("«{label}»"), format!("«{label}» på nynorsk"));
     let mut text = if recorded.len() == count {
-        format!("Alle {count} setningene er tatt opp med «{label}».")
+        format!("Alle {count} setningene er tatt opp med {label}.")
     } else {
         let last = recorded.last().copied().unwrap_or(0);
         let skipped: Vec<String> = (1..last)
@@ -274,7 +306,7 @@ fn summary(folder: &Folder, count: usize) -> String {
             format!(" Hoppet over: {}.", skipped.join(", "))
         };
         format!(
-            "{} av {count} setninger er tatt opp med «{label}».{skipped} Kjør kommandoen igjen for å \
+            "{} av {count} setninger er tatt opp med {label}.{skipped} Kjør kommandoen igjen for å \
              fortsette.",
             recorded.len()
         )
@@ -343,6 +375,7 @@ mod tests {
                 microphone: Label::BuiltIn,
                 device: Some("MacBook".into()),
                 sentences: Some(PathBuf::from("s.txt")),
+                nynorsk: false,
                 json: true,
             }
         );
@@ -351,6 +384,40 @@ mod tests {
             .unwrap();
         assert_eq!(plain.microphone, Label::Distance);
         assert!(plain.device.is_none() && plain.sentences.is_none() && !plain.json);
+        assert!(!plain.nynorsk);
+        assert_eq!(plain.language(), Language::Bokmal);
+    }
+
+    #[test]
+    fn nynorsk_reads_the_nynorsk_sentences() {
+        let args = parse(&["set", "--nynorsk", "--microphone", "usb"])
+            .unwrap()
+            .unwrap();
+        assert!(args.nynorsk);
+        assert_eq!(args.language(), Language::Nynorsk);
+        assert_eq!(args.sentences().unwrap(), SENTENCES_NN);
+        let bokmal = parse(&["set", "--microphone", "usb"]).unwrap().unwrap();
+        assert_eq!(bokmal.sentences().unwrap(), SENTENCES);
+    }
+
+    #[test]
+    fn nynorsk_with_a_file_reads_the_file() {
+        let scratch = Scratch::new("sentences-file");
+        let file = scratch.path().join("mine.txt");
+        std::fs::write(&file, "Eg las denne.\n").unwrap();
+        let file = file.to_str().unwrap();
+        let args = parse(&[
+            "set",
+            "--microphone",
+            "usb",
+            "--nynorsk",
+            "--sentences",
+            file,
+        ])
+        .unwrap()
+        .unwrap();
+        assert_eq!(args.language(), Language::Nynorsk);
+        assert_eq!(args.sentences().unwrap(), "Eg las denne.\n");
     }
 
     #[test]
@@ -387,6 +454,44 @@ mod tests {
             assert!(sentence.ends_with(['.', '!', '?']), "{sentence}");
             assert!(sentence.chars().count() <= 100, "{sentence}");
         }
+    }
+
+    #[test]
+    fn the_nynorsk_sentences_are_the_same_sixty_line_for_line() {
+        let nynorsk = sentences(SENTENCES_NN);
+        assert_eq!(nynorsk.len(), 60);
+        assert_eq!(SENTENCES_NN.lines().count(), 60, "no blank lines");
+        let distinct: std::collections::BTreeSet<&String> = nynorsk.iter().collect();
+        assert_eq!(distinct.len(), nynorsk.len());
+        // Line n is sentence n in both files: the numbers each line is written with are the same.
+        let numbers = |sentence: &str| -> Vec<String> {
+            sentence
+                .split(|c: char| !c.is_ascii_digit())
+                .filter(|part| !part.is_empty())
+                .map(str::to_owned)
+                .collect()
+        };
+        for (number, (bokmal, nynorsk)) in sentences(SENTENCES).iter().zip(&nynorsk).enumerate() {
+            assert!(nynorsk.ends_with(['.', '!', '?']), "{nynorsk}");
+            assert!(nynorsk.chars().count() <= 100, "{nynorsk}");
+            assert_eq!(numbers(bokmal), numbers(nynorsk), "sentence {}", number + 1);
+        }
+    }
+
+    #[test]
+    fn the_summary_says_nynorsk() {
+        let scratch = Scratch::new("summary-nn");
+        let folder = Folder::new(scratch.path().to_owned(), Label::Distance, 2)
+            .in_language(Language::Nynorsk);
+        folder.write(2, "Hei.", &[0.1; 16_000]).unwrap();
+        assert_eq!(
+            summary(&folder, 2),
+            format!(
+                "1 av 2 setninger er tatt opp med «distance» på nynorsk. Hoppet over: 1. Kjør \
+                 kommandoen igjen for å fortsette.\nMål testsettet med «skald bench {}».\n",
+                scratch.path().display()
+            )
+        );
     }
 
     #[test]

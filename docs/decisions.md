@@ -5,6 +5,29 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-72 — The test set in nynorsk; one folder holds one written standard
+
+2026-11-29, Thomas (a nynorsk version of the test set); Claude (the sentences, how a folder records its
+standard, and refusing to mix the two in one folder).
+
+Thomas dictates with Skriftspråk set to nynorsk and speaks close to it, so reading the bokmål set would measure
+something he never does. `research/test-set/sentences-nn.txt` holds the same 60 sentences in nynorsk, line for
+line, and keeps what each one provokes; where a trap exists only in bokmål, the line has another of the same
+kind. The sentences avoid forms nynorsk allows two ways, checked against Nynorskordboka, and the two left
+(«så», and «prosent» after a number) are named in [the test set's README](../research/test-set/README.md).
+
+`skald bench record --nynorsk` reads them, as `--sentences` reads a file, and before the first take writes
+`language = "nynorsk"` at the top of the folder's `manifest.toml`, above the tables, where a line belongs to
+none. `skald bench` transcribes a folder whose manifest says so to nynorsk without being told; without the line
+a folder is bokmål, as before, and `--nynorsk` still transcribes any folder to nynorsk.
+
+Bokmål and nynorsk takes in one folder are refused, not reported apart: `record` says plainly that the folder
+holds the other standard and to record into another. A run transcribes every take to one standard, a take is
+named by its microphone and number alone, so `usb-07` in both would be the same file, and M3 compares
+configurations within a set, not one set against the other. Evidence: the tests in
+`crates/skald-bench/src/record/folder.rs`, `record/mod.rs` and `set.rs`. Changed: [plan.md](plan.md) M3,
+[research/test-set/README.md](../research/test-set/README.md).
+
 ## D-71 — Greedy decoding until M3 measures beam search
 
 2026-11-29, Thomas.

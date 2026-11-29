@@ -66,7 +66,7 @@ with the value as stored: a string, or true or false.
 | `overlay_theme` | `runepinne`, `smidd-jern`, `system`, `usynlig` |
 | `copy_to_clipboard` | `true`, `false` |
 | `start_at_login` | `true`, `false` |
-| `sound_set` | `off`, `system`, `runepinne`, `smidd-jern`, `lur`, `tromme` |
+| `sound_set` | `off`, `system`, `runepinne`, `smidd-jern`, `tromme` |
 
 `usynlig` shows no overlay at all; the sounds and the menu bar item's dots still tell the state. The old
 names `kjedelig` and `gjennomsiktig` are still taken, and read back as `system` and `usynlig`.

@@ -1,11 +1,14 @@
 //! The window's controls: gpui-kit's headless button, switch, checkbox and text input in the windows'
 //! shared look (skald-ui, Linosnitt), and what only this window has.
 
+use std::rc::Rc;
+
 use gpui_kit::base::input::InputState;
 use gpui_kit::base::{Button, Checkbox, Input, Radio, RadioGroup, Switch};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, ClickEvent, Div, ElementId, Entity, Focusable, FontWeight, SharedString, Window, div, px,
+    App, Axis, ClickEvent, Div, ElementId, Entity, FocusHandle, Focusable, FontWeight,
+    KeyDownEvent, SharedString, Window, div, px,
 };
 
 use crate::general::Choices;
@@ -31,7 +34,7 @@ pub(crate) fn segmented<T>(
                 let on_click = on_choose(index);
                 look::segment(
                     (id, index),
-                    choice.label,
+                    choice.label.clone(),
                     choice.selected,
                     index == 0,
                     palette,
@@ -42,58 +45,123 @@ pub(crate) fn segmented<T>(
     )
 }
 
-/// One setting's options one under the other, each a radio and its label with any help under it, for more
-/// than a row of segments has room for in a column.
-pub(crate) fn radio_group<T>(
+/// Choosing an option of a radio group, by its place among the options.
+pub(crate) type OnChoose = Rc<dyn Fn(usize, &mut Window, &mut App)>;
+
+/// Where an arrow key moves the choice in a radio group of `size` options: Down and Right to the next, Up
+/// and Left to the previous, round from the last to the first, as radio groups do on every system.
+pub(crate) fn arrow_step(key: &str, index: usize, size: usize) -> Option<usize> {
+    if size == 0 {
+        return None;
+    }
+    match key {
+        "down" | "right" => Some((index + 1) % size),
+        "up" | "left" => Some((index + size - 1) % size),
+        _ => None,
+    }
+}
+
+/// A focus handle for each option of the radio group `id`, kept from frame to frame, so the arrow keys can
+/// take the focus to the option they choose.
+pub(crate) fn focus_handles(
     id: &'static str,
+    size: usize,
+    window: &mut Window,
+    cx: &mut App,
+) -> Rc<[FocusHandle]> {
+    (0..size)
+        .map(|index| {
+            window
+                .use_keyed_state(
+                    ElementId::named_usize(format!("{id}-focus"), index),
+                    cx,
+                    |_, cx| cx.focus_handle(),
+                )
+                .read(cx)
+                .clone()
+        })
+        .collect()
+}
+
+/// One option of a radio group, with the group's behaviour; how it looks is the caller's. A click, Space
+/// or Enter chooses it; an arrow key chooses the next or the previous option and takes the focus there; Tab
+/// stops only at the chosen option, so the whole group is one stop. VoiceOver reads it by `label`, with its
+/// place among the options.
+pub(crate) fn radio_option<T>(
+    id: &'static str,
+    index: usize,
+    choices: &Choices<T>,
+    label: impl Into<SharedString>,
+    focus: &Rc<[FocusHandle]>,
+    on_choose: &OnChoose,
+) -> Radio {
+    let size = choices.options.len();
+    let selected = choices
+        .options
+        .get(index)
+        .is_some_and(|choice| choice.selected);
+    let click = on_choose.clone();
+    let step = on_choose.clone();
+    let handles = focus.clone();
+    Radio::new((id, index))
+        .checked(selected)
+        .set_position(index + 1, size)
+        .accessibility_label(label)
+        .track_focus(&focus[index])
+        // With none chosen, as never happens here, the first takes the stop.
+        .tab_stop(selected || (index == 0 && choices.options.iter().all(|choice| !choice.selected)))
+        .on_change(move |_, _, window, cx| click(index, window, cx))
+        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            let held = &event.keystroke.modifiers;
+            if held.control || held.alt || held.platform || held.shift {
+                return;
+            }
+            if let Some(next) = arrow_step(&event.keystroke.key, index, size) {
+                cx.stop_propagation();
+                window.focus(&handles[next], cx);
+                step(next, window, cx);
+            }
+        })
+}
+
+/// One setting's options side by side as radio buttons, wrapping onto a new line where the column ends.
+pub(crate) fn radio_row<T>(
+    id: &'static str,
+    label: &'static str,
     choices: &Choices<T>,
     palette: &Palette,
-    on_choose: impl Fn(usize) -> OnClick,
+    window: &mut Window,
+    cx: &mut App,
+    on_choose: OnChoose,
 ) -> RadioGroup {
     let p = *palette;
-    let size = choices.options.len();
-    RadioGroup::new(id).flex().flex_col().gap(px(2.0)).children(
-        choices.options.iter().enumerate().map(|(index, choice)| {
-            let on_click = on_choose(index);
-            let spoken: SharedString = match choice.help {
-                Some(help) => format!("{}. {help}", choice.label).into(),
-                None => choice.label.into(),
-            };
-            Radio::new((id, index))
-                .checked(choice.selected)
-                .set_position(index + 1, size)
-                .accessibility_label(spoken)
-                .on_change(move |_, event, window, cx| on_click(event, window, cx))
+    let focus = focus_handles(id, choices.options.len(), window, cx);
+    RadioGroup::new(id)
+        .axis(Axis::Horizontal)
+        .aria_label(label)
+        .flex()
+        .flex_wrap()
+        .gap_x(px(16.0))
+        .gap_y(px(2.0))
+        .children(choices.options.iter().enumerate().map(|(index, choice)| {
+            radio_option(id, index, choices, choice.label.clone(), &focus, &on_choose)
                 .flex()
-                .items_start()
-                .gap(px(8.0))
+                .items_center()
+                .gap(px(7.0))
                 .py(px(3.0))
+                .px(px(2.0))
                 .rounded(px(3.0))
                 .cursor_pointer()
                 .focus_visible(move |style| style.shadow(focus_ring(&p)))
-                // Level with the label's first line.
-                .child(look::radio(choice.selected, true, palette).mt(px(2.5)))
+                .child(look::radio(choice.selected, true, palette))
                 .child(
                     div()
-                        .flex_1()
-                        .flex()
-                        .flex_col()
-                        .min_w(px(0.0))
-                        .child(
-                            div()
-                                .text_color(palette.text)
-                                .when(choice.selected, |label| label.font_weight(FontWeight::BOLD))
-                                .child(choice.label),
-                        )
-                        .children(choice.help.map(|help| {
-                            div()
-                                .text_size(px(SMALL_SIZE))
-                                .text_color(palette.quiet)
-                                .child(help)
-                        })),
+                        .text_color(palette.text)
+                        .whitespace_nowrap()
+                        .when(choice.selected, |label| label.font_weight(FontWeight::BOLD))
+                        .child(SharedString::from(choice.label.clone())),
                 )
-        }),
-    )
+        }))
 }
 
 /// A setting that is on or off: the label, and the switch at the row's end. The whole row toggles.
@@ -178,4 +246,23 @@ pub(crate) fn link(
                 .child(shown),
         )
         .on_click(move |_, _, cx| cx.open_url(url))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_arrows_walk_a_radio_group_round() {
+        assert_eq!(arrow_step("right", 0, 4), Some(1));
+        assert_eq!(
+            arrow_step("down", 3, 4),
+            Some(0),
+            "round from the last to the first"
+        );
+        assert_eq!(arrow_step("left", 0, 4), Some(3));
+        assert_eq!(arrow_step("up", 2, 4), Some(1));
+        assert_eq!(arrow_step("space", 2, 4), None, "Space is the radio's own");
+        assert_eq!(arrow_step("right", 0, 0), None);
+    }
 }

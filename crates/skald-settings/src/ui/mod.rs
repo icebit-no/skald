@@ -69,9 +69,9 @@ struct KeysBound;
 
 impl Global for KeysBound {}
 
-/// The sketch's window, where Generelt shows whole in two columns; narrower than the minimum, the band's
-/// wordmark and tabs would not fit.
-const WINDOW_SIZE: (f32, f32) = (680.0, 520.0);
+/// The window as it opens, where Generelt shows whole in two columns and its theme tiles without
+/// scrolling (D-69); narrower than the minimum, the band's wordmark and tabs would not fit.
+const WINDOW_SIZE: (f32, f32) = (720.0, 704.0);
 const MIN_SIZE: (f32, f32) = (560.0, 420.0);
 
 impl SettingsWindow {

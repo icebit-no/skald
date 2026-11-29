@@ -32,9 +32,9 @@ nynorsk form beside it in the code.
 
 ## Sounds
 
-The set is chosen under «Lyd når opptaket starter og slutter». Skald's own sets also have a muted sound for
-«Hørte ingenting». A take cancelled by another key plays nothing more, since a right-⌘ shortcut held a moment
-is common. Every sound of theirs is short, the start under 200 ms and the end under 400 ms, well below full scale and without a click
+The set is chosen under «Lyd når opptaket starter og slutter», and choosing one plays its start and then its
+end. Skald's own sets also have a muted sound for «Hørte ingenting». A take cancelled by another key plays
+nothing more, since a right-⌘ shortcut held a moment is common. Every sound of theirs is short, the start under 200 ms and the end under 400 ms, well below full scale and without a click
 at either end. They are synthesized by `scripts/sounds/sounds.py` and built into the binary.
 
 | Set | As a take arms | As its text is inserted | Hørte ingenting |
@@ -43,7 +43,6 @@ at either end. They are synthesized by `scripts/sounds/sounds.py` and built into
 | Systemets (standard) | macOS's Tink; on Linux the freedesktop sound theme's «audio-volume-change»; on Windows «Speech On» from its Media folder | Pop; «complete»; «Speech Off» | Nothing |
 | Runepinne | A knife's tap on dry oak | A soft wooden knock | A dull knock |
 | Smidd jern | A small, bright anvil ping | A lower clink | A clank damped by the hand |
-| Lur | A short, soft note of a wooden horn | The same note falling a fifth | A low, breathy puff |
 | Tromme | A soft tap near a frame drum's rim | A double tap | A tap with the hand on the skin |
 
 On Linux the sounds play through pw-play or paplay; the system's sounds there play where the theme is
@@ -202,22 +201,28 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 
 | Tab | Holds |
 |---|---|
-| Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open); «Overleggets utseende» (Runepinne, Smidd jern, Kjedelig, Gjennomsiktig); «Kopier også teksten til utklippstavlen»; start at login; the sound set |
+| Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open); the sound set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, System) |
 | Kenningar | The sentence, the words with the token meter, the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Historikk | The five latest texts, «Kopier», correct a word |
 | Om | Version, models and engine with their licences, what the model computes on, source link, «Ingenting sendes fra maskinen» |
 
-The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Talemodell», «Overleggets utseende», «Kopier også teksten til
-utklippstavlen», «Start Skald ved innlogging» and «Lyd når opptaket starter og slutter»; Kenningar holds
-«Setningen», «Ord og navn» and «Rettinger». «Lyd når opptaket starter og slutter» is a choice of «Av»,
-«Systemets», «Runepinne», «Smidd jern», «Lur» and «Tromme» ([Sounds](#sounds)), with «Spill av», which plays the
-chosen set's start and then its end. Om says under «Motoren» what the loaded model computes on:
+The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Talemodell», «Lyd
+når opptaket starter og slutter», «Kopier også teksten til utklippstavlen», «Start Skald ved innlogging» and
+«Overleggets utseende»; Kenningar holds «Setningen», «Ord og navn» and «Rettinger». «Lyd når opptaket starter
+og slutter» is a choice of «Av», «Systemets», «Runepinne», «Smidd jern» and «Tromme» ([Sounds](#sounds)) as radio
+buttons side by side; choosing one, with the mouse or the keyboard, plays its start and then its end, and «Av»
+plays nothing. Om says under «Motoren» what the loaded model computes on:
 «Talemodellen regner på skjermkortet med Metal», «… med Vulkan» or «Talemodellen regner på prosessoren». The
 window follows the system's light or dark mode and looks the same on every system.
 
-«Overleggets utseende» lists its four themes as radio buttons, one under the other. Under «Gjennomsiktig» a
-quiet line says «Ingenting vises på skjermen. Lyden og prikken i menylinjen viser hva Skald gjør.», with
-«systemfeltet» on Windows and «panelet» on Linux in place of «menylinjen».
+Generelt shows whole without scrolling in the window as it opens, in light and dark mode: two columns, the hold
+key, Skriftspråk and the microphones on the left and the talemodell, the sound set and the two switches on the
+right, then «Overleggets utseende» across the window. Its four themes are tiles, two to a row, in the order
+Usynlig, Runepinne (standard), Smidd jern, System: each tile has the pill drawn small by the overlay's own code,
+wide enough to read its runes, and the theme's name under it. Usynlig's tile is an empty frame, since it draws
+nothing. The chosen tile has a gold edge and its name in bold. The tiles are a radio group: a click, Space or
+Enter chooses one, the arrow keys move the choice and the focus to the next or the previous, Tab stops only at
+the chosen one, and VoiceOver reads each by the theme's name. The sound set's radio buttons behave the same way.
 
 **Look: Linosnitt.** The settings window and the first-run window share the site's flat linocut print: the
 identity's colours, Eczar for headings with the heading echoed in Younger Futhark runes beside it, Alegreya Sans
@@ -277,7 +282,7 @@ writes the configuration file directly. Every command takes `--json`.
 | `skald last`, `skald history` | The latest text, or the five latest |
 | `skald fix list\|add\|remove` | Corrections |
 | `skald vocab list\|add\|remove\|sentence` | Kenningar: the words, with the token count while Skald runs, and the sentence at the start |
-| `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, the sound set (`off`, `system`, `runepinne`, `smidd-jern`, `lur`, `tromme`) |
+| `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, the sound set (`off`, `system`, `runepinne`, `smidd-jern`, `tromme`) |
 | `skald mic list\|use\|order` | Microphones and their order |
 | `skald model list\|use` | Models, and which are downloaded |
 | `skald transcribe <file.wav>` | Transcribe a file, so an agent can try a correction |

@@ -1,6 +1,8 @@
 //! The three steps of docs/design.md, First run: which is done, where the window opens, and how the user
 //! moves between them.
 
+use skald_core::config::Language;
+
 use crate::download::Download;
 use crate::format;
 use crate::model::{FirstRunModel, Permissions, TestDictation};
@@ -15,11 +17,11 @@ pub enum Step {
 impl Step {
     pub const ALL: [Step; 3] = [Step::Model, Step::Permissions, Step::Test];
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self, say: Language) -> &'static str {
         match self {
-            Step::Model => "Talemodell",
-            Step::Permissions => "Tilganger",
-            Step::Test => "Prøv",
+            Step::Model => say.pick("Talemodell", "Talemodell"),
+            Step::Permissions => say.pick("Tilganger", "Tilgangar"),
+            Step::Test => say.pick("Prøv", "Prøv"),
         }
     }
 
@@ -85,14 +87,25 @@ pub struct Finish {
 }
 
 impl Footer {
+    /// In the model's language.
     pub fn of(step: Step, model: &FirstRunModel, permissions: &Permissions) -> Self {
+        let say = model.language;
         let download_note = match (&model.download, step) {
             (_, Step::Model) => None,
-            (Download::Starting { .. } | Download::Running { .. }, _) => Some(format!(
-                "Laster ned modellen · {}",
-                format::percent(model.download.received(), model.model.size)
-            )),
-            (Download::Failed { .. }, _) => Some("Nedlastingen stoppet med en feil.".to_owned()),
+            (Download::Starting { .. } | Download::Running { .. }, _) => {
+                let percent = format::percent(model.download.received(), model.model.size);
+                Some(say.pick(
+                    format!("Laster ned modellen · {percent}"),
+                    format!("Lastar ned modellen · {percent}"),
+                ))
+            }
+            (Download::Failed { .. }, _) => Some(
+                say.pick(
+                    "Nedlastingen stoppet med en feil.",
+                    "Nedlastinga stoppa med ein feil.",
+                )
+                .to_owned(),
+            ),
             _ => None,
         };
         let tested = Step::Test.is_done(model, permissions);
@@ -100,7 +113,11 @@ impl Footer {
             back: step.previous().is_some(),
             next: step.next().is_some(),
             finish: (step == Step::Test).then(|| Finish {
-                label: if tested { "Ferdig" } else { "Hopp over" },
+                label: if tested {
+                    say.pick("Ferdig", "Ferdig")
+                } else {
+                    say.pick("Hopp over", "Hopp over")
+                },
                 primary: tested,
                 enabled: model.ready(permissions),
             }),
@@ -153,9 +170,14 @@ mod tests {
     fn the_steps_are_numbered_and_named_in_order() {
         let labels: Vec<_> = Step::ALL
             .iter()
-            .map(|step| (step.number(), step.label()))
+            .map(|step| (step.number(), step.label(Language::Bokmal)))
             .collect();
         assert_eq!(labels, [(1, "Talemodell"), (2, "Tilganger"), (3, "Prøv")]);
+        let nynorsk: Vec<_> = Step::ALL
+            .iter()
+            .map(|step| step.label(Language::Nynorsk))
+            .collect();
+        assert_eq!(nynorsk, ["Talemodell", "Tilgangar", "Prøv"]);
         assert_eq!(Step::Model.next(), Some(Step::Permissions));
         assert_eq!(Step::Test.next(), None);
         assert_eq!(Step::Model.previous(), None);
@@ -225,6 +247,22 @@ mod tests {
         assert_eq!(
             Footer::of(Step::Model, &model, &ACCESSIBILITY_MISSING).download_note,
             None
+        );
+
+        model.language = Language::Nynorsk;
+        let footer = Footer::of(Step::Permissions, &model, &ACCESSIBILITY_MISSING);
+        assert_eq!(
+            footer.download_note.as_deref(),
+            Some("Lastar ned modellen · 25 %")
+        );
+        model.download = Download::Failed {
+            received: 0,
+            error: crate::download::DownloadError::NoConnection,
+        };
+        let footer = Footer::of(Step::Test, &model, &ACCESSIBILITY_MISSING);
+        assert_eq!(
+            footer.download_note.as_deref(),
+            Some("Nedlastinga stoppa med ein feil.")
         );
     }
 }

@@ -20,6 +20,8 @@
 //! - `--missed`: the pretend take's text does not reach the field.
 //! - `--platform windows|linux`: the words and steps of another platform.
 //! - `--speed <MB/s>`: how fast the pretend download goes; 120 by default.
+//! - `--nynorsk`: the window in nynorsk, as when Skriftspråk is nynorsk.
+//! - `--switch`: bokmål and nynorsk take turns every three seconds, as when the setting changes.
 //!
 //! The window follows the system's light or dark mode as it switches.
 
@@ -29,7 +31,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::{App, AsyncApp, Keystroke, Modifiers, QuitMode};
-use skald_core::config::HoldKey;
+use skald_core::config::{HoldKey, Language};
 use skald_firstrun::{
     Access, Action, FirstRunModel, FirstRunWindow, ModelCard, Permission, PermissionChecks,
     Platform, TestDictation,
@@ -48,6 +50,8 @@ struct Options {
     nothing: bool,
     missed: bool,
     platform: Platform,
+    language: Language,
+    switch: bool,
     bytes_per_tick: u64,
 }
 
@@ -90,6 +94,12 @@ fn options() -> Options {
             Some("linux") => Platform::Linux,
             _ => Platform::MacOs,
         },
+        language: if has("--nynorsk") {
+            Language::Nynorsk
+        } else {
+            Language::Bokmal
+        },
+        switch: has("--switch"),
         bytes_per_tick: (megabytes * 1e6 * TICK.as_secs_f64()) as u64,
     }
 }
@@ -103,6 +113,7 @@ fn main() {
     let options = options();
     let mut model = FirstRunModel::new(card(), options.status);
     model.platform = options.platform;
+    model.language = options.language;
     model.hold_key = if options.platform == Platform::MacOs {
         HoldKey::RightCommand
     } else {
@@ -146,6 +157,9 @@ fn main() {
         let window = FirstRunWindow::new(checks, move |action, cx| acting.act(action, cx), cx);
         example.window.replace(Some(window));
         example.show(cx);
+        if example.options.switch {
+            example.switch_language(cx);
+        }
     });
 }
 
@@ -349,6 +363,18 @@ impl Example {
             }
         })
         .detach();
+    }
+
+    /// Turns the window to the other written standard, and again three seconds later.
+    fn switch_language(self: &Rc<Self>, cx: &mut App) {
+        let example = self.clone();
+        self.later(cx, Duration::from_secs(3), move |cx| {
+            example.change(cx, |model| {
+                model.language = model.language.pick(Language::Nynorsk, Language::Bokmal);
+                println!("── {:?}", model.language);
+            });
+            example.switch_language(cx);
+        });
     }
 
     fn later(&self, cx: &mut App, delay: Duration, then: impl FnOnce(&mut App) + 'static) {

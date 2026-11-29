@@ -15,7 +15,7 @@ use gpui_kit::{
     Render, RenderImage, Rgba, Styled, Window, WindowAppearance, WindowBackgroundAppearance,
     WindowBounds, WindowHandle, WindowKind, WindowOptions, canvas, div, point, px, size,
 };
-use skald_core::config::{HoldKey, OverlayTheme};
+use skald_core::config::{HoldKey, Language, OverlayTheme};
 
 use crate::draw::{self, Face, HeldKey};
 use crate::geometry::{ABOVE_BOTTOM, H, SHADOW_ROOM, W};
@@ -36,6 +36,8 @@ struct State {
     /// The theme the pill is drawn in; `None` while Gjennomsiktig is chosen, when it shows nothing.
     theme: Option<Theme>,
     key: HeldKey,
+    /// The written standard of the pill's words (D-66).
+    language: Language,
     /// Motion asked for by the caller; otherwise the system's setting, read as the pill appears.
     motion_override: Option<Motion>,
     motion: Motion,
@@ -98,6 +100,7 @@ impl Overlay {
             pill: Pill::default(),
             theme: Theme::of(theme),
             key: HeldKey::of(&HoldKey::default()),
+            language: Language::default(),
             motion_override: None,
             motion: Motion::Full,
             accent: None,
@@ -138,6 +141,15 @@ impl Overlay {
         let key = HeldKey::of(key);
         self.state.update(cx, |state, cx| {
             state.key = key;
+            cx.notify();
+        });
+    }
+
+    /// The written standard the pill's words are in, bokmål or nynorsk (D-66). A pill on screen is drawn
+    /// in it from its next frame.
+    pub fn set_language(&mut self, language: Language, cx: &mut App) {
+        self.state.update(cx, |state, cx| {
+            state.language = language;
             cx.notify();
         });
     }
@@ -352,10 +364,11 @@ impl Render for PillView {
                 state.accent,
                 theme,
                 state.key,
+                state.language,
                 state.face(theme, scale),
             ))
         });
-        let Some((pill, now, motion, accent, theme, key, face)) = frame else {
+        let Some((pill, now, motion, accent, theme, key, language, face)) = frame else {
             window.remove_window();
             return div().into_any_element();
         };
@@ -371,7 +384,8 @@ impl Render for PillView {
             let mut painter = Painter::new(window, cx, origin);
             let scene = pill.scene(now, motion);
             draw::plate(&mut painter, &style, face.as_ref());
-            draw::states(&mut painter, &scene, &style, theme.carves_runes(), key);
+            let runes = theme.carves_runes();
+            draw::states(&mut painter, &scene, &style, runes, key, language);
         };
         div()
             .size_full()

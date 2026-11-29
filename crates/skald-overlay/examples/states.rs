@@ -4,18 +4,19 @@
 //! cargo run -p skald-overlay --example states
 //! cargo run -p skald-overlay --example states -- --theme kjedelig --still
 //! cargo run -p skald-overlay --example states -- --hold-key right-control
+//! cargo run -p skald-overlay --example states -- --nynorsk
 //! ```
 //!
-//! `--theme runepinne|smidd-jern|kjedelig` shows one theme only, `--still` shows reduced motion, and
-//! `--hold-key right-command|right-control` the hint for that key. The frame rate is printed while the
-//! pill shows. Ctrl-C ends it.
+//! `--theme runepinne|smidd-jern|kjedelig` shows one theme only, `--still` shows reduced motion,
+//! `--hold-key right-command|right-control` the hint for that key, and `--nynorsk` the words in nynorsk.
+//! The frame rate is printed while the pill shows. Ctrl-C ends it.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui_kit::{ActivationPolicy, App, AsyncApp, QuitMode};
-use skald_core::config::{HoldKey, OverlayTheme};
+use skald_core::config::{HoldKey, Language, OverlayTheme};
 use skald_overlay::{Motion, Overlay};
 
 const LONG_TEXT: &str = "Kan du sende meg notatene fra møtet i går, så ser jeg på dem før lunsj.";
@@ -26,6 +27,7 @@ const PLUGGED_IN: &str = "Shure MV7";
 fn main() {
     let arguments: Vec<String> = std::env::args().collect();
     let still = arguments.iter().any(|argument| argument == "--still");
+    let nynorsk = arguments.iter().any(|argument| argument == "--nynorsk");
     let themes: Vec<OverlayTheme> =
         match arguments.iter().position(|argument| argument == "--theme") {
             Some(at) => vec![OverlayTheme::from(
@@ -53,6 +55,9 @@ fn main() {
         }
         if let Some(key) = &hold_key {
             overlay.borrow_mut().set_hold_key(key, cx);
+        }
+        if nynorsk {
+            overlay.borrow_mut().set_language(Language::Nynorsk, cx);
         }
         cx.spawn(async move |cx| {
             loop {

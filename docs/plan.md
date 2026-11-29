@@ -76,6 +76,8 @@ The binary joins them.
 - [x] Menu bar item with the ᚨ template icon: microphone, latest texts, bokmål or nynorsk, Skaldens ord,
       settings, quit.
 - [x] Settings window with the tabs Generelt, Skaldens ord, Historikk and Om.
+- [ ] The app's words in nynorsk when Skriftspråk is nynorsk (D-66): the first-run window, the menu and the
+      overlay done; ticked once the settings window follows.
 - [ ] The app: `skald` runs the overlay, the menu bar item and the settings window on GPUI, the dictation loop
       on a thread of its own and the socket beside them, `--terminal` without them; ⌃⌘X for a hands-free take;
       the overlay's messages for a text not inserted, a failed transcription and no microphone; the first-run

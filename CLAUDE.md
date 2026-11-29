@@ -8,9 +8,12 @@ before starting.
 
 ## Rules
 
-- Code, comments, docs and commit messages are in English. Everything a user reads in the app is Norwegian
-  bokmål. The site is nynorsk first, with bokmål under `/nb`.
-- Norwegian only. No other interface languages; the one language choice is bokmål or nynorsk output.
+- Code, comments, docs and commit messages are in English. Everything a user reads in the app is Norwegian:
+  bokmål, or nynorsk when Skriftspråk is nynorsk, each text written as a pair where it is used with
+  `Language::pick` (D-66). The terminal's lines, the command line's and MCP's output, the Claude skill and
+  Info.plist stay bokmål. The site is nynorsk first, with bokmål under `/nb`.
+- Norwegian only. No other interface languages; the one language choice, bokmål or nynorsk, sets the output
+  and the app's words alike.
 - Nothing leaves the machine: no telemetry, no cloud. The network is used for two things only: downloading a
   model (pinned revision, SHA-256 checked) and checking for a new release.
 - Only free, open-source dependencies, pinned to exact versions. A pull request that adds one says how much of

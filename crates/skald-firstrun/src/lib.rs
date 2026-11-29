@@ -9,7 +9,8 @@
 //! while one is missing; when one is granted, it comes back to the front by itself. What each step shows
 //! is decided in [`download`], [`permissions`], [`test_step`] and [`steps`], as data with no window in
 //! it, so it is tested without a screen. The window draws them with GPUI in skald-ui's colours,
-//! following the system's light or dark mode.
+//! following the system's light or dark mode, and in the written standard the model names: every word it
+//! shows is written in bokmål and in nynorsk where it is used (D-66).
 //!
 //! # Wiring it into the app
 //!
@@ -17,6 +18,7 @@
 //! let card = ModelCard::of(skald_models::find(&config.model)?)?;
 //! let mut model = FirstRunModel::new(card, skald_model.status(&models_dir)?);
 //! model.hold_key = config.hold_key.clone();
+//! model.language = config.language;
 //! let checks = PermissionChecks {
 //!     microphone: Box::new(|| /* skald_audio::microphone_access(), value for value */),
 //!     accessibility: Box::new(|| /* skald-input's Accessibility check */),
@@ -44,6 +46,8 @@ mod button;
 pub mod download;
 mod format;
 mod model;
+#[cfg(test)]
+mod nynorsk;
 pub mod permissions;
 pub mod steps;
 pub mod test_step;
@@ -53,8 +57,8 @@ pub use action::{Action, Permission};
 pub use button::ButtonSpec;
 pub use download::{Download, DownloadError, Retry, Throughput};
 pub use model::{
-    Access, FirstRunModel, ListedAs, ModelCard, NO_VULKAN, PermissionChecks, Permissions, Platform,
-    TestDictation,
+    Access, FirstRunModel, ListedAs, MicrophoneProblem, ModelCard, PermissionChecks, Permissions,
+    Platform, TestDictation, TestFailure, no_vulkan,
 };
 pub use steps::Step;
 pub use ui::FirstRunWindow;

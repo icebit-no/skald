@@ -229,7 +229,8 @@ impl From<SoundSet> for String {
     }
 }
 
-/// The written standard of the text: Norwegian only (D-6).
+/// The written standard of the text, and of the windows, the menu and the overlay: Norwegian only (D-6,
+/// D-66).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Language {
@@ -238,6 +239,27 @@ pub enum Language {
     #[serde(alias = "bokmål")]
     Bokmal,
     Nynorsk,
+}
+
+impl Language {
+    /// Of a text written in both standards, the one this language reads (D-66). Every text the windows,
+    /// the menu and the overlay show is written as a pair where it is used, so none can lack its nynorsk
+    /// form:
+    ///
+    /// ```
+    /// # use skald_core::config::Language;
+    /// let language = Language::Nynorsk;
+    /// assert_eq!(language.pick("Innstillinger …", "Innstillingar …"), "Innstillingar …");
+    /// ```
+    ///
+    /// A text built from parts picks whole sentences, with the parts set into each, since word order and
+    /// endings differ between the two.
+    pub fn pick<T>(self, bokmal: T, nynorsk: T) -> T {
+        match self {
+            Self::Bokmal => bokmal,
+            Self::Nynorsk => nynorsk,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -263,6 +285,21 @@ mod tests {
                 .unwrap()
                 .contains("pinned_microphone")
         );
+    }
+
+    #[test]
+    fn a_pair_of_texts_gives_the_one_the_language_reads() {
+        assert_eq!(Language::Bokmal.pick("ikke", "ikkje"), "ikke");
+        assert_eq!(Language::Nynorsk.pick("ikke", "ikkje"), "ikkje");
+        let key = "⌘";
+        let said = |language: Language| {
+            language.pick(
+                format!("Hold {key} for å snakke"),
+                format!("Hald {key} for å snakke"),
+            )
+        };
+        assert_eq!(said(Language::Nynorsk), "Hald ⌘ for å snakke");
+        assert_eq!(said(Language::default()), "Hold ⌘ for å snakke");
     }
 
     #[test]

@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use skald_core::config::HoldKey;
+use skald_core::config::{HoldKey, Language};
 use skald_models::{Model, Status};
 
 use crate::download::Download;
@@ -13,6 +13,9 @@ use crate::download::Download;
 #[derive(Debug, Clone, PartialEq)]
 pub struct FirstRunModel {
     pub platform: Platform,
+    /// The written standard of the window's words, as the configuration's `language` says (D-66). The
+    /// app hands the model again when it changes, and the window is drawn in it at once.
+    pub language: Language,
     pub hold_key: HoldKey,
     pub model: ModelCard,
     pub download: Download,
@@ -35,13 +38,21 @@ pub enum ListedAs {
 }
 
 /// What the model's step says when [`FirstRunModel::no_vulkan`] holds.
-pub const NO_VULKAN: &str = "Fant ingen skjermkortdriver med Vulkan, så talemodellen regner på prosessoren og bruker lengre tid.";
+pub fn no_vulkan(say: Language) -> &'static str {
+    say.pick(
+        "Fant ingen skjermkortdriver med Vulkan, så talemodellen regner på prosessoren og bruker \
+         lengre tid.",
+        "Fann ingen skjermkortdrivar med Vulkan, så talemodellen reknar på prosessoren og brukar \
+         lengre tid.",
+    )
+}
 
 impl FirstRunModel {
     /// For this machine, with the default hold key.
     pub fn new(model: ModelCard, status: Status) -> Self {
         Self {
             platform: Platform::CURRENT,
+            language: Language::default(),
             hold_key: HoldKey::default(),
             model,
             download: Download::from_status(status),
@@ -159,7 +170,8 @@ pub struct ModelCard {
     pub size: u64,
     /// SPDX identifier.
     pub licence: &'static str,
-    pub credit: &'static str,
+    /// Who made the model, in bokmål and in nynorsk.
+    pub credit: [&'static str; 2],
     /// The pinned SHA-256 the file is checked against, lowercase hex.
     pub sha256: String,
 }
@@ -172,9 +184,17 @@ impl ModelCard {
             name: model.name,
             size: file.size,
             licence: model.licence,
-            credit: model.credit,
+            credit: [model.credit, model.credit_nynorsk],
             sha256: file.sha256.to_string(),
         })
+    }
+}
+
+impl ModelCard {
+    /// Who made the model, in the window's language.
+    pub fn credit_in(&self, say: Language) -> &'static str {
+        let [bokmal, nynorsk] = self.credit;
+        say.pick(bokmal, nynorsk)
     }
 }
 
@@ -195,10 +215,37 @@ pub enum TestDictation {
     HeardNothing {
         microphone: String,
     },
-    /// The test could not run; the reason is in bokmål, as the app tells the user elsewhere.
-    Failed {
-        reason: String,
+    /// The test could not run, for the reason the app found; the window words it.
+    Failed(TestFailure),
+}
+
+/// Why the test dictation could not run, as facts the window words in its own language.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TestFailure {
+    /// A take armed with no microphone connected.
+    NoMicrophone,
+    MicrophoneNotOpened {
+        microphone: String,
+        why: MicrophoneProblem,
     },
+    /// The model failed on the take, with the engine's own words for why.
+    TranscriptionFailed(String),
+    /// The dictation loop stopped, with the line the terminal printed for it. That line is the
+    /// terminal's, so it is in bokmål whatever the window's language (D-66).
+    Stopped(String),
+}
+
+/// Why a microphone could not be opened.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MicrophoneProblem {
+    NotConnected,
+    PermissionDenied,
+    /// Another program holds it.
+    Busy,
+    /// Its audio format is not one Skald reads; the system's words for it.
+    UnsupportedFormat(String),
+    /// The audio system failed; its words for why.
+    System(String),
 }
 
 #[cfg(test)]
@@ -223,7 +270,10 @@ mod tests {
         assert_eq!(card.name, "NB-Whisper Large");
         assert_eq!(card.size, 3_095_033_483);
         assert_eq!(card.licence, "Apache-2.0");
-        assert!(card.credit.contains("Nasjonalbiblioteket"));
+        for say in [Language::Bokmal, Language::Nynorsk] {
+            assert!(card.credit_in(say).contains("Nasjonalbiblioteket"));
+        }
+        assert!(card.credit_in(Language::Nynorsk).starts_with("Laga av"));
         assert_eq!(card.sha256.len(), 64);
         assert_eq!(
             ModelCard::of(skald_models::find("nordlyd").unwrap()),

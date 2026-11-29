@@ -5,6 +5,21 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-71 — Greedy decoding until M3 measures beam search
+
+2026-11-29, Thomas.
+
+D-16 gave Skald beam search 5 from the start, but transcribe.cpp decodes Whisper greedily only, and the engine
+check ([engine-check.md](research/engine-check.md#beam-search-three-ways-and-the-one-recommended)) found that
+beam 5 wrote the same text as greedy on 20 clean clips and changed 5 of 20 noisy ones, three for the better, at
+about 13 % more time. Thomas sees no spacing errors with a good USB microphone within half a metre; they came
+with the Mac's own microphone about a metre away and unclear speech. So Skald decodes greedily, and M3 compares
+greedy and beam 5 on his own recordings (the beam column from whisper.cpp, which writes the same text greedily).
+If beam 5 helps there, it goes into transcribe.cpp's Whisper decoder as a pull request upstream (option a), not
+through a second engine. The test set's distance run moves to about a metre, where the errors were seen.
+Changed: [plan.md](plan.md) M1b and M3, [design.md](design.md#audio-in),
+[research/test-set/README.md](../research/test-set/README.md).
+
 ## D-70 — Om drops the promise box; Agenter shows how to set up `skald`, the skill and MCP
 
 2026-11-29, Thomas (the box gone, Om's layout, a tab for the command line and agents and what it holds); the
@@ -1404,6 +1419,8 @@ Split and joined words are worst with a distant or poor microphone. diktafon run
 `--beam-size -1`, which decodes greedily, and without VAD. Skald gets beam search 5 from the start; level
 normalisation, an 80 Hz high-pass, RNNoise and Bokfink are compared on a recorded test set (`skald bench`)
 and kept only where the numbers improve. Changed: [plan.md](plan.md) M3, [design.md](design.md#audio-in).
+
+Changed by D-71: greedy decoding until M3 measures beam search.
 
 ## D-15 — The site is nynorsk first and shows the models with their error rates
 

@@ -50,7 +50,7 @@ by a script from a pinned source with SHA-256 checks, not committed.
       chosen by the priority list.
 - [x] The silence gate: level, VAD (at least 250 ms of speech), known phrases.
 - [x] Transcribe with NB-Whisper Large on Metal, loaded once.
-- [ ] Beam search 5 (D-16). transcribe.cpp decodes Whisper greedily only; waiting on Thomas
+- [x] Greedy decoding until M3 measures beam search (D-71). transcribe.cpp decodes Whisper greedily only
       ([engine-check.md](research/engine-check.md#beam-search-three-ways-and-the-one-recommended)).
 - [x] Insert by clipboard and ⌘V after the key is released; put the previous clipboard back unless the user
       chose to copy the text.
@@ -106,6 +106,8 @@ Design: [Audio in](design.md#audio-in).
 - [ ] Compare greedy and beam 5, level normalisation, an 80 Hz high-pass, RNNoise, cutting the silence around
       the speech or not, and NB-Whisper against Bokfink as BF16 and as Q8_0 (Q5_K_M changed 9 of 48 texts in
       M1a and is left out). Keep what helps; write the numbers into `docs/research/`.
+- [ ] Beam search 5 in transcribe.cpp's Whisper decoder, as a pull request upstream, only if the comparison
+      shows it helps (D-71).
 - [ ] Bokfink in the model choice, marked beta.
 
 ## M4 Windows

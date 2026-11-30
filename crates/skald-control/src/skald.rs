@@ -10,7 +10,7 @@ use skald_core::history::History;
 use skald_core::silence_gate::Reason;
 use skald_core::vocabulary::Prompt;
 
-use crate::protocol::{Error, TakeState, Tokens};
+use crate::protocol::{Error, TakeKind, Tokens};
 
 /// Skald as the commands see it: its configuration, what its takes left behind, its microphones and
 /// models, and its engine. The running app implements it; while Skald is not running, the command line
@@ -44,9 +44,22 @@ pub trait Skald {
     /// Kenningar and known phrases. Corrections are not applied: the command applies them.
     fn transcribe(&self, wav: &Path) -> Result<Transcribed, Error>;
 
-    /// Starts or stops a take, which shows and sounds as one the user starts, and answers with the take
-    /// running afterwards.
-    fn take(&self, command: TakeCommand) -> Result<TakeState, Error>;
+    /// Starts or stops a take, which shows and sounds as one the user starts. With `print`, it waits for
+    /// the take it started or stopped to end and answers with what the take heard, which is not
+    /// inserted; corrections are not applied: the command applies them.
+    fn take(&self, command: TakeCommand, print: bool) -> Result<Took, Error>;
+}
+
+/// What a take command did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Took {
+    /// The take the command's press left running.
+    pub take: TakeKind,
+    /// The press changed the take, rather than finding it as the command asks.
+    pub changed: bool,
+    /// With `print`, what the take the command started or stopped heard; `None` when it started or
+    /// stopped none.
+    pub heard: Option<Transcribed>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

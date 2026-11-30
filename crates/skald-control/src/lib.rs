@@ -30,6 +30,6 @@ mod socket;
 
 pub use cli::{run, run_with};
 pub use protocol::{Error, ErrorCode, Request};
-pub use skald::{Machine, Microphones, Model, Skald, TakeCommand, Transcribed};
+pub use skald::{Machine, Microphones, Model, Skald, TakeCommand, Took, Transcribed};
 #[cfg(any(unix, windows))]
 pub use socket::{BindError, Client, Server, Serving};

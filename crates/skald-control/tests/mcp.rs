@@ -223,24 +223,37 @@ fn a_take_is_started_and_stopped_through_the_running_skald() {
     let (_folder, paths) = folder();
     let (app, serving) = common::running(&paths);
     let mut lines = initialize();
-    for (index, tool) in ["start", "start", "stop", "toggle"].iter().enumerate() {
-        lines.push(call(index + 1, tool, json!({})));
+    for (index, (tool, arguments)) in [
+        ("start", json!({})),
+        ("start", json!({})),
+        ("stop", json!({})),
+        ("toggle", json!({"print": true})),
+        ("stop", json!({"print": true})),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        lines.push(call(index + 1, tool, arguments));
     }
     let answers = session(&paths, &lines);
     let taken: Vec<Value> = answers[1..]
         .iter()
         .map(|answer| structured(answer).clone())
         .collect();
+    let heard = json!({"text": "Vi merget pull-requesten.",
+        "model_text": "Vi mercha pull-requesten.",
+        "corrections": [{"from": "mercha", "to": "merget"}], "heard_nothing": null});
     assert_eq!(
         taken,
         [
-            json!({"running": true, "take": "hands_free", "changed": true}),
-            json!({"running": true, "take": "hands_free", "changed": false}),
-            json!({"running": true, "take": "none", "changed": true}),
-            json!({"running": true, "take": "hands_free", "changed": true}),
+            json!({"running": true, "take": "hands_free", "changed": true, "transcription": null}),
+            json!({"running": true, "take": "hands_free", "changed": false, "transcription": null}),
+            json!({"running": true, "take": "none", "changed": true, "transcription": null}),
+            json!({"running": true, "take": "hands_free", "changed": true, "transcription": heard}),
+            json!({"running": true, "take": "none", "changed": true, "transcription": heard}),
         ]
     );
-    assert_eq!(app.takes.lock().unwrap().len(), 4);
+    assert_eq!(app.takes.lock().unwrap().len(), 5);
     serving.stop();
 
     let answer = call_once(&paths, "stop", json!({}));

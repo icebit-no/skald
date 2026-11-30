@@ -11,8 +11,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use serde_json::json;
-use skald_control::protocol::{TakeKind, TakeState, Tokens};
-use skald_control::{Error, Machine, Microphones, Model, Skald, TakeCommand, Transcribed};
+use skald_control::protocol::{TakeKind, Tokens};
+use skald_control::{Error, Machine, Microphones, Model, Skald, TakeCommand, Took, Transcribed};
 use skald_core::Config;
 use skald_core::corrections::Counts;
 use skald_core::history::{Entry, History};
@@ -103,8 +103,8 @@ pub struct FakeApp {
     pub history: History,
     pub counts: Counts,
     pub changes: AtomicUsize,
-    /// Each start, stop and toggle, in order.
-    pub takes: Mutex<Vec<TakeCommand>>,
+    /// Each start, stop and toggle, and whether it asked for the text back, in order.
+    pub takes: Mutex<Vec<(TakeCommand, bool)>>,
     /// A hands-free take runs, as the commands left it.
     pub hands_free: AtomicBool,
 }
@@ -168,8 +168,9 @@ impl Skald for FakeApp {
         FakeMachine.transcribe(&self.config()?, wav)
     }
 
-    fn take(&self, command: TakeCommand) -> Result<TakeState, Error> {
-        self.takes.lock().unwrap().push(command);
+    /// A take asked for its text hears «Vi mercha pull-requesten.», which a correction makes right.
+    fn take(&self, command: TakeCommand, print: bool) -> Result<Took, Error> {
+        self.takes.lock().unwrap().push((command, print));
         let before = self.hands_free.load(Ordering::SeqCst);
         let after = match command {
             TakeCommand::Start => true,
@@ -177,13 +178,16 @@ impl Skald for FakeApp {
             TakeCommand::Toggle => !before,
         };
         self.hands_free.store(after, Ordering::SeqCst);
-        Ok(TakeState {
+        let changed = after != before;
+        Ok(Took {
             take: if after {
                 TakeKind::HandsFree
             } else {
                 TakeKind::None
             },
-            changed: after != before,
+            changed,
+            heard: (print && changed)
+                .then(|| Transcribed::Text("Vi mercha pull-requesten.".into())),
         })
     }
 }

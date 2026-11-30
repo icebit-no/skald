@@ -338,14 +338,20 @@ writes the configuration file directly. Every command takes `--json`.
 | `skald mic list\|use\|order` | Microphones and their order |
 | `skald model list\|use` | Models, which are downloaded and which is a beta; `use` switches to a downloaded model, which a running Skald loads at once |
 | `skald transcribe <file.wav>` | Transcribe a file, so an agent can try a correction |
-| `skald start`, `skald stop` | Start a take, and stop it so its text is inserted where the cursor is ([Recording](#recording)) |
-| `skald toggle` | Start or stop a hands-free take |
+| `skald start`, `skald stop` | Start a take, and stop it so its text is inserted where the cursor is ([Recording](#recording)); `--print` gives the text back instead |
+| `skald toggle` | Start or stop a hands-free take; `--print` as for the one it does |
 | `skald bench <folder>` | Run a test set through the configurations and count errors |
 | `skald skill install\|uninstall [--dir DIR]` | Install the Claude skill that teaches an agent these commands, or take it out |
 | `skald mcp` | The same commands as MCP tools over standard input and output |
 
 An exchange it is made for: «Skald skrev "mercha", det skal være "merget"» → `skald fix add "mercha" "merget"`
 and `skald vocab add merget`.
+
+With `--print`, the command that starts or stops a take waits for its text and prints it, and nothing is
+inserted; with `--json` it answers the take's transcription as `skald transcribe` does, or why it heard
+nothing. `skald start --print` waits until the take ends, by ⌃⌘X, `skald stop` or the cap, so one call takes
+the user's dictation, which is how an agent asks for it. The take otherwise runs as any, with the overlay, the
+sounds, the corrections and the history, and the clipboard is left alone (D-78).
 
 The skill goes into Claude Code's own skills, `~/.claude/skills/skald`, or the folder named; an install replaces
 Skald's files and leaves anything else in the folder alone. Agenter in the settings window installs it the same

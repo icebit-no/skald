@@ -135,9 +135,20 @@ text is inserted.
 
 **`skald toggle`** · tool `toggle`. Starts a hands-free take, or stops the one running.
 
-Each answers `{"running", "take", "changed"}`: `take` is the take running afterwards, `none`, `held` (the user
-holds the key, and the take ends when they let go) or `hands_free`, and `changed` is false when the command
-found the take as it asks, as a `start` while a take runs. `not_running` while Skald is not running.
+**`--print`** · `print` true on the tool. The text comes back to the command and is not inserted, and the
+clipboard is left alone; the take is otherwise as any, with the overlay, the sounds, the corrections and the
+history. `skald stop --print` answers once the take it stopped is transcribed. `skald start --print` waits
+until the take it started has ended, by the user's hands-free shortcut, `skald stop` or the cap, so one call
+takes the user's dictation; a `start --print` while a take runs answers at once with no text. In text, the
+command prints the text alone.
+
+Each answers `{"running", "take", "changed", "transcription"}`: `take` is the take the command left running,
+`none`, `held` (the user holds the key, and the take ends when they let go) or `hands_free`, and `changed` is
+false when the command found the take as it asks, as a `start` while a take runs. `transcription` is null
+without `--print`, or when the command started or stopped no take; with it, it is the take's, as
+`skald transcribe` answers for a file: `{"text", "model_text", "corrections", "heard_nothing"}`. A take that
+gave no text, cancelled or without a microphone, answers `failed` with the reason. `not_running` while Skald
+is not running.
 
 On Linux the desktop's key bindings run these commands for the keys, as in Hyprland's
 `bindn = , Control_R, exec, skald start`, `bindrn = CTRL, Control_R, exec, skald stop` and

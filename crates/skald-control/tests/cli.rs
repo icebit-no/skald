@@ -413,7 +413,7 @@ fn start_stop_and_toggle_reach_the_running_skald_and_say_what_they_did() {
     assert_eq!(started.code, 0, "{started:?}");
     assert_eq!(
         started.json(),
-        json!({"running": true, "take": "hands_free", "changed": true})
+        json!({"running": true, "take": "hands_free", "changed": true, "transcription": null})
     );
     let again = skald(&paths, &["start"]);
     assert_eq!(again.code, 0, "{again:?}");
@@ -424,7 +424,7 @@ fn start_stop_and_toggle_reach_the_running_skald_and_say_what_they_did() {
     let nothing = skald(&paths, &["stop", "--json"]);
     assert_eq!(
         nothing.json(),
-        json!({"running": true, "take": "none", "changed": false})
+        json!({"running": true, "take": "none", "changed": false, "transcription": null})
     );
     assert_eq!(skald(&paths, &["stop"]).out, "Ingen opptak går.\n");
     assert_eq!(
@@ -433,11 +433,45 @@ fn start_stop_and_toggle_reach_the_running_skald_and_say_what_they_did() {
     );
     assert_eq!(
         skald(&paths, &["toggle", "--json"]).json(),
-        json!({"running": true, "take": "none", "changed": true})
+        json!({"running": true, "take": "none", "changed": true, "transcription": null})
     );
+    let commands: Vec<_> = app.takes.lock().unwrap().iter().map(|(c, _)| *c).collect();
+    assert_eq!(commands, [Start, Start, Stop, Stop, Stop, Toggle, Toggle]);
+    serving.stop();
+}
+
+#[cfg(any(unix, windows))]
+#[test]
+fn with_print_a_take_s_text_is_the_answer_with_the_corrections_applied() {
+    use skald_control::TakeCommand::{Start, Stop};
+
+    let (_folder, paths) = folder();
+    let (app, serving) = running(&paths);
+    let started = skald(&paths, &["start", "--print", "--json"]);
+    assert_eq!(started.code, 0, "{started:?}");
+    assert_eq!(
+        started.json(),
+        json!({"running": true, "take": "hands_free", "changed": true, "transcription": {
+            "text": "Vi merget pull-requesten.", "model_text": "Vi mercha pull-requesten.",
+            "corrections": [{"from": "mercha", "to": "merget"}], "heard_nothing": null}})
+    );
+    // The text alone, for a script.
+    let stopped = skald(&paths, &["stop", "--print"]);
+    assert_eq!(stopped.out, "Vi merget pull-requesten.\n");
+    // Nothing to stop, so no text.
+    let nothing = skald(&paths, &["stop", "--print"]);
+    assert_eq!(nothing.code, 0, "{nothing:?}");
+    assert_eq!(nothing.out, "Ingen opptak går.\n");
     assert_eq!(
         *app.takes.lock().unwrap(),
-        [Start, Start, Stop, Stop, Stop, Toggle, Toggle]
+        [(Start, true), (Stop, true), (Stop, true)]
+    );
+
+    let misused = skald(&paths, &["last", "--print"]);
+    assert_eq!(misused.code, 2, "{misused:?}");
+    assert_eq!(
+        misused.err,
+        "--print hører til «skald start», «skald stop» og «skald toggle».\nSe «skald help».\n"
     );
     serving.stop();
 }

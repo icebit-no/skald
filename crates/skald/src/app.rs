@@ -402,9 +402,13 @@ fn dictate(options: Options, link: Option<Link>) -> Result<(), Exit> {
     // The event tap goes first, then the socket and the microphones; the worker finishes the takes it has
     // and drops the model last.
     let Running {
-        keys, dictation, ..
+        keys,
+        dictation,
+        control,
+        ..
     } = running;
     drop(keys);
+    control.stop_waiting();
     drop(serving);
     drop(dictation);
     worker.finish();
@@ -544,6 +548,13 @@ impl Running<'_> {
             ListenerEvent::Hold(event) => {
                 self.out.say(Line::Hold(event));
                 self.dictation.on_hold(event)?;
+            }
+            ListenerEvent::Remote { event, tag } => {
+                self.out.say(Line::Hold(event));
+                match self.control.waiting_for(tag) {
+                    Some(answer_to) => self.dictation.on_hold_answering(event, answer_to)?,
+                    None => self.dictation.on_hold(event)?,
+                }
             }
             ListenerEvent::Ready => {
                 self.out.say(Line::Listening);
@@ -783,7 +794,10 @@ impl Keys {
                 out.say(Line::Seen(seen));
                 Ok(())
             }
-            Some(ListenerEvent::Hold(_) | ListenerEvent::Captured(_)) | None => Ok(()),
+            Some(
+                ListenerEvent::Hold(_) | ListenerEvent::Remote { .. } | ListenerEvent::Captured(_),
+            )
+            | None => Ok(()),
         }
     }
 }

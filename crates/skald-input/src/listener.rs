@@ -73,11 +73,22 @@ impl Hold {
         &self,
         change: impl FnOnce(&mut HoldMachine) -> Option<HoldEvent>,
     ) -> Option<HoldEvent> {
+        self.change_tagged(None, change)
+    }
+
+    fn change_tagged(
+        &self,
+        tag: Option<u64>,
+        change: impl FnOnce(&mut HoldMachine) -> Option<HoldEvent>,
+    ) -> Option<HoldEvent> {
         let mut machine = self.machine.lock().unwrap_or_else(PoisonError::into_inner);
         let event = change(&mut machine);
         if let Some(event) = event {
             // A send fails only once the listener is dropped, and then no one listens for the take.
-            let _ = self.events.send(ListenerEvent::Hold(event));
+            let _ = self.events.send(match tag {
+                Some(tag) => ListenerEvent::Remote { event, tag },
+                None => ListenerEvent::Hold(event),
+            });
         }
         event
     }
@@ -89,9 +100,9 @@ impl Hold {
             .next_tick()
     }
 
-    fn remote(&self, now: Instant, remote: Remote) -> RemoteAnswer {
+    fn remote(&self, now: Instant, remote: Remote, tag: Option<u64>) -> RemoteAnswer {
         let mut taking = Taking::Idle;
-        let event = self.change(|machine| {
+        let event = self.change_tagged(tag, |machine| {
             let event = machine.remote(now, remote);
             taking = machine.taking();
             event
@@ -103,13 +114,14 @@ impl Hold {
     }
 }
 
-/// A press from outside the keyboard, carried out at once by the running listener's hold machine.
-pub fn remote(remote: Remote) -> Result<RemoteAnswer, PressRefused> {
+/// A press from outside the keyboard, carried out at once by the running listener's hold machine. The
+/// event it makes comes as [`ListenerEvent::Remote`] with `tag` when one is given.
+pub fn remote(remote: Remote, tag: Option<u64>) -> Result<RemoteAnswer, PressRefused> {
     let hold = listening()
         .as_ref()
         .map(|running| running.hold.clone())
         .ok_or(PressRefused::NotListening)?;
-    Ok(hold.remote(Instant::now(), remote))
+    Ok(hold.remote(Instant::now(), remote, tag))
 }
 
 fn register(hold: Hold) -> u64 {
@@ -468,12 +480,12 @@ mod tests {
     // without starting a listener's thread, which would put an event tap on the keyboard.
     #[test]
     fn a_remote_press_reaches_the_running_listener_s_hold_at_once() {
-        assert_eq!(remote(Remote::Start), Err(PressRefused::NotListening));
+        assert_eq!(remote(Remote::Start, None), Err(PressRefused::NotListening));
 
         let (events_tx, events) = mpsc::channel();
         let first = register(Hold::new(events_tx));
         assert_eq!(
-            remote(Remote::Start),
+            remote(Remote::Start, None),
             Ok(RemoteAnswer {
                 changed: true,
                 taking: Taking::HandsFree
@@ -484,7 +496,7 @@ mod tests {
             Ok(ListenerEvent::Hold(HoldEvent::HandsFreeStarted { .. }))
         ));
         assert_eq!(
-            remote(Remote::Start),
+            remote(Remote::Start, Some(7)),
             Ok(RemoteAnswer {
                 changed: false,
                 taking: Taking::HandsFree
@@ -492,7 +504,7 @@ mod tests {
         );
         assert_eq!(events.try_recv(), Err(TryRecvError::Empty));
         assert_eq!(
-            remote(Remote::Stop),
+            remote(Remote::Stop, Some(8)),
             Ok(RemoteAnswer {
                 changed: true,
                 taking: Taking::Idle
@@ -500,14 +512,17 @@ mod tests {
         );
         assert_eq!(
             events.try_recv(),
-            Ok(ListenerEvent::Hold(HoldEvent::HandsFreeStopped))
+            Ok(ListenerEvent::Remote {
+                event: HoldEvent::HandsFreeStopped,
+                tag: 8
+            })
         );
 
         // A listener started in its place takes the presses; the old one going leaves the new one.
         let (events_tx, replacement_events) = mpsc::channel();
         let replacement = register(Hold::new(events_tx));
         unregister(first);
-        remote(Remote::Toggle).unwrap();
+        remote(Remote::Toggle, None).unwrap();
         assert!(matches!(
             replacement_events.try_recv(),
             Ok(ListenerEvent::Hold(HoldEvent::HandsFreeStarted { .. }))
@@ -515,6 +530,6 @@ mod tests {
         assert_eq!(events.try_recv(), Err(TryRecvError::Disconnected));
 
         unregister(replacement);
-        assert_eq!(remote(Remote::Stop), Err(PressRefused::NotListening));
+        assert_eq!(remote(Remote::Stop, None), Err(PressRefused::NotListening));
     }
 }

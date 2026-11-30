@@ -50,9 +50,9 @@ use crate::skald::Skald;
 /// How long a connection may sit idle before the server closes it.
 const IDLE: Duration = Duration::from_secs(60);
 
-/// How long the command line waits for an answer. Transcribing a long file takes longer than the rest.
+/// How long the command line waits for an answer. Transcribing a long file, or waiting for a take's text, takes longer than the rest.
 const ANSWER: Duration = Duration::from_secs(30);
-const TRANSCRIBE_ANSWER: Duration = Duration::from_secs(600);
+const LONG_ANSWER: Duration = Duration::from_secs(600);
 
 /// How long the command line waits for a free instance while every instance answers someone else.
 const BUSY_WAIT: Duration = Duration::from_secs(5);
@@ -251,9 +251,10 @@ impl Client {
     }
 
     pub fn send(&mut self, request: &Request) -> Result<Output, Error> {
-        let wait = match request {
-            Request::Transcribe { .. } => TRANSCRIBE_ANSWER,
-            _ => ANSWER,
+        let wait = if request.waits_long() {
+            LONG_ANSWER
+        } else {
+            ANSWER
         };
         let mut pipe = self.reader.get_ref();
         pipe.timeout.set(Some(wait));

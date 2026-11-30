@@ -34,19 +34,20 @@ struct Listening {
     commands: Sender<Command>,
 }
 
-/// What the app and the key binding tell the listener's thread. A press with an `answer` is told what it
-/// did.
+/// What the app and the key binding tell the listener's thread.
 #[derive(Debug)]
 enum Command {
-    HoldKey {
-        down: bool,
-        answer: Option<Sender<RemoteAnswer>>,
-    },
-    HandsFreeChord {
-        answer: Option<Sender<RemoteAnswer>>,
-    },
+    HoldKey { down: bool, remote: Option<Asked> },
+    HandsFreeChord { remote: Option<Asked> },
     HandsFreeEnded,
     Capture,
+}
+
+/// A remote press, told what it did; the event it makes carries its tag, when it has one.
+#[derive(Debug)]
+struct Asked {
+    answer: Sender<RemoteAnswer>,
+    tag: Option<u64>,
 }
 
 /// Takes the hold key from the desktop's key binding until dropped.
@@ -113,26 +114,27 @@ impl Drop for HoldListener {
 
 /// Presses the hold key (`down`) or releases it, as the desktop's key binding reports it.
 pub fn press_hold_key(down: bool) -> Result<(), PressRefused> {
-    send(Command::HoldKey { down, answer: None })
+    send(Command::HoldKey { down, remote: None })
 }
 
 /// Presses the hands-free chord once, as its key binding reports it: starts a hands-free take, or stops the
 /// one running.
 pub fn toggle_hands_free() -> Result<(), PressRefused> {
-    send(Command::HandsFreeChord { answer: None })
+    send(Command::HandsFreeChord { remote: None })
 }
 
 /// A press from outside the keyboard, as a key binding's, answered once the listener has carried it out.
-pub fn remote(remote: Remote) -> Result<RemoteAnswer, PressRefused> {
+/// The event it makes comes as [`ListenerEvent::Remote`] with `tag` when one is given.
+pub fn remote(press: Remote, tag: Option<u64>) -> Result<RemoteAnswer, PressRefused> {
     let (answer, answered) = mpsc::channel();
-    let answer = Some(answer);
-    send(match remote {
-        Remote::Start => Command::HoldKey { down: true, answer },
+    let remote = Some(Asked { answer, tag });
+    send(match press {
+        Remote::Start => Command::HoldKey { down: true, remote },
         Remote::Stop => Command::HoldKey {
             down: false,
-            answer,
+            remote,
         },
-        Remote::Toggle => Command::HandsFreeChord { answer },
+        Remote::Toggle => Command::HandsFreeChord { remote },
     })?;
     // A thread that stops before it answers drops the press, and the answer with it.
     answered.recv().map_err(|_| PressRefused::NotListening)
@@ -198,29 +200,33 @@ impl Driver {
 
     fn on_command(&mut self, command: Command) {
         match command {
-            Command::HoldKey { down, answer } => {
+            Command::HoldKey { down, remote } => {
                 self.down = down;
                 let event = self.machine.hold_key_changed(Instant::now(), self.sample());
-                self.report(event, answer);
+                self.report(event, remote);
             }
-            Command::HandsFreeChord { answer } => {
+            Command::HandsFreeChord { remote } => {
                 let event = self.machine.hands_free_pressed(Instant::now());
                 // A binding reports a press and no release, so the chord is up again at once.
                 self.machine.hands_free_released();
-                self.report(event, answer);
+                self.report(event, remote);
             }
             Command::HandsFreeEnded => self.machine.hands_free_ended(),
             Command::Capture => self.send(ListenerEvent::Captured(None)),
         }
     }
 
-    fn report(&self, event: Option<HoldEvent>, answer: Option<Sender<RemoteAnswer>>) {
+    fn report(&self, event: Option<HoldEvent>, remote: Option<Asked>) {
+        let tag = remote.as_ref().and_then(|remote| remote.tag);
         if let Some(event) = event {
-            self.send(ListenerEvent::Hold(event));
+            self.send(match tag {
+                Some(tag) => ListenerEvent::Remote { event, tag },
+                None => ListenerEvent::Hold(event),
+            });
         }
-        if let Some(answer) = answer {
+        if let Some(remote) = remote {
             // Fails only when the press no longer waits for its answer.
-            let _ = answer.send(RemoteAnswer {
+            let _ = remote.answer.send(RemoteAnswer {
                 changed: event.is_some(),
                 taking: self.machine.taking(),
             });
@@ -342,28 +348,37 @@ mod tests {
 
         // A remote press is the binding's, and answers what it did.
         let answer = |changed, taking| Ok(RemoteAnswer { changed, taking });
-        assert_eq!(remote(Remote::Start), answer(true, Taking::Held));
+        assert_eq!(remote(Remote::Start, Some(1)), answer(true, Taking::Held));
         assert!(matches!(
             next(&listener),
-            ListenerEvent::Hold(HoldEvent::Pressed { .. })
+            ListenerEvent::Remote {
+                event: HoldEvent::Pressed { .. },
+                tag: 1
+            }
         ));
-        assert_eq!(remote(Remote::Start), answer(false, Taking::Held));
+        assert_eq!(remote(Remote::Start, None), answer(false, Taking::Held));
         assert!(matches!(
             next(&listener),
             ListenerEvent::Hold(HoldEvent::Armed { .. })
         ));
-        assert_eq!(remote(Remote::Stop), answer(true, Taking::Idle));
+        assert_eq!(remote(Remote::Stop, None), answer(true, Taking::Idle));
         assert_eq!(next(&listener), ListenerEvent::Hold(HoldEvent::Released));
-        assert_eq!(remote(Remote::Stop), answer(false, Taking::Idle));
-        assert_eq!(remote(Remote::Toggle), answer(true, Taking::HandsFree));
+        assert_eq!(remote(Remote::Stop, Some(2)), answer(false, Taking::Idle));
+        assert_eq!(
+            remote(Remote::Toggle, None),
+            answer(true, Taking::HandsFree)
+        );
         assert!(matches!(
             next(&listener),
             ListenerEvent::Hold(HoldEvent::HandsFreeStarted { .. })
         ));
-        assert_eq!(remote(Remote::Toggle), answer(true, Taking::Idle));
+        assert_eq!(remote(Remote::Toggle, Some(3)), answer(true, Taking::Idle));
         assert_eq!(
             next(&listener),
-            ListenerEvent::Hold(HoldEvent::HandsFreeStopped)
+            ListenerEvent::Remote {
+                event: HoldEvent::HandsFreeStopped,
+                tag: 3
+            }
         );
 
         // A listener started in its place takes the presses; dropping the old one leaves the new one.
@@ -379,6 +394,6 @@ mod tests {
         drop(replacement);
         assert_eq!(press_hold_key(false), Err(PressRefused::NotListening));
         assert_eq!(toggle_hands_free(), Err(PressRefused::NotListening));
-        assert_eq!(remote(Remote::Start), Err(PressRefused::NotListening));
+        assert_eq!(remote(Remote::Start, None), Err(PressRefused::NotListening));
     }
 }

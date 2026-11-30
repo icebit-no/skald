@@ -133,6 +133,34 @@ pub(crate) struct Job {
     pub(crate) config: Arc<Config>,
     pub(crate) ended_at: Instant,
     pub(crate) unix_ms: i64,
+    /// The commands waiting for the take's text, which then goes to them and is not inserted.
+    pub(crate) answer_to: Vec<AnswerTo>,
+}
+
+/// A command waiting for a take's text.
+pub(crate) type AnswerTo = Sender<Answer>;
+
+/// What a take gives the commands waiting for its text.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Answer {
+    /// The model's text, before corrections.
+    Heard(String),
+    HeardNothing(Reason),
+    /// Why the model failed on the take.
+    Failed(String),
+    /// Another key threw the take away, or the keys could no longer be trusted.
+    Cancelled,
+    NoMicrophone,
+    /// The named microphone could not be opened.
+    MicrophoneNotOpened(String),
+}
+
+/// Gives `answer` to each command waiting, and forgets them.
+pub(crate) fn tell(answer_to: &mut Vec<AnswerTo>, answer: &Answer) {
+    for waiting in answer_to.drain(..) {
+        // Fails only when the command stopped waiting, and then no one needs the answer.
+        let _ = waiting.send(answer.clone());
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -146,6 +174,11 @@ pub(crate) enum Outcome {
     NotInserted {
         text: String,
         error: InsertError,
+        complete: bool,
+    },
+    /// The text went to the commands waiting for it, and was not inserted.
+    Answered {
+        text: String,
         complete: bool,
     },
     HeardNothing(Reason),
@@ -204,7 +237,9 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
     }
 
     /// Transcribes and inserts one take. A take with text updates the history and the correction counts
-    /// and writes them to the state file, even when the insertion failed, so the text is not lost.
+    /// and writes them to the state file, even when the insertion failed, so the text is not lost. A take
+    /// with commands waiting for its text gives it to them instead of inserting it, and leaves the
+    /// clipboard alone.
     /// `pasted` is called with the text as soon as it is pasted, a second before the previous clipboard
     /// is back and the take is done. A take that heard nothing plays the set's muted sound.
     pub(crate) fn process(&mut self, job: Job, pasted: impl FnOnce(&str)) -> Report {
@@ -223,6 +258,7 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
             config,
             ended_at,
             unix_ms,
+            mut answer_to,
         } = job;
         let mut report = Report {
             take: number,
@@ -250,6 +286,7 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
         ) {
             Ok(take) => take,
             Err(error) => {
+                tell(&mut answer_to, &Answer::Failed(error.to_string()));
                 report.outcome = Outcome::Failed(error.to_string());
                 return report;
             }
@@ -264,12 +301,17 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
         let (text, complete) = match (take.decision, &take.transcript) {
             (Decision::Insert, Some(transcript)) => (&transcript.text, transcript.complete),
             (Decision::HeardNothing(reason), _) => {
+                tell(&mut answer_to, &Answer::HeardNothing(reason));
                 report.outcome = Outcome::HeardNothing(reason);
                 return report;
             }
-            (Decision::Insert, None) => return report,
+            (Decision::Insert, None) => {
+                tell(&mut answer_to, &Answer::HeardNothing(Reason::NoWords));
+                return report;
+            }
         };
 
+        let model_text = text.clone();
         let text = config
             .corrections
             .apply_and_count(text, &mut self.state.counts);
@@ -277,27 +319,37 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
         if text.chars().any(char::is_alphanumeric) {
             report.timings.ready = Some(ended_at.elapsed());
             self.chime.play(&config.played_sound_set(), Sound::Inserted);
-            let options = InsertOptions {
-                keep_text_on_clipboard: config.copy_to_clipboard,
-                ..InsertOptions::default()
-            };
-            report.outcome = match self.inserter.insert(&text, &options, || pasted(&text)) {
-                Ok(inserted) => Outcome::Inserted {
+            report.outcome = if answer_to.is_empty() {
+                let options = InsertOptions {
+                    keep_text_on_clipboard: config.copy_to_clipboard,
+                    ..InsertOptions::default()
+                };
+                match self.inserter.insert(&text, &options, || pasted(&text)) {
+                    Ok(inserted) => Outcome::Inserted {
+                        text: text.clone(),
+                        inserted,
+                        complete,
+                    },
+                    Err(error) => Outcome::NotInserted {
+                        text: text.clone(),
+                        error,
+                        complete,
+                    },
+                }
+            } else {
+                tell(&mut answer_to, &Answer::Heard(model_text));
+                Outcome::Answered {
                     text: text.clone(),
-                    inserted,
                     complete,
-                },
-                Err(error) => Outcome::NotInserted {
-                    text: text.clone(),
-                    error,
-                    complete,
-                },
+                }
             };
             self.state.history.push(Entry {
                 text,
                 unix_ms,
                 microphone: report.microphone.clone(),
             });
+        } else {
+            tell(&mut answer_to, &Answer::HeardNothing(Reason::NoWords));
         }
         self.state.counts.retain(&config.corrections);
         report.state_error = files::write_state(&self.state_file, &self.state).err();
@@ -918,6 +970,7 @@ pub(crate) mod tests {
             config: Arc::new(config),
             ended_at: Instant::now(),
             unix_ms: 1_795_800_000_000,
+            answer_to: Vec::new(),
         }
     }
 
@@ -1012,6 +1065,73 @@ pub(crate) mod tests {
         );
         let report = refused.process(job(config()), |_| panic!("nothing was pasted"));
         assert!(matches!(report.outcome, Outcome::NotInserted { .. }));
+    }
+
+    #[test]
+    fn a_take_with_commands_waiting_gives_them_the_text_and_inserts_nothing() {
+        let scratch = Scratch::new("pipeline-answer");
+        let model = FakeModel::new([
+            Ok(heard("Vi mercha Post gres SQL i går.")),
+            Ok(silent(Reason::TooLittleSpeech)),
+            Err(skald_engine::Error::Transcribe {
+                reason: "out of memory".into(),
+            }),
+        ]);
+        let inserter = FakeInserter::answering(Ok(Inserted::PreviousRestored));
+        let calls = Arc::clone(&inserter.calls);
+        let played = Played::default();
+        let mut pipeline = Pipeline::new(
+            model,
+            inserter,
+            Arc::new(played.clone()),
+            State::default(),
+            scratch.0.join("state.toml"),
+        );
+        let waited_for = |config: Config| {
+            let (answer_to, answered) = mpsc::channel();
+            let mut job = job(config);
+            job.answer_to = vec![answer_to];
+            (job, answered)
+        };
+
+        // The command that started the take and the one that stopped it both wait.
+        let (mut first, started) = waited_for(config());
+        let (stop, stopped) = mpsc::channel();
+        first.answer_to.push(stop);
+        let report = pipeline.process(first, |_| panic!("nothing is pasted"));
+        assert_eq!(
+            report.outcome,
+            Outcome::Answered {
+                text: "Vi merget PostgreSQL i går.".into(),
+                complete: true,
+            }
+        );
+        for answered in [started, stopped] {
+            assert_eq!(
+                answered.try_recv(),
+                Ok(Answer::Heard("Vi mercha Post gres SQL i går.".into()))
+            );
+        }
+        assert!(
+            calls.lock().unwrap().is_empty(),
+            "neither inserted nor on the clipboard"
+        );
+        assert_eq!(
+            report.state.history.latest().unwrap().text,
+            "Vi merget PostgreSQL i går."
+        );
+        assert_eq!(report.state.counts.get("mercha"), 1);
+        assert_eq!(played.sounds(), [(SoundSet::System, Sound::Inserted)]);
+
+        let (silence, answered) = waited_for(config());
+        pipeline.process(silence, |_| {});
+        assert_eq!(
+            answered.try_recv(),
+            Ok(Answer::HeardNothing(Reason::TooLittleSpeech))
+        );
+        let (failing, answered) = waited_for(config());
+        pipeline.process(failing, |_| {});
+        assert!(matches!(answered.try_recv(), Ok(Answer::Failed(_))));
     }
 
     #[test]

@@ -8,7 +8,8 @@ that undoes one adds an entry of its own, and the earlier entry gets one line na
 ## D-78 — `skald start`, `skald stop` and `skald toggle` start and stop a take on every system
 
 2026-11-30, Thomas (the commands on every system, so a launcher, a Stream Deck button, a script or an agent can
-drive dictation); Claude (how a command's take meets the keys, and the answers).
+drive dictation; the text given back with `--print`); Claude (how a command's take meets the keys, the answers,
+and that `start --print` waits for its take).
 
 On macOS and Windows the three commands answered `invalid`, since Skald hears the keyboard itself there (D-39).
 They start and stop a take there too, with the overlay, the sounds and the menu bar item's dots as for any
@@ -47,14 +48,35 @@ protocol stays at version 1: a running Skald from before this carries out every 
 to these three, on Linux, is not understood by a newer `skald`. An MCP tool says whether a second call changes
 nothing more, which `toggle`'s does.
 
-**Not built: the text back.** An agent that wants the text rather than having it inserted could ask for it
-with `skald stop --print`. The text comes from the pipeline, which inserts it, after the stop has been
-answered; giving it back means carrying a reply from the stop through the hold machine's event, the take's
-job, the pipeline and the overlay's ending, so it is left as a possible next step. Meanwhile `skald last` has
-the text a few seconds after the stop.
+**The text back.** With `--print`, the command that starts or stops a take waits for the take's text and
+answers with it, and the text is not inserted: `transcription` as `skald transcribe` gives a file, the text
+after the corrections, the model's text, the rules that applied and why it heard nothing, if it did; a take
+that gives no text (cancelled, no microphone, a microphone that would not open, the model failing) answers
+`failed` with the reason. The take otherwise runs as any: the overlay, the start sound and the end sound as
+the text is ready, the corrections applied and counted, and the text kept in the history, as a text not
+inserted is (D-36). The clipboard is left alone, even with «copy to clipboard» on, since that setting keeps an
+inserted text there.
+
+`start --print` waits for the take it starts, so one call takes the user's dictation: the user speaks and
+ends the take with ⌃⌘X, or `skald stop` or the cap ends it, and the text is the answer. That is what an agent
+asking to take dictation needs, since it cannot know when the user is done; the alternative, `--print` only
+on `stop`, would leave the agent guessing when to stop. The take knows from its start that its text goes to
+the command, so it is not inserted whoever ends it, and a `stop --print` that ends it gets the text too. The
+overlay shows it as any hands-free take: «⌃⌘X stopper» holds, and the end carves the runes and leaves as for
+any take, which never says the text was inserted, so it needed no new state; a hint saying where the text
+goes was not made. A `start --print` while a take runs answers at once, with no transcription, and leaves that
+take's text where it was going: the take is the user's, or another command's.
+
+Each command that waits is given a tag. skald-input passes the tag back with the event its press made, the
+loop hands the command to the take that event starts or stops, and the command travels with the take's job
+to the pipeline, which gives it the text in place of inserting it. A take that ends without text tells the
+command why, or lets it go, which the command reports. On Linux a `start --print` is the key's press, and the
+take that arms 200 ms later carries the command. The command line waits up to ten minutes for these answers,
+as it does for a transcription.
 
 Evidence: the tests in `crates/skald-input/src/hold.rs`, `listener.rs` and `linux/listener.rs`,
-`crates/skald-control/tests/cli.rs` and `mcp.rs`, and `crates/skald/src/dictation.rs` and `control.rs`. Skald
+`crates/skald-control/tests/cli.rs` and `mcp.rs`, and `crates/skald/src/dictation.rs`, `pipeline.rs` and
+`control.rs`. Skald
 was not run beside the user's own for this: a second Skald on the same Mac would hear the same keys and
 insert into the same window. Changed: [design.md](design.md#recording) (Recording, Overlay, Command line),
 [plan.md](plan.md) M2, packaging/skills/skald.

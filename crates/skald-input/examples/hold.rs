@@ -68,6 +68,7 @@ mod listen {
                 ListenerEvent::Ready => println!("{at}  listening"),
                 ListenerEvent::Seen(seen) => println!("{at}  seen: {seen:?}"),
                 ListenerEvent::Captured(key) => println!("{at}  captured: {key:?}"),
+                ListenerEvent::Remote { event, tag } => println!("{at}  remote {tag}: {event:?}"),
                 ListenerEvent::Unavailable(reason) => {
                     println!("{at}  not listening: {reason}");
                     if reason == skald_input::Unavailable::NoAccessibility {

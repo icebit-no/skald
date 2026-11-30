@@ -12,8 +12,8 @@ use skald_core::paths::Paths;
 use skald_core::state::State;
 use skald_core::vocabulary::Prompt;
 
-use crate::protocol::{Error, ErrorCode, TakeState, Tokens};
-use crate::skald::{Machine, Microphones, Model, Skald, TakeCommand, Transcribed};
+use crate::protocol::{Error, ErrorCode, Tokens};
+use crate::skald::{Machine, Microphones, Model, Skald, TakeCommand, Took, Transcribed};
 
 pub(crate) struct Offline<'a> {
     paths: &'a Paths,
@@ -90,7 +90,7 @@ impl Skald for Offline<'_> {
     }
 
     /// Only a running Skald takes dictation.
-    fn take(&self, _command: TakeCommand) -> Result<TakeState, Error> {
+    fn take(&self, _command: TakeCommand, _print: bool) -> Result<Took, Error> {
         Err(not_running())
     }
 }

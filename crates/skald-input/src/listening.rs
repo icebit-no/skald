@@ -13,6 +13,12 @@ pub enum ListenerEvent {
     /// [`ListenerEvent::Ready`] once it can listen again.
     Unavailable(Unavailable),
     Hold(HoldEvent),
+    /// What a remote press given a tag made of the hold, so the caller can follow the take it started or
+    /// stopped.
+    Remote {
+        event: HoldEvent,
+        tag: u64,
+    },
     /// What the listener saw on the way to a hold, so a log can show where a press that started no take
     /// was lost.
     Seen(Seen),

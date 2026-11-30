@@ -59,6 +59,6 @@ pub use windows::access::{
 
 /// No hold listener runs on this system, so a press from outside the keyboard reaches nothing.
 #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-pub fn remote(_remote: Remote) -> Result<RemoteAnswer, PressRefused> {
+pub fn remote(_remote: Remote, _tag: Option<u64>) -> Result<RemoteAnswer, PressRefused> {
     Err(PressRefused::NotListening)
 }

@@ -1,6 +1,6 @@
 ---
 name: skald
-description: Fixes words that Skald, the user's Norwegian push-to-talk dictation app, writes wrong, by adding a correction (retting) and, where the model needs to hear the word, a word in Kenningar, its vocabulary, through the skald command line. Use when the user says Skald wrote, heard or spelled a word or name wrong (for example «Skald skrev "mercha", det skal være "merget"» or «Skald får aldri med seg navnet Sølvi»), asks to add a word, name or correction to Skald, or asks what Skald wrote last. Also reads and changes Skald's settings, microphones and speech model, and starts and stops a take, when the user asks.
+description: Fixes words that Skald, the user's Norwegian push-to-talk dictation app, writes wrong, by adding a correction (retting) and, where the model needs to hear the word, a word in Kenningar, its vocabulary, through the skald command line. Use when the user says Skald wrote, heard or spelled a word or name wrong (for example «Skald skrev "mercha", det skal være "merget"» or «Skald får aldri med seg navnet Sølvi»), asks to add a word, name or correction to Skald, or asks what Skald wrote last. Also reads and changes Skald's settings, microphones and speech model, and starts and stops a take, when the user asks. Use it too when the user wants to dictate to you («jeg vil diktere», «ta opp det jeg sier»): it records a take and gives you its text.
 ---
 
 # Skald
@@ -94,15 +94,25 @@ would insert now: `text` after corrections, `model_text` before them, the rules 
 and in `heard_nothing` why it heard no speech, if it did not. Run it after a change to show that the change
 works. While Skald is not running, the command loads the model first, which takes several seconds.
 
+## Taking dictation
+
+When the user wants to dictate to you («Jeg vil diktere svaret», «Ta opp det jeg sier»), run
+`skald start --print --json`. Skald records from the user's microphone with its overlay showing, and the
+command returns once the user ends the take with their hands-free shortcut (⌃⌘X on a Mac), or after 120
+seconds at most. `transcription.text` is what they said, with Skald's corrections applied, and nothing was
+inserted anywhere. When `transcription.heard_nothing` is set, Skald heard no speech: say so and offer to try
+again. Tell the user before you start that the take ends with the shortcut. If `changed` is false, a take was
+already running and you got no text: say so.
+
 ## Starting and stopping a take
 
-When the user asks you to start or stop dictating («Start et opptak», «Stopp opptaket»), run
+When the user asks you to start or stop a take for them («Start et opptak», «Stopp opptaket»), run
 `skald start --json` and `skald stop --json`, or `skald toggle --json` to do whichever of the two is due. Skald
-records from the user's microphone, and when the take stops it inserts the text where the user's cursor is,
-in whatever app has the focus; you do not get the text back. Read it afterwards with `skald last --json`, a few
-seconds after the stop. A take stops by itself after 120 seconds. `take` in the answer says which take runs
-afterwards, and `held` means the user holds the key to talk: that take is theirs, and the commands leave it
-alone. Never start a take the user did not ask for, since it records whatever is said in the room.
+inserts the text where the user's cursor is when the take stops, in whatever app has the focus; read it
+afterwards with `skald last --json`, a few seconds after the stop, or stop with `skald stop --print --json` to
+get it back instead of inserted. `take` in the answer says which take runs afterwards, and `held` means the
+user holds the key to talk: that take is theirs, and the commands leave it alone. Never start a take the user
+did not ask for, since it records whatever is said in the room.
 
 ## Other things the user may ask
 
@@ -117,6 +127,7 @@ Each is one command; [commands.md](commands.md) has them all.
 | «Bruk USB-mikrofonen» | `skald mic list --json`, then `skald mic use "…" --json` with the name it lists |
 | «Hvilken talemodell bruker Skald?» | `skald model list --json` |
 | «Start et opptak» | `skald start --json` |
+| «Jeg vil diktere svaret» | `skald start --print --json`, then read `transcription.text` |
 
 ## Errors
 

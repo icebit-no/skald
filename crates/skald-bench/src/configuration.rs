@@ -1,13 +1,14 @@
-//! What a take goes through in one configuration: the model, how it decodes, whether the silence around
-//! the speech is cut, and the filters before the model.
+//! What a take goes through in one configuration: the model, the engine that runs it, how it decodes,
+//! whether the silence around the speech is cut, and the filters before the model.
 //!
 //! A configuration is written as words separated by commas, each setting one thing; what is not named
-//! keeps what Skald does today, NB-Whisper Large decoded greedily with the silence cut and no filter
-//! (`nb-whisper-large,greedy,trim`):
+//! keeps what Skald does today, NB-Whisper Large in transcribe.cpp decoded greedily with the silence cut
+//! and no filter (`nb-whisper-large,greedy,trim`):
 //!
 //! | Setting | Words |
 //! |---|---|
 //! | Model | `nb-whisper-large`, `bokfink-bf16`, `bokfink-q8_0` |
+//! | Engine | `transcribe-cpp` (Skald's), `whisper-cpp` (whisper.cpp's `whisper-cli`, for measuring) |
 //! | Decoding | `greedy`, `beam5` |
 //! | Silence before and after the speech | `trim` (cut), `no-trim` (kept) |
 //! | 80 Hz high-pass | `highpass`, `no-highpass` |
@@ -42,6 +43,23 @@ impl Model {
     }
 }
 
+/// What runs the model. Skald runs transcribe.cpp; whisper.cpp writes the same text when both decode
+/// greedily, so it gives M3 the beam search transcribe.cpp does not have (D-71).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Engine {
+    TranscribeCpp,
+    WhisperCpp,
+}
+
+impl Engine {
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::TranscribeCpp => "transcribe-cpp",
+            Self::WhisperCpp => "whisper-cpp",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Decoding {
     Greedy,
@@ -57,6 +75,7 @@ impl Decoding {
         }
     }
 
+    /// Why transcribe.cpp cannot decode this way, if it cannot, in bokmål.
     pub fn unavailable(self) -> Option<&'static str> {
         match self {
             Self::Greedy => None,
@@ -68,6 +87,7 @@ impl Decoding {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Configuration {
     pub model: Model,
+    pub engine: Engine,
     pub decoding: Decoding,
     /// The silence before and after the speech cut away, with the engine's margin kept, as Skald does.
     pub trim_silence: bool,
@@ -80,6 +100,7 @@ impl Default for Configuration {
     fn default() -> Self {
         Self {
             model: Model::NbWhisperLarge,
+            engine: Engine::TranscribeCpp,
             decoding: Decoding::Greedy,
             trim_silence: true,
             high_pass: false,
@@ -97,6 +118,14 @@ impl Configuration {
         for word in spec.split(',').map(str::trim).filter(|w| !w.is_empty()) {
             let c = &mut configuration;
             let setting = match word {
+                "transcribe-cpp" | "whisper-cpp" => {
+                    c.engine = if word == "transcribe-cpp" {
+                        Engine::TranscribeCpp
+                    } else {
+                        Engine::WhisperCpp
+                    };
+                    "motoren"
+                }
                 "greedy" | "beam5" => {
                     c.decoding = if word == "greedy" {
                         Decoding::Greedy
@@ -174,17 +203,46 @@ impl Configuration {
         ]
     }
 
+    /// whisper.cpp's greedy decoding and its beam search, on Skald's model with nothing else changed: the
+    /// greedy one shows how closely whisper.cpp writes what transcribe.cpp writes, the beam search what
+    /// five beams change.
+    pub fn whisper_cpp() -> Vec<Self> {
+        let whisper_cpp = Self {
+            engine: Engine::WhisperCpp,
+            ..Self::default()
+        };
+        vec![
+            whisper_cpp,
+            Self {
+                decoding: Decoding::Beam5,
+                ..whisper_cpp
+            },
+        ]
+    }
+
     /// Why the bench cannot run this configuration, if it cannot, in bokmål.
     pub fn unavailable(&self) -> Option<&'static str> {
-        self.decoding.unavailable()
+        match self.engine {
+            Engine::TranscribeCpp => self.decoding.unavailable(),
+            Engine::WhisperCpp => match self.model {
+                Model::NbWhisperLarge => None,
+                Model::BokfinkBf16 | Model::BokfinkQ8 => {
+                    Some("whisper.cpp laster bare Whisper-modeller")
+                }
+            },
+        }
     }
 }
 
-/// The configuration's words: model, decoding and trim always, then the filters that are on, in the order
-/// they run. [`Configuration::parse`] reads it back.
+/// The configuration's words: model, decoding and trim always, the engine when it is not Skald's, then the
+/// filters that are on, in the order they run. [`Configuration::parse`] reads it back.
 impl fmt::Display for Configuration {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{},{}", self.model.id(), self.decoding.id())?;
+        f.write_str(self.model.id())?;
+        if self.engine != Engine::TranscribeCpp {
+            write!(f, ",{}", self.engine.id())?;
+        }
+        write!(f, ",{}", self.decoding.id())?;
         f.write_str(if self.trim_silence {
             ",trim"
         } else {
@@ -262,6 +320,48 @@ mod tests {
     }
 
     #[test]
+    fn whisper_cpp_is_named_after_the_model() {
+        let beam = Configuration::parse("beam5,whisper-cpp").unwrap();
+        assert_eq!(beam.engine, Engine::WhisperCpp);
+        assert_eq!(beam.to_string(), "nb-whisper-large,whisper-cpp,beam5,trim");
+        assert_eq!(beam.unavailable(), None);
+        assert_eq!(
+            Configuration::parse("transcribe-cpp").unwrap(),
+            Configuration::default()
+        );
+        let names: Vec<String> = Configuration::whisper_cpp()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "nb-whisper-large,whisper-cpp,greedy,trim",
+                "nb-whisper-large,whisper-cpp,beam5,trim"
+            ]
+        );
+        for configuration in Configuration::whisper_cpp() {
+            let name = configuration.to_string();
+            assert_eq!(
+                Configuration::parse(&name).unwrap(),
+                configuration,
+                "{name}"
+            );
+        }
+        assert_eq!(
+            Configuration::parse("bokfink-q8_0,whisper-cpp")
+                .unwrap()
+                .unavailable(),
+            Some("whisper.cpp laster bare Whisper-modeller")
+        );
+        assert!(
+            Configuration::parse("whisper-cpp,transcribe-cpp")
+                .unwrap_err()
+                .contains("setter motoren to ganger.")
+        );
+    }
+
+    #[test]
     fn bokfink_runs_and_beam_search_is_named_but_not_available() {
         for (word, model) in [
             ("bokfink-bf16", Model::BokfinkBf16),
@@ -283,6 +383,7 @@ mod tests {
         for configuration in &comparison[1..] {
             let changed = [
                 configuration.model != today.model,
+                configuration.engine != today.engine,
                 configuration.decoding != today.decoding,
                 configuration.trim_silence != today.trim_silence,
                 configuration.high_pass != today.high_pass,

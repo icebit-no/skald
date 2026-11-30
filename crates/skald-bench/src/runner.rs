@@ -2,11 +2,12 @@
 //! take as recorded, the filters, VAD and its 250 ms check, the silence around the speech cut or kept,
 //! the model, and the check of its text. A take the gate stops counts as nothing inserted.
 //!
-//! Each model is loaded once and runs all its configurations before the next is loaded; Silero VAD is
-//! loaded once for the whole run.
+//! Each model is loaded once and runs all its transcribe.cpp configurations before the next is loaded;
+//! whisper.cpp's configurations run last, through its tool, which loads the model for each take. Silero
+//! VAD is loaded once for the whole run.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use skald_audio::{LEVEL_FLOOR_DBFS, LEVEL_INTERVAL, SAMPLE_RATE};
@@ -17,9 +18,10 @@ use skald_core::vocabulary::Prompt;
 use skald_engine::{TakeOptions, Transcriber, Vad};
 
 use crate::audio;
-use crate::configuration::{Configuration, Decoding, Model};
+use crate::configuration::{Configuration, Decoding, Engine, Model};
 use crate::score::Score;
 use crate::set::Clip;
+use crate::whisper_cli::{self, WhisperCli};
 
 /// What the run needs besides the takes and configurations.
 #[derive(Debug)]
@@ -30,6 +32,8 @@ pub struct Setup {
     pub language: Language,
     pub prompt: Prompt,
     pub silence: Silence,
+    /// For the configurations that run in whisper.cpp.
+    pub whisper_cli: Option<WhisperCli>,
 }
 
 /// One take through one configuration.
@@ -43,6 +47,8 @@ pub struct TakeResult {
     pub heard_nothing: Option<Reason>,
     /// False when the model stopped early.
     pub complete: bool,
+    /// Windows decoded again at a higher temperature, where the engine reports it.
+    pub fallbacks: Option<u32>,
     pub score: Score,
     pub audio: Duration,
     pub speech: Duration,
@@ -94,16 +100,24 @@ pub fn run(
         }
     }
 
+    let in_transcribe_cpp = |c: &Configuration| c.engine == Engine::TranscribeCpp;
     let mut models: Vec<Model> = Vec::new();
     for (configuration, outcome) in configurations.iter().zip(&outcomes) {
-        if outcome.is_none() && !models.contains(&configuration.model) {
+        if outcome.is_none()
+            && in_transcribe_cpp(configuration)
+            && !models.contains(&configuration.model)
+        {
             models.push(configuration.model);
         }
     }
 
     for model in models {
         let indices: Vec<usize> = (0..configurations.len())
-            .filter(|&i| outcomes[i].is_none() && configurations[i].model == model)
+            .filter(|&i| {
+                outcomes[i].is_none()
+                    && in_transcribe_cpp(&configurations[i])
+                    && configurations[i].model == model
+            })
             .collect();
         let mut transcriber = match load(model, setup, progress) {
             Ok(transcriber) => transcriber,
@@ -116,29 +130,72 @@ pub fn run(
                 continue;
             }
         };
-        let device = transcriber.device();
         for index in indices {
             let configuration = &configurations[index];
-            progress.configuration(index, configuration);
-            let outcome = match run_configuration(
+            let decoding = match configuration.decoding {
+                Decoding::Greedy => skald_engine::Decoding::Greedy,
+                Decoding::Beam5 => unreachable!("an unavailable configuration does not run"),
+            };
+            let mut backend = Backend::TranscribeCpp {
+                transcriber: &mut transcriber,
+                options: TakeOptions {
+                    language: setup.language,
+                    prompt: &setup.prompt,
+                    decoding,
+                },
+            };
+            let outcome = run_configuration(
+                index,
                 configuration,
                 clips,
                 &takes,
-                &mut transcriber,
+                &mut backend,
                 &mut vad,
                 setup,
                 progress,
-            ) {
-                Ok(takes) => Outcome::Ran {
-                    takes,
-                    device: device.clone(),
-                },
-                Err(reason) => Outcome::Failed(reason),
-            };
-            progress.finished(index, configuration, &outcome);
+            );
             outcomes[index] = Some(outcome);
         }
         // The model is dropped here, before the next is loaded and before the process exits.
+    }
+
+    let prompt = setup.prompt.text();
+    for (index, configuration) in configurations.iter().enumerate() {
+        if outcomes[index].is_some() || configuration.engine != Engine::WhisperCpp {
+            continue;
+        }
+        let backend = match (&setup.whisper_cli, model_path(configuration.model, setup)) {
+            (Some(tool), Ok(model)) => Ok(Backend::WhisperCpp {
+                tool,
+                request: whisper_cli::Request {
+                    model,
+                    language: setup.language,
+                    prompt: &prompt,
+                    decoding: configuration.decoding,
+                },
+                device: None,
+            }),
+            (None, _) => Err("whisper-cpp trenger --whisper-cli FIL.".to_owned()),
+            (_, Err(reason)) => Err(reason),
+        };
+        let outcome = match backend {
+            Ok(mut backend) => run_configuration(
+                index,
+                configuration,
+                clips,
+                &takes,
+                &mut backend,
+                &mut vad,
+                setup,
+                progress,
+            ),
+            Err(reason) => {
+                let outcome = Outcome::Failed(reason);
+                progress.finished(index, configuration, &outcome);
+                outcome
+            }
+        };
+        outcomes[index] = Some(outcome);
     }
 
     Ok(outcomes
@@ -159,14 +216,22 @@ fn unavailable(
     })
 }
 
+fn model_path(model: Model, setup: &Setup) -> Result<&Path, String> {
+    setup
+        .models
+        .get(&model)
+        .map(PathBuf::as_path)
+        .ok_or_else(|| {
+            format!(
+                "Ingen fil for {}. Oppgi den med --model {}=FIL.",
+                model.id(),
+                model.id()
+            )
+        })
+}
+
 fn load(model: Model, setup: &Setup, progress: &mut impl Progress) -> Result<Transcriber, String> {
-    let path = setup.models.get(&model).ok_or_else(|| {
-        format!(
-            "Ingen fil for {}. Oppgi den med --model {}=FIL.",
-            model.id(),
-            model.id()
-        )
-    })?;
+    let path = model_path(model, setup)?;
     progress.loading(model, path);
     let started = Instant::now();
     let transcriber = Transcriber::load(path).map_err(|e| e.to_string())?;
@@ -174,52 +239,117 @@ fn load(model: Model, setup: &Setup, progress: &mut impl Progress) -> Result<Tra
     Ok(transcriber)
 }
 
+/// What turns the speech of a take into text: transcribe.cpp with the model loaded in this process, as
+/// Skald runs it, or whisper.cpp's tool, started for each take.
+enum Backend<'a> {
+    TranscribeCpp {
+        transcriber: &'a mut Transcriber,
+        options: TakeOptions<'a>,
+    },
+    WhisperCpp {
+        tool: &'a WhisperCli,
+        request: whisper_cli::Request<'a>,
+        /// As the tool reported it for the last take.
+        device: Option<String>,
+    },
+}
+
+/// What the model wrote for a take.
+struct ModelText {
+    text: String,
+    complete: bool,
+    took: Duration,
+    fallbacks: Option<u32>,
+}
+
+impl Backend<'_> {
+    fn transcribe(&mut self, samples: &[f32]) -> Result<ModelText, String> {
+        match self {
+            Self::TranscribeCpp {
+                transcriber,
+                options,
+            } => {
+                let transcript = transcriber
+                    .transcribe(samples, options)
+                    .map_err(|e| e.to_string())?;
+                Ok(ModelText {
+                    text: transcript.text,
+                    complete: transcript.complete,
+                    took: transcript.timings.total,
+                    fallbacks: None,
+                })
+            }
+            Self::WhisperCpp {
+                tool,
+                request,
+                device,
+            } => {
+                let run = tool.transcribe(samples, request)?;
+                *device = Some(run.device);
+                // The tool does not say whether it stopped early.
+                Ok(ModelText {
+                    text: run.text,
+                    complete: true,
+                    took: run.took,
+                    fallbacks: Some(run.fallbacks),
+                })
+            }
+        }
+    }
+
+    fn device(&self) -> String {
+        match self {
+            Self::TranscribeCpp { transcriber, .. } => transcriber.device(),
+            Self::WhisperCpp { device, .. } => device.clone().unwrap_or_default(),
+        }
+    }
+}
+
+/// Runs every take through one configuration, telling `progress` as it goes.
+#[allow(clippy::too_many_arguments)]
 fn run_configuration(
+    index: usize,
     configuration: &Configuration,
     clips: &[Clip],
     takes: &[Vec<f32>],
-    transcriber: &mut Transcriber,
+    backend: &mut Backend,
     vad: &mut Vad,
     setup: &Setup,
     progress: &mut impl Progress,
-) -> Result<Vec<TakeResult>, String> {
-    let decoding = match configuration.decoding {
-        Decoding::Greedy => skald_engine::Decoding::Greedy,
-        Decoding::Beam5 => unreachable!("an unavailable configuration does not run"),
-    };
-    let options = TakeOptions {
-        language: setup.language,
-        prompt: &setup.prompt,
-        decoding,
-    };
+) -> Outcome {
+    progress.configuration(index, configuration);
     let mut results = Vec::with_capacity(clips.len());
-    for (index, (clip, take)) in clips.iter().zip(takes).enumerate() {
-        let result = run_take(
-            index,
-            clip,
-            take,
-            configuration,
-            transcriber,
-            vad,
-            &options,
-            setup,
-        )
-        .map_err(|e| format!("{}: {e}", clip.name))?;
-        progress.take(configuration, clip, &result);
-        results.push(result);
+    let mut failure = None;
+    for (clip_index, (clip, take)) in clips.iter().zip(takes).enumerate() {
+        match run_take(clip_index, clip, take, configuration, backend, vad, setup) {
+            Ok(result) => {
+                progress.take(configuration, clip, &result);
+                results.push(result);
+            }
+            Err(e) => {
+                failure = Some(format!("{}: {e}", clip.name));
+                break;
+            }
+        }
     }
-    Ok(results)
+    let outcome = match failure {
+        None => Outcome::Ran {
+            takes: results,
+            device: backend.device(),
+        },
+        Some(reason) => Outcome::Failed(reason),
+    };
+    progress.finished(index, configuration, &outcome);
+    outcome
 }
 
-#[allow(clippy::too_many_arguments)]
 fn run_take(
     index: usize,
     clip: &Clip,
     take: &[f32],
     configuration: &Configuration,
-    transcriber: &mut Transcriber,
+    backend: &mut Backend,
     vad: &mut Vad,
-    options: &TakeOptions,
     setup: &Setup,
 ) -> Result<TakeResult, String> {
     let mut result = TakeResult {
@@ -228,6 +358,7 @@ fn run_take(
         model_text: None,
         heard_nothing: None,
         complete: true,
+        fallbacks: None,
         score: Score::new(&clip.reference, ""),
         audio: seconds(take.len()),
         speech: Duration::ZERO,
@@ -256,11 +387,10 @@ fn run_take(
     } else {
         &samples[..]
     };
-    let transcript = transcriber
-        .transcribe(input, options)
-        .map_err(|e| e.to_string())?;
-    result.transcribe_time = transcript.timings.total;
+    let transcript = backend.transcribe(input)?;
+    result.transcribe_time = transcript.took;
     result.complete = transcript.complete;
+    result.fallbacks = transcript.fallbacks;
     match silence_gate::decide(loudest, result.speech, &transcript.text, &setup.silence) {
         Decision::Insert => result.text = transcript.text.clone(),
         Decision::HeardNothing(reason) => result.heard_nothing = Some(reason),

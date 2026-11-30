@@ -5,7 +5,8 @@
 //! The test set's layout is in the `set` module, the configurations in `configuration`, how words are
 //! compared in `normalise` and `score`. A run writes into its own folder: `takes.jsonl`, one JSON line
 //! per take and configuration, and `summary.md`, the tables. `skald bench record` (the `record` module)
-//! records a test set.
+//! records a test set. With `--whisper-cli`, configurations can also run in whisper.cpp (the
+//! `whisper_cli` module), for the beam search Skald's engine does not have.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -28,9 +29,11 @@ mod report;
 mod runner;
 mod score;
 mod set;
+mod whisper_cli;
 
-use configuration::{Configuration, Model};
+use configuration::{Configuration, Engine, Model};
 use runner::{Outcome, Setup};
+use whisper_cli::WhisperCli;
 
 const USAGE: &str = "\
 Bruk: skald bench <mappe> [valg]
@@ -43,14 +46,18 @@ Valg:
   --config ORD     En konfigurasjon å kjøre, som ord skilt med komma. Gjenta for flere. Uten den kjøres
                    Skalds egen konfigurasjon, og så hver innstilling endret for seg. Ordene:
                      nb-whisper-large | bokfink-bf16 | bokfink-q8_0   modellen
+                     transcribe-cpp | whisper-cpp                     motoren
                      greedy | beam5                                   dekodingen
                      trim | no-trim       kutt stillheten rundt talen, eller behold den
                      highpass | no-highpass                           høypassfilter på 80 Hz
                      rnnoise | no-rnnoise                             RNNoise
                      normalise | no-normalise                         nivånormalisering
-                   Det som ikke nevnes, er som i Skald: nb-whisper-large,greedy,trim.
+                   Det som ikke nevnes, er som i Skald: nb-whisper-large,transcribe-cpp,greedy,trim.
+  --whisper-cli FIL  whisper-cli fra whisper.cpp, som whisper-cpp kjøres med. Den kan dekode med beam5,
+                   og får samme lyd, språk og setning som motoren. Uten --config kjøres
+                   whisper-cpp,greedy og whisper-cpp,beam5 i tillegg til konfigurasjonene over.
   --model ID=FIL   Filen til en modell. NB-Whisper leses ellers fra Skalds modellmappe; Bokfink
-                   må alltid oppgis.
+                   må alltid oppgis, og whisper-cpp trenger NbAiLabs ggml-model.bin.
   --vad FIL        Silero VAD. Leses ellers fra Skalds modellmappe.
   --prompt FIL     En tekst som sendes til modellen som setningen i Kenningar. Ellers ingen.
   --nynorsk        Transkriber til nynorsk i stedet for bokmål. Står det language = \"nynorsk\" i
@@ -133,6 +140,7 @@ struct Args {
     models: BTreeMap<Model, PathBuf>,
     vad: Option<PathBuf>,
     prompt: Option<PathBuf>,
+    whisper_cli: Option<PathBuf>,
     nynorsk: bool,
     out: Option<PathBuf>,
     json: bool,
@@ -144,7 +152,7 @@ impl Args {
         let mut folder = None;
         let mut configurations: Vec<Configuration> = Vec::new();
         let mut models = BTreeMap::new();
-        let (mut vad, mut prompt, mut out) = (None, None, None);
+        let (mut vad, mut prompt, mut whisper_cli, mut out) = (None, None, None, None);
         let (mut nynorsk, mut json) = (false, false);
         let mut args = args.into_iter();
         while let Some(arg) = args.next() {
@@ -174,6 +182,9 @@ impl Args {
                 }
                 Some("--vad") => vad = Some(PathBuf::from(value("--vad")?)),
                 Some("--prompt") => prompt = Some(PathBuf::from(value("--prompt")?)),
+                Some("--whisper-cli") => {
+                    whisper_cli = Some(PathBuf::from(value("--whisper-cli")?));
+                }
                 Some("--out") => out = Some(PathBuf::from(value("--out")?)),
                 Some("--nynorsk") => nynorsk = true,
                 Some("--json") => json = true,
@@ -186,6 +197,16 @@ impl Args {
         }
         if configurations.is_empty() {
             configurations = Configuration::comparison();
+            if whisper_cli.is_some() {
+                configurations.extend(Configuration::whisper_cpp());
+            }
+        }
+        if whisper_cli.is_none()
+            && configurations
+                .iter()
+                .any(|c| c.engine == Engine::WhisperCpp)
+        {
+            return Err("whisper-cpp trenger --whisper-cli FIL.".to_owned());
         }
         Ok(Some(Self {
             folder: folder.ok_or("Hvilken mappe er testsettet i?")?,
@@ -193,6 +214,7 @@ impl Args {
             models,
             vad,
             prompt,
+            whisper_cli,
             nynorsk,
             out,
             json,
@@ -249,6 +271,23 @@ fn bench(args: Args) -> Result<bool, Failure> {
             )
         })?;
 
+    let runs_whisper_cpp = args
+        .configurations
+        .iter()
+        .any(|c| c.engine == Engine::WhisperCpp && c.unavailable().is_none());
+    let whisper_cli = match &args.whisper_cli {
+        Some(path) if runs_whisper_cpp => {
+            let tool = WhisperCli::new(path).map_err(&failed)?;
+            eprintln!(
+                "whisper.cpp {} fra {}",
+                tool.version(),
+                tool.path().display()
+            );
+            Some(tool)
+        }
+        _ => None,
+    };
+
     let mut vocabulary = Vocabulary::default();
     if let Some(path) = &args.prompt {
         vocabulary.sentence = std::fs::read_to_string(path)
@@ -260,6 +299,7 @@ fn bench(args: Args) -> Result<bool, Failure> {
         language,
         prompt: vocabulary.prompt(),
         silence: Silence::default(),
+        whisper_cli,
     };
 
     let now = SystemTime::now()
@@ -306,6 +346,10 @@ fn bench(args: Args) -> Result<bool, Failure> {
                 .collect(),
             language: language.pick("bokmål", "nynorsk"),
             prompt: args.prompt.clone(),
+            whisper_cli: setup.whisper_cli.as_ref().map(|tool| report::Tool {
+                path: tool.path().to_owned(),
+                version: tool.version().to_owned(),
+            }),
             started,
             results: out.clone(),
         },
@@ -338,6 +382,57 @@ mod tests {
         assert_eq!(args.folder, PathBuf::from("clips"));
         assert_eq!(args.configurations, Configuration::comparison());
         assert!(args.models.is_empty() && !args.json && !args.nynorsk);
+        assert_eq!(args.whisper_cli, None);
+    }
+
+    #[test]
+    fn whisper_cli_adds_whisper_cpp_to_the_comparison() {
+        let args = parse(&["clips", "--whisper-cli", "/opt/homebrew/bin/whisper-cli"])
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            args.whisper_cli,
+            Some(PathBuf::from("/opt/homebrew/bin/whisper-cli"))
+        );
+        let mut expected = Configuration::comparison();
+        expected.extend(Configuration::whisper_cpp());
+        assert_eq!(args.configurations, expected);
+
+        let args = parse(&[
+            "clips",
+            "--whisper-cli",
+            "whisper-cli",
+            "--config",
+            "greedy",
+            "--config",
+            "whisper-cpp,beam5",
+        ])
+        .unwrap()
+        .unwrap();
+        let names: Vec<String> = args
+            .configurations
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "nb-whisper-large,greedy,trim",
+                "nb-whisper-large,whisper-cpp,beam5,trim"
+            ]
+        );
+    }
+
+    #[test]
+    fn whisper_cpp_needs_the_tool() {
+        assert_eq!(
+            parse(&["clips", "--config", "whisper-cpp,beam5"]).unwrap_err(),
+            "whisper-cpp trenger --whisper-cli FIL."
+        );
+        assert_eq!(
+            parse(&["clips", "--whisper-cli"]).unwrap_err(),
+            "--whisper-cli trenger en verdi."
+        );
     }
 
     #[test]

@@ -63,13 +63,13 @@ pub(crate) fn no_window_frame(window: &Window) {
     unsafe {
         DwmSetWindowAttribute(
             hwnd,
-            DWMWA_BORDER_COLOR,
+            DWMWA_BORDER_COLOR as u32,
             (&no_color as *const u32).cast(),
             size_of::<u32>() as u32,
         );
         DwmSetWindowAttribute(
             hwnd,
-            DWMWA_WINDOW_CORNER_PREFERENCE,
+            DWMWA_WINDOW_CORNER_PREFERENCE as u32,
             (&square as *const i32).cast(),
             size_of::<i32>() as u32,
         );

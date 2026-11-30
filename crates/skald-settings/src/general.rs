@@ -181,8 +181,11 @@ pub struct ModelRow {
     pub name: String,
     pub beta: bool,
     pub selected: bool,
-    /// Only a model that is downloaded and checked can be chosen, as with `skald model use`.
+    /// It can be chosen: a model downloaded and checked switches at once, as `skald model use` does, and
+    /// one that is not offers its download.
     pub selectable: bool,
+    /// Downloaded and checked, so choosing it switches to it at once.
+    pub ready: bool,
     /// Listed greyed, until its maker opens it to everyone.
     pub greyed: bool,
     pub status: String,
@@ -194,6 +197,8 @@ pub struct ModelRow {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModelButton {
     Download,
+    /// The download of a model chosen while it was missing, which Skald switches to once it is checked.
+    DownloadAndUse,
     Resume,
     /// A file of the right size is there but was never checked.
     Check,
@@ -204,6 +209,7 @@ impl ModelButton {
     pub fn label(self, say: Language) -> &'static str {
         match self {
             Self::Download => say.pick("Last ned", "Last ned"),
+            Self::DownloadAndUse => say.pick("Last ned og bruk", "Last ned og bruk"),
             Self::Resume => say.pick("Fortsett", "Hald fram"),
             Self::Check => say.pick("Sjekk filen", "Sjekk fila"),
             Self::Stop => say.pick("Stopp", "Stopp"),
@@ -212,7 +218,7 @@ impl ModelButton {
 
     pub fn action(self, model_id: &str) -> Action {
         match self {
-            Self::Download | Self::Resume | Self::Check => {
+            Self::Download | Self::DownloadAndUse | Self::Resume | Self::Check => {
                 Action::DownloadModel(model_id.to_owned())
             }
             Self::Stop => Action::StopDownload(model_id.to_owned()),
@@ -316,9 +322,18 @@ impl General {
         self.pinned.then_some(Change::PinMicrophone(None))
     }
 
-    pub fn choose_model(&self, index: usize) -> Option<Change> {
+    /// Choosing a model by its row: a model downloaded and checked becomes the one in use, and one that
+    /// is not is wanted, so its row offers the download that switches to it.
+    pub fn choose_model(&self, index: usize) -> Option<Action> {
         let row = self.models.get(index)?;
-        (row.selectable && !row.selected).then(|| Change::Model(row.id.clone()))
+        if !row.selectable || row.selected {
+            return None;
+        }
+        Some(if row.ready {
+            Action::Change(Change::Model(row.id.clone()))
+        } else {
+            Action::WantModel(row.id.clone())
+        })
     }
 }
 
@@ -433,6 +448,11 @@ fn microphones(model: &SettingsModel) -> Vec<MicrophoneRow> {
 fn models(model: &SettingsModel) -> Vec<ModelRow> {
     let chosen = model.config.model.as_str();
     let say = model.config.language;
+    let wanted = model
+        .wanted_model
+        .as_deref()
+        .filter(|wanted| *wanted != chosen);
+    let loading = model.loading_model.as_deref();
     let mut rows: Vec<ModelRow> = MODELS
         .iter()
         .map(|entry| {
@@ -443,18 +463,13 @@ fn models(model: &SettingsModel) -> Vec<ModelRow> {
                 beta: entry.beta,
                 selected,
                 selectable: false,
+                ready: false,
                 greyed: false,
                 status: String::new(),
                 progress: None,
                 button: None,
             };
             match &entry.availability {
-                Availability::NotHosted => ModelRow {
-                    status: say
-                        .pick("Kan ikke lastes ned ennå", "Kan ikkje lastast ned enno")
-                        .to_owned(),
-                    ..base
-                },
                 Availability::NotOpen => ModelRow {
                     status: say
                         .pick("Ikke åpnet for alle ennå", "Ikkje opna for alle enno")
@@ -468,7 +483,15 @@ fn models(model: &SettingsModel) -> Vec<ModelRow> {
                         .get(entry.id)
                         .copied()
                         .unwrap_or(ModelState::OnDisk(Status::Missing));
-                    downloadable(base, state, file.size, say)
+                    let row = downloadable(base, state, file.size, Some(entry.id) == wanted, say);
+                    if selected && Some(entry.id) == loading && row.ready {
+                        ModelRow {
+                            status: say.pick("Lastes inn …", "Blir lasta inn …").to_owned(),
+                            ..row
+                        }
+                    } else {
+                        row
+                    }
                 }
             }
         })
@@ -480,6 +503,7 @@ fn models(model: &SettingsModel) -> Vec<ModelRow> {
             beta: false,
             selected: true,
             selectable: false,
+            ready: false,
             greyed: false,
             status: say
                 .pick(
@@ -494,12 +518,28 @@ fn models(model: &SettingsModel) -> Vec<ModelRow> {
     rows
 }
 
-fn downloadable(row: ModelRow, state: ModelState, size: u64, say: Language) -> ModelRow {
+/// A model Skald can download, by what of it is here. A `wanted` model was chosen while it was missing, so
+/// its row offers the download that switches to it, and says so while it runs.
+fn downloadable(
+    row: ModelRow,
+    state: ModelState,
+    size: u64,
+    wanted: bool,
+    say: Language,
+) -> ModelRow {
     let total = words::size(size);
     let (status, button, progress) = match state {
         ModelState::OnDisk(Status::Ready) => {
             (say.pick("Lastet ned", "Lasta ned").to_owned(), None, None)
         }
+        ModelState::OnDisk(Status::Missing | Status::Other { .. }) if wanted => (
+            say.pick(
+                format!("Må lastes ned først · {total}"),
+                format!("Må lastast ned først · {total}"),
+            ),
+            Some(ModelButton::DownloadAndUse),
+            None,
+        ),
         ModelState::OnDisk(Status::Missing) => (
             say.pick(
                 format!("Ikke lastet ned · {total}"),
@@ -540,15 +580,25 @@ fn downloadable(row: ModelRow, state: ModelState, size: u64, say: Language) -> M
         ),
         ModelState::Downloading { received } => {
             let part = words::part_of(received, size);
+            let status = if wanted {
+                say.pick(
+                    format!("Laster ned {part} · brukes når den er klar"),
+                    format!("Lastar ned {part} · blir brukt når han er klar"),
+                )
+            } else {
+                say.pick(format!("Laster ned {part}"), format!("Lastar ned {part}"))
+            };
             (
-                say.pick(format!("Laster ned {part}"), format!("Lastar ned {part}")),
+                status,
                 Some(ModelButton::Stop),
                 Some(received as f32 / size.max(1) as f32),
             )
         }
     };
+    let ready = state == ModelState::OnDisk(Status::Ready);
     ModelRow {
-        selectable: state == ModelState::OnDisk(Status::Ready),
+        selectable: true,
+        ready,
         status,
         button,
         progress,
@@ -959,8 +1009,10 @@ mod tests {
         assert_eq!(names, ["NB-Whisper Large", "NB-ASR Bokfink", "Nordlyd"]);
         assert_eq!(rows[0].status, "Ikke lastet ned · 3,1 GB");
         assert_eq!(rows[0].button, Some(ModelButton::Download));
-        assert!(rows[0].selected && !rows[0].selectable);
-        assert!(rows[1].beta && !rows[1].selectable && !rows[1].greyed);
+        assert!(rows[0].selected && !rows[0].ready);
+        assert!(rows[1].beta && rows[1].selectable && !rows[1].greyed);
+        assert_eq!(rows[1].status, "Ikke lastet ned · 850 MB");
+        assert_eq!(rows[1].button, Some(ModelButton::Download));
         assert!(rows[2].greyed && !rows[2].selectable);
 
         settings.models.insert(
@@ -1004,22 +1056,106 @@ mod tests {
             .insert("nb-whisper-large".into(), ModelState::OnDisk(Status::Ready));
         let row = &status(&settings)[0];
         assert_eq!(row.status, "Lastet ned");
-        assert!(row.selectable && row.button.is_none());
+        assert!(row.ready && row.button.is_none());
     }
 
     #[test]
-    fn only_a_downloaded_model_can_be_chosen() {
+    fn a_downloaded_model_is_chosen_at_once_and_a_missing_one_is_wanted() {
         let mut settings = model(|config| config.model = "nordlyd".into());
-        assert_eq!(General::of(&settings).choose_model(0), None);
+        assert_eq!(
+            General::of(&settings).choose_model(0),
+            Some(Action::WantModel("nb-whisper-large".into()))
+        );
         settings
             .models
             .insert("nb-whisper-large".into(), ModelState::OnDisk(Status::Ready));
         let general = General::of(&settings);
         assert_eq!(
             general.choose_model(0),
-            Some(Change::Model("nb-whisper-large".into()))
+            Some(Action::Change(Change::Model("nb-whisper-large".into())))
         );
-        assert_eq!(general.choose_model(2), None);
+        assert_eq!(
+            general.choose_model(1),
+            Some(Action::WantModel("nb-asr-bokfink".into()))
+        );
+        assert_eq!(general.choose_model(2), None, "Nordlyd is not open");
+
+        settings.config.model = "nb-whisper-large".into();
+        assert_eq!(
+            General::of(&settings).choose_model(0),
+            None,
+            "chosen already"
+        );
+    }
+
+    #[test]
+    fn a_wanted_model_offers_the_download_that_switches_to_it() {
+        let mut settings = model(|_| {});
+        settings
+            .models
+            .insert("nb-whisper-large".into(), ModelState::OnDisk(Status::Ready));
+        settings.wanted_model = Some("nb-asr-bokfink".into());
+        let bokfink = |settings: &SettingsModel| General::of(settings).models[1].clone();
+
+        let row = bokfink(&settings);
+        assert_eq!(row.status, "Må lastes ned først · 850 MB");
+        assert_eq!(row.button, Some(ModelButton::DownloadAndUse));
+        assert_eq!(
+            row.button.unwrap().label(Language::Bokmal),
+            "Last ned og bruk"
+        );
+        assert_eq!(
+            row.button.unwrap().action(&row.id),
+            Action::DownloadModel("nb-asr-bokfink".into())
+        );
+        assert!(
+            !row.selected,
+            "the model in use stays chosen until the switch"
+        );
+
+        settings.models.insert(
+            "nb-asr-bokfink".into(),
+            ModelState::Downloading {
+                received: 425_000_000,
+            },
+        );
+        let row = bokfink(&settings);
+        assert_eq!(
+            row.status,
+            "Laster ned 425 av 850 MB · brukes når den er klar"
+        );
+        assert_eq!(row.button, Some(ModelButton::Stop));
+
+        settings.models.insert(
+            "nb-asr-bokfink".into(),
+            ModelState::OnDisk(Status::Partial {
+                received: 425_000_000,
+            }),
+        );
+        assert_eq!(bokfink(&settings).button, Some(ModelButton::Resume));
+
+        settings.wanted_model = None;
+        settings.models.insert(
+            "nb-asr-bokfink".into(),
+            ModelState::Downloading {
+                received: 425_000_000,
+            },
+        );
+        assert_eq!(bokfink(&settings).status, "Laster ned 425 av 850 MB");
+    }
+
+    #[test]
+    fn the_chosen_model_says_it_loads_until_it_is_ready() {
+        let mut settings = model(|config| config.model = "nb-asr-bokfink".into());
+        settings
+            .models
+            .insert("nb-asr-bokfink".into(), ModelState::OnDisk(Status::Ready));
+        settings.loading_model = Some("nb-asr-bokfink".into());
+        let rows = General::of(&settings).models;
+        assert!(rows[1].selected);
+        assert_eq!(rows[1].status, "Lastes inn …");
+        settings.loading_model = None;
+        assert_eq!(General::of(&settings).models[1].status, "Lastet ned");
     }
 
     #[test]
@@ -1092,6 +1228,24 @@ mod tests {
             settings.config.hold_key = key;
             settings.models.insert("nb-whisper-large".to_owned(), state);
             for text in texts(&settings, Language::Nynorsk) {
+                skald_core::nynorsk_check::assert_nynorsk(&text);
+            }
+        }
+        let mut bokfink = model(|config| {
+            config.language = Language::Nynorsk;
+            config.model = "nb-asr-bokfink".into();
+        });
+        bokfink
+            .models
+            .insert("nb-asr-bokfink".into(), ModelState::OnDisk(Status::Ready));
+        bokfink.loading_model = Some("nb-asr-bokfink".into());
+        bokfink.wanted_model = Some("nb-whisper-large".into());
+        for state in [
+            ModelState::OnDisk(Status::Missing),
+            ModelState::Downloading { received: 10 },
+        ] {
+            bokfink.models.insert("nb-whisper-large".into(), state);
+            for text in texts(&bokfink, Language::Nynorsk) {
                 skald_core::nynorsk_check::assert_nynorsk(&text);
             }
         }

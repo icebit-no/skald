@@ -1,6 +1,7 @@
 //! What happens to a recording once the take has ended: the silence gate and the model, the corrections,
 //! the insertion and the history. It runs on a thread of its own, which holds the model for as long as Skald
 //! runs, so the keys stay live while the model works and takes are inserted in the order they were made.
+//! Another model is loaded on the same thread, in its turn among the takes, once the one before is dropped.
 //! A file to transcribe for the command line is done on the same thread, between takes, as is a word
 //! corrected in the history, which the thread keeps. The token meter's counts need only the model's
 //! tokenizer, which answers from any thread at once, even while a take is transcribed or waits to be pasted.
@@ -8,7 +9,7 @@
 use std::io;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Sender};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -330,6 +331,46 @@ pub(crate) struct Corrected {
     pub(crate) error: Option<String>,
 }
 
+/// A pipeline whose model is dropped: the insertion, the sounds and the history, kept for the next model.
+pub(crate) struct Unloaded<I> {
+    inserter: I,
+    chime: Arc<dyn Chime>,
+    state: State,
+    state_file: PathBuf,
+}
+
+impl<T, I> Pipeline<T, I> {
+    /// Drops the model, freeing what it holds, and keeps the rest.
+    pub(crate) fn unload(self) -> Unloaded<I> {
+        let Self {
+            transcriber,
+            inserter,
+            chime,
+            state,
+            state_file,
+        } = self;
+        drop(transcriber);
+        Unloaded {
+            inserter,
+            chime,
+            state,
+            state_file,
+        }
+    }
+}
+
+impl<I> Unloaded<I> {
+    pub(crate) fn load<T>(self, transcriber: T) -> Pipeline<T, I> {
+        Pipeline {
+            transcriber,
+            inserter: self.inserter,
+            chime: self.chime,
+            state: self.state,
+            state_file: self.state_file,
+        }
+    }
+}
+
 impl<T: Transcribe, I> Pipeline<T, I> {
     /// Transcribes a file's samples as a take, through the silence gate, with the configuration's language,
     /// Kenningar and known phrases; nothing is corrected, inserted or kept.
@@ -353,11 +394,24 @@ impl<T: Transcribe, I> Pipeline<T, I> {
 
 #[derive(Debug)]
 pub(crate) enum WorkerEvent {
+    /// The worker drops the model `from` and loads `model` in its place; work handed over after it waits.
+    Switching {
+        model: String,
+        from: String,
+    },
     Loaded {
+        /// What the model was asked for by, as the loader takes it.
+        model: String,
         device: String,
         took: Duration,
     },
-    LoadFailed(String),
+    LoadFailed {
+        model: String,
+        reason: String,
+        /// The model loaded before, which the worker loads again in its place and reports as loaded; `None`
+        /// when there is none to go back to, and the worker stops.
+        previous: Option<String>,
+    },
     /// The take's text was pasted; its report follows once the previous clipboard is back.
     Pasted {
         take: u64,
@@ -370,6 +424,8 @@ pub(crate) enum WorkerEvent {
 /// What the worker is asked to do, in the order it was asked.
 enum Work {
     Take(Job),
+    /// Another model, by what the loader takes.
+    Load(String),
     CorrectHistory {
         unix_ms: i64,
         before: String,
@@ -383,18 +439,36 @@ enum Work {
     Stop,
 }
 
+/// The loaded model's counter, which any thread reads at once; empty while a model loads.
+#[derive(Default)]
+pub(crate) struct CounterCell(RwLock<Option<Counter>>);
+
+impl CounterCell {
+    pub(crate) fn get(&self) -> Option<Counter> {
+        self.0
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn set(&self, counter: Option<Counter>) {
+        *self.0.write().unwrap_or_else(PoisonError::into_inner) = counter;
+    }
+}
+
 /// The thread that loads the model, then does the work handed to it one piece at a time.
 pub(crate) struct Worker {
     work: Sender<Work>,
-    /// The model's counter, once it has loaded.
-    tokens: Arc<OnceLock<Counter>>,
+    tokens: Arc<CounterCell>,
+    asked: Arc<Mutex<String>>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl Worker {
-    /// Starts the thread, which reports on `events` when the model has loaded or could not, then once per
-    /// take.
+    /// Starts the thread, which loads `model` with `load` and reports on `events` when it has loaded or
+    /// could not, then once per take, and again for each model it is asked to load in its place.
     pub(crate) fn spawn<T, I, L>(
+        model: String,
         load: L,
         inserter: I,
         chime: Arc<dyn Chime>,
@@ -405,33 +479,48 @@ impl Worker {
     where
         T: Transcribe,
         I: Insert + Send + 'static,
-        L: FnOnce() -> Result<T, String> + Send + 'static,
+        L: FnMut(&str) -> Result<T, String> + Send + 'static,
     {
         let (work, inbox) = mpsc::channel::<Work>();
-        let tokens = Arc::new(OnceLock::new());
+        let tokens = Arc::new(CounterCell::default());
         let counter = Arc::clone(&tokens);
+        let asked = Arc::new(Mutex::new(model.clone()));
+        let answered = Arc::clone(&asked);
         let thread = thread::Builder::new()
             .name("skald-pipeline".into())
             .spawn(move || {
-                // A send fails only once the one asking has stopped listening, and then no one needs to
-                // know.
-                let started = Instant::now();
-                let transcriber = match load() {
+                let mut load = load;
+                let transcriber = match load_reporting(&mut load, &model, &counter, &events) {
                     Ok(transcriber) => transcriber,
                     Err(reason) => {
-                        let _ = events.send(WorkerEvent::LoadFailed(reason));
+                        let _ = events.send(WorkerEvent::LoadFailed {
+                            model,
+                            reason,
+                            previous: None,
+                        });
                         return;
                     }
                 };
-                // Before the screen hears of the model, so the meter it then offers counts.
-                let _ = counter.set(transcriber.token_counter());
-                let _ = events.send(WorkerEvent::Loaded {
-                    device: transcriber.device(),
-                    took: started.elapsed(),
-                });
+                let mut loaded = model;
                 let mut pipeline = Pipeline::new(transcriber, inserter, chime, state, state_file);
+                // A send fails only once the one asking has stopped listening, and then no one needs to
+                // know.
                 for work in inbox {
                     match work {
+                        Work::Load(model) => {
+                            pipeline = match switch_model(
+                                pipeline,
+                                model,
+                                &mut loaded,
+                                &mut load,
+                                &answered,
+                                &counter,
+                                &events,
+                            ) {
+                                Some(pipeline) => pipeline,
+                                None => return,
+                            };
+                        }
                         Work::Take(job) => {
                             let take = job.take;
                             let report = Box::new(pipeline.process(job, |text| {
@@ -467,6 +556,7 @@ impl Worker {
         Ok(Self {
             work,
             tokens,
+            asked,
             thread: Some(thread),
         })
     }
@@ -476,11 +566,17 @@ impl Worker {
         let _ = self.work.send(Work::Take(job));
     }
 
+    /// See [`WorkerHandle::load`].
+    pub(crate) fn load(&self, model: &str) -> bool {
+        ask_to_load(&self.work, &self.asked, model)
+    }
+
     /// For the command line's and the settings window's questions, from any thread.
     pub(crate) fn handle(&self) -> WorkerHandle {
         WorkerHandle {
             work: self.work.clone(),
             tokens: Arc::clone(&self.tokens),
+            asked: Arc::clone(&self.asked),
         }
     }
 
@@ -504,16 +600,95 @@ impl Drop for Worker {
     }
 }
 
+fn ask_to_load(work: &Sender<Work>, asked: &Mutex<String>, model: &str) -> bool {
+    let mut asked = asked.lock().unwrap_or_else(PoisonError::into_inner);
+    if *asked == model {
+        return false;
+    }
+    model.clone_into(&mut asked);
+    // Fails only when the model could not load, which ends Skald.
+    let _ = work.send(Work::Load(model.to_owned()));
+    true
+}
+
+/// Drops the pipeline's model, `loaded`, and loads `model` in its place, or `loaded` again when `model` will
+/// not load, saying so on `events`; `None` when neither loads.
+fn switch_model<T: Transcribe, I>(
+    pipeline: Pipeline<T, I>,
+    model: String,
+    loaded: &mut String,
+    load: &mut impl FnMut(&str) -> Result<T, String>,
+    asked: &Mutex<String>,
+    counter: &CounterCell,
+    events: &Sender<WorkerEvent>,
+) -> Option<Pipeline<T, I>> {
+    let _ = events.send(WorkerEvent::Switching {
+        model: model.clone(),
+        from: loaded.clone(),
+    });
+    // The model in use goes first, so the two are never in memory together.
+    counter.set(None);
+    let unloaded = pipeline.unload();
+    let reason = match load_reporting(load, &model, counter, events) {
+        Ok(transcriber) => {
+            *loaded = model;
+            return Some(unloaded.load(transcriber));
+        }
+        Err(reason) => reason,
+    };
+    // Back to the model before, which counts as asked for before anyone hears, so asking for it again on
+    // the news loads nothing twice.
+    loaded.clone_into(&mut asked.lock().unwrap_or_else(PoisonError::into_inner));
+    let _ = events.send(WorkerEvent::LoadFailed {
+        model,
+        reason,
+        previous: Some(loaded.clone()),
+    });
+    match load_reporting(load, loaded, counter, events) {
+        Ok(transcriber) => Some(unloaded.load(transcriber)),
+        Err(reason) => {
+            let _ = events.send(WorkerEvent::LoadFailed {
+                model: loaded.clone(),
+                reason,
+                previous: None,
+            });
+            None
+        }
+    }
+}
+
+/// Loads `model`, and on success says so on `events` with its counter in `counter` first, so the screen that
+/// hears of the model can count with it.
+fn load_reporting<T: Transcribe>(
+    load: &mut impl FnMut(&str) -> Result<T, String>,
+    model: &str,
+    counter: &CounterCell,
+    events: &Sender<WorkerEvent>,
+) -> Result<T, String> {
+    // A send fails only once the one asking has stopped listening, and then no one needs to know.
+    let started = Instant::now();
+    let transcriber = load(model)?;
+    counter.set(Some(transcriber.token_counter()));
+    let _ = events.send(WorkerEvent::Loaded {
+        model: model.to_owned(),
+        device: transcriber.device(),
+        took: started.elapsed(),
+    });
+    Ok(transcriber)
+}
+
 /// Asks the worker what needs the model. A file to transcribe waits behind the work handed over before
 /// it, a take being transcribed included; a count does not wait.
 #[derive(Clone)]
 pub(crate) struct WorkerHandle {
     work: Sender<Work>,
-    tokens: Arc<OnceLock<Counter>>,
+    tokens: Arc<CounterCell>,
+    /// The model last asked for, loaded or waiting its turn.
+    asked: Arc<Mutex<String>>,
 }
 
 impl WorkerHandle {
-    /// The tokens `text` takes for the model, at once; `None` while the model loads and once it is
+    /// The tokens `text` takes for the model, at once; `None` while a model loads and once it is
     /// dropped.
     #[cfg(test)]
     pub(crate) fn count_tokens(&self, text: &str) -> Option<usize> {
@@ -523,7 +698,15 @@ impl WorkerHandle {
     /// The loaded model's counter, with the form it takes Kenningar in and its limit; `None` while the
     /// model loads.
     pub(crate) fn counter(&self) -> Option<Counter> {
-        self.tokens.get().cloned()
+        self.tokens.get()
+    }
+
+    /// Loads another model in place of the one in use, after the work handed over before; work handed
+    /// over after waits for it. Nothing is asked when `model` is the one last asked for, so whoever learns
+    /// of a new model first may ask; returns whether this asked. The worker reports the switch with
+    /// [`WorkerEvent::Switching`], then as it reports the first model.
+    pub(crate) fn load(&self, model: &str) -> bool {
+        ask_to_load(&self.work, &self.asked, model)
     }
 
     /// Corrects a word in a history entry, after the work handed over before it; the worker reports the
@@ -667,6 +850,12 @@ pub(crate) mod tests {
         fn drop(&mut self) {
             self.dropped.store(true, Ordering::SeqCst);
         }
+    }
+
+    /// A loader that gives `model` the first time and fails after.
+    pub(crate) fn once<T>(model: T) -> impl FnMut(&str) -> Result<T, String> {
+        let mut model = Some(model);
+        move |_| model.take().ok_or_else(|| "loaded once already".to_owned())
     }
 
     #[derive(Clone)]
@@ -1070,7 +1259,8 @@ pub(crate) mod tests {
         let dropped = Arc::clone(&model.dropped);
         let (events, received) = mpsc::channel();
         let worker = Worker::spawn(
-            move || Ok(model),
+            "fake".into(),
+            once(model),
             FakeInserter::answering(Ok(Inserted::PreviousRestored)),
             quiet(),
             State::default(),
@@ -1108,7 +1298,8 @@ pub(crate) mod tests {
         let inserter = SlowRestore { restored };
         let (events, received) = mpsc::channel();
         let worker = Worker::spawn(
-            move || Ok(FakeModel::new([Ok(heard("Hei."))])),
+            "fake".into(),
+            |_: &str| Ok(FakeModel::new([Ok(heard("Hei."))])),
             inserter,
             quiet(),
             State::default(),
@@ -1142,7 +1333,8 @@ pub(crate) mod tests {
         let (restore, restored) = mpsc::channel::<()>();
         let (events, received) = mpsc::channel();
         let worker = Worker::spawn(
-            move || Ok(FakeModel::new([Ok(heard("Hei."))])),
+            "fake".into(),
+            |_: &str| Ok(FakeModel::new([Ok(heard("Hei."))])),
             SlowRestore { restored },
             quiet(),
             State::default(),
@@ -1188,7 +1380,8 @@ pub(crate) mod tests {
         let (load, loading) = mpsc::channel::<()>();
         let (events, received) = mpsc::channel();
         let worker = Worker::spawn(
-            move || {
+            "fake".into(),
+            move |_: &str| {
                 let _ = loading.recv();
                 Ok(FakeModel::new([]))
             },
@@ -1238,7 +1431,8 @@ pub(crate) mod tests {
         let seen = Arc::clone(&model.seen);
         let (events, received) = mpsc::channel();
         let worker = Worker::spawn(
-            move || Ok(model),
+            "fake".into(),
+            once(model),
             FakeInserter::answering(Ok(Inserted::PreviousRestored)),
             quiet(),
             State::default(),
@@ -1276,7 +1470,8 @@ pub(crate) mod tests {
     fn a_model_that_will_not_load_is_reported() {
         let (events, received) = mpsc::channel();
         let worker = Worker::spawn(
-            || Err::<FakeModel, _>("could not load /m.bin: file not found".to_owned()),
+            "fake".into(),
+            |_: &str| Err::<FakeModel, _>("could not load /m.bin: file not found".to_owned()),
             FakeInserter::answering(Ok(Inserted::PreviousRestored)),
             quiet(),
             State::default(),
@@ -1289,8 +1484,153 @@ pub(crate) mod tests {
         let events: Vec<WorkerEvent> = received.try_iter().collect();
         assert!(matches!(
             &events[..],
-            [WorkerEvent::LoadFailed(reason)] if reason.contains("file not found")
+            [WorkerEvent::LoadFailed { model, reason, previous: None }]
+                if model == "fake" && reason.contains("file not found")
         ));
+    }
+
+    /// The text of each take the worker reported pasted, and the models it reported loaded or failing, in
+    /// order.
+    fn told(events: &[WorkerEvent]) -> Vec<String> {
+        events
+            .iter()
+            .filter_map(|event| match event {
+                WorkerEvent::Switching { model, from } => Some(format!("{from} to {model}")),
+                WorkerEvent::Loaded { model, .. } => Some(format!("loaded {model}")),
+                WorkerEvent::LoadFailed {
+                    model,
+                    reason,
+                    previous,
+                } => Some(format!("{model} failed ({reason}), back to {previous:?}")),
+                WorkerEvent::Pasted { text, .. } => Some(text.clone()),
+                WorkerEvent::Done(_) | WorkerEvent::HistoryCorrected(_) => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn another_model_loads_in_its_turn_once_the_one_in_use_is_dropped() {
+        let scratch = Scratch::new("worker-switch");
+        let first = FakeModel::new([Ok(heard("Fra den første."))]);
+        let first_dropped = Arc::clone(&first.dropped);
+        let mut first = Some(first);
+        let loads = Arc::new(Mutex::new(Vec::new()));
+        let asked = Arc::clone(&loads);
+        let (events, received) = mpsc::channel();
+        let worker = Worker::spawn(
+            "first".into(),
+            move |model: &str| {
+                asked
+                    .lock()
+                    .unwrap()
+                    .push((model.to_owned(), first_dropped.load(Ordering::SeqCst)));
+                match model {
+                    "first" => first.take().ok_or_else(|| "loaded once already".to_owned()),
+                    _ => Ok(FakeModel::new([Ok(heard("Fra den andre."))])),
+                }
+            },
+            FakeInserter::answering(Ok(Inserted::PreviousRestored)),
+            quiet(),
+            State::default(),
+            scratch.0.join("state.toml"),
+            events,
+        )
+        .unwrap();
+        let handle = worker.handle();
+        worker.submit(job(config()));
+        assert!(!handle.load("first"), "loaded already");
+        assert!(handle.load("second"));
+        assert!(!worker.load("second"), "asked already");
+        worker.submit(job(config()));
+        worker.finish();
+
+        assert_eq!(
+            *loads.lock().unwrap(),
+            [("first".to_owned(), false), ("second".to_owned(), true)],
+            "the first model was dropped before the second loaded"
+        );
+        let events: Vec<WorkerEvent> = received.try_iter().collect();
+        assert_eq!(
+            told(&events),
+            [
+                "loaded first",
+                "Fra den første.",
+                "first to second",
+                "loaded second",
+                "Fra den andre."
+            ]
+        );
+        assert_eq!(handle.count_tokens("Vi merget den."), None, "all dropped");
+    }
+
+    #[test]
+    fn a_model_that_will_not_load_in_place_of_another_brings_the_other_back() {
+        let scratch = Scratch::new("worker-switch-fails");
+        let (events, received) = mpsc::channel();
+        let worker = Worker::spawn(
+            "whisper".into(),
+            |model: &str| match model {
+                "whisper" => Ok(FakeModel::new([Ok(heard("Hei."))])),
+                _ => Err(format!("{model} is broken")),
+            },
+            FakeInserter::answering(Ok(Inserted::PreviousRestored)),
+            quiet(),
+            State::default(),
+            scratch.0.join("state.toml"),
+            events,
+        )
+        .unwrap();
+        let handle = worker.handle();
+        assert!(worker.load("bokfink"));
+        worker.submit(job(config()));
+        let mut seen = Vec::new();
+        while seen.len() < 6 {
+            seen.push(received.recv_timeout(Duration::from_secs(5)).unwrap());
+        }
+        assert_eq!(
+            told(&seen),
+            [
+                "loaded whisper",
+                "whisper to bokfink",
+                "bokfink failed (bokfink is broken), back to Some(\"whisper\")",
+                "loaded whisper",
+                "Hei."
+            ]
+        );
+        assert_eq!(handle.count_tokens("Vi merget den."), Some(3));
+        assert!(
+            !handle.load("whisper"),
+            "the model gone back to counts as asked for"
+        );
+        worker.finish();
+    }
+
+    #[test]
+    fn when_neither_model_loads_the_worker_stops() {
+        let (events, received) = mpsc::channel();
+        let worker = Worker::spawn(
+            "whisper".into(),
+            once(FakeModel::new([])),
+            FakeInserter::answering(Ok(Inserted::PreviousRestored)),
+            quiet(),
+            State::default(),
+            PathBuf::from("/nonexistent/state.toml"),
+            events,
+        )
+        .unwrap();
+        worker.load("bokfink");
+        worker.submit(job(config()));
+        worker.finish();
+        let events: Vec<WorkerEvent> = received.try_iter().collect();
+        assert_eq!(
+            told(&events),
+            [
+                "loaded whisper",
+                "whisper to bokfink",
+                "bokfink failed (loaded once already), back to Some(\"whisper\")",
+                "whisper failed (loaded once already), back to None"
+            ]
+        );
     }
 
     #[test]
@@ -1302,7 +1642,8 @@ pub(crate) mod tests {
         let mut without_rule = config();
         without_rule.corrections.remove("mercha");
         let worker = Worker::spawn(
-            move || Ok(model),
+            "fake".into(),
+            once(model),
             FakeInserter::answering(Ok(Inserted::PreviousRestored)),
             quiet(),
             State::default(),

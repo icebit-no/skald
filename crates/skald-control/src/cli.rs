@@ -532,6 +532,9 @@ fn render(output: &Output, request: &Request, running: bool) -> String {
             }
             for model in &list.models {
                 let mut parts = vec![format!("{} ({})", model.name, model.id)];
+                if model.beta {
+                    parts.push("beta".to_owned());
+                }
                 parts.push(
                     if model.downloaded {
                         "lastet ned"

@@ -536,8 +536,9 @@ impl SettingsView {
             .on_click(move |event, window, cx| on_click(event, window, cx))
         });
         let choose = self.on_click(cx, move |view, _, cx| {
-            let change = General::of(&view.model).choose_model(index);
-            view.change(change, cx);
+            if let Some(action) = General::of(&view.model).choose_model(index) {
+                view.send(action, cx);
+            }
         });
         let progress = model
             .progress

@@ -214,7 +214,7 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 | Kenningar | The sentence, the words with the token meter, the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Historikk | The five latest texts, «Kopier», correct a word |
 | Agenter | What `skald` and the Claude skill let the user and an agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; the MCP command; each command with «Kopier» |
-| Om | Version, models and engine with their licences, what the model computes on, source link |
+| Om | Version, models and engine with their licences, where a model's file comes from when that is not its model card's repository, what the model computes on, source link |
 
 The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Talemodell», «Lyd
 når opptaket starter og slutter», «Kopier også teksten til utklippstavlen», «Start Skald ved innlogging» and
@@ -241,6 +241,17 @@ wide enough to read its runes, and the theme's name under it. Usynlig's tile is 
 nothing. The chosen tile has a gold edge and its name in bold. The tiles are a radio group: a click, Space or
 Enter chooses one, the arrow keys move the choice and the focus to the next or the previous, Tab stops only at
 the chosen one, and VoiceOver reads each by the theme's name. The sound set's radio buttons behave the same way.
+
+«Talemodell» lists NB-Whisper Large, NB-ASR Bokfink marked «beta», and Nordlyd, greyed with «Ikke åpnet for alle
+ennå» until the National Library opens it. Each model Skald can download shows its size and what of it is here,
+with «Last ned», the progress with «Stopp», and «Fortsett» after a stop. Choosing a downloaded model switches to
+it while Skald runs: its row says «Lastes inn …» while Skald drops the model in use and loads it, a take made
+meanwhile waits for it, and nothing restarts. Choosing one that is not downloaded offers its download, «Må lastes
+ned først · 850 MB» with «Last ned og bruk»; the model in use stays chosen until that download is checked, the row
+says «Laster ned 425 av 850 MB · brukes når den er klar» meanwhile, and Skald switches then. `skald model use`
+and the file switch the same way. A model that will not load leaves the one before in use, and the setting goes
+back to it. In nynorsk the row says «Blir lasta inn …», «Må lastast ned først» and «… · blir brukt når han er
+klar».
 
 Agenter opens with what `skald` and the Claude skill let the user and an agent do, then three sections, each
 command on one line in a box with «Kopier», cut in the middle on screen when it is too long and copied whole.
@@ -275,16 +286,18 @@ hint, the menu and the first run's test name the key set: ⌘ drawn, any other i
 
 ## First run
 
-1. Download the model, NbAiLab's own `ggml-model.bin` at a pinned revision, with size, progress and SHA-256.
-   Silero VAD (MIT, 1.2 MB) ships inside the app and is credited with the other notices; it is not downloaded.
+1. Download the chosen model at a pinned revision, with size, progress and SHA-256: NB-Whisper Large, NbAiLab's
+   own `ggml-model.bin`, unless the configuration names NB-ASR Bokfink, whose GGUF is converted from NbAiLab's
+   weights and kept in `icebit-app/nb-asr-bokfink02-gguf` on Hugging Face. Silero VAD (MIT, 1.2 MB) ships inside the app and is credited with the other notices; it is not downloaded.
 2. Permissions: Microphone, and on macOS Accessibility «for tasten og innsettingen». macOS asks for the
    microphone with Skald's reason: «Skald tar opp det du sier mens du dikterer, og gjør det om til tekst på
    maskinen. Ingenting sendes fra maskinen.»
 3. A test: «Hold høyre ⌘ og si "Hei, dette er en prøve"».
 
 The window, «Kom i gang med Skald», shows the steps as «Talemodell», «Tilganger» and «Prøv» and opens on the
-first one not done. The user may go on while the model downloads. The model shows its name, size, licence and
-credit, then «Last ned», the progress with speed and time left and «Avbryt», «Fortsett» after a stop, and a
+first one not done, so on «Talemodell» whenever the chosen model is missing at start. The user may go on while the
+model downloads. The model shows its name, size, licence and credit, where its file is downloaded from and the
+SHA-256 it is checked against, then «Last ned», the progress with speed and time left and «Avbryt», «Fortsett» after a stop, and a
 plain reason with «Prøv igjen» after an error. Each permission shows its state, with «Gi tilgang» while the
 system can still ask and «Åpne Systeminnstillinger» once it has refused, and is read again when the window
 comes back to the front and each second while one is missing. Skald has no Dock icon and is not in the app
@@ -315,7 +328,7 @@ writes the configuration file directly. Every command takes `--json`.
 | `skald vocab list\|add\|remove\|sentence` | Kenningar: the words, with the token count while Skald runs, and the sentence at the start |
 | `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, the sound set (`off`, `system`, `runepinne`, `smidd-jern`, `tromme`) |
 | `skald mic list\|use\|order` | Microphones and their order |
-| `skald model list\|use` | Models, and which are downloaded |
+| `skald model list\|use` | Models, which are downloaded and which is a beta; `use` switches to a downloaded model, which a running Skald loads at once |
 | `skald transcribe <file.wav>` | Transcribe a file, so an agent can try a correction |
 | `skald start`, `skald stop` | Press and release the hold key, for a key binding of the desktop on Linux |
 | `skald toggle` | Start or stop a hands-free take, for a key binding of the desktop on Linux |

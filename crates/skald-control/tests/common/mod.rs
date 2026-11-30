@@ -75,11 +75,13 @@ impl Machine for FakeMachine {
             Model {
                 id: "nb-whisper-large".into(),
                 name: "NB-Whisper Large".into(),
+                beta: false,
                 downloaded: true,
             },
             Model {
                 id: "nb-asr-bokfink".into(),
                 name: "NB-ASR Bokfink".into(),
+                beta: true,
                 downloaded: false,
             },
         ])
@@ -393,10 +395,10 @@ pub fn commands_and_json(folder: &Folder) -> Vec<(Vec<String>, serde_json::Value
         (
             vec!["model", "list"],
             json!({"running": false, "models": [
-                {"id": "nb-whisper-large", "name": "NB-Whisper Large", "downloaded": true,
-                 "active": true},
-                {"id": "nb-asr-bokfink", "name": "NB-ASR Bokfink", "downloaded": false,
-                 "active": false},
+                {"id": "nb-whisper-large", "name": "NB-Whisper Large", "beta": false,
+                 "downloaded": true, "active": true},
+                {"id": "nb-asr-bokfink", "name": "NB-ASR Bokfink", "beta": true,
+                 "downloaded": false, "active": false},
             ]}),
         ),
         (

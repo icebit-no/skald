@@ -1,7 +1,8 @@
 //! Opens the settings window with sample data and prints each action it sends. The example applies
 //! them as the app would: a change goes into its configuration, «Last ned» runs a pretend download a
-//! tenth of the model a second, and «Bytt» corrects the history entry. Nothing is written to disk and
-//! nothing is fetched. Closing the window ends it.
+//! tenth of the model a second, a model chosen while it is missing is switched to once its pretend
+//! download is done, and «Bytt» corrects the history entry. Nothing is written to disk and nothing is
+//! fetched. Closing the window ends it.
 //!
 //! ```sh
 //! cargo run -p skald-settings --example settings
@@ -10,8 +11,9 @@
 //!
 //! `--tab generelt|kenningar|historikk|agenter|om` opens that tab. `--nynorsk` starts with Skriftspråk set
 //! to nynorsk, so the window is in nynorsk (D-66), and `--switch` turns Skriftspråk between bokmål and
-//! nynorsk every three seconds, as the menu would. `--terms` counts Kenningar as for a model given the words
-//! alone, as Bokfink is. Agenter looks at this machine as the app
+//! nynorsk every three seconds, as the menu would. `--want-bokfink` starts with NB-Whisper Large downloaded
+//! and NB-ASR Bokfink chosen while it is missing, so its row offers the download. `--terms` counts Kenningar
+//! as for a model given the words alone, as Bokfink is. Agenter looks at this machine as the app
 //! does and installs the Claude skill into Claude Code's own folder, so give it another one to try the
 //! button: `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
 
@@ -27,11 +29,12 @@ use skald_core::state::State;
 use skald_core::vocabulary::Form;
 use skald_models::Status;
 use skald_settings::{
-    Action, Compute, Microphones, ModelState, SettingsModel, SettingsWindow, Tab, TokenCounter,
+    Action, Change, Compute, Microphones, ModelState, SettingsModel, SettingsWindow, Tab,
+    TokenCounter,
 };
 
 const WHISPER: &str = "nb-whisper-large";
-const WHISPER_SIZE: u64 = 3_095_033_483;
+const BOKFINK: &str = "nb-asr-bokfink";
 const PROMPT_TOKENS: usize = 223;
 
 fn main() {
@@ -50,6 +53,9 @@ fn main() {
     };
     let nynorsk = arguments.iter().any(|argument| argument == "--nynorsk");
     let switch = arguments.iter().any(|argument| argument == "--switch");
+    let want_bokfink = arguments
+        .iter()
+        .any(|argument| argument == "--want-bokfink");
     let terms = arguments.iter().any(|argument| argument == "--terms");
 
     let application = gpui_kit::application().with_quit_mode(QuitMode::LastWindowClosed);
@@ -57,6 +63,12 @@ fn main() {
         let mut model = sample();
         if nynorsk {
             model.config.language = Language::Nynorsk;
+        }
+        if want_bokfink {
+            model.wanted_model = Some(BOKFINK.to_owned());
+            model
+                .models
+                .insert(WHISPER.to_owned(), ModelState::OnDisk(Status::Ready));
         }
         if terms {
             model.tokens = model.tokens.map(|counter| counter.with_form(Form::Terms));
@@ -90,6 +102,9 @@ impl Example {
         println!("{action:?}");
         match action {
             Action::Change(change) => {
+                if let Change::Model(id) = &change {
+                    self.switch_to(id.clone(), cx);
+                }
                 let changed = change.apply(&mut self.model.borrow_mut().config);
                 println!(
                     "  {}",
@@ -101,6 +116,7 @@ impl Example {
                 );
             }
             Action::DownloadModel(id) => self.download(id, cx),
+            Action::WantModel(id) => self.model.borrow_mut().wanted_model = Some(id),
             // The app plays the set's start and end; the example only prints the action.
             Action::PlaySounds(_) => {}
             Action::CaptureHoldKey(on) => {
@@ -158,14 +174,34 @@ impl Example {
         .detach();
     }
 
+    /// Pretends to load the model chosen, which takes a second, as the app loads it in place of the other.
+    fn switch_to(self: &Rc<Self>, id: String, cx: &mut App) {
+        {
+            let mut model = self.model.borrow_mut();
+            model.wanted_model = None;
+            model.loading_model = Some(id);
+        }
+        let app = self.clone();
+        cx.spawn(async move |cx| {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            app.model.borrow_mut().loading_model = None;
+            cx.update(|cx| app.show(cx));
+        })
+        .detach();
+    }
+
     fn show(&self, cx: &mut App) {
         if let Some(window) = self.window.borrow_mut().as_mut() {
             window.update(&self.model.borrow(), cx);
         }
     }
 
-    /// Pretends to fetch the model, a tenth of it each second, then to check it.
+    /// Pretends to fetch the model, a tenth of it each second, then to check it, and switches to it when
+    /// it was chosen while missing.
     fn download(self: &Rc<Self>, id: String, cx: &mut App) {
+        let size = skald_models::find(&id)
+            .and_then(|model| model.file())
+            .map_or(1, |file| file.size);
         let started = self.download.get() + 1;
         self.download.set(started);
         let from = match self.model.borrow().models.get(&id) {
@@ -186,15 +222,22 @@ impl Example {
                 if app.download.get() != started {
                     return;
                 }
-                let done = received >= WHISPER_SIZE;
-                received = (received + WHISPER_SIZE / 40).min(WHISPER_SIZE);
+                let done = received >= size;
+                received = (received + size / 40).min(size);
                 let state = if done {
                     ModelState::OnDisk(Status::Ready)
                 } else {
                     ModelState::Downloading { received }
                 };
                 app.model.borrow_mut().models.insert(id.clone(), state);
-                cx.update(|cx| app.show(cx));
+                cx.update(|cx| {
+                    let wanted = app.model.borrow().wanted_model.as_deref() == Some(id.as_str());
+                    if done && wanted {
+                        println!("  {id} downloaded and checked; switching to it");
+                        app.act(Action::Change(Change::Model(id.clone())), cx);
+                    }
+                    app.show(cx);
+                });
                 if done {
                     println!("  {id} downloaded and checked");
                     return;
@@ -278,6 +321,8 @@ fn sample() -> SettingsModel {
             }),
         )]
         .into(),
+        wanted_model: None,
+        loading_model: None,
         // A rough stand-in for the model's tokenizer: about four letters a token.
         tokens: Some(TokenCounter::new(PROMPT_TOKENS, |text: &str| {
             text.split_whitespace()

@@ -13,6 +13,7 @@ use skald_input::{HoldEvent, HoldKey, InsertError, Inserted, Seen};
 use skald_models::Model;
 
 use crate::files::{ConfigError, LockError};
+use crate::models::ModelWait;
 use crate::pipeline::{Outcome, Report, Timings};
 
 const SETTINGS: &str = "Systeminnstillinger › Personvern og sikkerhet";
@@ -75,7 +76,28 @@ pub(crate) enum Line {
     Timings(Timings),
     ConfigReloaded,
     ConfigBroken(ConfigError),
-    ModelAtRestart,
+    /// The configuration names another model, which loads in place of the one in use.
+    SwitchingModel {
+        from: String,
+        to: String,
+    },
+    /// A take ended while a model loads, so it waits for it.
+    TakeWaitsForModel(String),
+    /// The model loaded in place of another is in use.
+    ModelSwitched(String),
+    /// The model the configuration names cannot be loaded yet, so the one in use stays.
+    ModelWaits {
+        chosen: String,
+        why: ModelWait,
+        in_use: String,
+    },
+    /// The model loaded in place of another failed, so the one before is loaded again and the
+    /// configuration names it again.
+    ModelNotLoaded {
+        model: String,
+        reason: String,
+        previous: String,
+    },
     ListenerFailed(String),
     ListenerBack,
     /// The key listener's event tap is in place.
@@ -223,9 +245,50 @@ impl fmt::Display for Line {
             Line::ConfigBroken(error) => {
                 write!(f, "{error}\nBeholder innstillingene som gjaldt.")
             }
-            Line::ModelAtRestart => {
-                f.write_str("Den nye talemodellen tas i bruk neste gang Skald starter.")
+            Line::SwitchingModel { from, to } => write!(
+                f,
+                "Bytter talemodell fra {from} til {to}. Et opptak du gjør mens {to} lastes, venter til \
+                 den er klar."
+            ),
+            Line::TakeWaitsForModel(model) => {
+                write!(f, "Opptaket venter til {model} er lastet.")
             }
+            Line::ModelSwitched(model) => write!(f, "{model} er lastet og brukes nå."),
+            Line::ModelWaits {
+                chosen,
+                why: ModelWait::NotDownloaded,
+                in_use,
+            } => write!(
+                f,
+                "{chosen} er ikke lastet ned ennå, så Skald bruker {in_use} til den er lastet ned og \
+                 sjekket."
+            ),
+            Line::ModelWaits {
+                chosen,
+                why: ModelWait::NotOffered,
+                in_use,
+            } => write!(
+                f,
+                "{chosen} kan ikke lastes ned ennå, så Skald bruker fortsatt {in_use}."
+            ),
+            Line::ModelWaits {
+                chosen,
+                why: ModelWait::Unknown,
+                in_use,
+            } => write!(
+                f,
+                "Kjenner ikke talemodellen «{chosen}» fra innstillingene, så Skald bruker fortsatt \
+                 {in_use}."
+            ),
+            Line::ModelNotLoaded {
+                model,
+                reason,
+                previous,
+            } => write!(
+                f,
+                "Kunne ikke laste {model}: {reason}\nSkald bruker {previous} igjen, og innstillingene er \
+                 satt tilbake til den."
+            ),
             Line::ListenerFailed(reason) => {
                 write!(f, "Får ikke lyttet på tasten ({reason}); prøver igjen.")
             }
@@ -719,6 +782,48 @@ mod tests {
             Exit::NoAccessibility
                 .to_string()
                 .contains("for tasten og innsettingen")
+        );
+    }
+
+    #[test]
+    fn a_change_of_model_says_what_happens_to_a_take_meanwhile() {
+        let (whisper, bokfink) = ("NB-Whisper Large".to_owned(), "NB-ASR Bokfink".to_owned());
+        assert_eq!(
+            Line::SwitchingModel {
+                from: whisper.clone(),
+                to: bokfink.clone()
+            }
+            .to_string(),
+            "Bytter talemodell fra NB-Whisper Large til NB-ASR Bokfink. Et opptak du gjør mens \
+             NB-ASR Bokfink lastes, venter til den er klar."
+        );
+        assert_eq!(
+            Line::TakeWaitsForModel(bokfink.clone()).to_string(),
+            "Opptaket venter til NB-ASR Bokfink er lastet."
+        );
+        assert_eq!(
+            Line::ModelSwitched(bokfink.clone()).to_string(),
+            "NB-ASR Bokfink er lastet og brukes nå."
+        );
+        assert_eq!(
+            Line::ModelWaits {
+                chosen: bokfink.clone(),
+                why: ModelWait::NotDownloaded,
+                in_use: whisper.clone(),
+            }
+            .to_string(),
+            "NB-ASR Bokfink er ikke lastet ned ennå, så Skald bruker NB-Whisper Large til den er lastet \
+             ned og sjekket."
+        );
+        assert_eq!(
+            Line::ModelNotLoaded {
+                model: bokfink,
+                reason: "for lite minne".into(),
+                previous: whisper,
+            }
+            .to_string(),
+            "Kunne ikke laste NB-ASR Bokfink: for lite minne\nSkald bruker NB-Whisper Large igjen, og \
+             innstillingene er satt tilbake til den."
         );
     }
 

@@ -91,13 +91,24 @@ putting one last.
 
 ## Models
 
-The speech models are made by the National Library of Norway (Nasjonalbiblioteket).
+The speech models are made by the National Library of Norway (Nasjonalbiblioteket):
 
-**`skald model list`** · tool `model_list`. `{"running", "models": [{"id", "name", "downloaded", "active"}]}`;
-`active` is the model in use.
+| id | name | |
+|---|---|---|
+| `nb-whisper-large` | NB-Whisper Large | The default; NbAiLab's own file, 3.1 GB |
+| `nb-asr-bokfink` | NB-ASR Bokfink | Beta; four to five times faster. A GGUF converted from NbAiLab's weights, from `huggingface.co/icebit-app/nb-asr-bokfink02-gguf`, 850 MB |
+| `nordlyd` | Nordlyd | Listed, not offered until the National Library opens it |
+
+A model is downloaded in Skald's settings window (Generelt › Talemodell), not by `skald`.
+
+**`skald model list`** · tool `model_list`.
+`{"running", "models": [{"id", "name", "beta", "downloaded", "active"}]}`; `active` is the model the
+configuration names.
 
 **`skald model use <id>`** · tool `model_use` with `id`. Switches to a downloaded model, by its id or its name;
-`invalid` when it is not downloaded. `{"running", "id", "name"}`.
+`invalid` when it is not downloaded. `{"running", "id", "name"}`. A running Skald loads it in place of the
+one in use within seconds, and a take made meanwhile waits for it; if it will not load, Skald goes back to
+the model before and the configuration names that one again.
 
 ## Transcribing
 

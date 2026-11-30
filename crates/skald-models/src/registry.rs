@@ -28,8 +28,6 @@ pub struct Model {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Availability {
     Download(ModelFile),
-    /// Listed, and offered once a file of it is hosted; where is still open.
-    NotHosted,
     /// Greyed, and offered once its maker opens it to everyone.
     NotOpen,
 }
@@ -48,6 +46,16 @@ pub struct ModelFile {
     pub size: u64,
 }
 
+impl ModelFile {
+    /// The page of the repository the file is fetched from, which the interface names as where the file
+    /// comes from: the URL up to its pinned revision.
+    pub fn home(&self) -> &str {
+        self.url
+            .split_once("/resolve/")
+            .map_or(&*self.url, |(home, _)| home)
+    }
+}
+
 impl Model {
     /// The model's folder in the models folder, named by its id.
     pub fn dir(&self, models_dir: &Path) -> PathBuf {
@@ -63,7 +71,7 @@ impl Model {
     pub fn file(&self) -> Option<&ModelFile> {
         match &self.availability {
             Availability::Download(file) => Some(file),
-            Availability::NotHosted | Availability::NotOpen => None,
+            Availability::NotOpen => None,
         }
     }
 
@@ -107,8 +115,20 @@ pub static MODELS: &[Model] = &[
         id: "nb-asr-bokfink",
         name: "NB-ASR Bokfink",
         beta: true,
-        // A GGUF converted from NbAiLab's weights (docs/research/bokfink-gguf.md); NbAiLab publishes none.
-        availability: Availability::NotHosted,
+        // NbAiLab publishes no GGUF, so the file is a conversion of its weights at revision
+        // 71292119b4505ab54c8a48a0ffcd2784b25f1c71, quantized to Q8_0 (docs/research/bokfink-gguf.md, D-73),
+        // in a repository of its own; the card stays NbAiLab's. The size and SHA-256 are the repository's
+        // LFS record for the file, and match the file docs/research/bokfink-bench.md measured.
+        availability: Availability::Download(ModelFile {
+            name: Cow::Borrowed("nb-asr-bokfink02-Q8_0.gguf"),
+            url: Cow::Borrowed(
+                "https://huggingface.co/icebit-app/nb-asr-bokfink02-gguf/resolve/4fa57900dfb7cfd5139a7241ec990fcb89d569fa/nb-asr-bokfink02-Q8_0.gguf",
+            ),
+            sha256: Cow::Borrowed(
+                "b074bc30068368f6aece078d75c01efc306fbc4a6702bfc2762e4d98694e907e",
+            ),
+            size: 850_423_648,
+        }),
         licence: "Apache-2.0",
         credit: "Laget av NB-ASR-prosjektet ved Nasjonalbiblioteket, bygd på Qwen3-ASR fra Alibabas Qwen-team.",
         credit_nynorsk: "Laga av NB-ASR-prosjektet ved Nasjonalbiblioteket, bygd på Qwen3-ASR frå Qwen-teamet til Alibaba.",
@@ -157,11 +177,27 @@ mod tests {
     }
 
     #[test]
-    fn the_configurations_bokfink_id_is_listed_as_beta() {
+    fn bokfink_is_a_beta_downloaded_from_its_own_repository_and_nordlyd_is_not_open() {
         let bokfink = find("nb-asr-bokfink").unwrap();
         assert!(bokfink.beta);
-        assert_eq!(bokfink.availability, Availability::NotHosted);
+        let file = bokfink.file().expect("Bokfink can be downloaded");
+        assert_eq!(file.name, "nb-asr-bokfink02-Q8_0.gguf");
+        assert_eq!(file.size, 850_423_648);
+        assert_eq!(
+            file.home(),
+            "https://huggingface.co/icebit-app/nb-asr-bokfink02-gguf"
+        );
+        assert_eq!(
+            bokfink.card, "https://huggingface.co/NbAiLab/nb-asr-qwen06b-bokfink02-beta",
+            "the card stays the National Library's"
+        );
         assert_eq!(find("nordlyd").unwrap().availability, Availability::NotOpen);
+    }
+
+    #[test]
+    fn nb_whisper_comes_from_the_repository_of_its_card() {
+        let whisper = find("nb-whisper-large").unwrap();
+        assert_eq!(whisper.file().unwrap().home(), whisper.card);
     }
 
     #[test]

@@ -83,6 +83,8 @@ pub struct Model {
     pub id: String,
     /// The name the user sees, such as «NB-Whisper Large».
     pub name: String,
+    /// Offered as a beta, as the settings window marks it.
+    pub beta: bool,
     pub downloaded: bool,
 }
 

@@ -46,6 +46,9 @@ pub(crate) enum Event {
     Microphones(MicrophoneList),
     /// The history and the correction counts, read at start and again after each take or correction.
     State(State),
+    /// The app loads the model with this id, at start or in place of another; a take made meanwhile
+    /// waits for it.
+    ModelLoading(String),
     /// The speech model has loaded, on this, so it can count the tokens of Kenningar.
     ModelLoaded(skald_engine::Compute),
     /// The settings in use, read at start and again whenever they change.

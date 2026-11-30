@@ -114,7 +114,7 @@ Design: [Audio in](design.md#audio-in).
       [bokfink-bench.md](research/bokfink-bench.md).
 - [x] Beam search 5 in transcribe.cpp's Whisper decoder, only if the comparison shows it helps (D-71): it does
       not, once the margin is a second (D-73).
-- [ ] Bokfink in the model choice, marked beta: Q8_0 from `icebit-no` on Hugging Face, Kenningar's words given
+- [ ] Bokfink in the model choice, marked beta: Q8_0 from `icebit-app` on Hugging Face, Kenningar's words given
       to it as bare terms, its own silence phrase in the gate (research/bokfink-gguf.md).
 
 ## M4 Windows
@@ -160,7 +160,6 @@ Design: [Site](design.md#site).
 - The first release: the tap and the bucket repositories, forwarding for `skald@icebit.no`, an AUR account,
   three SSH keys and the secrets in `release-keys`, a pre-release `v0.1.0-rc.1`, then the tag, as
   `packaging/RELEASING.md` says.
-- Hugging Face: a write token for the `icebit-no` account in 1Password, so Bokfink's GGUF can be published.
 - The hero of the site: concept A, «Skalden i stamnen», is chosen; it needs final polish and a bokmål version.
 - Nordlyd: access to `NbAiLab/nordlyd-asr-qwen06B-nov26preview` must be requested on Hugging Face before it
   can be evaluated.

@@ -7,7 +7,7 @@ use gpui_kit::{AnyElement, Context, FontWeight, div, px, relative};
 use super::controls::{SMALL_SIZE, link, list, section, tag};
 use super::general::tab_column;
 use super::view::SettingsView;
-use crate::about::{AboutTab, Credit, SOURCE, licence};
+use crate::about::{AboutTab, Credit, SOURCE, file_label, licence};
 use skald_core::config::Language;
 use skald_ui::look::{self, TITLE_SIZE};
 use skald_ui::{Palette, wordmark};
@@ -60,20 +60,20 @@ impl SettingsView {
                     say.pick("Talemodeller", "Talemodellar"),
                     None,
                     p,
-                    [credits("model", &tab.models, p)],
+                    [credits("model", &tab.models, say, p)],
                 ),
                 section(
                     say.pick("Motoren", "Motoren"),
                     tab.compute,
                     p,
-                    [credits("engine", &tab.engine, p)],
+                    [credits("engine", &tab.engine, say, p)],
                 ),
             ))
             .into_any_element()
     }
 }
 
-fn credits(id: &'static str, credits: &[Credit], p: &Palette) -> AnyElement {
+fn credits(id: &'static str, credits: &[Credit], say: Language, p: &Palette) -> AnyElement {
     list(
         p,
         credits.iter().enumerate().map(|(index, credit)| {
@@ -99,6 +99,21 @@ fn credits(id: &'static str, credits: &[Credit], p: &Palette) -> AnyElement {
                         .child(credit.credit),
                 )
                 .child(div().flex().child(link((id, index), credit.link, 12.5, p)))
+                .children(credit.file.map(|file| {
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(4.0))
+                        .min_w(px(0.0))
+                        .child(
+                            div()
+                                .flex_none()
+                                .text_size(px(12.5))
+                                .text_color(p.quiet)
+                                .child(file_label(say)),
+                        )
+                        .child(link((id, index + credits.len()), file, 12.5, p))
+                }))
                 .into_any_element()
         }),
     )

@@ -575,8 +575,13 @@ MODELS = (
         "https://huggingface.co/NbAiLab/nb-asr-qwen06b-bokfink02-beta",
         "By the NB-ASR project at the National Library of Norway, with the work of its data, infrastructure and "
         "evaluation teams, on the Qwen3-ASR architecture by Alibaba's Qwen team.",
-        "Listed in Skald's model choice. Skald runs it as a GGUF file, which the National Library does not "
-        "publish, so it is not offered for download yet.",
+        "Offered in Skald's model choice as a beta. When the user asks for it, Skald downloads "
+        "nb-asr-bokfink02-Q8_0.gguf from https://huggingface.co/icebit-app/nb-asr-bokfink02-gguf, at a pinned "
+        "revision whose SHA-256 it checks. The National Library publishes no GGUF file, so this one was made for "
+        "Skald from the National Library's weights at revision 71292119b4505ab54c8a48a0ffcd2784b25f1c71: "
+        "converted to GGUF with transcribe.cpp's converter and quantized to Q8_0, and nothing else changed. It is "
+        "published there under the Apache License 2.0, with the licence text and this attribution, and is not an "
+        "official release of the National Library.",
     ),
     Model(
         "Nordlyd",
@@ -729,8 +734,9 @@ def render():
     out += heading(1, sections[0])
     out += prose(
         "Skald's speech models are made by the National Library of Norway (Nasjonalbiblioteket) and published "
-        "under the Apache License 2.0. Skald does not include or redistribute them: it downloads a model from the "
-        "National Library's own repository on Hugging Face when the user asks for it."
+        "under the Apache License 2.0. Skald does not include them: it downloads a model from Hugging Face when "
+        "the user asks for it, from the National Library's own repository or, where the National Library "
+        "publishes no file Skald can run, from a conversion of its weights named under the model."
     )
     for model in MODELS:
         out += [model.name] + prose(model.credit, indent="  ")[:-1]

@@ -10,7 +10,6 @@ use gpui_kit::{
     AnyElement, ClickEvent, Context, Div, Entity, FocusHandle, FontWeight, Render, Subscription,
     Task, Window, div, px, relative,
 };
-use skald_core::config::Language;
 use skald_ui::Palette;
 use skald_ui::look;
 
@@ -353,7 +352,7 @@ impl FirstRunView {
             .into_any_element(),
             controls::quiet(intro, p).into_any_element(),
             card.into_any_element(),
-            controls::quiet(checked_against(&card_info.sha256, say), p).into_any_element(),
+            controls::quiet(card_info.origin_in(say), p).into_any_element(),
         ];
         if self.model.no_vulkan {
             elements.push(controls::warning(crate::no_vulkan(say), p).into_any_element());
@@ -656,15 +655,6 @@ impl FirstRunView {
             )
             .child(buttons)
     }
-}
-
-/// «Filen kontrolleres mot SHA-256 0f2f66f2…a33e76 før den tas i bruk.»
-fn checked_against(sha256: &str, say: Language) -> String {
-    let hash = format::short_hash(sha256);
-    say.pick(
-        format!("Filen kontrolleres mot SHA-256 {hash} før den tas i bruk."),
-        format!("Fila blir kontrollert mot SHA-256 {hash} før ho blir teken i bruk."),
-    )
 }
 
 impl Render for FirstRunView {

@@ -7,12 +7,15 @@
 //! then the microphone permission. When the app finds the model or a permission missing, it opens the
 //! first-run window instead and starts the loop once the window is done with them; otherwise the screen
 //! appears once the checks have passed. The model loads on the pipeline's thread while the keys already
-//! work, so a take made meanwhile waits for it. The command line's socket answers for as long as the loop
-//! runs.
+//! work, so a take made meanwhile waits for it. When the configuration names another model, from the
+//! settings window, the command line or the file, that model loads the same way in place of the one in use,
+//! once it is downloaded and checked; until then the one in use stays. The command line's socket answers
+//! for as long as the loop runs.
 
 #[cfg(any(unix, windows))]
 use skald_control::{BindError, Server, Serving};
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
@@ -20,6 +23,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use skald_audio::MicrophoneAccess;
+use skald_control::Skald;
 use skald_core::config::HoldKey as ConfigHoldKey;
 use skald_core::paths::Paths;
 use skald_core::state::State;
@@ -35,7 +39,7 @@ use crate::events::{Ending, Event, MicrophoneList};
 use crate::files::{self, ConfigFile};
 use crate::keys;
 use crate::login;
-use crate::models::ModelFiles;
+use crate::models::{self, ModelFiles};
 use crate::permissions;
 use crate::pipeline::{Report, Worker, WorkerEvent, WorkerHandle};
 use crate::say::{Exit, Line, Printer, report_lines};
@@ -337,12 +341,17 @@ fn dictate(options: Options, link: Option<Link>) -> Result<(), Exit> {
     out.say(Line::LoadingModel);
     let chime: Arc<dyn Chime> = Arc::new(Player::new(paths.sounds_dir()));
     let (events, worker_events) = mpsc::channel();
-    let ModelFiles { model, vad, .. } = models;
+    let model_in_use = config.model.clone();
+    let loading = match &options.model {
+        Some(given) => given.file_name().map_or_else(
+            || given.display().to_string(),
+            |name| name.to_string_lossy().into_owned(),
+        ),
+        None => model_name(&model_in_use),
+    };
     let worker = Worker::spawn(
-        move || {
-            crate::pipeline::route_engine_logs();
-            Engine::load(&model, &vad).map_err(|error| error.to_string())
-        },
+        model_in_use.clone(),
+        loader(&paths, options.model.clone(), models.vad.clone()),
         Inserter::new(),
         Arc::clone(&chime),
         state.clone(),
@@ -356,12 +365,14 @@ fn dictate(options: Options, link: Option<Link>) -> Result<(), Exit> {
         paths.clone(),
         Arc::clone(&settings),
         worker.handle(),
+        options.model.is_none(),
     ));
     let serving = serve(&paths, Arc::clone(&control), &out)?;
     let dictation = Dictation::new(microphones, chime, Arc::clone(&config));
 
     out.show(Event::Settings(Arc::clone(&config)));
     out.show(Event::State(state));
+    out.show(Event::ModelLoading(model_in_use.clone()));
     let mut running = Running {
         keys,
         dictation,
@@ -369,7 +380,13 @@ fn dictate(options: Options, link: Option<Link>) -> Result<(), Exit> {
         worker_events,
         config_file,
         settings,
+        control: Arc::clone(&control),
+        models_dir: paths.models_dir(),
         model_given: options.model.is_some(),
+        model_in_use,
+        loading: Some(loading),
+        loaded_once: false,
+        waiting_for: None,
         start_at_login: config.start_at_login,
         listed: None,
         next_listing: Instant::now(),
@@ -394,6 +411,29 @@ fn dictate(options: Options, link: Option<Link>) -> Result<(), Exit> {
     result
 }
 
+/// Loads a model by its id: the file given on the command line whatever the id, else the registry's file in
+/// the models folder, checked against its pinned SHA-256 first when that was never done. It runs on the
+/// pipeline's thread, so a check that reads the whole file keeps no key waiting.
+fn loader(
+    paths: &Paths,
+    given: Option<PathBuf>,
+    vad: PathBuf,
+) -> impl FnMut(&str) -> Result<Engine, String> + Send + 'static {
+    let paths = paths.clone();
+    move |id| {
+        crate::pipeline::route_engine_logs();
+        let files = ModelFiles::locate(&paths, id, given.clone(), Some(vad.clone()))
+            .map_err(|exit| exit.to_string())?;
+        files.check(|| {}).map_err(|exit| exit.to_string())?;
+        Engine::load(&files.model, &files.vad).map_err(|error| error.to_string())
+    }
+}
+
+/// The model's name as the registry gives it, else its id.
+fn model_name(id: &str) -> String {
+    skald_models::find(id).map_or_else(|| id.to_owned(), |model| model.name.to_owned())
+}
+
 /// Answers the command line on the socket. Without it Skald still takes dictation, and the commands work
 /// on the files, which the loop reads again when they change.
 #[cfg(any(unix, windows))]
@@ -415,7 +455,20 @@ struct Running<'w> {
     worker_events: Receiver<WorkerEvent>,
     config_file: ConfigFile,
     settings: Arc<Settings>,
+    /// Writes the configuration as the command line does, to name the model in use again when the one
+    /// asked for will not load.
+    control: Arc<Control>,
+    models_dir: PathBuf,
+    /// A model file was given on the command line, so the configuration's model is not followed.
     model_given: bool,
+    /// The id of the model loaded, or loading, on the pipeline's thread, as it last said.
+    model_in_use: String,
+    /// The name of the model loading, while one does.
+    loading: Option<String>,
+    /// A model has loaded since start, so the next is loaded in place of another.
+    loaded_once: bool,
+    /// The model the configuration names that cannot be loaded yet, once that has been said.
+    waiting_for: Option<String>,
     /// The setting the login item was last brought to.
     start_at_login: bool,
     /// The microphones last shown on the screen.
@@ -460,6 +513,9 @@ impl Running<'_> {
                 self.keys.listener.capture(on);
             }
             for job in self.dictation.take_jobs() {
+                if let Some(model) = &self.loading {
+                    self.out.say(Line::TakeWaitsForModel(model.clone()));
+                }
                 self.worker.submit(job);
             }
             let worker_events: Vec<WorkerEvent> = self.worker_events.try_iter().collect();
@@ -471,6 +527,7 @@ impl Running<'_> {
                 if let Some(key) = self.look_at_config() {
                     wanted_key = key;
                 }
+                self.follow_model();
             }
             if microphone_changed || Instant::now() >= self.next_listing {
                 self.list_microphones();
@@ -512,16 +569,44 @@ impl Running<'_> {
 
     fn on_worker_event(&mut self, event: WorkerEvent) -> Result<(), Exit> {
         match event {
-            WorkerEvent::Loaded { device, took } => {
+            WorkerEvent::Switching { model, from } => {
+                let to = model_name(&model);
+                self.out.say(Line::SwitchingModel {
+                    from: model_name(&from),
+                    to: to.clone(),
+                });
+                self.loading = Some(to);
+                self.out.show(Event::ModelLoading(model.clone()));
+                self.model_in_use = model;
+            }
+            WorkerEvent::Loaded {
+                model,
+                device,
+                took,
+            } => {
                 let compute = skald_engine::Compute::of_device(&device);
+                self.loading = None;
                 self.out.say(Line::ModelLoaded { device, took });
-                if computes_on_vulkan() && !skald_engine::gpu_available() {
-                    self.out.say(Line::NoVulkan);
+                if std::mem::replace(&mut self.loaded_once, true) {
+                    self.out.say(Line::ModelSwitched(model_name(&model)));
+                } else {
+                    if computes_on_vulkan() && !skald_engine::gpu_available() {
+                        self.out.say(Line::NoVulkan);
+                    }
+                    self.out.say(Line::Ready(self.keys.key));
                 }
-                self.out.say(Line::Ready(self.keys.key));
                 self.out.show(Event::ModelLoaded(compute));
             }
-            WorkerEvent::LoadFailed(reason) => return Err(Exit::ModelLoad(reason)),
+            WorkerEvent::LoadFailed {
+                reason,
+                previous: None,
+                ..
+            } => return Err(Exit::ModelLoad(reason)),
+            WorkerEvent::LoadFailed {
+                model,
+                reason,
+                previous: Some(previous),
+            } => self.go_back_to(&model, reason, previous),
             WorkerEvent::Pasted { take, text } => {
                 self.ended_at_paste = Some(take);
                 self.out.show(Event::Ended {
@@ -558,9 +643,6 @@ impl Running<'_> {
             }
         };
         self.out.say(Line::ConfigReloaded);
-        if config.model != self.dictation.config().model && !self.model_given {
-            self.out.say(Line::ModelAtRestart);
-        }
         if config.start_at_login != self.start_at_login {
             self.start_at_login = config.start_at_login;
             if let Some(line) = login::apply(config.start_at_login) {
@@ -573,6 +655,57 @@ impl Running<'_> {
         self.dictation.set_config(Arc::clone(&config));
         self.out.show(Event::Settings(config));
         Some(key)
+    }
+
+    /// Asks for the model the configuration names in place of the one in use, once it is downloaded and
+    /// checked; until then the one in use stays, and why is said once. The running Skald asks as it
+    /// writes the change, so this catches a change made in the file; the pipeline loads a model asked for
+    /// twice once, and says when it starts.
+    fn follow_model(&mut self) {
+        let chosen = &self.dictation.config().model;
+        if self.model_given || *chosen == self.model_in_use {
+            self.waiting_for = None;
+            return;
+        }
+        let chosen = chosen.clone();
+        match models::waits(&chosen, &self.models_dir) {
+            Some(why) => {
+                if self.waiting_for.as_ref() != Some(&chosen) {
+                    self.out.say(Line::ModelWaits {
+                        chosen: model_name(&chosen),
+                        why,
+                        in_use: model_name(&self.model_in_use),
+                    });
+                    self.waiting_for = Some(chosen);
+                }
+            }
+            None => {
+                self.waiting_for = None;
+                self.worker.load(&chosen);
+            }
+        }
+    }
+
+    /// The model asked for would not load, so the pipeline loads the one before again: the configuration
+    /// names that one again, unless it has moved on to a third meanwhile.
+    fn go_back_to(&mut self, failed: &str, reason: String, previous: String) {
+        self.out.say(Line::ModelNotLoaded {
+            model: model_name(failed),
+            reason,
+            previous: model_name(&previous),
+        });
+        self.loading = Some(model_name(&previous));
+        self.out.show(Event::ModelLoading(previous.clone()));
+        let named_again = self.control.change_config(&mut |config| {
+            if config.model == failed {
+                config.model = previous.clone();
+            }
+            Ok(())
+        });
+        if let Err(error) = named_again {
+            self.out.say(Line::SettingNotChanged(error.message));
+        }
+        self.model_in_use = previous;
     }
 
     /// Shows the microphones connected when they differ from those last shown; only with a screen.
@@ -666,7 +799,10 @@ fn hold_key(key: &ConfigHoldKey, out: &Out) -> HoldKey {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
+    use crate::models::ModelWait;
 
     #[test]
     fn skald_runs_with_its_screen_on_every_system_unless_asked_for_the_terminal() {
@@ -765,6 +901,83 @@ mod tests {
             first_run(&Options::default(), &paths),
             Err(Exit::Config(_))
         ));
+    }
+
+    #[test]
+    fn the_first_run_offers_bokfink_when_it_is_chosen_and_missing() {
+        let scratch = crate::files::tests::Scratch::new("app-first-run-bokfink");
+        let paths = Paths::in_one_folder(&scratch.0);
+        std::fs::write(paths.config_file(), "model = \"nb-asr-bokfink\"\n").unwrap();
+        let first = first_run(&Options::default(), &paths).unwrap().unwrap();
+        assert_eq!(first.model_id, "nb-asr-bokfink");
+        assert_eq!(first.model.model.name, "NB-ASR Bokfink");
+        assert_eq!(first.model.model.size, 850_423_648);
+        assert_eq!(first.model.download, skald_firstrun::Download::NotStarted);
+    }
+
+    /// Puts a file of the model's pinned size in its folder, recorded as checked or not, without writing
+    /// its bytes.
+    fn place(models_dir: &Path, id: &str, checked: bool) {
+        let model = skald_models::find(id).unwrap();
+        let file = model.file().unwrap();
+        let path = model.path(models_dir).unwrap();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::File::create(&path)
+            .unwrap()
+            .set_len(file.size)
+            .unwrap();
+        if checked {
+            std::fs::write(
+                path.with_file_name(format!("{}.sha256", file.name)),
+                &*file.sha256,
+            )
+            .unwrap();
+        }
+    }
+
+    #[test]
+    fn another_model_is_loaded_once_it_is_downloaded() {
+        let scratch = crate::files::tests::Scratch::new("app-model-waits");
+        let models_dir = scratch.0.join("models");
+        assert_eq!(
+            models::waits("nb-asr-bokfink", &models_dir),
+            Some(ModelWait::NotDownloaded)
+        );
+        assert_eq!(
+            models::waits("nordlyd", &models_dir),
+            Some(ModelWait::NotOffered)
+        );
+        assert_eq!(
+            models::waits("nordlyd-large", &models_dir),
+            Some(ModelWait::Unknown)
+        );
+        place(&models_dir, "nb-asr-bokfink", false);
+        assert_eq!(
+            models::waits("nb-asr-bokfink", &models_dir),
+            None,
+            "a file of the pinned size is checked as it loads"
+        );
+        place(&models_dir, "nb-asr-bokfink", true);
+        assert_eq!(models::waits("nb-asr-bokfink", &models_dir), None);
+
+        assert_eq!(model_name("nb-asr-bokfink"), "NB-ASR Bokfink");
+        assert_eq!(model_name("nordlyd-large"), "nordlyd-large");
+    }
+
+    #[test]
+    fn the_loader_says_why_a_model_is_not_there_before_the_engine_is_asked() {
+        let scratch = crate::files::tests::Scratch::new("app-loader");
+        let paths = Paths::in_one_folder(&scratch.0);
+        let vad = scratch.0.join("vad.gguf");
+        std::fs::write(&vad, b"vad").unwrap();
+        let mut load = loader(&paths, None, vad);
+        let reason = load("nb-asr-bokfink").map(|_| ()).unwrap_err();
+        assert!(reason.starts_with("Fant ikke talemodellen"), "{reason}");
+        assert!(reason.contains("nb-asr-bokfink02-Q8_0.gguf"), "{reason}");
+
+        place(&paths.models_dir(), "nb-asr-bokfink", false);
+        let reason = load("nb-asr-bokfink").map(|_| ()).unwrap_err();
+        assert!(reason.contains("sjekksummen stemmer ikke"), "{reason}");
     }
 
     #[test]

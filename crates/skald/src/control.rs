@@ -122,17 +122,25 @@ pub(crate) struct Control {
     paths: Paths,
     settings: Arc<Settings>,
     worker: WorkerHandle,
+    /// The configuration's model is the one loaded, rather than a file given on the command line.
+    follows_model: bool,
     /// Held from reading the configuration file to writing it, so two commands at once do not lose each
     /// other's change.
     writing: Mutex<()>,
 }
 
 impl Control {
-    pub(crate) fn new(paths: Paths, settings: Arc<Settings>, worker: WorkerHandle) -> Self {
+    pub(crate) fn new(
+        paths: Paths,
+        settings: Arc<Settings>,
+        worker: WorkerHandle,
+        follows_model: bool,
+    ) -> Self {
         Self {
             paths,
             settings,
             worker,
+            follows_model,
             writing: Mutex::new(()),
         }
     }
@@ -169,6 +177,13 @@ impl Skald for Control {
             files::write_config(&path, &config).map_err(|reason| {
                 Error::new(ErrorCode::Io, format!("Kan ikke skrive til {reason}"))
             })?;
+            // Asked before the change is answered, so a file sent to transcribe next waits for the model.
+            if self.follows_model
+                && config.model != before.model
+                && crate::models::waits(&config.model, &self.paths.models_dir()).is_none()
+            {
+                self.worker.load(&config.model);
+            }
             self.settings.set(Arc::new(config));
             self.settings.written.store(true, Ordering::Release);
         }
@@ -262,6 +277,7 @@ fn models(paths: &Paths) -> Vec<Model> {
         .map(|model| Model {
             id: model.id.to_owned(),
             name: model.name.to_owned(),
+            beta: model.beta,
             downloaded: matches!(model.status(&dir), Some(Status::Ready | Status::Unchecked)),
         })
         .collect()
@@ -304,7 +320,7 @@ mod tests {
     use super::*;
     use crate::files::tests::Scratch;
     use crate::pipeline::Worker;
-    use crate::pipeline::tests::{FakeInserter, FakeModel, heard, quiet, silent};
+    use crate::pipeline::tests::{FakeInserter, FakeModel, heard, once, quiet, silent};
     use skald_input::Inserted;
 
     struct Running {
@@ -322,7 +338,8 @@ mod tests {
         let model = FakeModel::new(takes.into_iter().map(Ok));
         let (events, received) = mpsc::channel();
         let worker = Worker::spawn(
-            move || Ok(model),
+            "fake".into(),
+            once(model),
             FakeInserter::answering(Ok(Inserted::PreviousRestored)),
             quiet(),
             State::default(),
@@ -335,7 +352,7 @@ mod tests {
             Ok(crate::pipeline::WorkerEvent::Loaded { .. })
         ));
         let settings = Arc::new(Settings::new(Arc::new(Config::default())));
-        let control = Control::new(paths.clone(), Arc::clone(&settings), worker.handle());
+        let control = Control::new(paths.clone(), Arc::clone(&settings), worker.handle(), true);
         Running {
             control,
             settings,
@@ -481,6 +498,69 @@ mod tests {
     }
 
     #[test]
+    fn a_model_chosen_through_the_running_skald_is_asked_for_before_the_answer() {
+        let scratch = Scratch::new("control-model-use");
+        let paths = Paths::in_one_folder(&scratch.0);
+        let bokfink = skald_models::find("nb-asr-bokfink").unwrap();
+        let file = bokfink.file().unwrap();
+        let path = bokfink.path(&paths.models_dir()).unwrap();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::File::create(&path)
+            .unwrap()
+            .set_len(file.size)
+            .unwrap();
+        std::fs::write(
+            path.with_file_name(format!("{}.sha256", file.name)),
+            &*file.sha256,
+        )
+        .unwrap();
+
+        let (events, received) = mpsc::channel();
+        let worker = Worker::spawn(
+            "nb-whisper-large".into(),
+            |_: &str| Ok(FakeModel::new([])),
+            FakeInserter::answering(Ok(Inserted::PreviousRestored)),
+            quiet(),
+            State::default(),
+            paths.state_file(),
+            events,
+        )
+        .unwrap();
+        let settings = Arc::new(Settings::new(Arc::new(Config::default())));
+        let given = Control::new(paths.clone(), Arc::clone(&settings), worker.handle(), false);
+        let control = Control::new(paths.clone(), Arc::clone(&settings), worker.handle(), true);
+        let choose = |control: &Control, id: &str| {
+            control
+                .change_config(&mut |config| {
+                    config.model = id.to_owned();
+                    Ok(())
+                })
+                .unwrap();
+        };
+        choose(&given, "nordlyd");
+        choose(&control, "nb-whisper-large");
+        choose(&control, "nordlyd");
+        choose(&control, "nb-asr-bokfink");
+        choose(&given, "nb-whisper-large");
+        worker.finish();
+
+        let switches: Vec<String> = received
+            .try_iter()
+            .filter_map(|event| match event {
+                crate::pipeline::WorkerEvent::Switching { model, from } => {
+                    Some(format!("{from} to {model}"))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            switches,
+            ["nb-whisper-large to nb-asr-bokfink"],
+            "only a model that can load, and only where the configuration's model is the one loaded"
+        );
+    }
+
+    #[test]
     fn the_command_line_talks_to_the_running_skald_over_its_socket() {
         let run = running("control-socket", Vec::new());
         let serving = skald_control::Server::bind(&run.paths.socket())
@@ -489,6 +569,7 @@ mod tests {
                 run.paths.clone(),
                 Arc::clone(&run.settings),
                 run.worker.handle(),
+                true,
             )));
         let machine = LocalMachine::new(run.paths.clone());
         let (mut out, mut err) = (Vec::new(), Vec::new());

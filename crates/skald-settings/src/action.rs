@@ -10,6 +10,10 @@ pub enum Action {
     /// Fetch the model with this id, or go on from where its download stopped; the download checks a file
     /// already there before fetching anything.
     DownloadModel(String),
+    /// A model chosen that is not downloaded yet. The app hands it back as
+    /// [`SettingsModel::wanted_model`](crate::SettingsModel::wanted_model), its row offers the download, and
+    /// once that download is checked the app makes it the model in use, as [`Change::Model`] would.
+    WantModel(String),
     StopDownload(String),
     /// A sound set just chosen: play its start and then its end, so the user hears it without dictating
     /// (D-69). «Av» plays nothing, but keeps the end of a set chosen a moment before from following.

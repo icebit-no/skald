@@ -9,6 +9,7 @@
 //! cargo run -p skald-firstrun --example firstrun -- --partial --denied
 //! ```
 //!
+//! - `--bokfink`: NB-ASR Bokfink is the model to download, as when it is chosen and missing.
 //! - `--partial`: an earlier download stopped at 40 %.
 //! - `--unchecked`: a file of the right size is there, not yet checked.
 //! - `--ready`: the model is downloaded and the permissions granted, so the window opens on the test.
@@ -105,8 +106,12 @@ fn options() -> Options {
 }
 
 fn card() -> ModelCard {
-    ModelCard::of(skald_models::find("nb-whisper-large").expect("in the registry"))
-        .expect("downloadable")
+    let id = if std::env::args().any(|argument| argument == "--bokfink") {
+        "nb-asr-bokfink"
+    } else {
+        "nb-whisper-large"
+    };
+    ModelCard::of(skald_models::find(id).expect("in the registry")).expect("downloadable")
 }
 
 fn main() {

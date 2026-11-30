@@ -3,7 +3,7 @@
 //! runs, so the keys stay live while the model works and takes are inserted in the order they were made.
 //! Another model is loaded on the same thread, in its turn among the takes, once the one before is dropped.
 //! A file to transcribe for the command line is done on the same thread, between takes, as is a word
-//! corrected in the history, which the thread keeps. The token meter's counts need only the model's
+//! corrected in the history, which the thread keeps, a new number of texts to keep, and clearing it. The token meter's counts need only the model's
 //! tokenizer, which answers from any thread at once, even while a take is transcribed or waits to be pasted.
 
 use std::io;
@@ -237,9 +237,10 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
     }
 
     /// Transcribes and inserts one take. A take with text updates the history and the correction counts
-    /// and writes them to the state file, even when the insertion failed, so the text is not lost. A take
+    /// and writes them to the state file, even when the insertion failed, so the text is not lost; with
+    /// no texts kept, a text not inserted stays in the history in memory until the next one (D-79). A take
     /// with commands waiting for its text gives it to them instead of inserting it, and leaves the
-    /// clipboard alone.
+    /// clipboard alone; the history keeps it as it keeps a text inserted.
     /// `pasted` is called with the text as soon as it is pasted, a second before the previous clipboard
     /// is back and the take is done. A take that heard nothing plays the set's muted sound.
     pub(crate) fn process(&mut self, job: Job, pasted: impl FnOnce(&str)) -> Report {
@@ -319,35 +320,38 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
         if text.chars().any(char::is_alphanumeric) {
             report.timings.ready = Some(ended_at.elapsed());
             self.chime.play(&config.played_sound_set(), Sound::Inserted);
-            report.outcome = if answer_to.is_empty() {
+            // A text given to the commands waiting has arrived where it was going, as one inserted has.
+            let arrived = if answer_to.is_empty() {
                 let options = InsertOptions {
                     keep_text_on_clipboard: config.copy_to_clipboard,
                     ..InsertOptions::default()
                 };
-                match self.inserter.insert(&text, &options, || pasted(&text)) {
-                    Ok(inserted) => Outcome::Inserted {
-                        text: text.clone(),
-                        inserted,
-                        complete,
-                    },
-                    Err(error) => Outcome::NotInserted {
-                        text: text.clone(),
-                        error,
-                        complete,
-                    },
-                }
+                Some(self.inserter.insert(&text, &options, || pasted(&text)))
             } else {
                 tell(&mut answer_to, &Answer::Heard(model_text));
-                Outcome::Answered {
-                    text: text.clone(),
-                    complete,
-                }
+                None
             };
-            self.state.history.push(Entry {
-                text,
-                unix_ms,
-                microphone: report.microphone.clone(),
-            });
+            self.state.history.push(
+                Entry {
+                    text: text.clone(),
+                    unix_ms,
+                    microphone: report.microphone.clone(),
+                },
+                arrived.as_ref().is_none_or(Result::is_ok),
+            );
+            report.outcome = match arrived {
+                None => Outcome::Answered { text, complete },
+                Some(Ok(inserted)) => Outcome::Inserted {
+                    text,
+                    inserted,
+                    complete,
+                },
+                Some(Err(error)) => Outcome::NotInserted {
+                    text,
+                    error,
+                    complete,
+                },
+            };
         } else {
             tell(&mut answer_to, &Answer::HeardNothing(Reason::NoWords));
         }
@@ -364,20 +368,36 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
         unix_ms: i64,
         before: &str,
         after: &str,
-    ) -> Option<Corrected> {
+    ) -> Option<Saved> {
         if !self.state.history.replace(unix_ms, before, after) {
             return None;
         }
-        Some(Corrected {
+        Some(self.save())
+    }
+
+    /// Keeps `size` texts from now on, letting the oldest go at once, and writes the state when that
+    /// changed what is kept. `None` when nothing changed.
+    pub(crate) fn keep_history(&mut self, size: u32) -> Option<Saved> {
+        self.state.history.keep(size).then(|| self.save())
+    }
+
+    /// Lets every text in the history go and writes the state; returns how many went.
+    pub(crate) fn clear_history(&mut self) -> (usize, Saved) {
+        let cleared = self.state.history.clear();
+        (cleared, self.save())
+    }
+
+    fn save(&self) -> Saved {
+        Saved {
             state: self.state.clone(),
             error: files::write_state(&self.state_file, &self.state).err(),
-        })
+        }
     }
 }
 
-/// The state after a word in the history was corrected.
+/// The state after the history changed between takes, as written.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Corrected {
+pub(crate) struct Saved {
     pub(crate) state: State,
     /// Why it could not be saved, naming the file.
     pub(crate) error: Option<String>,
@@ -470,7 +490,8 @@ pub(crate) enum WorkerEvent {
         text: String,
     },
     Done(Box<Report>),
-    HistoryCorrected(Corrected),
+    /// A word in it was corrected, it keeps fewer texts, or it was cleared.
+    HistoryChanged(Saved),
 }
 
 /// What the worker is asked to do, in the order it was asked.
@@ -483,6 +504,10 @@ enum Work {
         before: String,
         after: String,
     },
+    /// The number of texts the configuration keeps.
+    KeepHistory(u32),
+    /// Answered with how many texts went once the state is written, or why it could not be.
+    ClearHistory(Option<Sender<Result<usize, String>>>),
     Transcribe {
         samples: Vec<f32>,
         config: Arc<Config>,
@@ -588,10 +613,25 @@ impl Worker {
                             before,
                             after,
                         } => {
-                            if let Some(corrected) =
-                                pipeline.correct_history(unix_ms, &before, &after)
+                            if let Some(saved) = pipeline.correct_history(unix_ms, &before, &after)
                             {
-                                let _ = events.send(WorkerEvent::HistoryCorrected(corrected));
+                                let _ = events.send(WorkerEvent::HistoryChanged(saved));
+                            }
+                        }
+                        Work::KeepHistory(size) => {
+                            if let Some(saved) = pipeline.keep_history(size) {
+                                let _ = events.send(WorkerEvent::HistoryChanged(saved));
+                            }
+                        }
+                        Work::ClearHistory(answer) => {
+                            let (cleared, saved) = pipeline.clear_history();
+                            let answered = match &saved.error {
+                                Some(reason) => Err(reason.clone()),
+                                None => Ok(cleared),
+                            };
+                            let _ = events.send(WorkerEvent::HistoryChanged(saved));
+                            if let Some(answer) = answer {
+                                let _ = answer.send(answered);
                             }
                         }
                         Work::Transcribe {
@@ -616,6 +656,13 @@ impl Worker {
     pub(crate) fn submit(&self, job: Job) {
         // Fails only when the model could not load, which ends Skald.
         let _ = self.work.send(Work::Take(job));
+    }
+
+    /// Keeps `size` texts from now on, after the work handed over before; the worker reports the state
+    /// when that changed what is kept.
+    pub(crate) fn keep_history(&self, size: u32) {
+        // Fails only once the worker has stopped, when there is no history left to keep.
+        let _ = self.work.send(Work::KeepHistory(size));
     }
 
     /// See [`WorkerHandle::load`].
@@ -770,6 +817,23 @@ impl WorkerHandle {
             before,
             after,
         });
+    }
+
+    /// Clears the history after the work handed over before, without waiting; the worker reports the
+    /// state that results.
+    pub(crate) fn clear_history(&self) {
+        let _ = self.work.send(Work::ClearHistory(None));
+    }
+
+    /// Clears the history after the work handed over before, a take being transcribed included, and
+    /// waits until the state is written; how many texts went, or why the file could not be written.
+    pub(crate) fn clear_history_and_wait(&self) -> Result<usize, String> {
+        let stopped = || "Skald holder på å avslutte.".to_owned();
+        let (answer, answered) = mpsc::channel();
+        self.work
+            .send(Work::ClearHistory(Some(answer)))
+            .map_err(|_| stopped())?;
+        answered.recv().map_err(|_| stopped())?
     }
 
     pub(crate) fn transcribe(
@@ -955,6 +1019,14 @@ pub(crate) mod tests {
         config
     }
 
+    /// A take with the default settings that ended at `unix_ms`.
+    pub(crate) fn job_at(unix_ms: i64) -> Job {
+        Job {
+            unix_ms,
+            ..job(Config::default())
+        }
+    }
+
     fn job(config: Config) -> Job {
         Job {
             take: 7,
@@ -1135,6 +1207,28 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_text_given_back_is_kept_as_an_inserted_one_is_so_not_with_none_kept() {
+        let scratch = Scratch::new("pipeline-answer-none-kept");
+        let mut pipeline = Pipeline::new(
+            FakeModel::new([Ok(heard("Vi mercha den."))]),
+            FakeInserter::answering(Ok(Inserted::PreviousRestored)),
+            quiet(),
+            State::default(),
+            scratch.0.join("state.toml"),
+        );
+        pipeline.keep_history(0);
+        let (answer_to, answered) = mpsc::channel();
+        let mut job = job(config());
+        job.answer_to = vec![answer_to];
+        let report = pipeline.process(job, |_| {});
+        assert_eq!(
+            answered.try_recv(),
+            Ok(Answer::Heard("Vi mercha den.".into()))
+        );
+        assert!(report.state.history.entries().is_empty());
+    }
+
+    #[test]
     fn the_end_sound_plays_as_text_is_inserted_and_the_muted_one_for_nothing_heard() {
         let scratch = Scratch::new("pipeline-pop");
         let state_file = scratch.0.join("state.toml");
@@ -1244,6 +1338,52 @@ pub(crate) mod tests {
         );
         let state = files::read_state(&state_file).unwrap();
         assert_eq!(state.history.latest().unwrap().text, "Vi merget den.");
+    }
+
+    #[test]
+    fn with_no_texts_kept_only_a_text_not_inserted_stays_and_only_in_memory() {
+        let scratch = Scratch::new("pipeline-keep-none");
+        let state_file = scratch.0.join("state.toml");
+        let model = FakeModel::new([
+            Ok(heard("Vi mercha den.")),
+            Ok(heard("Hei.")),
+            Ok(heard("Hallo.")),
+        ]);
+        let inserter = FakeInserter::answering(Err(InsertError::KeysHeld));
+        let mut state = State::default();
+        state.history.keep(0);
+        let mut pipeline = Pipeline::new(model, inserter, quiet(), state, state_file.clone());
+
+        let report = pipeline.process(job(config()), |_| {});
+        assert!(matches!(report.outcome, Outcome::NotInserted { .. }));
+        assert_eq!(
+            report.state.history.latest().unwrap().text,
+            "Vi merget den.",
+            "in «Siste tekster», as the overlay says"
+        );
+        let written = files::read_state(&state_file).unwrap();
+        assert!(written.history.entries().is_empty(), "never on disk");
+        assert_eq!(written.counts.get("mercha"), 1, "the counts are written");
+
+        let report = pipeline.process(job(config()), |_| {});
+        assert_eq!(
+            report.state.history.entries().len(),
+            1,
+            "the next text takes its place"
+        );
+        assert_eq!(report.state.history.latest().unwrap().text, "Hei.");
+
+        pipeline.inserter.result = Ok(Inserted::PreviousRestored);
+        let report = pipeline.process(job(config()), |_| {});
+        assert!(matches!(report.outcome, Outcome::Inserted { .. }));
+        assert!(report.state.history.entries().is_empty());
+        assert!(
+            files::read_state(&state_file)
+                .unwrap()
+                .history
+                .entries()
+                .is_empty()
+        );
     }
 
     #[test]
@@ -1623,7 +1763,7 @@ pub(crate) mod tests {
                     previous,
                 } => Some(format!("{model} failed ({reason}), back to {previous:?}")),
                 WorkerEvent::Pasted { text, .. } => Some(text.clone()),
-                WorkerEvent::Done(_) | WorkerEvent::HistoryCorrected(_) => None,
+                WorkerEvent::Done(_) | WorkerEvent::HistoryChanged(_) => None,
             })
             .collect()
     }
@@ -1754,6 +1894,65 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn lowering_the_number_kept_and_clearing_take_their_turn_after_the_takes_before() {
+        let scratch = Scratch::new("worker-keep-clear");
+        let state_file = scratch.0.join("state.toml");
+        let model = FakeModel::new([
+            Ok(heard("En.")),
+            Ok(heard("To.")),
+            Ok(heard("Tre.")),
+            Ok(heard("Fire.")),
+        ]);
+        let (events, received) = mpsc::channel();
+        let worker = Worker::spawn(
+            "fake".into(),
+            once(model),
+            FakeInserter::answering(Ok(Inserted::PreviousRestored)),
+            quiet(),
+            State::default(),
+            state_file.clone(),
+            events,
+        )
+        .unwrap();
+        let handle = worker.handle();
+        for _ in 0..3 {
+            worker.submit(job(config()));
+        }
+        worker.keep_history(3);
+        worker.keep_history(0);
+        worker.keep_history(0);
+        worker.keep_history(5);
+        worker.submit(job(config()));
+        assert_eq!(handle.clear_history_and_wait(), Ok(1));
+        assert_eq!(handle.clear_history_and_wait(), Ok(0));
+        worker.finish();
+
+        let changed: Vec<usize> = received
+            .try_iter()
+            .filter_map(|event| match event {
+                WorkerEvent::HistoryChanged(saved) => {
+                    assert_eq!(saved.error, None);
+                    Some(saved.state.history.entries().len())
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            changed,
+            [0, 0, 0],
+            "three kept are not lowered by 3; none lets them go at once; none again and 5 change \
+             nothing; each clear reports"
+        );
+        assert!(
+            files::read_state(&state_file)
+                .unwrap()
+                .history
+                .entries()
+                .is_empty()
+        );
+    }
+
+    #[test]
     fn a_word_corrected_in_the_history_is_kept_and_reported_after_the_takes_before_it() {
         let scratch = Scratch::new("worker-correct");
         let state_file = scratch.0.join("state.toml");
@@ -1785,7 +1984,7 @@ pub(crate) mod tests {
 
         let events: Vec<WorkerEvent> = received.try_iter().collect();
         assert_eq!(events.len(), 4, "{events:?}");
-        let WorkerEvent::HistoryCorrected(corrected) = &events[3] else {
+        let WorkerEvent::HistoryChanged(corrected) = &events[3] else {
             panic!("{events:?}");
         };
         assert_eq!(corrected.error, None);

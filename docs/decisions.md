@@ -5,6 +5,44 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-79 — The history keeps none, 3, 5 or 10 texts, and can be emptied
+
+2026-11-30, Thomas (the number as a setting, its four choices, a button that empties the history); Claude
+(where a text not inserted goes with «Ingen», how the button guards against a slip, the key and the commands).
+
+Thomas changed his mind on D-9's fixed five. «Tekster Skald tar vare på» at the top of Historikk is a row of
+segments, Ingen, 3, 5 and 10, five the default; the configuration writes it as `history_size`, an integer, which a
+file older than the key reads as 5, and `skald config set history_size` takes 0, 3, 5, 10 or `ingen`. Lowering
+it lets the oldest texts go at once, from memory and from the state file, whoever lowers it: the pipeline's
+thread, which holds the history, is told whenever the running Skald reads a changed configuration; `skald
+history` cuts what it reads to the number set, so it shows the shorter list before the thread has written; a
+command run while Skald is not running cuts the state file itself; and a Skald started after an edit by hand
+cuts it at start. Raising it brings nothing back. A number the window does not offer, from a newer Skald or an
+editor, is kept as written (D-19), and Skald keeps that many texts, at most 10, the most this version keeps; the
+row then chooses none of the four, or 10 for a larger number, and says what is set and what is kept. A
+negative number or a word is a mistake in the file, and loading fails with the key.
+
+**With «Ingen».** Nothing reaches the state file, and Historikk and «Siste tekster» are empty. A text that
+could not be inserted (Ikke satt inn, Administratorvindu) is the exception: it stays in the history in memory
+only, never written, until the next take's text takes its place or the history is emptied, and Historikk says
+«Teksten ble ikke satt inn, så den ligger her til neste opptak.» So the overlay's «ligger i Siste tekster» stays
+true and keeps its words. Putting such a text on the clipboard instead was weighed and left: it would override
+D-9's choice of what the clipboard holds and overwrite what the user had copied, it cannot help when the
+clipboard refused the text, which is one of the ways an insertion fails, and on Windows Skald leaves the
+clipboard alone for an administrator's window on purpose. A newest text not inserted also stays when Ingen is
+chosen after it, so changing the setting never loses a text the overlay has just pointed to.
+
+**Emptying.** «Tøm historikken» asks once in place, as the window has no system dialogs: it becomes «Tøm nå?»
+with «Avbryt» beside it, and only that second click empties the history; «Avbryt» or another tab puts it back,
+and a double click on the first lands on «Avbryt». It is greyed while there is nothing to empty. `skald history
+clear` and the MCP tool `history_clear` do the same and answer with how many texts went: a running Skald empties
+it on the pipeline's thread, after the take that thread may be working on, and answers once the file is
+written; with Skald not running the command empties the file. How often each correction applied stays.
+Evidence: the tests in `crates/skald-core/src/history.rs` and `config.rs`, `crates/skald/src/pipeline.rs` and
+`control.rs`, `crates/skald-settings/src/history.rs`, and skald-control's tests of the command line and the
+tools. Changed: [design.md](design.md#history) (History, Menu, Settings, Command line), [plan.md](plan.md) M2,
+the skill's `commands.md`.
+
 ## D-78 — `skald start`, `skald stop` and `skald toggle` start and stop a take on every system
 
 2026-11-30, Thomas (the commands on every system, so a launcher, a Stream Deck button, a script or an agent can
@@ -53,8 +91,8 @@ answers with it, and the text is not inserted: `transcription` as `skald transcr
 after the corrections, the model's text, the rules that applied and why it heard nothing, if it did; a take
 that gives no text (cancelled, no microphone, a microphone that would not open, the model failing) answers
 `failed` with the reason. The take otherwise runs as any: the overlay, the start sound and the end sound as
-the text is ready, the corrections applied and counted, and the text kept in the history, as a text not
-inserted is (D-36). The clipboard is left alone, even with «copy to clipboard» on, since that setting keeps an
+the text is ready, the corrections applied and counted, and the text kept in the history as `history_size`
+says, as an inserted text is (D-79): it has arrived where it was going, so with «Ingen» nothing keeps it. The clipboard is left alone, even with «copy to clipboard» on, since that setting keeps an
 inserted text there.
 
 `start --print` waits for the take it starts, so one call takes the user's dictation: the user speaks and
@@ -1750,6 +1788,8 @@ microphone in the user's order, says so in the overlay when it changes, and offe
 The text is always inserted at the cursor. One checkbox, «Kopier også teksten til utklippstavlen», off by
 default, decides whether it also stays on the clipboard; otherwise the previous clipboard is put back. The five
 latest texts are kept on the machine, in the menu and the History tab, with no setting for the number.
+
+The number became a setting, none, 3, 5 or 10, and the history can be emptied: D-79.
 
 ## D-8 — Right ⌘ on macOS, right Ctrl on Windows and Linux
 

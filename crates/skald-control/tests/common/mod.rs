@@ -100,7 +100,7 @@ impl Machine for FakeMachine {
 /// one token per character, so the meter is easy to check.
 pub struct FakeApp {
     pub config: Mutex<Config>,
-    pub history: History,
+    pub history: Mutex<History>,
     pub counts: Counts,
     pub changes: AtomicUsize,
     /// Each start, stop and toggle, and whether it asked for the text back, in order.
@@ -113,7 +113,7 @@ impl FakeApp {
     pub fn new(config: Config, history: History, counts: Counts) -> Self {
         Self {
             config: Mutex::new(config),
-            history,
+            history: Mutex::new(history),
             counts,
             changes: AtomicUsize::new(0),
             takes: Mutex::new(Vec::new()),
@@ -142,7 +142,11 @@ impl Skald for FakeApp {
     }
 
     fn history(&self) -> Result<History, Error> {
-        Ok(self.history.clone())
+        Ok(self.history.lock().unwrap().clone())
+    }
+
+    fn clear_history(&self) -> Result<usize, Error> {
+        Ok(self.history.lock().unwrap().clear())
     }
 
     fn correction_counts(&self) -> Result<Counts, Error> {
@@ -248,16 +252,22 @@ pub fn state(config: &Config) -> State {
         .corrections
         .apply_and_count("Vi mercha den. Han mercha.", &mut counts);
     let mut history = History::default();
-    history.push(Entry {
-        text: "Hei, dette er en prøve.".into(),
-        unix_ms: 1_795_799_000_000,
-        microphone: BUILT_IN.into(),
-    });
-    history.push(Entry {
-        text: "Vi merget pull-requesten.".into(),
-        unix_ms: 1_795_800_000_000,
-        microphone: USB.into(),
-    });
+    history.push(
+        Entry {
+            text: "Hei, dette er en prøve.".into(),
+            unix_ms: 1_795_799_000_000,
+            microphone: BUILT_IN.into(),
+        },
+        true,
+    );
+    history.push(
+        Entry {
+            text: "Vi merget pull-requesten.".into(),
+            unix_ms: 1_795_800_000_000,
+            microphone: USB.into(),
+        },
+        true,
+    );
     State { history, counts }
 }
 
@@ -355,7 +365,8 @@ pub fn commands_and_json(folder: &Folder) -> Vec<(Vec<String>, serde_json::Value
             vec!["config", "get"],
             json!({"running": false, "settings": {
                 "hold_key": "right-command", "language": "bokmal", "overlay_theme": "runepinne",
-                "copy_to_clipboard": false, "start_at_login": false, "sound_set": "system"}}),
+                "copy_to_clipboard": false, "start_at_login": false, "sound_set": "system",
+                "history_size": 5}}),
         ),
         (
             vec!["config", "set", "language", "nynorsk"],
@@ -428,6 +439,23 @@ pub fn commands_and_json(folder: &Folder) -> Vec<(Vec<String>, serde_json::Value
             vec!["transcribe", &stille],
             json!({"running": false, "text": null, "model_text": null, "corrections": [],
                    "heard_nothing": "too_little_speech"}),
+        ),
+        (
+            vec!["config", "set", "history_size", "3"],
+            json!({"running": false, "key": "history_size", "value": 3}),
+        ),
+        (
+            vec!["history", "clear"],
+            json!({"running": false, "cleared": 2}),
+        ),
+        (vec!["history"], json!({"running": false, "texts": []})),
+        (
+            vec!["history", "clear"],
+            json!({"running": false, "cleared": 0}),
+        ),
+        (
+            vec!["config", "set", "history_size", "ingen"],
+            json!({"running": false, "key": "history_size", "value": 0}),
         ),
     ];
     cases

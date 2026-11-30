@@ -313,13 +313,19 @@ fn dictate(options: Options, link: Option<Link>) -> Result<(), Exit> {
     });
     out.say(Line::StateFile(paths.state_file()));
     models.check(|| out.say(Line::CheckingModel))?;
-    let state = files::read_state(&paths.state_file()).unwrap_or_else(|reason| {
+    let mut state = files::read_state(&paths.state_file()).unwrap_or_else(|reason| {
         out.say(Line::StateUnreadable {
             path: paths.state_file(),
             reason,
         });
         State::default()
     });
+    // The number may have been lowered while Skald was not running, in a person's editor.
+    if state.history.keep(config.history_size)
+        && let Err(reason) = files::write_state(&paths.state_file(), &state)
+    {
+        out.say(Line::StateNotSaved(reason));
+    }
     signals::install().map_err(|error| Exit::CannotStart(error.to_string()))?;
 
     let mut keys = Keys::start(hold_key(&config.hold_key, &out))?;
@@ -634,11 +640,11 @@ impl Running<'_> {
                 }
                 self.out.show(Event::State(report.state));
             }
-            WorkerEvent::HistoryCorrected(corrected) => {
-                if let Some(reason) = corrected.error {
+            WorkerEvent::HistoryChanged(saved) => {
+                if let Some(reason) = saved.error {
                     self.out.say(Line::StateNotSaved(reason));
                 }
-                self.out.show(Event::State(corrected.state));
+                self.out.show(Event::State(saved.state));
             }
         }
         Ok(())
@@ -661,6 +667,7 @@ impl Running<'_> {
             }
         }
         let key = hold_key(&config.hold_key, &self.out);
+        self.worker.keep_history(config.history_size);
         let config = Arc::new(config);
         self.settings.set(Arc::clone(&config));
         self.dictation.set_config(Arc::clone(&config));

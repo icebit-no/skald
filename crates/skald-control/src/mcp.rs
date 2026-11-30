@@ -252,7 +252,7 @@ const fn text(name: &'static str, about: &'static str) -> Param {
     }
 }
 
-pub(crate) const TOOLS: [Tool; 20] = [
+pub(crate) const TOOLS: [Tool; 21] = [
     Tool {
         name: "last",
         title: "Den siste teksten",
@@ -265,11 +265,23 @@ pub(crate) const TOOLS: [Tool; 20] = [
     },
     Tool {
         name: "history",
-        title: "De fem siste tekstene",
-        about: "The five latest texts Skald inserted, newest first.",
+        title: "De siste tekstene",
+        about: "The latest texts Skald inserted, newest first: as many as `history_size` keeps, none, 3, \
+                5 or 10.",
         params: &[],
         read_only: true,
         destructive: false,
+        idempotent: true,
+    },
+    Tool {
+        name: "history_clear",
+        title: "Tøm historikken",
+        about: "Empties the history, in memory and on disk, as «Tøm historikken» in the settings window \
+                does; `cleared` is how many texts went. Only when the user asks for it: the texts cannot \
+                be brought back.",
+        params: &[],
+        read_only: false,
+        destructive: true,
         idempotent: true,
     },
     Tool {
@@ -628,6 +640,7 @@ mod tests {
         vec![
             ("last", json!({}), Request::Last),
             ("history", json!({}), Request::History),
+            ("history_clear", json!({}), Request::HistoryClear),
             ("fix_list", json!({}), Request::FixList),
             (
                 "fix_add",

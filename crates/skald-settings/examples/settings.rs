@@ -1,7 +1,7 @@
 //! Opens the settings window with sample data and prints each action it sends. The example applies
 //! them as the app would: a change goes into its configuration, «Last ned» runs a pretend download a
 //! tenth of the model a second, a model chosen while it is missing is switched to once its pretend
-//! download is done, and «Bytt» corrects the history entry. Nothing is written to disk and nothing is
+//! download is done, «Bytt» corrects the history entry, and «Tøm historikken» empties it. Nothing is written to disk and nothing is
 //! fetched. Closing the window ends it.
 //!
 //! ```sh
@@ -14,9 +14,10 @@
 //! nynorsk every three seconds, as the menu would. `--ready` starts with NB-Whisper Large downloaded, as
 //! after the first run, so only NB-ASR Bokfink offers «Last ned». `--want-bokfink` starts with NB-Whisper
 //! Large downloaded and NB-ASR Bokfink chosen while it is missing, so its row offers the download. `--terms`
-//! counts Kenningar as for a model given the words alone, as Bokfink is. Agenter looks at this machine as
-//! the app does and installs the skill into the folder `skald skill install` uses, so give it another one to
-//! try the button:
+//! counts Kenningar as for a model given the words alone, as Bokfink is. `--size 0|3|5|10` keeps that many
+//! texts, and `--held` keeps none and holds one text that could not be inserted, as the app does until the
+//! next take. Agenter looks at this machine as the app does and installs the skill into the folder `skald
+//! skill install` uses, so give it another one to try the button:
 //! `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
 
 use std::cell::{Cell, RefCell};
@@ -60,6 +61,12 @@ fn main() {
         .any(|argument| argument == "--want-bokfink");
     let ready = arguments.iter().any(|argument| argument == "--ready");
     let terms = arguments.iter().any(|argument| argument == "--terms");
+    let size: Option<u32> = arguments
+        .iter()
+        .position(|argument| argument == "--size")
+        .and_then(|at| arguments.get(at + 1))
+        .and_then(|size| size.parse().ok());
+    let held = arguments.iter().any(|argument| argument == "--held");
 
     let application = gpui_kit::application().with_quit_mode(QuitMode::LastWindowClosed);
     application.run(move |cx: &mut App| {
@@ -77,6 +84,23 @@ fn main() {
         }
         if terms {
             model.tokens = model.tokens.map(|counter| counter.with_form(Form::Terms));
+        }
+        if let Some(size) = size {
+            model.config.history_size = size;
+            model.state.history.keep(size);
+        }
+        if held {
+            // Nothing kept, and a text that could not be inserted held until the next take.
+            model.config.history_size = 0;
+            model.state.history.keep(0);
+            model.state.history.push(
+                Entry {
+                    text: "Kan du sende meg notatene fra møtet i går?".into(),
+                    unix_ms: now_ms() - 5_000,
+                    microphone: "Shure MV7".into(),
+                },
+                false,
+            );
         }
         let app = Rc::new(Example {
             model: RefCell::new(model),
@@ -110,7 +134,12 @@ impl Example {
                 if let Change::Model(id) = &change {
                     self.switch_to(id.clone(), cx);
                 }
-                let changed = change.apply(&mut self.model.borrow_mut().config);
+                let mut model = self.model.borrow_mut();
+                let changed = change.apply(&mut model.config);
+                // The app's pipeline lets the oldest texts go when the number is lowered.
+                let size = model.config.history_size;
+                model.state.history.keep(size);
+                drop(model);
                 println!(
                     "  {}",
                     if changed {
@@ -137,6 +166,10 @@ impl Example {
                         .models
                         .insert(id, ModelState::OnDisk(Status::Partial { received }));
                 }
+            }
+            Action::ClearHistory => {
+                let cleared = self.model.borrow_mut().state.history.clear();
+                println!("  {cleared} texts cleared");
             }
             Action::CorrectHistory {
                 unix_ms,
@@ -278,9 +311,7 @@ fn sample() -> SettingsModel {
             .expect("the sample rules have words");
     }
 
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_millis() as i64);
+    let now = now_ms();
     let mut state = State::default();
     let takes = [
         (42, "AirPods Pro", "Husk å kjøpe brød og melk på vei hjem."),
@@ -299,18 +330,24 @@ fn sample() -> SettingsModel {
     ];
     for (minutes_ago, microphone, said) in takes {
         let text = config.corrections.apply_and_count(said, &mut state.counts);
-        state.history.push(Entry {
-            text,
-            unix_ms: now - minutes_ago * 60_000,
-            microphone: microphone.to_owned(),
-        });
+        state.history.push(
+            Entry {
+                text,
+                unix_ms: now - minutes_ago * 60_000,
+                microphone: microphone.to_owned(),
+            },
+            true,
+        );
     }
     // A text the model got wrong that no rule covers yet, for «Bytt».
-    state.history.push(Entry {
-        text: "Skal vi merka den i dag eller vente til Skald er ferdig?".into(),
-        unix_ms: now - 20_000,
-        microphone: "Shure MV7".into(),
-    });
+    state.history.push(
+        Entry {
+            text: "Skal vi merka den i dag eller vente til Skald er ferdig?".into(),
+            unix_ms: now - 20_000,
+            microphone: "Shure MV7".into(),
+        },
+        true,
+    );
 
     SettingsModel {
         config,
@@ -342,4 +379,10 @@ fn sample() -> SettingsModel {
         compute: Some(Compute::Metal),
         capturing_hold_key: false,
     }
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_millis() as i64)
 }

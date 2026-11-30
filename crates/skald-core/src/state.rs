@@ -53,11 +53,14 @@ mod tests {
         let mut state = State::default();
         let text = corrections.apply_and_count("Vi mercha den.", &mut state.counts);
         assert_eq!(text, "Vi merget den.");
-        state.history.push(Entry {
-            text,
-            unix_ms: 1_795_800_000_000,
-            microphone: "Innebygd mikrofon".to_owned(),
-        });
+        state.history.push(
+            Entry {
+                text,
+                unix_ms: 1_795_800_000_000,
+                microphone: "Innebygd mikrofon".to_owned(),
+            },
+            true,
+        );
         assert_eq!(state.counts.get("mercha"), 1);
         let written = state.to_toml().unwrap();
         assert_eq!(State::from_toml(&written).unwrap(), state);

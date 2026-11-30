@@ -221,7 +221,7 @@ fn commands_run_at_once_lose_no_change() {
 #[test]
 fn errors_say_what_is_wrong_in_bokmål() {
     let (_folder, paths) = folder();
-    let cases: [(&[&str], u8, &str, &str); 9] = [
+    let cases: [(&[&str], u8, &str, &str); 10] = [
         (
             &["fix", "remove", "finnes ikke"],
             1,
@@ -251,7 +251,13 @@ fn errors_say_what_is_wrong_in_bokmål() {
             1,
             "not_found",
             "Kjenner ingen innstilling som heter «farge». Innstillingene er: hold_key, language, \
-             overlay_theme, copy_to_clipboard, start_at_login, sound_set.",
+             overlay_theme, copy_to_clipboard, start_at_login, sound_set, history_size.",
+        ),
+        (
+            &["config", "set", "history_size", "7"],
+            1,
+            "invalid",
+            "«7» er ikke en verdi for history_size. Velg 0, 3, 5 eller 10.",
         ),
         (
             &["mic", "use", "AirPods"],
@@ -324,6 +330,8 @@ fn help_lists_every_command_and_setting() {
         "  bench <mappe> [valg]             Kjør et testsett gjennom konfigurasjonene og tell feilene",
         "  overlay_theme      runepinne, smidd-jern, system eller usynlig",
         "  sound_set          off, system, runepinne, smidd-jern eller tromme",
+        "  history_size       0, 3, 5 eller 10",
+        "  history clear                    Tøm historikken",
     ] {
         assert!(
             ran.out.lines().any(|l| l == line),
@@ -384,7 +392,7 @@ fn a_person_reads_plain_bokmål() {
     assert_eq!(
         ran.out,
         "hold_key = right-command\nlanguage = bokmal\noverlay_theme = runepinne\n\
-         copy_to_clipboard = false\nstart_at_login = false\nsound_set = system\n"
+         copy_to_clipboard = false\nstart_at_login = false\nsound_set = system\nhistory_size = 5\n"
     );
     let ran = skald(&paths, &["last"]);
     assert_eq!(ran.out, "Vi merget pull-requesten.\n");
@@ -400,6 +408,53 @@ fn a_person_reads_plain_bokmål() {
         "Bruker «Shure MV7» foran rekkefølgen så lenge den er koblet til.\nSkald kjører ikke. \
          Endringen gjelder når Skald starter.\n"
     );
+}
+
+#[test]
+fn lowering_the_number_of_texts_drops_the_oldest_from_the_file_at_once() {
+    let (_folder, paths) = folder();
+    let ran = skald(&paths, &["config", "set", "history-size", "ingen"]);
+    assert_eq!(ran.code, 0, "{ran:?}");
+    assert_eq!(
+        ran.out,
+        "history_size er nå 0.\nSkald kjører ikke. Endringen gjelder når Skald starter.\n"
+    );
+    let state =
+        skald_core::state::State::from_toml(&fs::read_to_string(paths.state_file()).unwrap())
+            .unwrap();
+    assert!(state.history.entries().is_empty(), "nothing kept on disk");
+    assert_eq!(state.counts.get("mercha"), 2, "the counts stay");
+    assert_eq!(skald(&paths, &["history"]).out, "Ingen tekster ennå.\n");
+}
+
+#[test]
+fn a_history_edited_longer_than_the_number_kept_shows_as_many_as_kept() {
+    let (_folder, paths) = folder();
+    let config = fs::read_to_string(paths.config_file()).unwrap();
+    fs::write(paths.config_file(), format!("history_size = 0\n{config}")).unwrap();
+    assert_eq!(skald(&paths, &["last"]).out, "Ingen tekster ennå.\n");
+    assert_eq!(
+        skald(&paths, &["history", "--json"]).json()["texts"],
+        json!([])
+    );
+}
+
+#[test]
+fn clearing_the_history_says_how_many_texts_went() {
+    let (_folder, paths) = folder();
+    assert_eq!(
+        skald(&paths, &["history", "clear"]).out,
+        "Tømte historikken: 2 tekster er borte.\n"
+    );
+    assert_eq!(
+        skald(&paths, &["history", "clear"]).out,
+        "Historikken var tom allerede.\n"
+    );
+    let state =
+        skald_core::state::State::from_toml(&fs::read_to_string(paths.state_file()).unwrap())
+            .unwrap();
+    assert!(state.history.entries().is_empty());
+    assert_eq!(state.counts.get("mercha"), 2, "the counts stay");
 }
 
 #[cfg(any(unix, windows))]

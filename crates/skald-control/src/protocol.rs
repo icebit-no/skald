@@ -27,6 +27,8 @@ const MAX_LINE: usize = 1 << 20;
 pub enum Request {
     Last,
     History,
+    /// Lets every text in the history go, in memory and on disk.
+    HistoryClear,
     FixList,
     FixAdd {
         from: String,
@@ -125,6 +127,7 @@ impl Request {
 pub enum Output {
     Last(Last),
     History(Texts),
+    HistoryCleared(Cleared),
     Corrections(CorrectionList),
     CorrectionAdded(CorrectionAdded),
     CorrectionRemoved(CorrectionRemoved),
@@ -152,6 +155,12 @@ pub struct Last {
 pub struct Texts {
     /// Newest first.
     pub texts: Vec<Text>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cleared {
+    /// How many texts went; 0 when the history was empty already.
+    pub cleared: usize,
 }
 
 /// A text Skald inserted.
@@ -226,11 +235,12 @@ pub struct Setting {
     pub value: Value,
 }
 
-/// A setting's value, as the configuration file writes it: a JSON string or a JSON boolean.
+/// A setting's value, as the configuration file writes it: a JSON string, boolean or number.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Value {
     Bool(bool),
+    Number(u32),
     Text(String),
 }
 
@@ -238,6 +248,7 @@ impl fmt::Display for Value {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Bool(value) => write!(f, "{value}"),
+            Self::Number(value) => write!(f, "{value}"),
             Self::Text(value) => f.write_str(value),
         }
     }
@@ -494,6 +505,7 @@ mod tests {
         vec![
             Request::Last,
             Request::History,
+            Request::HistoryClear,
             Request::FixList,
             Request::FixAdd {
                 from: "mercha".into(),

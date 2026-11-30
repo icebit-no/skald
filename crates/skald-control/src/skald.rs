@@ -29,6 +29,10 @@ pub trait Skald {
 
     fn history(&self) -> Result<History, Error>;
 
+    /// Lets every text in the history go, in memory and on disk, and returns how many went. A running
+    /// Skald answers once the state file is written.
+    fn clear_history(&self) -> Result<usize, Error>;
+
     fn correction_counts(&self) -> Result<Counts, Error>;
 
     /// The tokens the prompt takes for the model in use, for the token meter of Kenningar; `None` without a loaded

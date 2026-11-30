@@ -185,9 +185,32 @@ place, the longer match wins, and a replacement is never corrected again.
 
 ## History
 
-The five latest texts, kept on this machine only. They are in the menu under «Siste tekster» (click to copy) and
-in the History tab, where a word can be clicked to correct it: «Bytt "mercha" med [merget]», with «Rett dette
-automatisk neste gang» and «Legg til "merget" i Kenningar».
+The latest texts, kept on this machine only: none, 3, 5 or 10 of them, 5 unless the user chooses otherwise
+(D-79). They are in the menu under «Siste tekster» (click to copy) and in the History tab, where a word can be
+clicked to correct it: «Bytt "mercha" med [merget]», with «Rett dette automatisk neste gang» and «Legg til
+"merget" i Kenningar».
+
+Historikk opens with «Tekster Skald tar vare på», a row of segments «Ingen», «3», «5», «10», with «Bare på denne
+maskinen, i Siste tekster i menyen og her.» under the heading and «Tøm historikken» at the row's other end.
+`skald config set history_size` sets the same number. Lowering it lets the oldest texts go at once, from memory
+and from the state file; raising it brings none back. A number the window does not offer, written by a newer
+Skald or by hand, is kept as written and that many texts are kept, at most 10; the row then says «Satt til 7 i
+filen, så Skald tar vare på 7.»
+
+With «Ingen» nothing is written to the state file, and Historikk and «Siste tekster» are empty, Historikk saying
+«Skald tar ikke vare på tekstene.» A text that could not be inserted is the exception, since the overlay says it
+is in «Siste tekster»: it stays there and in Historikk, in memory only, until the next take's text or a clearing
+takes it away, and Historikk says «Teksten ble ikke satt inn, så den ligger her til neste opptak.» The clipboard is
+left as Insertion says.
+
+«Tøm historikken» asks once in place: it becomes «Tøm nå?» with «Avbryt» beside it, and only that second click
+empties the history, in memory and on disk; «Avbryt» or another tab puts it back. It is greyed while there is
+nothing to clear. `skald history clear` does the same. The correction counts are kept.
+
+In nynorsk the row is «Tekstar Skald tek vare på», with «Berre på denne maskina, i Siste tekstar i menyen og
+her.», and the texts read «Sett til 7 i fila, så Skald tek vare på 7.», «Skald tek ikkje vare på tekstane.»,
+«Teksten vart ikkje sett inn, så han ligg her til neste opptak.» and «Tøm no?»; «Ingen», «Tøm historikken» and
+«Avbryt» are the same in both.
 
 ## Menu
 
@@ -208,7 +231,8 @@ menu, the windows and the overlay with the text: in nynorsk the hint reads «Hal
 
 In «Mikrofon» the microphone in use is ticked and the pinned one carries a pin; a pinned microphone that is
 unplugged stays listed, greyed, and «Bruk den første som er koblet til» is ticked while nothing is pinned.
-«Siste tekster» is greyed while it holds no text, and a long text is cut with «…» and shown whole as its
+«Siste tekster» is greyed while it holds no text, as it is with «Ingen» but for a text not inserted
+([History](#history)), and a long text is cut with «…» and shown whole as its
 tooltip; Windows' menus have no tooltips, so there it shows its start and copies whole.
 
 On Linux the item is a StatusNotifierItem, which Waybar shows: the rune in bone, for the dark panels Hyprland
@@ -221,7 +245,7 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 |---|---|
 | Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open), each with its size; the sounds, on or off, with their set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, System) |
 | Kenningar | The sentence, the words with the token meter, the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
-| Historikk | The five latest texts, «Kopier», correct a word |
+| Historikk | «Tekster Skald tar vare på» (Ingen, 3, 5, 10) and «Tøm historikken»; the latest texts, «Kopier», correct a word |
 | Agenter | What `skald`, the skill and the MCP server let the user and an AI agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; `skald mcp`, with Claude Code's line as an example; each command with «Kopier» |
 | Om | Version, models and engine with their licences, where a model's file comes from when that is not its model card's repository, what the model computes on, source link |
 
@@ -342,10 +366,11 @@ writes the configuration file directly. Every command takes `--json`.
 
 | Command | Does |
 |---|---|
-| `skald last`, `skald history` | The latest text, or the five latest |
+| `skald last`, `skald history` | The latest text, or all of those kept |
+| `skald history clear` | Empty the history, as «Tøm historikken» does |
 | `skald fix list\|add\|remove` | Corrections |
 | `skald vocab list\|add\|remove\|sentence` | Kenningar: the words, with the token count while Skald runs, and the sentence at the start |
-| `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, the sound set (`off`, `system`, `runepinne`, `smidd-jern`, `tromme`) |
+| `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, the sound set (`off`, `system`, `runepinne`, `smidd-jern`, `tromme`), how many texts are kept (`history_size`: 0, 3, 5, 10) |
 | `skald mic list\|use\|order` | Microphones and their order |
 | `skald model list\|use` | Models, which are downloaded and which is a beta; `use` switches to a downloaded model, which a running Skald loads at once |
 | `skald transcribe <file.wav>` | Transcribe a file, so an agent can try a correction |

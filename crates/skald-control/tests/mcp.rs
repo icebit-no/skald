@@ -92,6 +92,14 @@ fn tool_calls(folder: &Folder) -> Vec<(&'static str, Value)> {
         ("model_use", json!({"id": "NB-Whisper Large"})),
         ("transcribe", json!({"path": opptak})),
         ("transcribe", json!({"path": stille})),
+        ("config_set", json!({"key": "history_size", "value": "3"})),
+        ("history_clear", json!({})),
+        ("history", json!({})),
+        ("history_clear", json!({})),
+        (
+            "config_set",
+            json!({"key": "history_size", "value": "ingen"}),
+        ),
     ]
 }
 
@@ -167,6 +175,7 @@ fn every_command_is_a_tool_and_install_and_mcp_are_not() {
         [
             "last",
             "history",
+            "history_clear",
             "fix_list",
             "fix_add",
             "fix_remove",
@@ -208,6 +217,7 @@ fn every_command_is_a_tool_and_install_and_mcp_are_not() {
             .clone()
     };
     assert_eq!(read_only("history"), true);
+    assert_eq!(read_only("history_clear"), false);
     assert_eq!(read_only("fix_add"), false);
     let idempotent = |name: &str| {
         tools.iter().find(|tool| tool["name"] == name).unwrap()["annotations"]["idempotentHint"]

@@ -269,6 +269,13 @@ impl Skald for Control {
         Ok(self.state()?.history)
     }
 
+    /// The pipeline's thread keeps the history, so it clears it, after the take it may be busy with.
+    fn clear_history(&self) -> Result<usize, Error> {
+        self.worker
+            .clear_history_and_wait()
+            .map_err(|reason| Error::new(ErrorCode::Io, format!("Kan ikke skrive til {reason}")))
+    }
+
     fn correction_counts(&self) -> Result<Counts, Error> {
         Ok(self.state()?.counts)
     }
@@ -536,15 +543,28 @@ mod tests {
     }
 
     #[test]
+    fn clearing_waits_for_the_take_before_it_and_answers_once_the_file_is_written() {
+        let run = running("control-clear", vec![heard("Vi merget den.")]);
+        run.worker
+            .submit(crate::pipeline::tests::job_at(1_795_800_000_000));
+        assert_eq!(run.control.clear_history(), Ok(1), "the take counts");
+        assert!(run.control.history().unwrap().entries().is_empty());
+        assert_eq!(run.control.clear_history(), Ok(0));
+    }
+
+    #[test]
     fn the_history_and_counts_come_from_the_state_file() {
         let run = running("control-state", Vec::new());
         assert!(run.control.history().unwrap().latest().is_none());
         let mut state = State::default();
-        state.history.push(Entry {
-            text: "Hei.".into(),
-            unix_ms: 1,
-            microphone: "Shure MV7".into(),
-        });
+        state.history.push(
+            Entry {
+                text: "Hei.".into(),
+                unix_ms: 1,
+                microphone: "Shure MV7".into(),
+            },
+            true,
+        );
         files::write_state(&run.paths.state_file(), &state).unwrap();
         assert_eq!(
             run.control.history().unwrap().latest().unwrap().text,

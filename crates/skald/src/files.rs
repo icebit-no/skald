@@ -296,11 +296,14 @@ pub(crate) mod tests {
         };
         let mut state = State::default();
         let text = corrections.apply_and_count("Vi mercha den.", &mut state.counts);
-        state.history.push(Entry {
-            text,
-            unix_ms: 1_795_800_000_000,
-            microphone: "Shure MV7".into(),
-        });
+        state.history.push(
+            Entry {
+                text,
+                unix_ms: 1_795_800_000_000,
+                microphone: "Shure MV7".into(),
+            },
+            true,
+        );
         write_state(&path, &state).unwrap();
         assert_eq!(read_state(&path), Ok(state));
         assert!(!path.with_extension("toml.new").exists());

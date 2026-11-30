@@ -590,11 +590,14 @@ mod tests {
         }));
         let mut state = State::default();
         for text in ["Eldst.", "Nyest."] {
-            state.history.push(Entry {
-                text: text.into(),
-                unix_ms: 1,
-                microphone: "Shure MV7".into(),
-            });
+            state.history.push(
+                Entry {
+                    text: text.into(),
+                    unix_ms: 1,
+                    microphone: "Shure MV7".into(),
+                },
+                true,
+            );
         }
         screen.apply(Event::State(state));
 

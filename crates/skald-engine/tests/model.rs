@@ -20,7 +20,7 @@ use std::sync::{Mutex, MutexGuard};
 use skald_core::config::Language;
 use skald_core::silence::Silence;
 use skald_core::silence_gate::{Decision, Reason};
-use skald_core::vocabulary::{CountTokens, Prompt, Vocabulary};
+use skald_core::vocabulary::{CountTokens, Form, Prompt, Vocabulary};
 use skald_engine::{Decoding, Engine, PROMPT_TOKENS, TakeOptions, Transcriber};
 
 fn env_path(name: &str) -> PathBuf {
@@ -317,7 +317,7 @@ fn a_long_take_keeps_its_text_with_a_full_ordskatt() {
 }
 
 /// Bokfink writes the standard its language prefix names, the clip's text as docs/research/bokfink-gguf.md
-/// has it from transcribe.cpp, and is sent no prompt.
+/// has it from transcribe.cpp, and is sent nothing for a Kenningar with a sentence and no words.
 #[test]
 #[ignore = "needs the models; see the top of the file"]
 fn bokfink_writes_bokmal_or_nynorsk_as_asked() {
@@ -347,8 +347,85 @@ fn bokfink_writes_bokmal_or_nynorsk_as_asked() {
         assert!(transcript.complete);
         assert_eq!(
             (transcript.prompt.text.as_str(), transcript.prompt.dropped),
-            ("", 1)
+            ("", 0)
         );
+    }
+}
+
+fn bokfink() -> (MutexGuard<'static, ()>, Transcriber) {
+    let guard = gpu();
+    let transcriber = Transcriber::load(&env_path("SKALD_TEST_BOKFINK")).expect("load Bokfink");
+    (guard, transcriber)
+}
+
+/// Kenningar's words reach Bokfink as terms, the most important first, without the sentence: the keyword
+/// of docs/research/bokfink-gguf.md turns «mosauer» into «mosasaurer» in clip 1970, as in NbAiLab's own
+/// script.
+#[test]
+#[ignore = "needs the models; see the top of the file"]
+fn bokfink_is_given_the_words_as_terms_the_most_important_first() {
+    let (_gpu, mut transcriber) = bokfink();
+    assert_eq!(transcriber.form(), Form::Terms);
+    let samples = read_wav(&env_path("SKALD_TEST_CLIPS").join("fleurs-nb-1970.wav"));
+    let mut vocabulary = Vocabulary::default();
+    vocabulary.sentence = "Vi merget pull-requesten i går.".into();
+    for word in ["Tromsø", "Ola Nordmann", "mosasaurer"] {
+        vocabulary.add_word(word);
+    }
+    let prompt = vocabulary.prompt();
+    let transcript = transcriber.transcribe(&samples, &options(&prompt)).unwrap();
+    assert_eq!(transcript.prompt.text, "mosasaurer Ola Nordmann Tromsø");
+    assert_eq!(transcript.prompt.dropped, 0);
+    assert_eq!(
+        transcript.prompt.tokens,
+        transcriber.count_tokens("mosasaurer Ola Nordmann Tromsø")
+    );
+    assert!(
+        words(&transcript.text).contains(&"mosasaurer".to_owned()),
+        "{}",
+        transcript.text
+    );
+    // Counted as the system message holds it, with no space before it.
+    assert_eq!(
+        transcriber.count_tokens("mosasaurer"),
+        transcriber.tokenizer().count(" mosasaurer").unwrap()
+    );
+}
+
+/// What Bokfink writes for digital silence, given the whole take with no gate before it: nothing in bokmål,
+/// and in nynorsk a known phrase or, given words, one of them. The gate takes each for silence.
+#[test]
+#[ignore = "needs the models; see the top of the file"]
+fn bokfinks_texts_for_silence_are_silence_to_the_gate() {
+    let (_gpu, mut transcriber) = bokfink();
+    let silence = vec![0.0; 5 * 16_000];
+    let little = std::time::Duration::from_millis(300);
+    let mut vocabulary = Vocabulary::default();
+    for words in [&[][..], &["Tromsø", "PostgreSQL", "Skald"][..]] {
+        vocabulary.words = words.iter().map(|word| word.to_string()).collect();
+        let prompt = vocabulary.prompt();
+        for language in [Language::Bokmal, Language::Nynorsk] {
+            let options = TakeOptions {
+                language,
+                prompt: &prompt,
+                decoding: Decoding::Greedy,
+            };
+            let text = transcriber.transcribe(&silence, &options).unwrap().text;
+            eprintln!("{language:?}, {} words: «{text}»", words.len());
+            if language == Language::Bokmal {
+                assert_eq!(text, "");
+            }
+            assert!(
+                skald_core::silence_gate::check_text(
+                    &text,
+                    little,
+                    &Silence::default(),
+                    prompt.in_form(Form::Terms).parts()
+                )
+                .is_err(),
+                "{language:?}: «{text}»"
+            );
+        }
     }
 }
 

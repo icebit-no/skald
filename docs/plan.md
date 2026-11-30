@@ -55,8 +55,8 @@ by a script from a pinned source with SHA-256 checks, not committed.
 - [x] Insert by clipboard and ⌘V after the key is released; put the previous clipboard back unless the user
       chose to copy the text.
 - [x] Vocabulary prompt and corrections from a TOML configuration; history of the five latest texts.
-- [ ] Runs from a terminal and can replace diktafon for daily use: built in #18; ticked when Thomas's real test
-      (#22) passes.
+- [x] Runs from a terminal and can replace diktafon for daily use: built in #18; Thomas has dictated with it
+      daily since 2026-11-28 and turned diktafon off on 2026-11-30 (#22).
 
 ## M2 The app on macOS
 
@@ -81,11 +81,11 @@ The binary joins them.
 - [x] Settings window with the tabs Generelt, Kenningar, Historikk and Om.
 - [x] The app's words in nynorsk when Skriftspråk is nynorsk (D-66): the settings window, the first-run window,
       the menu and the overlay.
-- [ ] The app: `skald` runs the overlay, the menu bar item and the settings window on GPUI, the dictation loop
+- [x] The app: `skald` runs the overlay, the menu bar item and the settings window on GPUI, the dictation loop
       on a thread of its own and the socket beside them, `--terminal` without them; ⌃⌘X for a hands-free take;
       the overlay's messages for a text not inserted, a failed transcription and no microphone; the first-run
       window while the model or a permission is missing; Silero VAD inside the binary; start at login through
-      SMAppService; `skald bench`. Built in #26; ticked when Thomas's real test (#22) passes.
+      SMAppService; `skald bench`. Built in #26; in Thomas's daily use since 2026-11-28 (#22).
 - [x] First run: model download with progress (pinned revision, SHA-256), permissions, a test dictation.
 - [x] `skald` command line over a local socket only the user can open; `--json` on every command; writes the
       configuration file directly when the app is not running.
@@ -116,8 +116,10 @@ Design: [Audio in](design.md#audio-in).
       [bokfink-bench.md](research/bokfink-bench.md).
 - [x] Beam search 5 in transcribe.cpp's Whisper decoder, only if the comparison shows it helps (D-71): it does
       not, once the margin is a second (D-73).
-- [ ] Bokfink in the model choice, marked beta: Q8_0 from `icebit-app` on Hugging Face, Kenningar's words given
-      to it as bare terms, its own silence phrase in the gate (research/bokfink-gguf.md).
+- [x] Bokfink in the model choice, marked beta: Q8_0 from `icebit-app` on Hugging Face, Kenningar's words given
+      to it as bare terms, its own silence phrase in the gate (research/bokfink-gguf.md). The model choice and
+      switching in D-74; the terms, the silence gate, the control tags and long takes in D-75
+      ([bokfink-kenningar.md](research/bokfink-kenningar.md)).
 
 ## M4 Windows
 

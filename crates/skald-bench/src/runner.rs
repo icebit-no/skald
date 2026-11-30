@@ -14,7 +14,7 @@ use skald_audio::{LEVEL_FLOOR_DBFS, LEVEL_INTERVAL, SAMPLE_RATE};
 use skald_core::config::Language;
 use skald_core::silence::Silence;
 use skald_core::silence_gate::{self, Decision, Reason};
-use skald_core::vocabulary::Prompt;
+use skald_core::vocabulary::{Form, Prompt};
 use skald_engine::{TakeOptions, Transcriber, Vad};
 
 use crate::audio;
@@ -303,6 +303,14 @@ impl Backend<'_> {
             Self::WhisperCpp { device, .. } => device.clone().unwrap_or_default(),
         }
     }
+
+    /// The form the model is given Kenningar in; whisper.cpp runs Whisper models only.
+    fn form(&self) -> Form {
+        match self {
+            Self::TranscribeCpp { transcriber, .. } => transcriber.form(),
+            Self::WhisperCpp { .. } => Form::Sentence,
+        }
+    }
 }
 
 /// Runs every take through one configuration, telling `progress` as it goes.
@@ -391,7 +399,14 @@ fn run_take(
     result.transcribe_time = transcript.took;
     result.complete = transcript.complete;
     result.fallbacks = transcript.fallbacks;
-    match silence_gate::decide(loudest, result.speech, &transcript.text, &setup.silence) {
+    let given = setup.prompt.in_form(backend.form());
+    match silence_gate::decide(
+        loudest,
+        result.speech,
+        &transcript.text,
+        &setup.silence,
+        given.parts(),
+    ) {
         Decision::Insert => result.text = transcript.text.clone(),
         Decision::HeardNothing(reason) => result.heard_nothing = Some(reason),
     }

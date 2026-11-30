@@ -1,14 +1,18 @@
-//! Transcribes a WAV file as Skald transcribes a take, and prints the text, the timings and the silence
-//! gate's decision.
+//! Transcribes WAV files as Skald transcribes a take, and prints the text, the timings and the silence
+//! gate's decision for each.
 //!
 //! ```sh
 //! cargo run --release -p skald-engine --example transcribe -- \
 //!     --model ggml-model.bin --vad silero-vad-v6.2-F32.gguf \
-//!     [--config config.toml] [--prompt prompt.txt] [--nynorsk] take.wav
+//!     [--config config.toml] [--prompt prompt.txt] [--words words.txt] [--nynorsk] [--model-only] \
+//!     take.wav [take.wav …]
 //! ```
 //!
-//! The WAV file is 16 kHz mono. `--config` reads Skald's configuration for Kenningar, the language and
-//! the known phrases; `--prompt` sends a file's text as the sentence of Kenningar instead.
+//! The WAV files are 16 kHz mono; the model is loaded once for all of them. `--config` reads Skald's
+//! configuration for Kenningar, the language and the known phrases; `--prompt` sends a file's text as the
+//! sentence of Kenningar instead, and `--words` a file's lines as its words and names, the most important
+//! last. `--model-only` gives the model the whole take without the silence gate, to see what it writes
+//! for a take the gate would stop.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -17,15 +21,17 @@ use std::time::{Duration, Instant};
 use skald_core::Config;
 use skald_core::config::Language;
 use skald_core::silence_gate::{self, Decision};
-use skald_engine::{Decoding, Engine, SAMPLE_RATE, TakeOptions};
+use skald_engine::{Decoding, Engine, SAMPLE_RATE, Take, TakeOptions, Transcript};
 
 struct Args {
     model: PathBuf,
     vad: PathBuf,
     config: Option<PathBuf>,
     prompt: Option<PathBuf>,
+    words: Option<PathBuf>,
     nynorsk: bool,
-    wav: PathBuf,
+    model_only: bool,
+    wavs: Vec<PathBuf>,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -33,8 +39,10 @@ fn parse_args() -> Result<Args, String> {
     let mut vad = None;
     let mut config = None;
     let mut prompt = None;
+    let mut words = None;
     let mut nynorsk = false;
-    let mut wav = None;
+    let mut model_only = false;
+    let mut wavs = Vec::new();
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
         let mut value = |name: &str| {
@@ -47,19 +55,27 @@ fn parse_args() -> Result<Args, String> {
             Some("--vad") => vad = Some(value("--vad")?),
             Some("--config") => config = Some(value("--config")?),
             Some("--prompt") => prompt = Some(value("--prompt")?),
+            Some("--words") => words = Some(value("--words")?),
             Some("--nynorsk") => nynorsk = true,
+            Some("--model-only") => model_only = true,
             Some(flag) if flag.starts_with("--") => return Err(format!("unknown option {flag}")),
-            _ => wav = Some(PathBuf::from(arg)),
+            _ => wavs.push(PathBuf::from(arg)),
         }
     }
-    let usage = "usage: transcribe --model FILE --vad FILE [--config FILE] [--prompt FILE] [--nynorsk] TAKE.wav";
+    let usage = "usage: transcribe --model FILE --vad FILE [--config FILE] [--prompt FILE] \
+                 [--words FILE] [--nynorsk] [--model-only] TAKE.wav [TAKE.wav …]";
+    if wavs.is_empty() {
+        return Err(usage.into());
+    }
     Ok(Args {
         model: model.ok_or(usage)?,
         vad: vad.ok_or(usage)?,
         config,
         prompt,
+        words,
         nynorsk,
-        wav: wav.ok_or(usage)?,
+        model_only,
+        wavs,
     })
 }
 
@@ -118,10 +134,16 @@ fn run() -> Result<(), String> {
         config.vocabulary.sentence =
             std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     }
+    if let Some(path) = &args.words {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        config.vocabulary.words.clear();
+        for word in text.lines() {
+            config.vocabulary.add_word(word);
+        }
+    }
     if args.nynorsk {
         config.language = Language::Nynorsk;
     }
-    let samples = read_wav(&args.wav)?;
 
     skald_engine::route_logs_to_log_crate();
     let started = Instant::now();
@@ -138,11 +160,29 @@ fn run() -> Result<(), String> {
         prompt: &prompt,
         decoding: Decoding::Greedy,
     };
-    let loudest = loudest_dbfs(&samples);
-    let take = engine
-        .take(&samples, loudest, &options, &config.silence)
-        .map_err(|e| e.to_string())?;
+    for wav in &args.wavs {
+        println!("{}", wav.display());
+        let samples = read_wav(wav)?;
+        if args.model_only {
+            let transcript = engine
+                .transcriber_mut()
+                .transcribe(&samples, &options)
+                .map_err(|e| e.to_string())?;
+            print_transcript(&transcript);
+        } else {
+            print_take(
+                &engine
+                    .take(&samples, loudest_dbfs(&samples), &options, &config.silence)
+                    .map_err(|e| e.to_string())?,
+                &samples,
+            );
+        }
+    }
+    Ok(())
+}
 
+fn print_take(take: &Take, samples: &[f32]) {
+    let loudest = loudest_dbfs(samples);
     let audio = Duration::from_secs_f64(samples.len() as f64 / f64::from(SAMPLE_RATE));
     println!(
         "take {:.2} s, loudest {loudest:.1} dBFS, speech {} in {} segments (VAD {})",
@@ -152,24 +192,7 @@ fn run() -> Result<(), String> {
         ms(take.vad_time)
     );
     if let Some(transcript) = &take.transcript {
-        let timings = &transcript.timings;
-        println!(
-            "prompt {} tokens, {} parts dropped from the front",
-            transcript.prompt.tokens, transcript.prompt.dropped
-        );
-        println!(
-            "transcribed in {}: mel {}, encoder {}, decoder {}{}",
-            ms(timings.total),
-            ms(timings.mel),
-            ms(timings.encode),
-            ms(timings.decode),
-            if transcript.complete {
-                ""
-            } else {
-                " (stopped early)"
-            }
-        );
-        println!("text: {}", transcript.text);
+        print_transcript(transcript);
     }
     match take.decision {
         Decision::Insert => println!("decision: insert"),
@@ -177,7 +200,27 @@ fn run() -> Result<(), String> {
             println!("decision: «{}» ({reason:?})", silence_gate::HEARD_NOTHING);
         }
     }
-    Ok(())
+}
+
+fn print_transcript(transcript: &Transcript) {
+    let timings = &transcript.timings;
+    println!(
+        "prompt {} tokens, {} parts dropped from the front",
+        transcript.prompt.tokens, transcript.prompt.dropped
+    );
+    println!(
+        "transcribed in {}: mel {}, encoder {}, decoder {}{}",
+        ms(timings.total),
+        ms(timings.mel),
+        ms(timings.encode),
+        ms(timings.decode),
+        if transcript.complete {
+            ""
+        } else {
+            " (stopped early)"
+        }
+    );
+    println!("text: {}", transcript.text);
 }
 
 fn main() -> ExitCode {

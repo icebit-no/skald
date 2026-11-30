@@ -51,7 +51,7 @@ If the shell does not find `skald`, tell the user that Skald's command line is n
 
 «Skald skrev "mercha", det skal være "merget".»
 
-1. **Find it.** Run `skald last --json`, and `skald history --json` (the five latest texts, newest first) if
+1. **Find it.** Run `skald last --json`, and `skald history --json` (the latest texts, newest first) if
    the word is not in `last.text`. Note the wrong form exactly as it stands, as several words where the model
    split one («Post gres SQL»). If it is in none of them and the user did not quote it, ask what Skald wrote;
    do not guess.

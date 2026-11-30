@@ -4,13 +4,13 @@
 use skald_core::Config;
 use skald_core::config::{HoldKey, Language, OverlayTheme, SoundSet};
 use skald_core::corrections::Correction;
-use skald_core::history::Entry;
+use skald_core::history::{self, Entry, History};
 use skald_core::silence_gate::Reason;
 use skald_core::vocabulary::Vocabulary;
 
 use crate::protocol::{
-    CorrectionAdded, CorrectionCount, CorrectionList, CorrectionRemoved, CorrectionRule, Error,
-    ErrorCode, HeardNothing, Last, MicrophoneEntry, MicrophoneList, MicrophoneOrder,
+    Cleared, CorrectionAdded, CorrectionCount, CorrectionList, CorrectionRemoved, CorrectionRule,
+    Error, ErrorCode, HeardNothing, Last, MicrophoneEntry, MicrophoneList, MicrophoneOrder,
     MicrophonePinned, ModelEntry, ModelList, ModelUsed, Output, Request, Setting, Settings, Text,
     Texts, Transcription, Value, VocabularyList, WordChange,
 };
@@ -19,10 +19,13 @@ use crate::skald::{Microphones, Skald, Transcribed};
 pub fn execute(request: &Request, skald: &dyn Skald) -> Result<Output, Error> {
     match request {
         Request::Last => Ok(Output::Last(Last {
-            last: skald.history()?.latest().map(text),
+            last: kept(skald)?.latest().map(text),
         })),
         Request::History => Ok(Output::History(Texts {
-            texts: skald.history()?.entries().iter().map(text).collect(),
+            texts: kept(skald)?.entries().iter().map(text).collect(),
+        })),
+        Request::HistoryClear => Ok(Output::HistoryCleared(Cleared {
+            cleared: skald.clear_history()?,
         })),
         Request::FixList => fix_list(skald),
         Request::FixAdd { from, to } => fix_add(skald, from, to),
@@ -61,6 +64,13 @@ pub fn execute(request: &Request, skald: &dyn Skald) -> Result<Output, Error> {
         Request::Stop => skald.press_hold_key(false).map(|()| Output::Released),
         Request::Toggle => skald.toggle_hands_free().map(|()| Output::Toggled),
     }
+}
+
+/// The history as many texts long as the configuration keeps now, so a number just lowered shows at once.
+fn kept(skald: &dyn Skald) -> Result<History, Error> {
+    let mut history = skald.history()?;
+    history.keep(skald.config()?.history_size);
+    Ok(history)
 }
 
 fn text(entry: &Entry) -> Text {
@@ -436,7 +446,11 @@ pub(crate) enum SettingKey {
     CopyToClipboard,
     StartAtLogin,
     SoundSet,
+    HistorySize,
 }
+
+/// The numbers of texts kept, as `skald config set history_size` takes them.
+const HISTORY_SIZES: [&str; 4] = ["0", "3", "5", "10"];
 
 enum Choices {
     Bool,
@@ -444,13 +458,14 @@ enum Choices {
 }
 
 impl SettingKey {
-    pub(crate) const ALL: [SettingKey; 6] = [
+    pub(crate) const ALL: [SettingKey; 7] = [
         SettingKey::HoldKey,
         SettingKey::Language,
         SettingKey::OverlayTheme,
         SettingKey::CopyToClipboard,
         SettingKey::StartAtLogin,
         SettingKey::SoundSet,
+        SettingKey::HistorySize,
     ];
 
     pub(crate) fn name(self) -> &'static str {
@@ -461,6 +476,7 @@ impl SettingKey {
             Self::CopyToClipboard => "copy_to_clipboard",
             Self::StartAtLogin => "start_at_login",
             Self::SoundSet => "sound_set",
+            Self::HistorySize => "history_size",
         }
     }
 
@@ -472,6 +488,7 @@ impl SettingKey {
             Self::SoundSet => {
                 Choices::Words(&["off", "system", "runepinne", "smidd-jern", "tromme"])
             }
+            Self::HistorySize => Choices::Words(&HISTORY_SIZES),
             Self::CopyToClipboard | Self::StartAtLogin => Choices::Bool,
         }
     }
@@ -548,6 +565,7 @@ impl SettingKey {
             Self::CopyToClipboard => Value::Bool(config.copy_to_clipboard),
             Self::StartAtLogin => Value::Bool(config.start_at_login),
             Self::SoundSet => Value::Text(config.sound_set().into()),
+            Self::HistorySize => Value::Number(config.history_size),
         }
     }
 
@@ -574,6 +592,7 @@ impl SettingKey {
                 let theme_named;
                 let word = match self {
                     Self::Language if value == "bokmål" => "bokmal",
+                    Self::HistorySize if value.eq_ignore_ascii_case("ingen") => "0",
                     Self::OverlayTheme => {
                         theme_named = String::from(OverlayTheme::from(value.to_owned()));
                         theme_named.as_str()
@@ -600,6 +619,9 @@ impl SettingKey {
                         config.overlay_theme = OverlayTheme::from(word.to_owned())
                     }
                     Self::SoundSet => config.set_sound_set(SoundSet::from(word.to_owned())),
+                    Self::HistorySize => {
+                        config.history_size = word.parse().unwrap_or(history::DEFAULT_SIZE);
+                    }
                     _ => unreachable!("only these keys take one of a set of words"),
                 }
             }
@@ -638,12 +660,16 @@ mod tests {
         changed.copy_to_clipboard = true;
         changed.start_at_login = true;
         changed.set_sound_set(SoundSet::Off);
+        changed.history_size = 0;
         for config in [Config::default(), changed] {
             let file: toml::Table = toml::from_str(&config.to_toml().unwrap()).unwrap();
             for key in SettingKey::ALL {
                 let written = &file[key.name()];
                 match key.get(&config) {
                     Value::Bool(value) => assert_eq!(written.as_bool(), Some(value)),
+                    Value::Number(value) => {
+                        assert_eq!(written.as_integer(), Some(i64::from(value)));
+                    }
                     Value::Text(value) => assert_eq!(written.as_str(), Some(value.as_str())),
                 }
             }
@@ -659,7 +685,7 @@ mod tests {
             for word in words {
                 let mut config = Config::default();
                 key.set(&mut config, word).unwrap();
-                assert_eq!(key.get(&config), Value::Text((*word).to_owned()));
+                assert_eq!(key.get(&config).to_string(), *word);
                 assert_ne!(config.hold_key, HoldKey::Unknown((*word).to_owned()));
                 assert_ne!(
                     config.overlay_theme,

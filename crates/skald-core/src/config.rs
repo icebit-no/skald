@@ -14,7 +14,7 @@
 //!   not delete those of a newer one. Comments are not kept.
 //! - **A hold key, theme, sound set or model this version does not know is kept as written**, for the same
 //!   reason: [`HoldKey::Unknown`], [`OverlayTheme::Unknown`], [`SoundSet::Unknown`], and the model's id as a
-//!   string.
+//!   string. So is a number of texts to keep that the window does not offer.
 //! - **A key keeps its type for good.** A setting that needs another type gets a new key, so a value of the
 //!   wrong type is a mistake in the file: loading fails and says which key, rather than putting a default
 //!   in place of what the user chose.
@@ -25,6 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::TomlError;
 use crate::corrections::Corrections;
+use crate::history;
 pub use crate::hold_key::HoldKey;
 use crate::silence::Silence;
 use crate::vocabulary::Vocabulary;
@@ -58,6 +59,10 @@ pub struct Config {
     sound_set: Option<SoundSet>,
     /// «Overleggets utseende» (D-24, D-65).
     pub overlay_theme: OverlayTheme,
+    /// How many of the latest texts are kept: one of [`history::SIZES`], 5 in a file older than the key
+    /// (D-79). Any other number is kept as written, and that many texts are kept, at most
+    /// [`history::MOST`].
+    pub history_size: u32,
     pub vocabulary: Vocabulary,
     pub corrections: Corrections,
     pub silence: Silence,
@@ -78,6 +83,7 @@ impl Default for Config {
             sounds: true,
             sound_set: Some(SoundSet::default()),
             overlay_theme: OverlayTheme::default(),
+            history_size: history::DEFAULT_SIZE,
             vocabulary: Vocabulary::default(),
             corrections: Corrections::default(),
             silence: Silence::default(),
@@ -403,6 +409,42 @@ mod tests {
         assert!(config.sounds);
         assert_eq!(config.language, Language::Bokmal);
         assert_eq!(config.model, DEFAULT_MODEL);
+        assert_eq!(config.history_size, 5);
+    }
+
+    #[test]
+    fn the_number_of_texts_round_trips_and_an_older_file_keeps_five() {
+        for size in history::SIZES {
+            let config = Config {
+                history_size: size,
+                ..Config::default()
+            };
+            let text = config.to_toml().unwrap();
+            assert!(
+                text.lines()
+                    .any(|line| line == format!("history_size = {size}")),
+                "{text}"
+            );
+            assert_eq!(Config::from_toml(&text).unwrap(), config);
+        }
+        assert_eq!(
+            Config::from_toml("language = \"nynorsk\"")
+                .unwrap()
+                .history_size,
+            5
+        );
+    }
+
+    #[test]
+    fn a_number_of_texts_the_window_does_not_offer_is_kept_as_written() {
+        let config = Config::from_toml("history_size = 7").unwrap();
+        assert_eq!(config.history_size, 7);
+        assert!(config.to_toml().unwrap().contains("history_size = 7\n"));
+
+        for wrong in ["history_size = -1", "history_size = \"fem\""] {
+            let error = Config::from_toml(wrong).unwrap_err().to_string();
+            assert!(error.contains("history_size"), "{wrong}: {error}");
+        }
     }
 
     #[test]

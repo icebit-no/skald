@@ -14,8 +14,13 @@ Put words with spaces in quotes. A word that starts with `-` goes after `--`:
 `{"running", "last": {"text", "unix_ms", "microphone"}}`, with `last` null before the first take. `unix_ms`
 is when the take ended, in milliseconds since 1970-01-01 UTC, or 0 when unknown.
 
-**`skald history`** · tool `history`. The five latest texts, newest first: `{"running", "texts": [...]}`, each
-as in `last`.
+**`skald history`** · tool `history`. The latest texts, newest first: `{"running", "texts": [...]}`, each
+as in `last`. As many as `history_size` keeps: 5 unless the user chose otherwise, and none when it is 0, so an
+empty list may mean the user keeps no texts rather than that there were none.
+
+**`skald history clear`** · tool `history_clear`. Empties the history, in memory and on disk, as «Tøm
+historikken» in the settings window does: `{"running", "cleared"}`, how many texts went, 0 when it was empty.
+The texts cannot be brought back, so run it only when the user asks.
 
 ## Corrections
 
@@ -57,7 +62,7 @@ at the start of Kenningar; an empty one removes it. Answers like `vocab list`.
 `{"running", "settings": {"<key>": <value>}}`, or one, `{"running", "key", "value"}`.
 
 **`skald config set <key> <value>`** · tool `config_set` with `key` and `value`. `{"running", "key", "value"}`,
-with the value as stored: a string, or true or false.
+with the value as stored: a string, true or false, or a number.
 
 | Key | Values |
 |---|---|
@@ -67,9 +72,12 @@ with the value as stored: a string, or true or false.
 | `copy_to_clipboard` | `true`, `false` |
 | `start_at_login` | `true`, `false` |
 | `sound_set` | `off`, `system`, `runepinne`, `smidd-jern`, `tromme` |
+| `history_size` | `0`, `3`, `5`, `10` |
 
 `usynlig` shows no overlay at all; the sounds and the menu bar item's dots still tell the state. The old
 names `kjedelig` and `gjennomsiktig` are still taken, and read back as `system` and `usynlig`.
+`history_size` is how many of the latest texts Skald keeps; `0`, also taken as `ingen`, keeps none, and
+lowering it lets the oldest go at once. It reads back as a number.
 `true` and `false` are also taken as `ja` and `nei`, or `på` and `av`. A key may be written with hyphens.
 The rest of the configuration has commands of its own: the model `skald model use`, the microphones
 `skald mic`, Kenningar `skald vocab`, the corrections `skald fix`.

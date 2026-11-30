@@ -3,7 +3,7 @@
 //! runs, so the keys stay live while the model works and takes are inserted in the order they were made.
 //! Another model is loaded on the same thread, in its turn among the takes, once the one before is dropped.
 //! A file to transcribe for the command line is done on the same thread, between takes, as is a word
-//! corrected in the history, which the thread keeps. The token meter's counts need only the model's
+//! corrected in the history, which the thread keeps, a new number of texts to keep, and clearing it. The token meter's counts need only the model's
 //! tokenizer, which answers from any thread at once, even while a take is transcribed or waits to be pasted.
 
 use std::io;
@@ -175,7 +175,8 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
     }
 
     /// Transcribes and inserts one take. A take with text updates the history and the correction counts
-    /// and writes them to the state file, even when the insertion failed, so the text is not lost.
+    /// and writes them to the state file, even when the insertion failed, so the text is not lost; with
+    /// no texts kept, a text not inserted stays in the history in memory until the next one (D-79).
     /// `pasted` is called with the text as soon as it is pasted, a second before the previous clipboard
     /// is back and the take is done. A take that heard nothing plays the set's muted sound.
     pub(crate) fn process(&mut self, job: Job, pasted: impl FnOnce(&str)) -> Report {
@@ -252,23 +253,27 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
                 keep_text_on_clipboard: config.copy_to_clipboard,
                 ..InsertOptions::default()
             };
-            report.outcome = match self.inserter.insert(&text, &options, || pasted(&text)) {
-                Ok(inserted) => Outcome::Inserted {
+            let inserted = self.inserter.insert(&text, &options, || pasted(&text));
+            self.state.history.push(
+                Entry {
                     text: text.clone(),
+                    unix_ms,
+                    microphone: report.microphone.clone(),
+                },
+                inserted.is_ok(),
+            );
+            report.outcome = match inserted {
+                Ok(inserted) => Outcome::Inserted {
+                    text,
                     inserted,
                     complete,
                 },
                 Err(error) => Outcome::NotInserted {
-                    text: text.clone(),
+                    text,
                     error,
                     complete,
                 },
             };
-            self.state.history.push(Entry {
-                text,
-                unix_ms,
-                microphone: report.microphone.clone(),
-            });
         }
         self.state.counts.retain(&config.corrections);
         report.state_error = files::write_state(&self.state_file, &self.state).err();
@@ -283,20 +288,36 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
         unix_ms: i64,
         before: &str,
         after: &str,
-    ) -> Option<Corrected> {
+    ) -> Option<Saved> {
         if !self.state.history.replace(unix_ms, before, after) {
             return None;
         }
-        Some(Corrected {
+        Some(self.save())
+    }
+
+    /// Keeps `size` texts from now on, letting the oldest go at once, and writes the state when that
+    /// changed what is kept. `None` when nothing changed.
+    pub(crate) fn keep_history(&mut self, size: u32) -> Option<Saved> {
+        self.state.history.keep(size).then(|| self.save())
+    }
+
+    /// Lets every text in the history go and writes the state; returns how many went.
+    pub(crate) fn clear_history(&mut self) -> (usize, Saved) {
+        let cleared = self.state.history.clear();
+        (cleared, self.save())
+    }
+
+    fn save(&self) -> Saved {
+        Saved {
             state: self.state.clone(),
             error: files::write_state(&self.state_file, &self.state).err(),
-        })
+        }
     }
 }
 
-/// The state after a word in the history was corrected.
+/// The state after the history changed between takes, as written.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Corrected {
+pub(crate) struct Saved {
     pub(crate) state: State,
     /// Why it could not be saved, naming the file.
     pub(crate) error: Option<String>,
@@ -389,7 +410,8 @@ pub(crate) enum WorkerEvent {
         text: String,
     },
     Done(Box<Report>),
-    HistoryCorrected(Corrected),
+    /// A word in it was corrected, it keeps fewer texts, or it was cleared.
+    HistoryChanged(Saved),
 }
 
 /// What the worker is asked to do, in the order it was asked.
@@ -402,6 +424,10 @@ enum Work {
         before: String,
         after: String,
     },
+    /// The number of texts the configuration keeps.
+    KeepHistory(u32),
+    /// Answered with how many texts went once the state is written, or why it could not be.
+    ClearHistory(Option<Sender<Result<usize, String>>>),
     Transcribe {
         samples: Vec<f32>,
         config: Arc<Config>,
@@ -507,10 +533,25 @@ impl Worker {
                             before,
                             after,
                         } => {
-                            if let Some(corrected) =
-                                pipeline.correct_history(unix_ms, &before, &after)
+                            if let Some(saved) = pipeline.correct_history(unix_ms, &before, &after)
                             {
-                                let _ = events.send(WorkerEvent::HistoryCorrected(corrected));
+                                let _ = events.send(WorkerEvent::HistoryChanged(saved));
+                            }
+                        }
+                        Work::KeepHistory(size) => {
+                            if let Some(saved) = pipeline.keep_history(size) {
+                                let _ = events.send(WorkerEvent::HistoryChanged(saved));
+                            }
+                        }
+                        Work::ClearHistory(answer) => {
+                            let (cleared, saved) = pipeline.clear_history();
+                            let answered = match &saved.error {
+                                Some(reason) => Err(reason.clone()),
+                                None => Ok(cleared),
+                            };
+                            let _ = events.send(WorkerEvent::HistoryChanged(saved));
+                            if let Some(answer) = answer {
+                                let _ = answer.send(answered);
                             }
                         }
                         Work::Transcribe {
@@ -682,6 +723,30 @@ impl WorkerHandle {
             before,
             after,
         });
+    }
+
+    /// Keeps `size` texts from now on, after the work handed over before; the worker reports the state
+    /// when that changed what is kept.
+    pub(crate) fn keep_history(&self, size: u32) {
+        // Fails only once the worker has stopped, when there is no history left to keep.
+        let _ = self.work.send(Work::KeepHistory(size));
+    }
+
+    /// Clears the history after the work handed over before, without waiting; the worker reports the
+    /// state that results.
+    pub(crate) fn clear_history(&self) {
+        let _ = self.work.send(Work::ClearHistory(None));
+    }
+
+    /// Clears the history after the work handed over before, a take being transcribed included, and
+    /// waits until the state is written; how many texts went, or why the file could not be written.
+    pub(crate) fn clear_history_and_wait(&self) -> Result<usize, String> {
+        let stopped = || "Skald holder på å avslutte.".to_owned();
+        let (answer, answered) = mpsc::channel();
+        self.work
+            .send(Work::ClearHistory(Some(answer)))
+            .map_err(|_| stopped())?;
+        answered.recv().map_err(|_| stopped())?
     }
 
     pub(crate) fn transcribe(
@@ -1456,7 +1521,7 @@ pub(crate) mod tests {
                     previous,
                 } => Some(format!("{model} failed ({reason}), back to {previous:?}")),
                 WorkerEvent::Pasted { text, .. } => Some(text.clone()),
-                WorkerEvent::Done(_) | WorkerEvent::HistoryCorrected(_) => None,
+                WorkerEvent::Done(_) | WorkerEvent::HistoryChanged(_) => None,
             })
             .collect()
     }
@@ -1618,7 +1683,7 @@ pub(crate) mod tests {
 
         let events: Vec<WorkerEvent> = received.try_iter().collect();
         assert_eq!(events.len(), 4, "{events:?}");
-        let WorkerEvent::HistoryCorrected(corrected) = &events[3] else {
+        let WorkerEvent::HistoryChanged(corrected) = &events[3] else {
             panic!("{events:?}");
         };
         assert_eq!(corrected.error, None);

@@ -3,6 +3,7 @@
 
 use skald_core::Config;
 use skald_core::config::Language;
+use skald_core::vocabulary::Form;
 
 use crate::action::Change;
 use crate::model::SettingsModel;
@@ -15,6 +16,8 @@ pub struct VocabularyTab {
     pub sentence: String,
     /// The prompt is too long and the model never sees the sentence: it is dropped first.
     pub sentence_dropped: bool,
+    /// The model in use is given the words and names alone, never the sentence.
+    pub sentence_unsent: bool,
     /// In prompt order: the most important word is last.
     pub words: Vec<WordRow>,
     pub meter: Meter,
@@ -95,7 +98,11 @@ impl VocabularyTab {
     pub fn of(model: &SettingsModel) -> Self {
         let say = model.config.language;
         let vocabulary = &model.config.vocabulary;
-        let prompt = vocabulary.prompt();
+        let form = model
+            .tokens
+            .as_ref()
+            .map_or(Form::Sentence, |counter| counter.form);
+        let prompt = vocabulary.prompt().in_form(form);
         let has_sentence = !vocabulary.sentence.trim().is_empty();
         let (meter, dropped) = match &model.tokens {
             None => (Meter::Uncounted, 0),
@@ -111,7 +118,7 @@ impl VocabularyTab {
                 )
             }
         };
-        let first_word = usize::from(has_sentence);
+        let first_word = usize::from(prompt.sends_sentence());
         let words = vocabulary
             .words
             .iter()
@@ -127,7 +134,8 @@ impl VocabularyTab {
         Self {
             say,
             sentence: vocabulary.sentence.clone(),
-            sentence_dropped: has_sentence && dropped > 0,
+            sentence_dropped: prompt.sends_sentence() && dropped > 0,
+            sentence_unsent: has_sentence && !prompt.sends_sentence(),
             words,
             meter,
             corrections: model
@@ -320,6 +328,41 @@ mod tests {
             [("Skald", true), ("Ærfugl", true), ("PostgreSQL", false)]
         );
         assert_eq!(tab.meter.fill(), 1.0);
+    }
+
+    #[test]
+    fn a_model_given_terms_is_counted_on_the_words_alone() {
+        let mut model = settings(
+            "Vi merget pull-requesten i går.",
+            &["Skald", "Ærfugl", "PostgreSQL"],
+            Some(223),
+        );
+        model.tokens = model.tokens.map(|counter| counter.with_form(Form::Terms));
+        let tab = VocabularyTab::of(&model);
+        assert_eq!(
+            tab.meter,
+            Meter::Counted {
+                used: 3,
+                limit: 223
+            }
+        );
+        assert!(tab.sentence_unsent);
+        assert!(!tab.sentence_dropped);
+        assert!(tab.words.iter().all(|row| !row.dropped));
+
+        model.tokens = Some(TokenCounter::new(2, count).with_form(Form::Terms));
+        let tab = VocabularyTab::of(&model);
+        assert!(tab.meter.is_over());
+        let dropped: Vec<bool> = tab.words.iter().map(|row| row.dropped).collect();
+        assert_eq!(dropped, [true, false, false], "the least important goes");
+    }
+
+    #[test]
+    fn a_sentence_the_model_takes_is_not_unsent() {
+        let tab = VocabularyTab::of(&settings("Vi merget den.", &["Skald"], Some(223)));
+        assert!(!tab.sentence_unsent);
+        let tab = VocabularyTab::of(&settings("Vi merget den.", &["Skald"], None));
+        assert!(!tab.sentence_unsent, "until a model says otherwise");
     }
 
     #[test]

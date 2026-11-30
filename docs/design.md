@@ -108,16 +108,20 @@ o/u/v/w/y/ø ᚢ, r ᚱ, s/x/z ᛋ, æ ᛅ, å ᚬ, and ᛫ between words.
 
 ## Silence
 
-Whisper turns silence into «ja», «ja takk» or «den satt». A take is transcribed only after these checks, in order:
+Whisper turns silence into «ja», «ja takk» or «den satt». Bokfink writes nothing for it in bokmål, but «Det er.»,
+«Ja.» or «Takk.» in nynorsk, or one of the words it was given. A take is transcribed only after these checks, in
+order:
 
 1. **Level:** the loudest reading never reached speech level, so the model is not run.
 2. **Speech detection:** Silero VAD finds less than 250 ms of speech. Silence before and after the speech is cut
    before the model sees the audio.
-3. **Known phrases:** the whole text is a known silence phrase and VAD found almost no speech. The list grows
-   from real cases.
+3. **Known phrases:** the whole text is a known silence phrase, or one of the words and names the model was given
+   of Kenningar, and VAD found almost no speech. The list grows from real cases.
 
-Any of them ends the take with «Hørte ingenting», and nothing is inserted; so does a text with no word in it,
-only punctuation or nothing.
+Neither model has a probability that a take held no speech which Skald can use, so the level and VAD are what keep
+silence from the model. Any of the checks ends the take with «Hørte ingenting», and nothing is inserted; so does a
+text with no word in it, only punctuation or nothing, once the tags a model writes for what is not speech, such
+as `<laughter>`, are taken out.
 
 ## Insertion
 
@@ -157,8 +161,12 @@ suggests putting them last.
 ## Vocabulary and corrections
 
 **Kenningar**, after the skalds' kennings, is the context sent to the model before each take: a sentence that
-shows inflected forms, then words and names. A meter shows tokens used of 223; Whisper keeps the end, so the
-most important names go last. With Bokfink the same words are sent as keyword context.
+shows inflected forms, then words and names, the most important last. NB-Whisper gets the sentence, then the
+words. Bokfink gets the words and names alone, as keyword context: separated by spaces, a name of several words
+kept whole, and the most important first, since Bokfink heeds the front of its list where Whisper keeps the end.
+It is not sent the sentence, and Kenningar says so while Bokfink is in use; with no words it is sent nothing. A
+meter shows the tokens the model in use is sent, of the 223 it may take. For either model, what does not fit
+falls away from the front of the list, so the most important names go last.
 
 **Rettinger** are exact replacements for words the model hears right but writes wrong: «Post gres SQL» →
 «PostgreSQL», «mercha» → «merget». Each rule counts how often it applies, so the rules that work are visible.

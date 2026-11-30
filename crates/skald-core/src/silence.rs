@@ -1,6 +1,7 @@
 //! The last of the silence checks (docs/design.md, Silence, point 3): Whisper turns silence into «ja»,
-//! «ja takk» or «den satt», so a take whose whole text is such a phrase, and in which VAD found almost no
-//! speech, ends with «Hørte ingenting».
+//! «ja takk» or «den satt», and Bokfink into «det er» or «takk» in nynorsk, or into a word of Kenningar
+//! when it is given them. So a take whose whole text is such a phrase or such a word, and in which VAD
+//! found almost no speech, ends with «Hørte ingenting».
 
 use std::time::Duration;
 
@@ -28,7 +29,7 @@ pub struct Silence {
 impl Default for Silence {
     fn default() -> Self {
         Self {
-            known_phrases: ["ja", "ja takk", "den satt", "det er"]
+            known_phrases: ["ja", "ja takk", "den satt", "det er", "takk"]
                 .map(String::from)
                 .to_vec(),
             known_phrase_max_speech_ms: 350,
@@ -42,6 +43,13 @@ impl Silence {
     /// the speech VAD measured in the take, stays under the limit. Case, punctuation and spacing are
     /// ignored, so «Ja, takk!» is «ja takk»; the phrase must be the whole text.
     pub fn is_known_phrase(&self, text: &str, speech: Duration) -> bool {
+        self.is_silence(text, speech, &[])
+    }
+
+    /// Whether `text` is one of the known phrases or one of `given`, what the model was given of
+    /// Kenningar, under the same limit and in the same way. A model given words may write one of them for
+    /// a take with nothing said, as it writes a known phrase.
+    pub fn is_silence(&self, text: &str, speech: Duration, given: &[String]) -> bool {
         if speech >= Duration::from_millis(self.known_phrase_max_speech_ms.into()) {
             return false;
         }
@@ -50,6 +58,7 @@ impl Silence {
             && self
                 .known_phrases
                 .iter()
+                .chain(given)
                 .any(|phrase| folded_words(phrase) == words)
     }
 }
@@ -70,9 +79,28 @@ mod tests {
     }
 
     #[test]
-    fn bokfinks_text_for_silence_in_nynorsk_is_known() {
-        assert!(Silence::default().is_known_phrase("Det er.", LITTLE));
-        assert!(!Silence::default().is_known_phrase("Det er fint.", LITTLE));
+    fn bokfinks_texts_for_silence_in_nynorsk_are_known() {
+        let silence = Silence::default();
+        assert!(silence.is_known_phrase("Det er.", LITTLE));
+        assert!(silence.is_known_phrase("Takk.", LITTLE));
+        assert!(!silence.is_known_phrase("Det er fint.", LITTLE));
+        assert!(!silence.is_known_phrase("Takk for sist.", LITTLE));
+    }
+
+    #[test]
+    fn a_word_the_model_was_given_is_silence_like_a_known_phrase() {
+        let silence = Silence::default();
+        let given = ["PostgreSQL".to_owned(), "Ola Nordmann".to_owned()];
+        assert!(silence.is_silence("PostgreSQL.", LITTLE, &given));
+        assert!(silence.is_silence("ola nordmann!", LITTLE, &given));
+        assert!(silence.is_silence("Ja.", LITTLE, &given));
+        assert!(
+            !silence.is_silence("Ola.", LITTLE, &given),
+            "only a whole name"
+        );
+        assert!(!silence.is_silence("PostgreSQL er oppe.", LITTLE, &given));
+        assert!(!silence.is_silence("PostgreSQL.", PLENTY, &given));
+        assert!(!silence.is_known_phrase("PostgreSQL.", LITTLE));
     }
 
     #[test]
@@ -88,6 +116,7 @@ mod tests {
         let silence = Silence::default();
         assert!(!silence.is_known_phrase("Ja.", Duration::from_millis(444)));
         assert!(!silence.is_known_phrase("Ja.", Duration::from_millis(380)));
+        assert!(!silence.is_known_phrase("Takk.", Duration::from_millis(380)));
     }
 
     #[test]
@@ -103,7 +132,7 @@ mod tests {
     fn the_phrase_must_be_the_whole_text() {
         let silence = Silence::default();
         assert!(!silence.is_known_phrase("Ja takk for maten.", LITTLE));
-        assert!(!silence.is_known_phrase("Takk.", LITTLE));
+        assert!(!silence.is_known_phrase("Satt.", LITTLE));
         assert!(!silence.is_known_phrase("Jada.", LITTLE));
         assert!(!silence.is_known_phrase("", LITTLE));
         assert!(!silence.is_known_phrase(" . ", LITTLE));

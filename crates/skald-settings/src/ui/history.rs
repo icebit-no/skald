@@ -3,11 +3,15 @@
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, ClickEvent, ClipboardItem, Context, Window, div, px};
 
-use super::controls::{Kind, SMALL_SIZE, button, checkbox_row, field, list, message, section};
+use super::controls::{
+    Kind, SMALL_SIZE, button, checkbox_row, disabled, field, list, message, section, segmented,
+};
+use super::general::tab_column;
 use super::view::SettingsView;
+use crate::action::Action;
 use crate::history::{self, HistoryRow, HistoryTab};
 use skald_core::config::Language;
-use skald_ui::{Palette, with_alpha};
+use skald_ui::{Palette, look, with_alpha};
 
 fn help(say: Language) -> &'static str {
     say.pick(
@@ -29,31 +33,125 @@ impl SettingsView {
     ) -> AnyElement {
         let tab = HistoryTab::of(&self.model, Self::now_ms());
         let say = tab.say;
-        if tab.entries.is_empty() {
-            return section(
+        let sizes = segmented("history-size", &tab.size, p, |index| {
+            self.on_click(cx, move |view, _, cx| {
+                let change = HistoryTab::of(&view.model, Self::now_ms()).choose_size(index);
+                view.change(change, cx);
+            })
+        });
+        let size = section(
+            history::size_title(say),
+            Some(history::size_help(say)),
+            p,
+            [div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .justify_between()
+                .gap(px(12.0))
+                .child(sizes)
+                .child(self.clear_buttons(&tab, p, cx))
+                .into_any_element()]
+            .into_iter()
+            .chain(
+                tab.size_note
+                    .clone()
+                    .map(|note| look::help(note, p).into_any_element()),
+            ),
+        );
+        let texts = if tab.entries.is_empty() {
+            section(
                 latest_texts(say),
                 None,
                 p,
                 [div()
                     .text_color(p.quiet)
-                    .child(say.pick("Ingen tekster ennå.", "Ingen tekstar enno."))
+                    .child(history::empty_or_held(tab.keeps_none, false, say))
                     .into_any_element()],
             )
+        } else {
+            let entries: Vec<AnyElement> = tab
+                .entries
+                .iter()
+                .enumerate()
+                .map(|(index, entry)| self.entry(&tab, index, entry, p, window, cx))
+                .collect();
+            let help_text = if tab.keeps_none {
+                history::empty_or_held(true, true, say)
+            } else {
+                help(say)
+            };
+            section(
+                latest_texts(say),
+                Some(help_text),
+                p,
+                [list(p, entries).mt(px(2.0)).into_any_element()],
+            )
+        };
+        tab_column().child(size).child(texts).into_any_element()
+    }
+
+    /// «Tøm historikken», which turns into «Tøm nå?» with «Avbryt» beside it and clears only on that
+    /// second click; greyed while there is nothing to clear.
+    fn clear_buttons(&self, tab: &HistoryTab, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let say = tab.say;
+        if !tab.can_clear() {
+            return disabled(button(
+                "clear-history",
+                history::clear_label(false, say),
+                Kind::Secondary,
+                p,
+            ))
             .into_any_element();
         }
-        let entries: Vec<AnyElement> = tab
-            .entries
-            .iter()
-            .enumerate()
-            .map(|(index, entry)| self.entry(&tab, index, entry, p, window, cx))
-            .collect();
-        section(
-            latest_texts(say),
-            Some(help(say)),
-            p,
-            [list(p, entries).mt(px(2.0)).into_any_element()],
-        )
-        .into_any_element()
+        if !self.asking_to_clear {
+            let on_ask = self.on_click(cx, |view, _, cx| {
+                view.asking_to_clear = true;
+                cx.notify();
+            });
+            return button(
+                "clear-history",
+                history::clear_label(false, say),
+                Kind::Secondary,
+                p,
+            )
+            .on_click(move |event, window, cx| on_ask(event, window, cx))
+            .into_any_element();
+        }
+        let on_clear = self.on_click(cx, |view, _, cx| {
+            view.asking_to_clear = false;
+            view.pick = None;
+            view.history_message = None;
+            view.send(Action::ClearHistory, cx);
+        });
+        let on_cancel = self.on_click(cx, |view, _, cx| {
+            view.asking_to_clear = false;
+            cx.notify();
+        });
+        div()
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            // The same id, so the focus stays on the button that asks.
+            .child(
+                button(
+                    "clear-history",
+                    history::clear_label(true, say),
+                    Kind::Primary,
+                    p,
+                )
+                .on_click(move |event, window, cx| on_clear(event, window, cx)),
+            )
+            .child(
+                button(
+                    "keep-history",
+                    say.pick("Avbryt", "Avbryt"),
+                    Kind::Secondary,
+                    p,
+                )
+                .on_click(move |event, window, cx| on_cancel(event, window, cx)),
+            )
+            .into_any_element()
     }
 
     fn entry(

@@ -493,6 +493,11 @@ impl Shell {
                     linked.worker.correct_history(unix_ms, before, after);
                 }
             }
+            SettingsAction::ClearHistory => {
+                if let Some(linked) = &self.linked {
+                    linked.worker.clear_history();
+                }
+            }
         }
     }
 

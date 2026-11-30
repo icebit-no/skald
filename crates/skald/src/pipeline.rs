@@ -607,6 +607,13 @@ impl Worker {
         let _ = self.work.send(Work::Take(job));
     }
 
+    /// Keeps `size` texts from now on, after the work handed over before; the worker reports the state
+    /// when that changed what is kept.
+    pub(crate) fn keep_history(&self, size: u32) {
+        // Fails only once the worker has stopped, when there is no history left to keep.
+        let _ = self.work.send(Work::KeepHistory(size));
+    }
+
     /// See [`WorkerHandle::load`].
     pub(crate) fn load(&self, model: &str) -> bool {
         ask_to_load(&self.work, &self.asked, model)
@@ -759,13 +766,6 @@ impl WorkerHandle {
             before,
             after,
         });
-    }
-
-    /// Keeps `size` texts from now on, after the work handed over before; the worker reports the state
-    /// when that changed what is kept.
-    pub(crate) fn keep_history(&self, size: u32) {
-        // Fails only once the worker has stopped, when there is no history left to keep.
-        let _ = self.work.send(Work::KeepHistory(size));
     }
 
     /// Clears the history after the work handed over before, without waiting; the worker reports the
@@ -966,6 +966,14 @@ pub(crate) mod tests {
             .add("Post gres SQL", "PostgreSQL")
             .unwrap();
         config
+    }
+
+    /// A take with the default settings that ended at `unix_ms`.
+    pub(crate) fn job_at(unix_ms: i64) -> Job {
+        Job {
+            unix_ms,
+            ..job(Config::default())
+        }
     }
 
     fn job(config: Config) -> Job {
@@ -1189,6 +1197,52 @@ pub(crate) mod tests {
         );
         let state = files::read_state(&state_file).unwrap();
         assert_eq!(state.history.latest().unwrap().text, "Vi merget den.");
+    }
+
+    #[test]
+    fn with_no_texts_kept_only_a_text_not_inserted_stays_and_only_in_memory() {
+        let scratch = Scratch::new("pipeline-keep-none");
+        let state_file = scratch.0.join("state.toml");
+        let model = FakeModel::new([
+            Ok(heard("Vi mercha den.")),
+            Ok(heard("Hei.")),
+            Ok(heard("Hallo.")),
+        ]);
+        let inserter = FakeInserter::answering(Err(InsertError::KeysHeld));
+        let mut state = State::default();
+        state.history.keep(0);
+        let mut pipeline = Pipeline::new(model, inserter, quiet(), state, state_file.clone());
+
+        let report = pipeline.process(job(config()), |_| {});
+        assert!(matches!(report.outcome, Outcome::NotInserted { .. }));
+        assert_eq!(
+            report.state.history.latest().unwrap().text,
+            "Vi merget den.",
+            "in «Siste tekster», as the overlay says"
+        );
+        let written = files::read_state(&state_file).unwrap();
+        assert!(written.history.entries().is_empty(), "never on disk");
+        assert_eq!(written.counts.get("mercha"), 1, "the counts are written");
+
+        let report = pipeline.process(job(config()), |_| {});
+        assert_eq!(
+            report.state.history.entries().len(),
+            1,
+            "the next text takes its place"
+        );
+        assert_eq!(report.state.history.latest().unwrap().text, "Hei.");
+
+        pipeline.inserter.result = Ok(Inserted::PreviousRestored);
+        let report = pipeline.process(job(config()), |_| {});
+        assert!(matches!(report.outcome, Outcome::Inserted { .. }));
+        assert!(report.state.history.entries().is_empty());
+        assert!(
+            files::read_state(&state_file)
+                .unwrap()
+                .history
+                .entries()
+                .is_empty()
+        );
     }
 
     #[test]
@@ -1695,6 +1749,65 @@ pub(crate) mod tests {
                 "bokfink failed (loaded once already), back to Some(\"whisper\")",
                 "whisper failed (loaded once already), back to None"
             ]
+        );
+    }
+
+    #[test]
+    fn lowering_the_number_kept_and_clearing_take_their_turn_after_the_takes_before() {
+        let scratch = Scratch::new("worker-keep-clear");
+        let state_file = scratch.0.join("state.toml");
+        let model = FakeModel::new([
+            Ok(heard("En.")),
+            Ok(heard("To.")),
+            Ok(heard("Tre.")),
+            Ok(heard("Fire.")),
+        ]);
+        let (events, received) = mpsc::channel();
+        let worker = Worker::spawn(
+            "fake".into(),
+            once(model),
+            FakeInserter::answering(Ok(Inserted::PreviousRestored)),
+            quiet(),
+            State::default(),
+            state_file.clone(),
+            events,
+        )
+        .unwrap();
+        let handle = worker.handle();
+        for _ in 0..3 {
+            worker.submit(job(config()));
+        }
+        worker.keep_history(3);
+        worker.keep_history(0);
+        worker.keep_history(0);
+        worker.keep_history(5);
+        worker.submit(job(config()));
+        assert_eq!(handle.clear_history_and_wait(), Ok(1));
+        assert_eq!(handle.clear_history_and_wait(), Ok(0));
+        worker.finish();
+
+        let changed: Vec<usize> = received
+            .try_iter()
+            .filter_map(|event| match event {
+                WorkerEvent::HistoryChanged(saved) => {
+                    assert_eq!(saved.error, None);
+                    Some(saved.state.history.entries().len())
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            changed,
+            [0, 0, 0],
+            "three kept are not lowered by 3; none lets them go at once; none again and 5 change \
+             nothing; each clear reports"
+        );
+        assert!(
+            files::read_state(&state_file)
+                .unwrap()
+                .history
+                .entries()
+                .is_empty()
         );
     }
 

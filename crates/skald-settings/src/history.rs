@@ -1,16 +1,25 @@
-//! Historikk: the five latest texts, «Kopier», and correcting a word: «Bytt "mercha" med [merget]», with
-//! «Rett dette automatisk neste gang» and «Legg til "merget" i Kenningar» (docs/design.md, History).
+//! Historikk: how many texts Skald keeps, «Tøm historikken», the latest texts with «Kopier», and
+//! correcting a word: «Bytt "mercha" med [merget]», with «Rett dette automatisk neste gang» and «Legg til
+//! "merget" i Kenningar» (docs/design.md, History).
 
 use skald_core::config::Language;
+use skald_core::history;
 
 use crate::action::{Action, Change};
+use crate::general::{Choice, Choices};
 use crate::model::SettingsModel;
 use crate::words;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct HistoryTab {
     /// The written standard of the tab's words and messages (D-66).
     pub say: Language,
+    /// «Ingen», «3», «5», «10»; the one Skald keeps is selected.
+    pub size: Choices<u32>,
+    /// Under the choices when the configuration names a number they do not offer.
+    pub size_note: Option<String>,
+    /// Nothing is kept, so a text shown is one held in memory because it could not be inserted.
+    pub keeps_none: bool,
     /// Newest first.
     pub entries: Vec<HistoryRow>,
 }
@@ -43,8 +52,31 @@ impl HistoryTab {
     /// `now_ms` is the clock's time, so the tab says how long ago each take ended.
     pub fn of(model: &SettingsModel, now_ms: i64) -> Self {
         let say = model.config.language;
+        let size = model.config.history_size;
+        let kept = (size as usize).min(history::MOST);
         Self {
             say,
+            size: Choices {
+                options: history::SIZES
+                    .into_iter()
+                    .map(|value| Choice {
+                        selected: value as usize == kept,
+                        label: match value {
+                            0 => say.pick("Ingen", "Ingen").into(),
+                            n => n.to_string().into(),
+                        },
+                        value,
+                    })
+                    .collect(),
+                unknown: (!history::SIZES.contains(&size)).then(|| size.to_string()),
+            },
+            size_note: (!history::SIZES.contains(&size)).then(|| {
+                say.pick(
+                    format!("Satt til {size} i filen, så Skald tar vare på {kept}."),
+                    format!("Sett til {size} i fila, så Skald tek vare på {kept}."),
+                )
+            }),
+            keeps_none: kept == 0,
             entries: model
                 .state
                 .history
@@ -65,6 +97,16 @@ impl HistoryTab {
                 })
                 .collect(),
         }
+    }
+
+    /// Choosing how many texts to keep, by the choice's place; `None` when it is the number already set.
+    pub fn choose_size(&self, index: usize) -> Option<Change> {
+        self.size.choose(index, Change::HistorySize)
+    }
+
+    /// «Tøm historikken» has something to clear.
+    pub fn can_clear(&self) -> bool {
+        !self.entries.is_empty()
     }
 
     /// Clicking a word picks it. With `extend`, a pick in the same entry grows to reach the word, so a
@@ -151,6 +193,41 @@ impl HistoryTab {
     }
 }
 
+pub fn size_title(say: Language) -> &'static str {
+    say.pick("Tekster Skald tar vare på", "Tekstar Skald tek vare på")
+}
+
+pub fn size_help(say: Language) -> &'static str {
+    say.pick(
+        "Bare på denne maskinen, i Siste tekster i menyen og her.",
+        "Berre på denne maskina, i Siste tekstar i menyen og her.",
+    )
+}
+
+/// «Tøm historikken», which asks «Tøm nå?» once before it clears, so a slip of the mouse loses nothing.
+pub fn clear_label(asking: bool, say: Language) -> &'static str {
+    if asking {
+        say.pick("Tøm nå?", "Tøm no?")
+    } else {
+        say.pick("Tøm historikken", "Tøm historikken")
+    }
+}
+
+/// What the list says in place of texts, or above the one text held while nothing is kept.
+pub fn empty_or_held(keeps_none: bool, held: bool, say: Language) -> &'static str {
+    match (keeps_none, held) {
+        (true, true) => say.pick(
+            "Teksten ble ikke satt inn, så den ligger her til neste opptak.",
+            "Teksten vart ikkje sett inn, så han ligg her til neste opptak.",
+        ),
+        (true, false) => say.pick(
+            "Skald tar ikke vare på tekstene.",
+            "Skald tek ikkje vare på tekstane.",
+        ),
+        (false, _) => say.pick("Ingen tekster ennå.", "Ingen tekstar enno."),
+    }
+}
+
 /// «Bytt "mercha" med», «Byt "mercha" med» in nynorsk.
 pub fn replace_label(wrong: &str, say: Language) -> String {
     say.pick(
@@ -210,11 +287,14 @@ mod tests {
     fn tab(texts: &[&str]) -> HistoryTab {
         let mut model = SettingsModel::default();
         for (age, text) in texts.iter().enumerate().rev() {
-            model.state.history.push(Entry {
-                text: (*text).to_owned(),
-                unix_ms: NOW - age as i64 * 120_000,
-                microphone: "Shure MV7".to_owned(),
-            });
+            model.state.history.push(
+                Entry {
+                    text: (*text).to_owned(),
+                    unix_ms: NOW - age as i64 * 120_000,
+                    microphone: "Shure MV7".to_owned(),
+                },
+                true,
+            );
         }
         HistoryTab::of(&model, NOW)
     }
@@ -242,6 +322,121 @@ mod tests {
                 .entries
                 .is_empty()
         );
+    }
+
+    fn with_size(size: u32, language: Language) -> HistoryTab {
+        let mut model = SettingsModel::default();
+        model.config.history_size = size;
+        model.config.language = language;
+        HistoryTab::of(&model, NOW)
+    }
+
+    fn chosen(tab: &HistoryTab) -> Vec<&str> {
+        tab.size
+            .options
+            .iter()
+            .filter(|choice| choice.selected)
+            .map(|choice| choice.label.as_ref())
+            .collect()
+    }
+
+    #[test]
+    fn the_number_kept_is_a_row_of_four_choices_five_by_default() {
+        let tab = HistoryTab::of(&SettingsModel::default(), NOW);
+        let labels: Vec<&str> = tab.size.options.iter().map(|c| c.label.as_ref()).collect();
+        assert_eq!(labels, ["Ingen", "3", "5", "10"]);
+        assert_eq!(chosen(&tab), ["5"]);
+        assert_eq!(tab.size_note, None);
+        assert!(!tab.keeps_none);
+        assert_eq!(tab.choose_size(2), None, "already set");
+        assert_eq!(tab.choose_size(0), Some(Change::HistorySize(0)));
+        assert_eq!(tab.choose_size(3), Some(Change::HistorySize(10)));
+
+        let none = with_size(0, Language::Bokmal);
+        assert_eq!(chosen(&none), ["Ingen"]);
+        assert!(none.keeps_none);
+    }
+
+    #[test]
+    fn a_number_the_choices_do_not_offer_says_what_skald_keeps() {
+        let seven = with_size(7, Language::Bokmal);
+        assert!(chosen(&seven).is_empty());
+        assert_eq!(
+            seven.size_note.as_deref(),
+            Some("Satt til 7 i filen, så Skald tar vare på 7.")
+        );
+        assert_eq!(
+            seven.choose_size(2),
+            Some(Change::HistorySize(5)),
+            "any choice writes over it"
+        );
+
+        let twenty = with_size(20, Language::Nynorsk);
+        assert_eq!(chosen(&twenty), ["10"], "it keeps ten");
+        assert_eq!(
+            twenty.size_note.as_deref(),
+            Some("Sett til 20 i fila, så Skald tek vare på 10.")
+        );
+        assert_eq!(twenty.choose_size(3), Some(Change::HistorySize(10)));
+    }
+
+    #[test]
+    fn clearing_asks_once_and_has_nothing_to_clear_in_an_empty_history() {
+        assert!(tab(&["Vi mercha den."]).can_clear());
+        assert!(!tab(&[]).can_clear());
+        assert_eq!(clear_label(false, Language::Bokmal), "Tøm historikken");
+        assert_eq!(clear_label(true, Language::Bokmal), "Tøm nå?");
+        assert_eq!(clear_label(true, Language::Nynorsk), "Tøm no?");
+    }
+
+    #[test]
+    fn with_none_kept_a_text_not_inserted_shows_until_the_next_take() {
+        let mut model = SettingsModel::default();
+        model.config.history_size = 0;
+        model.state.history.keep(0);
+        model.state.history.push(
+            Entry {
+                text: "Ikke satt inn.".to_owned(),
+                unix_ms: NOW,
+                microphone: String::new(),
+            },
+            false,
+        );
+        let tab = HistoryTab::of(&model, NOW);
+        assert!(tab.keeps_none);
+        assert_eq!(tab.entries.len(), 1);
+        assert!(tab.can_clear());
+        assert_eq!(
+            empty_or_held(true, true, Language::Bokmal),
+            "Teksten ble ikke satt inn, så den ligger her til neste opptak."
+        );
+        assert_eq!(
+            empty_or_held(true, false, Language::Bokmal),
+            "Skald tar ikke vare på tekstene."
+        );
+        assert_eq!(
+            empty_or_held(false, false, Language::Bokmal),
+            "Ingen tekster ennå."
+        );
+    }
+
+    #[test]
+    fn the_new_words_are_nynorsk_in_nynorsk() {
+        let say = Language::Nynorsk;
+        let twenty = with_size(20, say);
+        for text in [
+            size_title(say),
+            size_help(say),
+            clear_label(false, say),
+            clear_label(true, say),
+            empty_or_held(true, true, say),
+            empty_or_held(true, false, say),
+            empty_or_held(false, false, say),
+            twenty.size_note.as_deref().unwrap(),
+            &twenty.size.options[0].label,
+        ] {
+            skald_core::nynorsk_check::assert_nynorsk(text);
+        }
     }
 
     #[test]
@@ -367,11 +562,14 @@ mod tests {
     fn in_nynorsk_historikk_says_when_and_refuses_in_nynorsk() {
         let mut model = SettingsModel::default();
         model.config.language = Language::Nynorsk;
-        model.state.history.push(Entry {
-            text: "Vi mercha den.".to_owned(),
-            unix_ms: NOW - 3 * 60_000,
-            microphone: "Shure MV7".to_owned(),
-        });
+        model.state.history.push(
+            Entry {
+                text: "Vi mercha den.".to_owned(),
+                unix_ms: NOW - 3 * 60_000,
+                microphone: "Shure MV7".to_owned(),
+            },
+            true,
+        );
         let tab = HistoryTab::of(&model, NOW);
         assert_eq!(tab.entries[0].details, "for 3 minutt sidan · Shure MV7");
         let pick = tab.pick(0, 2, None).unwrap();

@@ -54,6 +54,8 @@ pub(crate) struct SettingsView {
     pub(super) history_message: Option<String>,
     /// The entry last copied, by when it ended, so its button says so.
     pub(super) copied: Option<i64>,
+    /// «Tøm historikken» has been clicked once, so it asks «Tøm nå?».
+    pub(super) asking_to_clear: bool,
 
     /// What Agenter shows: looked for again each time the tab is chosen and the window comes to the front
     /// on it, so a command run in a terminal meanwhile shows.
@@ -128,6 +130,7 @@ impl SettingsView {
             add_to_vocabulary: false,
             history_message: None,
             copied: None,
+            asking_to_clear: false,
             setup: Setup::find(),
             copied_command: None,
             skill_message: None,
@@ -144,6 +147,7 @@ impl SettingsView {
 
     fn choose(&mut self, tab: Tab, cx: &mut Context<Self>) {
         self.tab = tab;
+        self.asking_to_clear = false;
         if tab == Tab::Agents {
             self.skill_message = None;
             self.look_again(cx);

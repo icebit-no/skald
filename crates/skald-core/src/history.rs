@@ -71,11 +71,6 @@ impl History {
         (self.texts.len(), self.written()) != before
     }
 
-    /// The number of texts kept and written, as last set with [`History::keep`].
-    pub fn size(&self) -> usize {
-        self.keep
-    }
-
     /// Puts the entry first and lets the oldest go beyond the number kept. A text that could not be
     /// inserted is held in memory even when nothing is kept, until the next text arrives.
     pub fn push(&mut self, entry: Entry, inserted: bool) {
@@ -97,12 +92,6 @@ impl History {
 
     pub fn latest(&self) -> Option<&Entry> {
         self.texts.first()
-    }
-
-    /// Whether the texts are held in memory only, never written: one that could not be inserted while
-    /// nothing is kept.
-    pub fn unsaved(&self) -> bool {
-        self.keep == 0 && !self.texts.is_empty()
     }
 
     fn in_memory(&self) -> usize {
@@ -204,7 +193,6 @@ mod tests {
     fn a_number_this_version_does_not_offer_keeps_that_many_up_to_ten() {
         let mut history = History::default();
         history.keep(20);
-        assert_eq!(history.size(), MOST);
         for n in 1..=12 {
             history.push(entry(&format!("Tekst {n}"), n), true);
         }
@@ -222,7 +210,6 @@ mod tests {
         assert!(history.entries().is_empty());
         history.push(entry("Tekst 3", 3), true);
         assert!(history.entries().is_empty());
-        assert!(!history.unsaved());
         assert_eq!(
             History::from_toml(&history.to_toml().unwrap())
                 .unwrap()
@@ -237,7 +224,6 @@ mod tests {
         history.keep(0);
         history.push(entry("Ikke satt inn", 1), false);
         assert_eq!(texts(&history), ["Ikke satt inn"]);
-        assert!(history.unsaved());
         assert!(
             History::from_toml(&history.to_toml().unwrap())
                 .unwrap()
@@ -267,10 +253,14 @@ mod tests {
         history.push(entry("Ikke satt inn", 2), false);
         assert!(history.keep(0));
         assert_eq!(texts(&history), ["Ikke satt inn"]);
-        assert!(history.unsaved());
+        assert!(
+            History::from_toml(&history.to_toml().unwrap())
+                .unwrap()
+                .entries()
+                .is_empty()
+        );
 
         assert!(history.keep(3), "kept again, so written again");
-        assert!(!history.unsaved());
         assert_eq!(
             History::from_toml(&history.to_toml().unwrap())
                 .unwrap()

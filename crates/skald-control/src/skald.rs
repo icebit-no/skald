@@ -27,7 +27,6 @@ pub trait Skald {
         change: &mut dyn FnMut(&mut Config) -> Result<(), Error>,
     ) -> Result<(), Error>;
 
-    /// The texts kept, as the state file holds them.
     fn history(&self) -> Result<History, Error>;
 
     /// Lets every text in the history go, in memory and on disk, and returns how many went. A running

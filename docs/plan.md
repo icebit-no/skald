@@ -81,6 +81,8 @@ The binary joins them.
 - [x] Settings window with the tabs Generelt, Kenningar, Historikk and Om.
 - [x] The app's words in nynorsk when Skriftspråk is nynorsk (D-66): the settings window, the first-run window,
       the menu and the overlay.
+- [x] How many texts the history keeps, none, 3, 5 or 10, in Historikk and with `skald config set
+      history_size`; «Tøm historikken» and `skald history clear` (D-79).
 - [ ] The app: `skald` runs the overlay, the menu bar item and the settings window on GPUI, the dictation loop
       on a thread of its own and the socket beside them, `--terminal` without them; ⌃⌘X for a hands-free take;
       the overlay's messages for a text not inserted, a failed transcription and no microphone; the first-run

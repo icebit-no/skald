@@ -65,6 +65,16 @@ impl SettingsView {
                         p,
                     )
                     .into_any_element()
+                }))
+                .chain(tab.sentence_unsent.then(|| {
+                    message(
+                        say.pick(
+                            "Denne talemodellen får bare ordene og navnene, ikke setningen.",
+                            "Denne talemodellen får berre orda og namna, ikkje setninga.",
+                        ),
+                        p,
+                    )
+                    .into_any_element()
                 })),
         );
 

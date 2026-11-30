@@ -4,11 +4,14 @@
 //!
 //! 1. **Level:** the loudest reading reached speech level. Otherwise neither VAD nor the model runs.
 //! 2. **Speech detection:** Silero VAD found at least [`MIN_SPEECH`]. Otherwise the model does not run.
-//! 3. **Known phrases:** the whole text is not a known silence phrase said with almost no speech.
+//! 3. **Known phrases:** the whole text is not a known silence phrase, nor one of the words or names the
+//!    model was given, said with almost no speech.
 //!
 //! A text without a word in it, nothing or only punctuation («...»), ends the take the same way, before
 //! the known phrases: there is nothing to insert. The model's no-speech probability is not a check:
-//! NB-Whisper's is 0.000 on every silent take, and Bokfink has none (D-22).
+//! NB-Whisper's is 0.000 on every silent take, and Bokfink has none (D-22). For a model without one the
+//! level and VAD must stop a silent take before the model runs; the known phrases catch what gets past
+//! them.
 //!
 //! Each check is a function of its own, so a caller skips the work a failed check makes pointless;
 //! [`decide`] runs them all on a take whose text is known.
@@ -71,23 +74,35 @@ pub fn check_speech(speech: Duration) -> Result<(), Reason> {
     }
 }
 
-/// Words, then check 3, from the model's text before corrections and the speech VAD found.
-pub fn check_text(text: &str, speech: Duration, silence: &Silence) -> Result<(), Reason> {
+/// Words, then check 3, from the model's text before corrections, the speech VAD found and `given`, the
+/// parts of Kenningar the model was given.
+pub fn check_text(
+    text: &str,
+    speech: Duration,
+    silence: &Silence,
+    given: &[String],
+) -> Result<(), Reason> {
     if !text.chars().any(is_word_char) {
         Err(Reason::NoWords)
-    } else if silence.is_known_phrase(text, speech) {
+    } else if silence.is_silence(text, speech, given) {
         Err(Reason::KnownPhrase)
     } else {
         Ok(())
     }
 }
 
-/// The whole gate, in order, for a take with its loudest level reading in dBFS, the speech VAD found and
-/// the model's text before corrections.
-pub fn decide(loudest_dbfs: f32, speech: Duration, text: &str, silence: &Silence) -> Decision {
+/// The whole gate, in order, for a take with its loudest level reading in dBFS, the speech VAD found, the
+/// model's text before corrections and the parts of Kenningar the model was given.
+pub fn decide(
+    loudest_dbfs: f32,
+    speech: Duration,
+    text: &str,
+    silence: &Silence,
+    given: &[String],
+) -> Decision {
     let checks = check_level(loudest_dbfs)
         .and_then(|()| check_speech(speech))
-        .and_then(|()| check_text(text, speech, silence));
+        .and_then(|()| check_text(text, speech, silence, given));
     match checks {
         Ok(()) => Decision::Insert,
         Err(reason) => Decision::HeardNothing(reason),
@@ -103,7 +118,7 @@ mod tests {
     const LITTLE: Duration = Duration::from_millis(300);
 
     fn decide(loudest_dbfs: f32, speech: Duration, text: &str) -> Decision {
-        super::decide(loudest_dbfs, speech, text, &Silence::default())
+        super::decide(loudest_dbfs, speech, text, &Silence::default(), &[])
     }
 
     #[test]
@@ -153,14 +168,27 @@ mod tests {
     fn a_known_phrase_with_almost_no_speech_heard_nothing() {
         let known = Decision::HeardNothing(Reason::KnownPhrase);
         assert_eq!(decide(LOUD, LITTLE, "Ja takk."), known);
-        // Bokfink's text for silence in nynorsk.
+        // Bokfink's texts for silence in nynorsk.
         assert_eq!(decide(LOUD, LITTLE, "Det er."), known);
+        assert_eq!(decide(LOUD, LITTLE, "Takk."), known);
         assert_eq!(decide(LOUD, PLENTY, "Ja takk."), Decision::Insert);
         // A spoken «Ja.», as VAD measured it in the engine check.
         assert_eq!(
             decide(LOUD, Duration::from_millis(444), "Ja."),
             Decision::Insert
         );
+    }
+
+    #[test]
+    fn a_word_of_kenningar_with_almost_no_speech_heard_nothing() {
+        let given = ["Skald".to_owned(), "Tromsø".to_owned()];
+        let decide = |speech, text| super::decide(LOUD, speech, text, &Silence::default(), &given);
+        assert_eq!(
+            decide(LITTLE, "Skald."),
+            Decision::HeardNothing(Reason::KnownPhrase)
+        );
+        assert_eq!(decide(PLENTY, "Skald."), Decision::Insert);
+        assert_eq!(decide(LITTLE, "Skald i Tromsø."), Decision::Insert);
     }
 
     #[test]
@@ -182,10 +210,10 @@ mod tests {
         assert_eq!(check_speech(PLENTY), Ok(()));
         assert_eq!(check_speech(Duration::ZERO), Err(Reason::TooLittleSpeech));
         let silence = Silence::default();
-        assert_eq!(check_text("Hei.", LITTLE, &silence), Ok(()));
-        assert_eq!(check_text("…", LITTLE, &silence), Err(Reason::NoWords));
+        assert_eq!(check_text("Hei.", LITTLE, &silence, &[]), Ok(()));
+        assert_eq!(check_text("…", LITTLE, &silence, &[]), Err(Reason::NoWords));
         assert_eq!(
-            check_text("Ja.", LITTLE, &silence),
+            check_text("Ja.", LITTLE, &silence, &[]),
             Err(Reason::KnownPhrase)
         );
     }

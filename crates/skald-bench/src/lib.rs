@@ -60,6 +60,8 @@ Valg:
                    må alltid oppgis, og whisper-cpp trenger NbAiLabs ggml-model.bin.
   --vad FIL        Silero VAD. Leses ellers fra Skalds modellmappe.
   --prompt FIL     En tekst som sendes til modellen som setningen i Kenningar. Ellers ingen.
+  --words FIL      Ord og navn i Kenningar, ett per linje, det viktigste sist. Modellen får dem slik
+                   Skald gir dem: NB-Whisper etter setningen, Bokfink som ord alene. Ellers ingen.
   --nynorsk        Transkriber til nynorsk i stedet for bokmål. Står det language = \"nynorsk\" i
                    manifest.toml, slik «skald bench record --nynorsk» skriver, gjøres det uten valget.
   --out MAPPE      Hvor resultatene skrives. Ellers <mappe>/bench-results/<UTC-tid>.
@@ -140,6 +142,7 @@ struct Args {
     models: BTreeMap<Model, PathBuf>,
     vad: Option<PathBuf>,
     prompt: Option<PathBuf>,
+    words: Option<PathBuf>,
     whisper_cli: Option<PathBuf>,
     nynorsk: bool,
     out: Option<PathBuf>,
@@ -152,7 +155,8 @@ impl Args {
         let mut folder = None;
         let mut configurations: Vec<Configuration> = Vec::new();
         let mut models = BTreeMap::new();
-        let (mut vad, mut prompt, mut whisper_cli, mut out) = (None, None, None, None);
+        let (mut vad, mut prompt, mut words, mut whisper_cli, mut out) =
+            (None, None, None, None, None);
         let (mut nynorsk, mut json) = (false, false);
         let mut args = args.into_iter();
         while let Some(arg) = args.next() {
@@ -182,6 +186,7 @@ impl Args {
                 }
                 Some("--vad") => vad = Some(PathBuf::from(value("--vad")?)),
                 Some("--prompt") => prompt = Some(PathBuf::from(value("--prompt")?)),
+                Some("--words") => words = Some(PathBuf::from(value("--words")?)),
                 Some("--whisper-cli") => {
                     whisper_cli = Some(PathBuf::from(value("--whisper-cli")?));
                 }
@@ -214,6 +219,7 @@ impl Args {
             models,
             vad,
             prompt,
+            words,
             whisper_cli,
             nynorsk,
             out,
@@ -293,6 +299,13 @@ fn bench(args: Args) -> Result<bool, Failure> {
         vocabulary.sentence = std::fs::read_to_string(path)
             .map_err(|e| failed(format!("{}: {e}", path.display())))?;
     }
+    if let Some(path) = &args.words {
+        let words = std::fs::read_to_string(path)
+            .map_err(|e| failed(format!("{}: {e}", path.display())))?;
+        for word in words.lines() {
+            vocabulary.add_word(word);
+        }
+    }
     let setup = Setup {
         models,
         vad,
@@ -346,6 +359,7 @@ fn bench(args: Args) -> Result<bool, Failure> {
                 .collect(),
             language: language.pick("bokmål", "nynorsk"),
             prompt: args.prompt.clone(),
+            words: args.words.clone(),
             whisper_cli: setup.whisper_cli.as_ref().map(|tool| report::Tool {
                 path: tool.path().to_owned(),
                 version: tool.version().to_owned(),

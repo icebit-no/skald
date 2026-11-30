@@ -1,0 +1,199 @@
+Hammerfest
+Kautokeino
+Lillehammer
+Kongsberg
+Sandnessjøen
+Mosjøen
+Stjørdal
+Steinkjer
+Namsos
+Brønnøysund
+Svolvær
+Leknes
+Harstad
+Finnsnes
+Alta
+Vadsø
+Kirkenes
+Lakselv
+Gjøvik
+Hamar
+Elverum
+Kongsvinger
+Drammen
+Tønsberg
+Sandefjord
+Larvik
+Porsgrunn
+Skien
+Notodden
+Arendal
+Grimstad
+Mandal
+Flekkefjord
+Egersund
+Sandnes
+Haugesund
+Stord
+Odda
+Voss
+Førde
+Florø
+Sogndal
+Ålesund
+Molde
+Kristiansund
+Sunndalsøra
+Oppdal
+Røros
+Orkanger
+Levanger
+Verdal
+Fauske
+Narvik
+Sortland
+Andenes
+Tynset
+Fagernes
+Hønefoss
+Jessheim
+Ski
+Moss
+Sarpsborg
+Halden
+Fredrikstad
+Asker
+Bærum
+Lørenskog
+Nittedal
+Kubernetes
+Terraform
+Grafana
+Prometheus
+Elasticsearch
+Kafka
+RabbitMQ
+Redis
+MongoDB
+MySQL
+SQLite
+Docker
+Podman
+Ansible
+Jenkins
+GitLab
+Bitbucket
+Jira
+Confluence
+Slack
+Teams
+Figma
+Webpack
+Vite
+TypeScript
+JavaScript
+Python
+Rust
+Golang
+Kotlin
+Swift
+React
+Angular
+Svelte
+Django
+Flask
+FastAPI
+GraphQL
+gRPC
+WebSocket
+OAuth
+OpenID
+JWT
+nginx
+Caddy
+Traefik
+Helm
+ArgoCD
+Tailscale
+WireGuard
+Proxmox
+Plex
+Immich
+Sonarr
+Radarr
+pipeline
+staging
+produksjon
+hotfix
+rollback
+refaktorering
+backlog
+sprinten
+retroen
+standupen
+kodegjennomgang
+pull-requesten
+mergekonflikt
+branchen
+commiten
+taggen
+releasen
+deployet
+Kari Nordmann
+Per Hansen
+Ingrid Johansen
+Lars Olsen
+Silje Larsen
+Martin Andersen
+Ida Pedersen
+Jonas Nilsen
+Nora Kristiansen
+Emil Jensen
+Sofie Karlsen
+Henrik Berg
+Thea Haugen
+Magnus Hagen
+Emma Eriksen
+Sander Bakken
+Maja Solberg
+Tobias Lund
+Ella Strand
+Mathias Moen
+Helse Nord
+Helse Vest
+Sykehuset Innlandet
+Haukeland
+Rikshospitalet
+Ullevål
+Ahus
+Nordlandssykehuset
+UNN
+Universitetet i Tromsø
+NTNU
+Nasjonalbiblioteket
+Statens vegvesen
+Skatteetaten
+Nav
+Brønnøysundregistrene
+Datatilsynet
+Lånekassen
+Husbanken
+Kartverket
+metoprolol
+Eliquis
+paracet
+ibux
+Albyl-E
+Marevan
+Lyrica
+Zyrtec
+Ventoline
+Pulmicort
+insulin
+antibiotika
+penicillin
+amoxicillin
+diklofenak
+kodein
+tramadol
+melatonin

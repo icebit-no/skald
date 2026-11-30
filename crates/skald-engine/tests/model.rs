@@ -3,11 +3,13 @@
 //! ```sh
 //! SKALD_TEST_WHISPER=~/models/nb-whisper-large/ggml-model.bin \
 //! SKALD_TEST_VAD=~/models/silero-vad-v6.2-F32.gguf \
+//! SKALD_TEST_BOKFINK=~/models/nb-asr-bokfink02-BF16.gguf \
 //! SKALD_TEST_CLIPS=~/skald-clips SKALD_TEST_TAKES=~/skald-takes \
 //!     cargo test -p skald-engine -- --ignored
 //! ```
 //!
-//! The model files are those of docs/research/engine-check.md («What was run»). The clips come from
+//! The model files are those of docs/research/engine-check.md («What was run»), and Bokfink's GGUF that of
+//! docs/research/bokfink-gguf.md, BF16 or Q8_0. The clips come from
 //! `research/clips/fetch.py --out $SKALD_TEST_CLIPS`, the takes from
 //! `research/engine-check/make_clips.py vocab --out $SKALD_TEST_TAKES` and
 //! `make_clips.py silence --out $SKALD_TEST_TAKES --fleurs $SKALD_TEST_CLIPS`.
@@ -19,7 +21,7 @@ use skald_core::config::Language;
 use skald_core::silence::Silence;
 use skald_core::silence_gate::{Decision, Reason};
 use skald_core::vocabulary::{CountTokens, Prompt, Vocabulary};
-use skald_engine::{Decoding, Engine, PROMPT_TOKENS, TakeOptions};
+use skald_engine::{Decoding, Engine, PROMPT_TOKENS, TakeOptions, Transcriber};
 
 fn env_path(name: &str) -> PathBuf {
     let value = std::env::var_os(name)
@@ -27,11 +29,16 @@ fn env_path(name: &str) -> PathBuf {
     PathBuf::from(value)
 }
 
-/// The engine for one test, loaded fresh and dropped at its end: ggml's Metal backend aborts at exit while
-/// a model is still loaded. The guard keeps one test on the GPU at a time.
-fn engine() -> (MutexGuard<'static, ()>, Engine) {
+/// Keeps one test on the GPU at a time.
+fn gpu() -> MutexGuard<'static, ()> {
     static GPU: Mutex<()> = Mutex::new(());
-    let guard = GPU.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    GPU.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// The engine for one test, loaded fresh and dropped at its end: ggml's Metal backend aborts at exit while
+/// a model is still loaded.
+fn engine() -> (MutexGuard<'static, ()>, Engine) {
+    let guard = gpu();
     let engine = Engine::load(&env_path("SKALD_TEST_WHISPER"), &env_path("SKALD_TEST_VAD"))
         .expect("load the models");
     (guard, engine)
@@ -306,6 +313,42 @@ fn a_long_take_keeps_its_text_with_a_full_ordskatt() {
             transcript.text
         );
         assert!(rate < 0.2, "{name}: {:.1} % word errors", rate * 100.0);
+    }
+}
+
+/// Bokfink writes the standard its language prefix names, the clip's text as docs/research/bokfink-gguf.md
+/// has it from transcribe.cpp, and is sent no prompt.
+#[test]
+#[ignore = "needs the models; see the top of the file"]
+fn bokfink_writes_bokmal_or_nynorsk_as_asked() {
+    let _gpu = gpu();
+    let mut transcriber = Transcriber::load(&env_path("SKALD_TEST_BOKFINK")).expect("load Bokfink");
+    let samples = read_wav(&env_path("SKALD_TEST_CLIPS").join("fleurs-nb-1994.wav"));
+    let mut vocabulary = Vocabulary::default();
+    vocabulary.sentence = "Vi merget pull-requesten i går.".into();
+    let prompt = vocabulary.prompt();
+    for (language, text) in [
+        (
+            Language::Bokmal,
+            "Hvis du allerede kan et romansk språk, vil det være lettere for deg å lære portugisisk.",
+        ),
+        (
+            Language::Nynorsk,
+            "Viss du allereie kan eit romansk språk, vil det vera lettare for deg å læra portugisisk.",
+        ),
+    ] {
+        let options = TakeOptions {
+            language,
+            prompt: &prompt,
+            decoding: Decoding::Greedy,
+        };
+        let transcript = transcriber.transcribe(&samples, &options).unwrap();
+        assert_eq!(transcript.text, text);
+        assert!(transcript.complete);
+        assert_eq!(
+            (transcript.prompt.text.as_str(), transcript.prompt.dropped),
+            ("", 1)
+        );
     }
 }
 

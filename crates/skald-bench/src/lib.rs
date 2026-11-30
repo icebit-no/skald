@@ -49,7 +49,8 @@ Valg:
                      rnnoise | no-rnnoise                             RNNoise
                      normalise | no-normalise                         nivånormalisering
                    Det som ikke nevnes, er som i Skald: nb-whisper-large,greedy,trim.
-  --model ID=FIL   Filen til en modell. NB-Whisper leses ellers fra Skalds modellmappe.
+  --model ID=FIL   Filen til en modell. NB-Whisper leses ellers fra Skalds modellmappe; Bokfink
+                   må alltid oppgis.
   --vad FIL        Silero VAD. Leses ellers fra Skalds modellmappe.
   --prompt FIL     En tekst som sendes til modellen som setningen i Kenningar. Ellers ingen.
   --nynorsk        Transkriber til nynorsk i stedet for bokmål. Står det language = \"nynorsk\" i

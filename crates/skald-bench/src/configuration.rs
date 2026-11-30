@@ -40,14 +40,6 @@ impl Model {
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|model| model.id() == id)
     }
-
-    /// Why the bench cannot run the model, if it cannot, in bokmål.
-    pub fn unavailable(self) -> Option<&'static str> {
-        match self {
-            Self::NbWhisperLarge => None,
-            Self::BokfinkBf16 | Self::BokfinkQ8 => Some("motoren laster bare Whisper-modeller"),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -184,7 +176,7 @@ impl Configuration {
 
     /// Why the bench cannot run this configuration, if it cannot, in bokmål.
     pub fn unavailable(&self) -> Option<&'static str> {
-        self.model.unavailable().or(self.decoding.unavailable())
+        self.decoding.unavailable()
     }
 }
 
@@ -270,13 +262,15 @@ mod tests {
     }
 
     #[test]
-    fn bokfink_and_beam_search_are_named_but_not_available() {
-        let bokfink = Configuration::parse("bokfink-q8_0").unwrap();
-        assert_eq!(bokfink.model, Model::BokfinkQ8);
-        assert_eq!(
-            bokfink.unavailable(),
-            Some("motoren laster bare Whisper-modeller")
-        );
+    fn bokfink_runs_and_beam_search_is_named_but_not_available() {
+        for (word, model) in [
+            ("bokfink-bf16", Model::BokfinkBf16),
+            ("bokfink-q8_0", Model::BokfinkQ8),
+        ] {
+            let bokfink = Configuration::parse(word).unwrap();
+            assert_eq!(bokfink.model, model);
+            assert_eq!(bokfink.unavailable(), None);
+        }
         let beam = Configuration::parse("beam5").unwrap();
         assert_eq!(beam.unavailable(), Some("motoren dekoder bare grådig"));
     }

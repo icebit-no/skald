@@ -1,6 +1,7 @@
 //! Transcription through transcribe.cpp: NB-Whisper loaded once and kept while the app runs, Silero VAD
 //! to find the speech in a take, the silence gate between them, and the model's tokenizer for the
-//! token meter of Kenningar.
+//! token meter of Kenningar. It also runs Qwen3-ASR models, the family of NB-ASR Bokfink, without a
+//! prompt.
 //!
 //! A take is 16 kHz mono samples, full scale ±1.0. [`Engine::take`] runs it through the silence gate in
 //! the order docs/design.md, Silence, gives, and transcribes it only when there is speech to transcribe.
@@ -17,8 +18,8 @@ use skald_core::silence_gate::{self, Decision};
 use skald_core::vocabulary::{CountTokens, Fitted, Prompt};
 
 mod backends;
+mod native;
 mod vad;
-mod whisper;
 
 pub use backends::gpu_available;
 pub use vad::{Speech, TRIM_MARGIN, Vad};
@@ -130,33 +131,63 @@ pub fn route_logs_to_log_crate() {
     transcribe_cpp::init_logging();
 }
 
-/// A Whisper model, loaded once and kept for every take.
+/// A speech model, loaded once and kept for every take.
 ///
 /// Drop it before the process exits: the Metal backend aborts the process at exit when a model is still
 /// loaded. Dropping it frees the model even while a [`Tokenizer`] made from it is kept.
 pub struct Transcriber {
     // Declared before the model, so it is dropped first.
-    session: whisper::Session,
+    session: native::Session,
     model: SharedModel,
+    family: Family,
+}
+
+/// The model families the engine runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Family {
+    Whisper,
+    Qwen3Asr,
+}
+
+impl Family {
+    /// From the family a loaded model names.
+    fn of_arch(arch: &str) -> Option<Self> {
+        match arch {
+            "whisper" => Some(Self::Whisper),
+            "qwen3_asr" => Some(Self::Qwen3Asr),
+            _ => None,
+        }
+    }
+
+    /// The code the family's models take for bokmål or nynorsk. NB-Whisper's language tokens are `no` and
+    /// `nn`. A Bokfink GGUF declares `nb` and `nn`, and names them «Norwegian» and «Norwegian Nynorsk» in
+    /// the language prefix (docs/research/bokfink-gguf.md).
+    fn language(self, language: Language) -> &'static str {
+        match (self, language) {
+            (Self::Whisper, Language::Bokmal) => "no",
+            (Self::Qwen3Asr, Language::Bokmal) => "nb",
+            (_, Language::Nynorsk) => "nn",
+        }
+    }
 }
 
 /// The loaded model, which a [`Tokenizer`] reads from other threads while the session computes on it.
 /// transcribe.cpp allows a model to be queried from any thread while one run computes; tokenizing reads
 /// only its vocabulary.
-type ModelCell = Arc<Mutex<Option<whisper::Model>>>;
+type ModelCell = Arc<Mutex<Option<native::Model>>>;
 
 /// The transcriber's hold on the model: freed when the transcriber is dropped, after its session, however
 /// many tokenizers still point at the cell.
 struct SharedModel(ModelCell);
 
 impl SharedModel {
-    fn with<T>(&self, read: impl FnOnce(&whisper::Model) -> T) -> Option<T> {
+    fn with<T>(&self, read: impl FnOnce(&native::Model) -> T) -> Option<T> {
         read_model(&self.0, read)
     }
 }
 
 /// Reads the model in the cell; `None` once it is dropped.
-fn read_model<T>(cell: &ModelCell, read: impl FnOnce(&whisper::Model) -> T) -> Option<T> {
+fn read_model<T>(cell: &ModelCell, read: impl FnOnce(&native::Model) -> T) -> Option<T> {
     cell.lock()
         .unwrap_or_else(PoisonError::into_inner)
         .as_ref()
@@ -198,26 +229,26 @@ impl fmt::Debug for Transcriber {
 }
 
 impl Transcriber {
-    /// Loads a Whisper model: NbAiLab's `ggml-model.bin` for NB-Whisper, or a Whisper GGUF.
+    /// Loads a Whisper model, NbAiLab's `ggml-model.bin` for NB-Whisper or a Whisper GGUF, or a Qwen3-ASR
+    /// GGUF such as Bokfink's.
     pub fn load(path: &Path) -> Result<Self, Error> {
-        let model = whisper::Model::load(path)?;
+        let model = native::Model::load(path)?;
         let arch = model.arch();
-        if arch != "whisper" {
-            return Err(Error::Load {
-                path: path.to_owned(),
-                reason: format!("a {arch} model, not Whisper"),
-            });
-        }
-        let session = whisper::Session::new(&model)?;
+        let family = Family::of_arch(&arch).ok_or_else(|| Error::Load {
+            path: path.to_owned(),
+            reason: format!("a {arch} model, neither Whisper nor Qwen3-ASR"),
+        })?;
+        let session = native::Session::new(&model)?;
         Ok(Self {
             session,
             model: SharedModel(Arc::new(Mutex::new(Some(model)))),
+            family,
         })
     }
 
     /// The device the model computes on: «MTL0», the GPU through Metal, on a Mac.
     pub fn device(&self) -> String {
-        self.model.with(whisper::Model::device).unwrap_or_default()
+        self.model.with(native::Model::device).unwrap_or_default()
     }
 
     /// Counts with this model from other threads, while it transcribes here.
@@ -227,8 +258,10 @@ impl Transcriber {
         }
     }
 
-    /// Transcribes 16 kHz mono samples. The prompt is fitted to [`PROMPT_TOKENS`] by dropping whole parts
-    /// from its front, and heads every 30-second window of a long take.
+    /// Transcribes 16 kHz mono samples. For Whisper the prompt is fitted to [`PROMPT_TOKENS`] by dropping
+    /// whole parts from its front, and heads every 30-second window of a long take. A Qwen3-ASR model is
+    /// sent no prompt: the prompt is written for Whisper, and Bokfink asks for bare words in another
+    /// place (docs/research/bokfink-gguf.md).
     pub fn transcribe(
         &mut self,
         samples: &[f32],
@@ -236,14 +269,31 @@ impl Transcriber {
     ) -> Result<Transcript, Error> {
         let started = Instant::now();
         let Decoding::Greedy = options.decoding;
-        let prompt = options.prompt.fit(PROMPT_TOKENS, self);
-        let c_prompt = CString::new(prompt.text.as_str()).map_err(|_| Error::Nul)?;
-        let language = CString::new(whisper_language(options.language)).map_err(|_| Error::Nul)?;
-        let run = self.session.run(
-            samples,
-            &language,
-            (!prompt.text.is_empty()).then_some(c_prompt.as_c_str()),
-        )?;
+        let language =
+            CString::new(self.family.language(options.language)).map_err(|_| Error::Nul)?;
+        let (prompt, run) = match self.family {
+            Family::Whisper => {
+                let prompt = options.prompt.fit(PROMPT_TOKENS, self);
+                let c_prompt = CString::new(prompt.text.as_str()).map_err(|_| Error::Nul)?;
+                let request = native::Request::Whisper {
+                    language: &language,
+                    prompt: (!prompt.text.is_empty()).then_some(c_prompt.as_c_str()),
+                };
+                let run = self.session.run(samples, request)?;
+                (prompt, run)
+            }
+            Family::Qwen3Asr => {
+                let request = native::Request::Qwen3Asr {
+                    language: &language,
+                };
+                let unsent = Fitted {
+                    text: String::new(),
+                    tokens: 0,
+                    dropped: options.prompt.parts().len(),
+                };
+                (unsent, self.session.run(samples, request)?)
+            }
+        };
         Ok(Transcript {
             text: run.text,
             complete: run.complete,
@@ -268,7 +318,7 @@ impl CountTokens for Transcriber {
 
 /// Counts as the model reads a Whisper prompt: the text trimmed, after one space. A text the tokenizer
 /// cannot take counts as more than any budget, so it is never sent.
-fn prompt_tokens(model: &whisper::Model, text: &str) -> usize {
+fn prompt_tokens(model: &native::Model, text: &str) -> usize {
     let text = text.trim();
     if text.is_empty() {
         return 0;
@@ -276,14 +326,6 @@ fn prompt_tokens(model: &whisper::Model, text: &str) -> usize {
     model
         .tokenize(&format!(" {text}"))
         .map_or(usize::MAX, |tokens| tokens.len())
-}
-
-/// NB-Whisper's language tokens: `no` writes bokmål, `nn` nynorsk.
-fn whisper_language(language: Language) -> &'static str {
-    match language {
-        Language::Bokmal => "no",
-        Language::Nynorsk => "nn",
-    }
 }
 
 /// The speech model and VAD together, which take a recording to text or to «Hørte ingenting». Like the
@@ -395,8 +437,17 @@ mod tests {
 
     #[test]
     fn bokmal_and_nynorsk_have_their_own_language_codes() {
-        assert_eq!(whisper_language(Language::Bokmal), "no");
-        assert_eq!(whisper_language(Language::Nynorsk), "nn");
+        assert_eq!(Family::Whisper.language(Language::Bokmal), "no");
+        assert_eq!(Family::Whisper.language(Language::Nynorsk), "nn");
+        assert_eq!(Family::Qwen3Asr.language(Language::Bokmal), "nb");
+        assert_eq!(Family::Qwen3Asr.language(Language::Nynorsk), "nn");
+    }
+
+    #[test]
+    fn whisper_and_qwen3_asr_are_the_families_it_runs() {
+        assert_eq!(Family::of_arch("whisper"), Some(Family::Whisper));
+        assert_eq!(Family::of_arch("qwen3_asr"), Some(Family::Qwen3Asr));
+        assert_eq!(Family::of_arch("parakeet"), None);
     }
 
     #[test]

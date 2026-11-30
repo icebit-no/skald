@@ -1,5 +1,6 @@
-//! A Whisper model and its session, driven through the raw C API: the safe binding cannot put the prompt
-//! at the head of every 30-second window, and its session keeps the native handle to itself.
+//! A transcribe.cpp model and its session, driven through the raw C API: the safe binding cannot put
+//! Whisper's prompt at the head of every 30-second window, and its session keeps the native handle to
+//! itself.
 
 use std::ffi::{CStr, CString, c_char};
 use std::path::Path;
@@ -50,7 +51,7 @@ impl Model {
         Ok(Self { ptr })
     }
 
-    /// The model's family, such as «whisper».
+    /// The model's family, such as «whisper» or «qwen3_asr».
     pub(crate) fn arch(&self) -> String {
         // SAFETY: the model is alive; the string is owned by it and copied before it can go.
         owned(unsafe { sys::transcribe_model_arch_string(self.ptr.as_ptr()) })
@@ -108,6 +109,20 @@ impl Drop for Session {
     }
 }
 
+/// What a run asks of the model, by its family.
+pub(crate) enum Request<'a> {
+    /// Whisper in a language code, decoding greedily at temperature 0 with Whisper's own fallback to
+    /// higher temperatures. The prompt heads every 30-second window, followed by as much of the text
+    /// before the window as the prompt leaves room for.
+    Whisper {
+        language: &'a CStr,
+        prompt: Option<&'a CStr>,
+    },
+    /// Qwen3-ASR in a language code the GGUF declares; the model is told the language by the name the
+    /// GGUF gives that code. The whole take is decoded in one pass, without a prompt.
+    Qwen3Asr { language: &'a CStr },
+}
+
 /// What one run wrote.
 pub(crate) struct Run {
     pub(crate) text: String,
@@ -134,15 +149,8 @@ impl Session {
         Ok(Self { ptr })
     }
 
-    /// Transcribes 16 kHz mono samples in `language`, a Whisper language code, decoding greedily at
-    /// temperature 0 with Whisper's own fallback to higher temperatures. The prompt heads every 30-second
-    /// window, followed by as much of the text before the window as the prompt leaves room for.
-    pub(crate) fn run(
-        &mut self,
-        samples: &[f32],
-        language: &CStr,
-        prompt: Option<&CStr>,
-    ) -> Result<Run, Error> {
+    /// Transcribes 16 kHz mono samples as the request asks.
+    pub(crate) fn run(&mut self, samples: &[f32], request: Request) -> Result<Run, Error> {
         let n_samples = i32::try_from(samples.len()).map_err(|_| Error::Transcribe {
             reason: "the take is too long".into(),
         })?;
@@ -150,17 +158,21 @@ impl Session {
         let mut whisper: sys::transcribe_whisper_run_ext = unsafe { std::mem::zeroed() };
         // SAFETY: `whisper` is a valid, writable struct of the type the call fills.
         unsafe { sys::transcribe_whisper_run_ext_init(&mut whisper) };
-        whisper.initial_prompt = prompt.map_or(ptr::null(), CStr::as_ptr);
-        whisper.prompt_condition =
-            sys::transcribe_whisper_prompt_condition::TRANSCRIBE_WHISPER_PROMPT_ALL_SEGMENTS;
-        whisper.condition_on_prev_tokens = true;
-
         let mut params: sys::transcribe_run_params = unsafe { std::mem::zeroed() };
         // SAFETY: as above.
         unsafe { sys::transcribe_run_params_init(&mut params) };
-        params.language = language.as_ptr();
         params.timestamps = sys::transcribe_timestamp_kind::TRANSCRIBE_TIMESTAMPS_NONE;
-        params.family = (&raw const whisper).cast::<sys::transcribe_ext>();
+        match request {
+            Request::Whisper { language, prompt } => {
+                whisper.initial_prompt = prompt.map_or(ptr::null(), CStr::as_ptr);
+                whisper.prompt_condition =
+                    sys::transcribe_whisper_prompt_condition::TRANSCRIBE_WHISPER_PROMPT_ALL_SEGMENTS;
+                whisper.condition_on_prev_tokens = true;
+                params.language = language.as_ptr();
+                params.family = (&raw const whisper).cast::<sys::transcribe_ext>();
+            }
+            Request::Qwen3Asr { language } => params.language = language.as_ptr(),
+        }
 
         // SAFETY: the session is alive and used by this thread alone; the samples, the language, the
         // prompt and both parameter structs outlive the call, which copies what it keeps.

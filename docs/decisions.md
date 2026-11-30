@@ -5,6 +5,26 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-80 — On Windows the hold key's state comes from the key events, not GetAsyncKeyState
+
+2026-11-30, Claude, from testing Skald on Thomas's Windows PC with its RTX GPU (#57).
+
+The hold key did nothing on Windows: holding it started no take, whatever key it was set to. With `--verbose`
+the listener's traces showed why. handy-keys delivered every press and release correctly, but `sample` read the
+key's state with `GetAsyncKeyState`, and that state did not match the event in hand. For a modifier it lagged a
+transition: a press was read as up and a release as down, so the machine saw each press as a release and never
+armed. For a function key the hook holds back from apps, `GetAsyncKeyState` never updated at all and read the key
+as down forever, so a release was never seen and the machine stuck in `WaitingForRelease`, dead to every later
+press. The hands-free chord worked throughout because it does not go through `sample`.
+
+So on Windows `sample` now reads the hold key's state from the events, like macOS already does for a function key
+(which has no hardware flag there either): `held`, the modifiers by side as the latest event had them, for a
+modifier hold key, and `key_down`, the function key's own events' word, for a function key. This drops the
+hardware's guard against a release the events miss, which `GetAsyncKeyState` was meant to give but on this machine
+never did; a release the events miss then ends the take at the 120-second cap, as it does for a function key on
+macOS. Right Alt is AltGr on Windows and arrives with a left Ctrl, so that left Ctrl is not counted as another
+modifier while right Option is the hold key. Changed: `crates/skald-input/src/windows/keyboard.rs`.
+
 ## D-79 — The history keeps none, 3, 5 or 10 texts, and can be emptied
 
 2026-11-30, Thomas (the number as a setting, its four choices, a button that empties the history); Claude

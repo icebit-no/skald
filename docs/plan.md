@@ -103,16 +103,19 @@ Design: [Audio in](design.md#audio-in).
       them into a folder `skald bench` reads.
 - [x] The same 60 sentences in nynorsk, recorded with `skald bench record --nynorsk` into a folder of their own
       that `skald bench` transcribes to nynorsk (D-72).
-- [ ] Test set read with a good USB microphone, with the built-in Mac microphone and from a distance.
+- [x] Test set read with a good USB microphone, with the built-in Mac microphone and from a distance: the
+      nynorsk set, 180 takes, the distance at about 1 m.
 - [x] `skald bench`: word error rate and spacing errors (split or joined compounds), per configuration.
-- [ ] Compare greedy and beam 5, level normalisation, an 80 Hz high-pass, RNNoise, cutting the silence around
+- [x] Compare greedy and beam 5, level normalisation, an 80 Hz high-pass, RNNoise, cutting the silence around
       the speech or not, and NB-Whisper against Bokfink as BF16 and as Q8_0 (Q5_K_M changed 9 of 48 texts in
-      M1a and is left out). Keep what helps; write the numbers into `docs/research/`. Greedy against beam 5
+      M1a and is left out). Keep what helps; write the numbers into `docs/research/`: [measurements.md](research/measurements.md),
+      and D-73 for what was kept (a 1000 ms margin, nothing else). Greedy against beam 5
       on the nynorsk set: [beam-search.md](research/beam-search.md). NB-Whisper against Bokfink:
       [bokfink-bench.md](research/bokfink-bench.md).
-- [ ] Beam search 5 in transcribe.cpp's Whisper decoder, as a pull request upstream, only if the comparison
-      shows it helps (D-71).
-- [ ] Bokfink in the model choice, marked beta.
+- [x] Beam search 5 in transcribe.cpp's Whisper decoder, only if the comparison shows it helps (D-71): it does
+      not, once the margin is a second (D-73).
+- [ ] Bokfink in the model choice, marked beta: Q8_0 from `icebit-no` on Hugging Face, Kenningar's words given
+      to it as bare terms, its own silence phrase in the gate (research/bokfink-gguf.md).
 
 ## M4 Windows
 
@@ -157,7 +160,7 @@ Design: [Site](design.md#site).
 - The first release: the tap and the bucket repositories, forwarding for `skald@icebit.no`, an AUR account,
   three SSH keys and the secrets in `release-keys`, a pre-release `v0.1.0-rc.1`, then the tag, as
   `packaging/RELEASING.md` says.
-- The test set: three runs of `skald bench record`, about ten minutes each, as research/test-set/README.md says.
+- Hugging Face: a write token for the `icebit-no` account in 1Password, so Bokfink's GGUF can be published.
 - The hero of the site: concept A, «Skalden i stamnen», is chosen; it needs final polish and a bokmål version.
 - Nordlyd: access to `NbAiLab/nordlyd-asr-qwen06B-nov26preview` must be requested on Hugging Face before it
   can be evaluated.

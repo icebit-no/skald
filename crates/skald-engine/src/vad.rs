@@ -112,7 +112,20 @@ impl Speech {
 /// | 500 ms | 5.6 % | 19.2 % | 5.6 % | 18.5 % |
 ///
 /// Cut close, the model loses words; at 500 ms it writes about as well as with the whole take.
-pub const TRIM_MARGIN: Duration = Duration::from_millis(500);
+///
+/// On Thomas's own nynorsk recordings (docs/research/measurements.md, 1893 words; USB, built-in at
+/// 50 cm, built-in at 1 m) more margin helped on every microphone:
+///
+/// | margin | USB | built-in | 1 m | all |
+/// |---|---:|---:|---:|---:|
+/// | 500 ms | 9.2 % | 7.6 % | 23.9 % | 13.6 % |
+/// | 1000 ms | 8.7 % | 7.6 % | 22.2 % | 12.8 % |
+/// | 1500 ms | 8.7 % | 7.6 % | 21.9 % | 12.7 % |
+/// | not cut | 8.7 % | 7.6 % | 22.2 % | 12.8 % |
+///
+/// A second on each side gives what the whole take gives on dictation, and a long pause before or after
+/// the speech, where Whisper is likeliest to write what was not said, is still cut.
+pub const TRIM_MARGIN: Duration = Duration::from_millis(1000);
 
 #[cfg(test)]
 mod tests {
@@ -137,12 +150,13 @@ mod tests {
 
     #[test]
     fn trim_keeps_the_margin_around_the_first_and_last_segment() {
-        let samples: Vec<f32> = (0..4000 * MS).map(|n| n as f32).collect();
-        let speech = Speech::new(vec![1000 * MS..1400 * MS, 1800 * MS..2200 * MS]);
+        let margin = TRIM_MARGIN.as_millis() as usize * MS;
+        let samples: Vec<f32> = (0..6000 * MS).map(|n| n as f32).collect();
+        let speech = Speech::new(vec![2000 * MS..2400 * MS, 2800 * MS..3200 * MS]);
         let trimmed = speech.trim(&samples);
-        assert_eq!(trimmed.len(), 2200 * MS);
-        assert_eq!(trimmed[0], (500 * MS) as f32);
-        assert_eq!(*trimmed.last().unwrap(), (2700 * MS - 1) as f32);
+        assert_eq!(trimmed.len(), 1200 * MS + 2 * margin);
+        assert_eq!(trimmed[0], (2000 * MS - margin) as f32);
+        assert_eq!(*trimmed.last().unwrap(), (3200 * MS + margin - 1) as f32);
     }
 
     #[test]

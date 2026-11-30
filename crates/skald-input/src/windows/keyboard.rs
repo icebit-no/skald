@@ -4,8 +4,8 @@ use std::mem::size_of;
 
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC,
-    MapVirtualKeyW, SendInput, VIRTUAL_KEY, VK_F1, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN,
-    VK_RCONTROL, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_V,
+    MapVirtualKeyW, SendInput, VIRTUAL_KEY, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_RCONTROL,
+    VK_RMENU, VK_RSHIFT, VK_RWIN, VK_V,
 };
 
 use handy_keys::Modifiers;
@@ -18,57 +18,49 @@ const CONTROL: [VIRTUAL_KEY; 2] = [VK_LCONTROL, VK_RCONTROL];
 const ALT: [VIRTUAL_KEY; 2] = [VK_LMENU, VK_RMENU];
 const WINDOWS: [VIRTUAL_KEY; 2] = [VK_LWIN, VK_RWIN];
 
-/// The keyboard's own state, as the system keeps it whatever the hook was told. Windows keeps each side's
-/// state apart, and a function key's too, so neither the modifiers nor the function key the events had are
-/// needed. AltGr holds left Ctrl down beside right Alt: it counts as another modifier while right Ctrl or
-/// left Ctrl is held, and not while right Alt itself is the hold key.
-pub(crate) fn sample(hold_key: HoldKey, _held: Modifiers, _key_down: bool) -> KeySample {
-    let Some((hold, others)) = keys(hold_key) else {
-        // fn never reaches Windows; the keyboard handles it itself.
+/// Every modifier, by side; fn is not one of them, since a laptop needs it to reach a function key.
+const ALL_MODIFIERS: Modifiers = Modifiers::CMD_LEFT
+    .union(Modifiers::CMD_RIGHT)
+    .union(Modifiers::CTRL_LEFT)
+    .union(Modifiers::CTRL_RIGHT)
+    .union(Modifiers::SHIFT_LEFT)
+    .union(Modifiers::SHIFT_RIGHT)
+    .union(Modifiers::OPT_LEFT)
+    .union(Modifiers::OPT_RIGHT);
+
+/// The keyboard's state for the hold machine, read from the key events rather than `GetAsyncKeyState`.
+///
+/// `GetAsyncKeyState`, read while handy-keys' hook handles an event, does not match the event in hand: for
+/// a modifier it lags a transition and reads the opposite state, and for a function key the hook holds back
+/// from apps it never updates at all, so a press reads as up and a take never arms or ends. The events are
+/// right either way, so `held` — the modifiers by side as the latest event had them — and `key_down` — a
+/// function key's own events' word — decide it (D-80), as a function key is decided on macOS, which has no
+/// hardware flag for one either.
+pub(crate) fn sample(hold_key: HoldKey, held: Modifiers, key_down: bool) -> KeySample {
+    // fn never reaches Windows; the keyboard handles it itself.
+    if hold_key == HoldKey::Fn {
         return KeySample {
             hold_key_down: false,
             other_modifiers_down: false,
         };
-    };
-    KeySample {
-        hold_key_down: is_down(hold),
-        other_modifiers_down: others.into_iter().any(is_down),
     }
-}
-
-/// The hold key's own key code, and those that count as another modifier held with it.
-fn keys(hold_key: HoldKey) -> Option<(VIRTUAL_KEY, Vec<VIRTUAL_KEY>)> {
-    let others = |twin: Option<VIRTUAL_KEY>, kinds: &[[VIRTUAL_KEY; 2]]| {
-        twin.into_iter()
-            .chain(kinds.iter().flatten().copied())
-            .collect::<Vec<_>>()
+    let Some(hold) = hold_key.modifier() else {
+        // A function key: its own events say whether it is down, and any modifier beside it is another key.
+        return KeySample {
+            hold_key_down: key_down,
+            other_modifiers_down: held.intersects(ALL_MODIFIERS),
+        };
     };
-    Some(match hold_key {
-        HoldKey::RightControl => (
-            VK_RCONTROL,
-            others(Some(VK_LCONTROL), &[SHIFT, ALT, WINDOWS]),
-        ),
-        HoldKey::LeftControl => (
-            VK_LCONTROL,
-            others(Some(VK_RCONTROL), &[SHIFT, ALT, WINDOWS]),
-        ),
-        // The Windows key stands where ⌘ does.
-        HoldKey::RightCommand => (VK_RWIN, others(Some(VK_LWIN), &[SHIFT, CONTROL, ALT])),
-        HoldKey::LeftCommand => (VK_LWIN, others(Some(VK_RWIN), &[SHIFT, CONTROL, ALT])),
-        HoldKey::RightShift => (VK_RSHIFT, others(Some(VK_LSHIFT), &[CONTROL, ALT, WINDOWS])),
-        HoldKey::LeftShift => (VK_LSHIFT, others(Some(VK_RSHIFT), &[CONTROL, ALT, WINDOWS])),
-        HoldKey::RightOption => {
-            let mut others = others(Some(VK_LMENU), &[SHIFT, WINDOWS]);
-            others.push(VK_RCONTROL);
-            (VK_RMENU, others)
-        }
-        HoldKey::LeftOption => (VK_LMENU, others(Some(VK_RMENU), &[SHIFT, CONTROL, WINDOWS])),
-        HoldKey::Fn => return None,
-        HoldKey::Function(number) => (
-            VK_F1 + VIRTUAL_KEY::from(number.checked_sub(1)?),
-            others(None, &[SHIFT, CONTROL, ALT, WINDOWS]),
-        ),
-    })
+    // A modifier. AltGr is right Alt with a left Ctrl beside it, so that left Ctrl does not count as another
+    // modifier while right Option is the hold key.
+    let mut others = ALL_MODIFIERS.difference(hold);
+    if hold_key == HoldKey::RightOption {
+        others = others.difference(Modifiers::CTRL_LEFT);
+    }
+    KeySample {
+        hold_key_down: held.contains(hold),
+        other_modifiers_down: held.intersects(others),
+    }
 }
 
 /// Whether Shift, Ctrl, Alt or the Windows key is down, on either side.
@@ -124,5 +116,111 @@ fn key(key: VIRTUAL_KEY, up: bool) -> INPUT {
                 dwExtraInfo: 0,
             },
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const UP: KeySample = KeySample {
+        hold_key_down: false,
+        other_modifiers_down: false,
+    };
+    const ALONE: KeySample = KeySample {
+        hold_key_down: true,
+        other_modifiers_down: false,
+    };
+    const WITH_OTHERS: KeySample = KeySample {
+        hold_key_down: true,
+        other_modifiers_down: true,
+    };
+
+    #[test]
+    fn a_modifier_is_down_by_the_event_s_own_side() {
+        assert_eq!(
+            sample(HoldKey::RightControl, Modifiers::CTRL_RIGHT, false),
+            ALONE
+        );
+        assert_eq!(sample(HoldKey::RightControl, Modifiers::empty(), false), UP);
+        // The release, read from the event, ends the take, whatever GetAsyncKeyState would have said.
+        assert_eq!(
+            sample(HoldKey::LeftShift, Modifiers::SHIFT_LEFT, false),
+            ALONE
+        );
+        assert_eq!(sample(HoldKey::LeftShift, Modifiers::empty(), false), UP);
+    }
+
+    #[test]
+    fn the_twin_on_the_other_side_is_another_modifier() {
+        assert_eq!(
+            sample(HoldKey::RightControl, Modifiers::CTRL_LEFT, false),
+            KeySample {
+                hold_key_down: false,
+                other_modifiers_down: true,
+            }
+        );
+        assert_eq!(
+            sample(
+                HoldKey::RightControl,
+                Modifiers::CTRL_RIGHT.union(Modifiers::CTRL_LEFT),
+                false,
+            ),
+            WITH_OTHERS,
+        );
+    }
+
+    #[test]
+    fn another_kind_of_modifier_held_with_it_counts() {
+        assert_eq!(
+            sample(
+                HoldKey::RightControl,
+                Modifiers::CTRL_RIGHT.union(Modifiers::SHIFT_LEFT),
+                false,
+            ),
+            WITH_OTHERS,
+        );
+    }
+
+    #[test]
+    fn a_function_key_is_down_by_its_own_event_not_the_modifiers() {
+        assert_eq!(
+            sample(HoldKey::Function(8), Modifiers::empty(), true),
+            ALONE
+        );
+        assert_eq!(sample(HoldKey::Function(8), Modifiers::empty(), false), UP);
+        // fn held to reach it is not another modifier.
+        assert_eq!(sample(HoldKey::Function(8), Modifiers::FN, true), ALONE);
+        // another modifier held with it is.
+        assert_eq!(
+            sample(HoldKey::Function(8), Modifiers::SHIFT_RIGHT, true),
+            WITH_OTHERS,
+        );
+    }
+
+    #[test]
+    fn fn_never_reaches_windows_and_reads_as_up() {
+        assert_eq!(sample(HoldKey::Fn, Modifiers::FN, true), UP);
+    }
+
+    #[test]
+    fn right_option_ignores_the_left_ctrl_that_altgr_sends() {
+        assert_eq!(
+            sample(
+                HoldKey::RightOption,
+                Modifiers::OPT_RIGHT.union(Modifiers::CTRL_LEFT),
+                false,
+            ),
+            ALONE,
+        );
+        // A real right Ctrl held with it is still another modifier.
+        assert_eq!(
+            sample(
+                HoldKey::RightOption,
+                Modifiers::OPT_RIGHT.union(Modifiers::CTRL_RIGHT),
+                false,
+            ),
+            WITH_OTHERS,
+        );
     }
 }

@@ -19,6 +19,9 @@ greedy column that shows how closely the two engines agree. Measured on 2026-11-
   words in any of the 180 takes, so beam 5 had none to change. Spacing went wrong only where the words were
   misheard as well, which counts as wrong words: 6 times in greedy, 5 of them at a distance. Beam 5 fixed 1 of
   the 6 («kommunestyrerepresentantane»).
+- **Beam 5 and keeping the silence around the speech (`no-trim`) do not add up.** Each alone lowers
+  whisper.cpp's word errors, beam 5 from 259 to 239 and no-trim to 243, but both together give 239, as beam 5
+  alone. On top of no-trim, beam 5 removes 4 word errors (12.8 % to 12.6 %), 7 takes better and 3 worse.
 - **Beam 5 takes 11 % longer than greedy in the same engine**: 962 ms against 864 ms per take (median).
   transcribe.cpp takes 775 ms greedy.
 
@@ -31,7 +34,7 @@ greedy column that shows how closely the two engines agree. Measured on 2026-11-
 | transcribe.cpp | As Skald runs it: `transcribe-cpp` 0.5.1 with Skald's patches (`third_party/transcribe-cpp-sys`), Metal, through `skald bench` at commit `b36feb1` plus this branch |
 | whisper.cpp | 1.9.6 from Homebrew (`/opt/homebrew/bin/whisper-cli`), Metal (`MTL0`), started once per take by `skald bench --whisper-cli` |
 | Model | NbAiLab's `ggml-model.bin` (NB-Whisper Large, F16, SHA-256 `0f2f66f2…`) from Skald's model folder, the same file for both engines |
-| Audio | As Skald hears a take: the level check, Silero VAD and its 250 ms rule, the silence around the speech cut away, no filter. whisper.cpp gets exactly the samples transcribe.cpp gets, as a 16 kHz WAV of 32-bit floats on its standard input |
+| Audio | As Skald hears a take: the level check, Silero VAD and its 250 ms rule, the silence around the speech cut away (`trim`, Skald's setting) or kept (`no-trim`), no filter. whisper.cpp gets exactly the samples transcribe.cpp gets, as a 16 kHz WAV of 32-bit floats on its standard input |
 | Decoding | Nynorsk (`nn`), no prompt, no timestamps, temperature 0 with fallback (step 0.2), the model's suppressed tokens. whisper.cpp with `--beam-size 1` (greedy) or `--beam-size 5`, `--best-of 1` and `--suppress-nst` |
 | Scoring | `skald bench` as for every M3 comparison: words normalised as `crates/skald-bench/src/normalise.rs` says, splits and joins counted as `crates/skald-bench/src/score.rs` says |
 
@@ -40,8 +43,8 @@ samples when a window falls back to a higher temperature. transcribe.cpp samples
 with 1 the two whisper.cpp columns differ only in the beams at temperature 0. No take fell back in either
 column, so here best-of changed nothing.
 
-The run is in `target/bench/three/` of the branch's worktree (`summary.md`, and `takes.jsonl` with every take's
-text), which stays on Thomas's Mac.
+The runs are in `target/bench/three/` and `target/bench/no-trim/` of the branch's worktree (`summary.md`, and
+`takes.jsonl` with every take's text), which stay on Thomas's Mac.
 
 ### How to run it again
 
@@ -49,6 +52,9 @@ text), which stays on Thomas's Mac.
 cargo run --release -p skald-bench --example bench -- ~/skald-testsett-nn \
   --config greedy --config whisper-cpp,greedy --config whisper-cpp,beam5 \
   --whisper-cli /opt/homebrew/bin/whisper-cli --out target/bench/three
+cargo run --release -p skald-bench --example bench -- ~/skald-testsett-nn \
+  --config greedy,no-trim --config whisper-cpp,greedy,no-trim --config whisper-cpp,beam5,no-trim \
+  --whisper-cli /opt/homebrew/bin/whisper-cli --out target/bench/no-trim
 ```
 
 `--whisper-cli` alone, without `--config`, runs the two whisper.cpp configurations after the usual comparison.
@@ -67,6 +73,8 @@ The six that differ do so in a word or two where the take is hard to hear, one e
 time: «kjøpte lammelår» came out as one word, «kjøttlamlor» from transcribe.cpp and «kjøttlamlår» from
 whisper.cpp; «torsdagar» was right in transcribe.cpp and «Torsdag her» in whisper.cpp; whisper.cpp wrote the
 bokmål «Strøm-» in «Straumrekninga».
+With the silence kept, the two engines write the same text on 173 of 180 takes (built-in 60, USB 55, distance
+58), and 243 word errors each.
 Equal error counts in 4 of the 6; transcribe.cpp ahead by one word in the other 2. That fits the engine check
 (38 of 40 FLEURS clips the same, [engine-check.md](engine-check.md#1-conversion-and-the-same-text-as-whispercpp)):
 small numerical differences between the two engines' kernels decide close calls. Run again, each engine wrote
@@ -74,22 +82,21 @@ exactly the same text as before on all 180 takes.
 
 ## 2. Greedy against beam 5, per microphone
 
-Word errors and the word error rate; splits are compounds written as two words, joins are words written as
-one that should be two, as `skald bench` counts them.
+Word errors and the word error rate, 631 reference words per microphone and 1893 in all. Splits are compounds
+written as two words, joins are words written as one that should be two, as `skald bench` counts them.
 
-| Microphone | Words | transcribe.cpp greedy | whisper.cpp greedy | whisper.cpp beam 5 |
-|---|---:|---:|---:|---:|
-| USB | 631 | 58 (9.2 %) | 59 (9.4 %) | 59 (9.4 %) |
-| Built-in | 631 | 48 (7.6 %) | 48 (7.6 %) | 47 (7.4 %) |
-| Distance | 631 | 151 (23.9 %) | 152 (24.1 %) | 133 (21.1 %) |
-| **All** | **1893** | **257 (13.6 %)** | **259 (13.7 %)** | **239 (12.6 %)** |
-| Splits, all microphones | | 0 | 0 | 0 |
-| Joins, all microphones | | 0 | 0 | 0 |
-| Hyphen differences | | 1 | 1 | 1 |
-| Takes heard as nothing | | 0 | 0 | 0 |
+| Configuration | USB | Built-in | Distance | All | Splits | Joins |
+|---|---:|---:|---:|---:|---:|---:|
+| transcribe.cpp greedy | 58 (9.2 %) | 48 (7.6 %) | 151 (23.9 %) | 257 (13.6 %) | 0 | 0 |
+| whisper.cpp greedy | 59 (9.4 %) | 48 (7.6 %) | 152 (24.1 %) | 259 (13.7 %) | 0 | 0 |
+| whisper.cpp beam 5 | 59 (9.4 %) | 47 (7.4 %) | 133 (21.1 %) | 239 (12.6 %) | 0 | 0 |
+| transcribe.cpp greedy, no-trim | 55 (8.7 %) | 48 (7.6 %) | 140 (22.2 %) | 243 (12.8 %) | 0 | 0 |
+| whisper.cpp greedy, no-trim | 57 (9.0 %) | 48 (7.6 %) | 138 (21.9 %) | 243 (12.8 %) | 0 | 0 |
+| whisper.cpp beam 5, no-trim | 54 (8.6 %) | 48 (7.6 %) | 137 (21.7 %) | 239 (12.6 %) | 0 | 0 |
 
 The split and join counts are zero for every microphone and every column, so the word error rate without
-spacing errors equals the word error rate throughout.
+spacing errors equals the word error rate throughout. Every column has the same one hyphen difference, and no
+take was heard as nothing.
 
 ## 3. What beam 5 changed
 
@@ -102,6 +109,21 @@ Takes whose text beam 5 changed, against whisper.cpp greedy (the same engine) an
 | Built-in | 6 | 1 | 0 | 5 | −1 | 6, 1, 0, −1 |
 | Distance | 17 | 10 | 1 | 6 | −19 | 18, 9, 1, −18 |
 | **All** | **26** | **12** | **2** | **12** | **−20** | **29, 11, 3, −18** |
+
+With the silence kept, beam 5 against whisper.cpp greedy, no-trim:
+
+| Microphone | Changed | Better | Worse | Same count | Word errors |
+|---|---:|---:|---:|---:|---:|
+| USB | 4 | 3 | 0 | 1 | −3 |
+| Built-in | 4 | 1 | 1 | 2 | ±0 |
+| Distance | 9 | 3 | 2 | 4 | −1 |
+| **All** | **17** | **7** | **3** | **7** | **−4** |
+
+**The two gains do not add up.** Against whisper.cpp greedy with the silence cut, beam 5 removes 20 word errors
+and no-trim 16, but both together remove 20, no more than beam 5 alone. At a distance it is 19 and 14, and 15
+together. They do not fix the same takes: 5 takes are better with both, of 12 better with beam 5 and 28 with
+no-trim. On the hard distance takes each change tips close calls either way, and together they lose as much as
+they win: from trim to no-trim, beam 5's distance takes went 13 better and 13 worse.
 
 What it fixed, in short words (the reference first, then what greedy wrote):
 
@@ -121,7 +143,8 @@ stayed the same, beam 5 picked another wrong word: «releasen» as «releaseen»
 set. On all three microphones, greedy NB-Whisper wrote no compound as two words and joined no two words into
 one where the letters were right. The scorer counts a split or a join only then; spacing that went wrong where
 the words were also misheard counts as wrong words. Searching the texts for a word close to two reference words
-run together, or two words close to one, and reading what came up, finds these:
+run together, or two words close to one, and reading what came up, finds these in the runs with the silence
+cut:
 
 | Kind | Reference, and what greedy wrote | Microphone | Beam 5 |
 |---|---|---|---|
@@ -165,21 +188,25 @@ Median over the 180 takes with the model loaded, and the range of the middle 80 
   slow then, up to 1.39 s. The transcribe.cpp column was run again alone at 10:57–10:59, with the app
   busy for about 10 s: median 775 ms against 781 ms, the same text on all 180 takes. The table gives the second
   run.
+- The no-trim run (11:07–11:20) gives no times: the Skald app was busy for about two minutes of it.
 
 ## Recommendation
 
-Beam 5 helps where the errors are: at a metre it removes one word error in eight (152 to 133) and makes ten
-takes better for one worse. Close to the microphone it changes next to nothing. It does not do what it was
-wanted for, because this set has no spacing errors for it to fix, only misheard words that also came out wrongly
-spaced, and it fixed one of six of those. The cost is about 11 % more time per take.
+On its own, beam 5 helps where the errors are: at a metre it removes one word error in eight (152 to 133) and
+makes ten takes better for one worse. Close to the microphone it changes next to nothing. It does not do what
+it was wanted for, because this set has no spacing errors for it to fix, only misheard words that also came out
+wrongly spaced, and it fixed one of six of those. The cost is about 11 % more time per take.
 
-Recommended, for the lead to decide: count the gain at a distance as enough to go ahead with beam search 5 in
-transcribe.cpp's Whisper decoder as a pull request upstream (D-71, option a). It is what D-71 asked for, a
-help on Thomas's own recordings where the errors were, and the cost is small. But the case rests on misheard
-words at a metre, not on spacing errors. Skald keeps decoding greedily until that pull request lands; nothing
-here argues for a second engine. Whether beam 5 fixes the spacing errors Thomas meets in daily use is still
-open. A folder of real dictations where a compound broke, each WAV with the text it should have been, would
-settle it with the same command: `skald bench` runs `whisper-cpp,beam5` on any such folder.
+Its gain does not add to no-trim's, which costs nothing. With the silence kept, beam 5 takes whisper.cpp from
+243 to 239 word errors, 12.8 % to 12.6 %, 7 takes better and 3 worse.
+
+Recommended, for the lead to decide: settle no-trim first. If Skald keeps the silence, beam search 5 in
+transcribe.cpp's Whisper decoder (D-71, option a) is not worth several days of decoder work on this evidence: it
+would buy 4 word errors in 1893, at 11 % more time. Skald keeps decoding greedily; nothing here argues for a
+second engine. Whether beam 5 fixes the spacing errors Thomas meets in daily use is still open. A folder of real
+dictations where a compound broke, each WAV with the text it should have been, would settle it with the same
+command: `skald bench` runs `whisper-cpp,beam5` on any such folder. If it fixes those, the case for option a
+returns.
 
 ## Credits
 

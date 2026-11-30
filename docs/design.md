@@ -324,9 +324,10 @@ socket (`fix_add`, `mic_use`), takes the same arguments and answers with the sam
 
 ## Audio in
 
-Spacing errors (compounds split, words joined) grow with a distant or poor microphone. Skald decodes greedily;
-beam search 5 comes only if `skald bench` shows it helps (D-71). Level normalisation, an 80 Hz high-pass, RNNoise and the choice of model are kept only where
-`skald bench` shows they help (M3).
+Word errors grow with a distant or poor microphone; on Thomas's recordings they are misheard words, not spacing
+errors (compounds split, words joined). Skald decodes greedily and
+cuts the silence before and after the speech with a margin of one second. Beam search 5, level normalisation, an
+80 Hz high-pass and RNNoise were measured and left out (D-73, [measurements](research/measurements.md)).
 
 ## Site
 

@@ -5,6 +5,25 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-73 — A second of audio around the speech; no filters, no beam search
+
+2026-11-30, the lead, from the measurements Thomas asked for in D-71.
+
+M3 measured Thomas's nynorsk test set (D-72) in [research/measurements.md](research/measurements.md),
+[research/beam-search.md](research/beam-search.md) and [research/bokfink-bench.md](research/bokfink-bench.md). No
+configuration made a single spacing error, at any distance; the errors at 1 m are misheard words. Keeping more of
+the audio around the speech helped on every microphone (13.6 % to 12.8 % word errors with the silence not cut), so
+Skald cuts the silence with a margin of 1000 ms instead of 500 ms: on these takes that gives exactly what not
+cutting gives, and a long pause before or after the speech, where Whisper is likeliest to write what was not said,
+is still cut. Beam 5 through whisper.cpp removes 20 errors with the 500 ms cut but 4 with the silence kept, so the
+margin gets almost all of it at no cost, and beam search is not built into transcribe.cpp; D-71's condition is not
+met. RNNoise made it worse everywhere (six points at 1 m); the 80 Hz high-pass and level normalisation moved the
+rate by less than a point and not the same way on every microphone, and together on top of the kept silence did
+not beat it alone. All three stay out. Bokfink beat NB-Whisper on every microphone and is four to five times
+faster; Thomas decided that NB-Whisper stays the default until Bokfink is given Kenningar's words and both are
+measured with them, and that the converted Bokfink is published on Hugging Face under his `icebit-no` account.
+Changed: [design.md](design.md#audio-in), [plan.md](plan.md) M3 and Waiting on Thomas.
+
 ## D-72 — The test set in nynorsk; one folder holds one written standard
 
 2026-11-29, Thomas (a nynorsk version of the test set); Claude (the sentences, how a folder records its
@@ -1443,7 +1462,8 @@ Split and joined words are worst with a distant or poor microphone. diktafon run
 normalisation, an 80 Hz high-pass, RNNoise and Bokfink are compared on a recorded test set (`skald bench`)
 and kept only where the numbers improve. Changed: [plan.md](plan.md) M3, [design.md](design.md#audio-in).
 
-Changed by D-71: greedy decoding until M3 measures beam search.
+Changed by D-71: greedy decoding until M3 measures beam search. Changed by D-73: measured; no beam search,
+no filters, a 1000 ms margin.
 
 ## D-15 — The site is nynorsk first and shows the models with their error rates
 

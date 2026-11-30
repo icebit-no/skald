@@ -29,6 +29,8 @@ pub enum Action {
         before: String,
         after: String,
     },
+    /// «Tøm historikken», asked twice: every text goes, in memory and on disk.
+    ClearHistory,
 }
 
 /// One change to the configuration. Each has a command in `skald` that makes the same change.
@@ -47,6 +49,8 @@ pub enum Change {
     StartAtLogin(bool),
     /// «Lyd når opptaket starter og slutter» (D-64).
     SoundSet(SoundSet),
+    /// How many of the latest texts are kept (D-79).
+    HistorySize(u32),
     /// The sentence at the start of Kenningar; an empty one removes it.
     Sentence(String),
     /// Added last, where the model weighs it most.
@@ -84,6 +88,7 @@ impl Change {
             Self::CopyToClipboard(on) => config.copy_to_clipboard = *on,
             Self::StartAtLogin(on) => config.start_at_login = *on,
             Self::SoundSet(set) => config.set_sound_set(set.clone()),
+            Self::HistorySize(size) => config.history_size = *size,
             Self::Sentence(sentence) => config.vocabulary.sentence = sentence.trim().to_owned(),
             Self::AddWord(word) => {
                 config.vocabulary.add_word(word);

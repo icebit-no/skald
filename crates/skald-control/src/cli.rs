@@ -18,9 +18,13 @@ use crate::skill::{self, Status};
 
 /// Every command with its arguments and what it does, for the help and for a command given the wrong
 /// arguments.
-pub(crate) const COMMANDS: [(&str, &str); 25] = [
+pub(crate) const COMMANDS: [(&str, &str); 26] = [
     ("last", "Den siste teksten"),
-    ("history", "De fem siste tekstene"),
+    (
+        "history",
+        "De siste tekstene, så mange som history_size tar vare på",
+    ),
+    ("history clear", "Tøm historikken"),
     ("fix list", "Rettingene, og hvor ofte hver er brukt"),
     (
         "fix add <fra> <til>",
@@ -327,6 +331,7 @@ fn parse(args: &[OsString]) -> Result<Invocation, Error> {
     let request = match words.as_slice() {
         ["last"] => Request::Last,
         ["history"] => Request::History,
+        ["history", "clear"] => Request::HistoryClear,
 
         ["fix"] | ["fix", "list"] => Request::FixList,
         ["fix", "add", from, to] => Request::FixAdd {
@@ -447,6 +452,11 @@ fn render(output: &Output, request: &Request, running: bool) -> String {
                 line(&history_entry(index + 1, entry, now));
             }
         }
+        Output::HistoryCleared(cleared) => line(&match cleared.cleared {
+            0 => "Historikken var tom allerede.".to_owned(),
+            1 => "Tømte historikken: 1 tekst er borte.".to_owned(),
+            n => format!("Tømte historikken: {n} tekster er borte."),
+        }),
         Output::Corrections(list) => {
             if list.corrections.is_empty() {
                 line("Ingen rettinger ennå.");
@@ -774,6 +784,7 @@ mod tests {
     fn parses_every_command() {
         assert_eq!(command(&["last"]), Request::Last);
         assert_eq!(command(&["history", "--json"]), Request::History);
+        assert_eq!(command(&["history", "clear"]), Request::HistoryClear);
         assert_eq!(command(&["fix"]), Request::FixList);
         assert_eq!(
             command(&["fix", "add", "Post gres SQL", "PostgreSQL"]),

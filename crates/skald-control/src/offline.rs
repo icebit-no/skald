@@ -32,6 +32,14 @@ impl<'a> Offline<'a> {
         };
         State::from_toml(&text).map_err(|error| unreadable(&path, error))
     }
+
+    fn write_state(&self, state: &State) -> Result<(), Error> {
+        let path = self.paths.state_file();
+        let text = state
+            .to_toml()
+            .map_err(|error| Error::new(ErrorCode::Failed, error.to_string()))?;
+        replace(&path, &text).map_err(|error| cannot_write(&path, &error))
+    }
 }
 
 impl Skald for Offline<'_> {
@@ -60,12 +68,27 @@ impl Skald for Offline<'_> {
                 .to_toml()
                 .map_err(|error| Error::new(ErrorCode::Failed, error.to_string()))?;
             replace(&path, &text).map_err(|error| cannot_write(&path, &error))?;
+            if config.history_size != before.history_size {
+                let mut state = self.state()?;
+                if state.history.keep(config.history_size) {
+                    self.write_state(&state)?;
+                }
+            }
         }
         Ok(())
     }
 
     fn history(&self) -> Result<History, Error> {
         Ok(self.state()?.history)
+    }
+
+    fn clear_history(&self) -> Result<usize, Error> {
+        let mut state = self.state()?;
+        let cleared = state.history.clear();
+        if cleared > 0 {
+            self.write_state(&state)?;
+        }
+        Ok(cleared)
     }
 
     fn correction_counts(&self) -> Result<Counts, Error> {
@@ -144,7 +167,7 @@ fn lock(folder: &Path) -> Result<File, Error> {
 fn replace(path: &Path, text: &str) -> io::Result<()> {
     let name = path
         .file_name()
-        .expect("the configuration file has a name")
+        .expect("Skald's files have names")
         .to_string_lossy();
     let temporary: PathBuf = path.with_file_name(format!(".{name}.{}.tmp", std::process::id()));
     let written = File::create(&temporary).and_then(|mut file| {

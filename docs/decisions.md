@@ -5,6 +5,25 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-81 — The overlay window carries no DWM frame on Windows
+
+2026-11-30, Claude, from testing Skald on Thomas's Windows PC with its RTX GPU (#57).
+
+On the Runepinne theme a thin frame showed about a centimetre out from the pill, around the edge of the
+overlay window. The window is a transparent rectangle a little larger than the pill — `SHADOW_ROOM` (24 pt) of
+room all round for the pill's shadow — and Windows 11 draws a hairline border and rounded corners on every
+top-level window. On the System theme the window is cut down to the pill's shape (`shape_material`), so the
+border follows the pill and is not noticed, but the painted themes leave the rectangle whole and the border
+drew a frame out at its edge, clear of the pill.
+
+So on Windows the overlay now tells DWM, through `DwmSetWindowAttribute`, to draw the border in no colour
+(`DWMWA_BORDER_COLOR` = `DWMWA_COLOR_NONE`) and to keep the corners square (`DWMWA_WINDOW_CORNER_PREFERENCE`
+= `DWMWCP_DONOTROUND`). It is set each time the window is dressed, so a theme change reasserts it. The other
+platforms have nothing to take off: the macOS panel and the Linux surface carry no such frame. Changed:
+`crates/skald-overlay/src/native/windows.rs`, `crates/skald-overlay/src/native.rs`,
+`crates/skald-overlay/src/native/linux/mod.rs`, `crates/skald-overlay/src/overlay.rs`,
+`crates/skald-overlay/Cargo.toml`.
+
 ## D-80 — On Windows the hold key's state comes from the key events, not GetAsyncKeyState
 
 2026-11-30, Claude, from testing Skald on Thomas's Windows PC with its RTX GPU (#57).

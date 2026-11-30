@@ -75,6 +75,9 @@ mod macos {
         }
     }
 
+    /// The pop-up panel carries no frame of its own, so there is nothing to take off.
+    pub(crate) fn no_window_frame(_: &Window) {}
+
     /// The screen with the window that has keyboard focus, where the text will land.
     pub(crate) fn active_display() -> Option<u64> {
         let main_thread = MainThreadMarker::new()?;
@@ -138,6 +141,8 @@ mod elsewhere {
     use super::PillFrame;
 
     pub(crate) fn let_clicks_through(_: &Window) {}
+
+    pub(crate) fn no_window_frame(_: &Window) {}
 
     pub(crate) fn active_display() -> Option<u64> {
         None

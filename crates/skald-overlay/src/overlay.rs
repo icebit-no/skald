@@ -283,6 +283,7 @@ fn background(theme: Theme) -> WindowBackgroundAppearance {
 
 /// The window's background for the theme: clear, or the system's material in the pill's shape.
 fn dress(window: &mut Window, theme: Theme) {
+    native::no_window_frame(window);
     window.set_background_appearance(background(theme));
     if theme == Theme::System {
         native::shape_material(

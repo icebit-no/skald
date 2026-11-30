@@ -7,7 +7,7 @@
 //! a [`Change`] is applied with [`Change::apply`], after which the app writes the configuration file and
 //! hands the window the model again. A few things the window does itself, since they need nothing of the
 //! app: «Kopier» puts a text on the clipboard, a link opens in the browser, and Agenter looks for `skald`
-//! on the PATH and installs the Claude skill as `skald skill install` does, through skald-control.
+//! on the PATH and installs the skill as `skald skill install` does, through skald-control.
 //!
 //! What each tab shows and what an edit sends is decided in [`general`], [`vocabulary`], [`history`],
 //! [`agents`] and [`about`], as data with no window in it, so it is tested without a screen. The window draws them with

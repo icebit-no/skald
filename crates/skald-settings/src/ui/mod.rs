@@ -33,7 +33,8 @@ pub enum Tab {
     /// Kenningar, which the menu's «Kenningar …» opens.
     Vocabulary,
     History,
-    /// What `skald` and the Claude skill let the user and an agent do, and how to set them up (D-70).
+    /// What `skald`, the skill and the MCP server let the user and an agent do, and how to set them up
+    /// (D-70).
     Agents,
     About,
 }
@@ -87,10 +88,13 @@ struct KeysBound;
 
 impl Global for KeysBound {}
 
-/// The window as it opens, where Generelt shows whole in two columns and its theme tiles without
-/// scrolling (D-69); narrower than the minimum, the band's wordmark and tabs would not fit.
-const WINDOW_SIZE: (f32, f32) = (720.0, 704.0);
-const MIN_SIZE: (f32, f32) = (680.0, 420.0);
+/// The window as it opens: Generelt shows whole, in two columns with its theme tiles under them, with
+/// five microphones listed and the sounds on, which needs 789 pt (D-77). With the title bar that is
+/// 824 pt, inside what a 13-inch MacBook Air leaves under the menu bar and the Dock.
+const WINDOW_SIZE: (f32, f32) = (720.0, 792.0);
+/// Narrower than this, the band's wordmark and tabs would not fit; shorter, Generelt would not. A screen
+/// shorter than that lowers it to what the window opens at there, so the window still fits.
+const MIN_SIZE: (f32, f32) = (680.0, WINDOW_SIZE.1);
 
 impl SettingsWindow {
     /// `on_action` runs once the window's own update is done, so it may hand the window a new model
@@ -122,6 +126,8 @@ impl SettingsWindow {
                 return;
             }
         }
+        // Centred on the screen and no larger than what it leaves visible.
+        let bounds = Bounds::centered(None, size(px(WINDOW_SIZE.0), px(WINDOW_SIZE.1)), cx);
         let options = WindowOptions {
             titlebar: Some(TitlebarOptions {
                 title: Some(window_title(model.config.language).into()),
@@ -129,12 +135,11 @@ impl SettingsWindow {
             }),
             // The name a Wayland compositor knows Skald's windows by, as in a Hyprland window rule.
             app_id: Some(skald_ui::APP_ID.into()),
-            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                None,
-                size(px(WINDOW_SIZE.0), px(WINDOW_SIZE.1)),
-                cx,
-            ))),
-            window_min_size: Some(size(px(MIN_SIZE.0), px(MIN_SIZE.1))),
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            window_min_size: Some(size(
+                px(MIN_SIZE.0).min(bounds.size.width),
+                px(MIN_SIZE.1).min(bounds.size.height),
+            )),
             ..WindowOptions::default()
         };
         let on_action = self.on_action.clone();

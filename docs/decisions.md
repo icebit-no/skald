@@ -5,6 +5,57 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-77 — Generelt fits with five microphones; the sounds are a switch; a choice is never bold; Agenter names no agent
+
+2026-11-30, Thomas (the window's height, one weight for every option, the sounds as a switch that brings back
+its set, the models' sizes in gigabytes, Agenter not tied to Claude Code, Om without the wordmark); Claude (the height, how the file keeps the set, what the model line says, Claude Code's line kept as
+an example, Om's layout).
+
+**The height.** On Thomas's Mac the theme tiles at the bottom of Generelt were cut off. The settings example,
+with three microphones, needed 699 pt of the window's 704; his Mac had four input devices connected, and each
+microphone row takes 45 pt, so the tab needed 744. The window opens 792 pt tall, which holds Generelt with five
+microphones listed (789 pt), the sounds on and Talemodell as it is (NB-Whisper downloaded, Bokfink with «Last
+ned», Nordlyd), in bokmål and nynorsk, light and dark. With its title bar that is 824 pt, inside the about 840 pt
+a 13-inch MacBook Air's 956 pt screen leaves under the menu bar and the Dock. It is the minimum height too, so
+making the window shorter cannot cut Generelt; on a screen that leaves less, the window opens as tall as the
+screen allows and that is its minimum. Agenter needs 628 pt and Om 470, measured as Generelt was: with a marker
+at the end of the tab's content in the example.
+
+**One weight.** The chosen theme tile's name, sound set, model and Skriftspråk segment were bold, so choosing one
+widened it and moved the options beside it. Every option keeps the regular weight; the gold edge, the radio
+mark or the segment's gold says which is chosen. The microphone in use stays bold: the list is no choice, its
+rows do not move, and «brukes nå» says it as well.
+
+**The sounds are a switch.** «Lyd når opptaket starter og slutter», with «Av» among the sets, becomes a switch
+row like the other two, «Spill av lyd når opptaket starter og slutter» («Spel av lyd når opptaket startar og
+sluttar»), first of the three. While it is on, the four sets stand under it inside its rule and play as they are
+chosen (D-69); off hides them and plays nothing; on again brings back the set chosen before and plays it. The
+file keeps D-64's keys: off is still `sound_set = "off"` with `sounds = false`, so every Skald plays nothing,
+whether it reads `sound_set` or only `sounds`, and `skald config get sound_set` says `off` as the file does. The
+set to bring back is kept in a new key, `last_sound_set`, written only while the sounds are off. Making `sounds`
+the switch and leaving the set in `sound_set` needs no new key, but a Skald from D-64 on reads the set and not
+`sounds`, so it would play what the user had turned off, and `skald config get sound_set` would no longer say
+what the file says. `skald config set sound_set off` keeps the set the same way, so the switch brings back what
+an agent turned off; a file without the key, as every file before this one, brings back «Systemets».
+
+**Talemodell.** Each model's quiet line starts with its size in gigabytes, «3,1 GB» and «0,85 GB», says «lastet
+ned» once it is here, and Bokfink's ends with «raskest», four to five times faster than NB-Whisper in M3 (D-73).
+«Ikke lastet ned» goes, since «Last ned» beside the row says it, and the progress is in gigabytes too, «0,43 av
+0,85 GB». How fast a model runs on this machine is left out: the window would need the app to time a take and
+hand it over, which it does not.
+
+**Agenter.** A skill is a format, Agent Skills with its SKILL.md, that several agents read, so the section is
+«Skillen» and says it teaches an AI agent Skald's commands in that format, and still where it is installed.
+«MCP-verktøy» gives `skald mcp`, the server any MCP client starts. Claude Code's `claude mcp add` line stays as a
+second box under «Eksempel for Claude Code:»: it sets the server up in one paste for the agent the skill's folder
+belongs to, and labelled as one example it leaves the section general. The intro says what an AI agent can do
+with `skald`, the skill or the MCP tools, naming none.
+
+**Om** drops its wordmark, which the band above already shows. «Skald 0.1.0» becomes «Versjon 0.1.0», the same in
+nynorsk, centred with the licence and the source link over the line in runes, as a colophon, so the tab opens on
+a shape that is meant rather than a block left at one side. Changed: [design.md](design.md#settings) (Settings,
+Sounds).
+
 ## D-76 — Numbers, dates and abbreviations stay as the model writes them
 
 2026-11-30, Thomas.
@@ -156,7 +207,7 @@ Changed: [plan.md](plan.md) M1b and M3, [design.md](design.md#audio-in),
 
 2026-11-29, Thomas (the box gone, Om's layout, a tab for the command line and agents and what it holds); the
 lead (the name «Agenter» with ᛅ, the window's width); Claude (how `skald` is found and which line puts it on
-the PATH).
+the PATH). D-77 takes the wordmark out of Om and makes Agenter name no agent but in Claude Code's example.
 
 Om no longer shows the box «Ingenting sendes fra maskinen» with «Nettet brukes bare til …». The wordmark stays
 at the left, and «Skald» with the version, the licence and the source link moves to the right edge, where the
@@ -202,7 +253,8 @@ already does all of it through `skald`, so the configuration is unchanged. Chang
 
 2026-11-29, Thomas (Lur out, the radio button playing in place of «Spill av», tiles for the themes in their
 order, no scrolling); Claude (the layout and the window's height, `lur` read by D-19, the arrow keys, a newer
-preview taking over).
+preview taking over). D-77 opens the window 792 pt tall, takes the bold off the chosen tile's name and makes
+the sounds a switch with the sets under it.
 
 Thomas tried Skald and asked for four things in Generelt. **Lur** is gone from the sets: its files, its voice
 in `scripts/sounds/sounds.py`, the value `lur` and the help that lists it. A file that still says `lur` is read
@@ -362,7 +414,8 @@ Gjennomsiktig is called Usynlig, and written `usynlig`: D-68.
 
 2026-11-28, Thomas (the sets and what each sounds like); the lead in review (the muted sound for «Hørte
 ingenting» alone, Windows' «Systemets», `sound_set` before `sounds`); Claude (the files, the key and the
-players). D-69 removes Lur and plays a set as it is chosen in place of «Spill av».
+players). D-69 removes Lur and plays a set as it is chosen in place of «Spill av». D-77 makes off a switch and
+keeps the set chosen before it in `last_sound_set`.
 
 The system's Tink and Pop say nothing of Skald, and the overlay and the settings window already carry the
 Viking identity. Skald now has four sets of its own, Runepinne, Smidd jern, Lur and Tromme, beside

@@ -3,27 +3,20 @@
 
 use skald_core::config::Language;
 
-/// A size in gigabytes or megabytes with a decimal comma: «3,1 GB», «850 MB».
+/// A size in gigabytes with a decimal comma, to two figures under one: «3,1 GB», «0,85 GB».
 pub(crate) fn size(bytes: u64) -> String {
-    const MB: f64 = 1_000_000.0;
-    const GB: f64 = 1_000_000_000.0;
-    let bytes = bytes as f64;
-    if bytes >= GB {
-        format!("{:.1} GB", bytes / GB).replace('.', ",")
-    } else {
-        format!("{:.0} MB", bytes / MB)
-    }
+    format!("{} GB", gigabytes(bytes))
+}
+
+fn gigabytes(bytes: u64) -> String {
+    let gigabytes = bytes as f64 / 1_000_000_000.0;
+    let decimals = if gigabytes >= 1.0 { 1 } else { 2 };
+    format!("{gigabytes:.decimals$}").replace('.', ",")
 }
 
 /// How much of a file has arrived: «1,2 av 3,1 GB».
 pub(crate) fn part_of(received: u64, total: u64) -> String {
-    let total_text = size(total);
-    let unit = total_text.rsplit(' ').next().unwrap_or("");
-    let received_text = size(received);
-    match received_text.strip_suffix(&format!(" {unit}")) {
-        Some(number) => format!("{number} av {total_text}"),
-        None => format!("{received_text} av {total_text}"),
-    }
+    format!("{} av {}", gigabytes(received), size(total))
 }
 
 /// «brukt 12 ganger», «brukt 12 gonger» in nynorsk.
@@ -71,9 +64,10 @@ mod tests {
     #[test]
     fn sizes_have_a_decimal_comma() {
         assert_eq!(size(3_095_033_483), "3,1 GB");
-        assert_eq!(size(850_000_000), "850 MB");
+        assert_eq!(size(850_423_648), "0,85 GB");
         assert_eq!(part_of(1_200_000_000, 3_095_033_483), "1,2 av 3,1 GB");
-        assert_eq!(part_of(40_000_000, 3_095_033_483), "40 MB av 3,1 GB");
+        assert_eq!(part_of(40_000_000, 3_095_033_483), "0,04 av 3,1 GB");
+        assert_eq!(part_of(430_000_000, 850_423_648), "0,43 av 0,85 GB");
     }
 
     #[test]

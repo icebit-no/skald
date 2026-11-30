@@ -19,7 +19,7 @@ pub const TEXT_SIZE: f32 = 15.0;
 pub const SMALL_SIZE: f32 = 13.0;
 pub const BUTTON_SIZE: f32 = 14.0;
 pub const HEADING_SIZE: f32 = 16.0;
-/// A window's own title, as Om's «Skald 0.1.0».
+/// A window's own title, as Om's «Versjon 0.1.0».
 pub const TITLE_SIZE: f32 = 19.0;
 pub const TAG_SIZE: f32 = 11.5;
 /// The space beside a window's content and between its columns.
@@ -314,8 +314,8 @@ pub fn segments(p: &Palette) -> Div {
         .overflow_hidden()
 }
 
-/// One choice in a row of segments: the chosen one gold and bold. The focus ring is drawn inside it, since
-/// the box cuts off what lies outside.
+/// One choice in a row of segments: the chosen one gold, every label the same weight, so choosing moves
+/// nothing. The focus ring is drawn inside it, since the box cuts off what lies outside.
 pub fn segment(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -335,11 +335,8 @@ pub fn segment(
         .when(!first, |segment| segment.border_l_1().border_color(p.edge))
         .map(|segment| {
             if selected {
-                segment
-                    .bg(p.gold)
-                    .text_color(p.on_gold)
-                    .font_weight(FontWeight::BOLD)
-                    .shadow(vec![shadow(p.gold_edge, 1.0, true)])
+                let edge = shadow(p.gold_edge, 1.0, true);
+                segment.bg(p.gold).text_color(p.on_gold).shadow(vec![edge])
             } else {
                 segment
                     .text_color(p.text)

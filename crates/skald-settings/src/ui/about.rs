@@ -1,5 +1,5 @@
-//! Om, drawn: the wordmark at the left and the version at the right, the site's line in runes, and the
-//! credits in two columns.
+//! Om, drawn: the version with the licence and the source, centred over the site's line in runes as a
+//! colophon, and the credits in two columns. The wordmark stands in the band above, so the tab has none.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, FontWeight, div, px, relative};
@@ -9,8 +9,8 @@ use super::general::tab_column;
 use super::view::SettingsView;
 use crate::about::{AboutTab, Credit, SOURCE, file_label, licence};
 use skald_core::config::Language;
+use skald_ui::Palette;
 use skald_ui::look::{self, TITLE_SIZE};
-use skald_ui::{Palette, wordmark};
 
 /// The site's tagline in the interface's language, carved under the title as ornament (docs/design.md,
 /// Words).
@@ -22,18 +22,18 @@ impl SettingsView {
     pub(super) fn render_about(&mut self, p: &Palette, _: &mut Context<Self>) -> AnyElement {
         let tab = AboutTab::of(&self.model);
         let say = self.model.config.language;
-        let title = div()
-            .flex_none()
-            .w(px(262.0))
+        let colophon = div()
             .flex()
             .flex_col()
+            .items_center()
+            .gap(px(1.0))
             .child(
                 div()
                     .font_family(skald_ui::fonts::DISPLAY)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(px(TITLE_SIZE))
                     .line_height(relative(1.2))
-                    .child(tab.title.clone()),
+                    .child(tab.version.clone()),
             )
             .child(
                 div()
@@ -42,18 +42,10 @@ impl SettingsView {
                     .text_color(p.quiet)
                     .child(licence(say)),
             )
-            .child(div().flex().child(link("source", SOURCE, 13.5, p)));
+            .child(link("source", SOURCE, 13.5, p));
         tab_column()
-            .pt(px(2.0))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(18.0))
-                    .child(wordmark(138.0, p.text))
-                    .child(title),
-            )
+            .pt(px(4.0))
+            .child(colophon)
             .child(look::rune_rule(tagline(say), p))
             .child(look::columns(
                 section(

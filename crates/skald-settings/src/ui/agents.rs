@@ -1,5 +1,5 @@
-//! Agenter, drawn: the intro, then a section each for the command on the PATH, the Claude skill and the
-//! MCP tools, each command in a box with its own «Kopier».
+//! Agenter, drawn: the intro, then a section each for the command on the PATH, the skill and the MCP
+//! server, each command in a box with its own «Kopier».
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, ClipboardItem, Context, FontWeight, SharedString, div, px, relative};
@@ -8,8 +8,8 @@ use super::controls::{Kind, SMALL_SIZE, button, message, section};
 use super::general::tab_column;
 use super::view::SettingsView;
 use crate::agents::{
-    AgentsTab, Command, INSTALL_SKILL, MCP_COMMAND, MCP_HEADING, PATH_HEADING, SKILL_COMMAND,
-    SKILL_HEADING, intro, mcp_help, path_help, skill_help,
+    AgentsTab, CLAUDE_CODE_EXAMPLE, CLAUDE_CODE_MCP, Command, INSTALL_SKILL, MCP_HEADING,
+    MCP_SERVER, PATH_HEADING, SKILL_COMMAND, SKILL_HEADING, intro, mcp_help, path_help, skill_help,
 };
 use skald_ui::Palette;
 use skald_ui::look;
@@ -55,7 +55,13 @@ impl SettingsView {
                 MCP_HEADING,
                 Some(mcp_help(say)),
                 p,
-                [self.command_box(Command::Mcp, MCP_COMMAND.into(), p, cx)],
+                [
+                    self.command_box(Command::McpServer, MCP_SERVER.into(), p, cx),
+                    look::help(CLAUDE_CODE_EXAMPLE, p)
+                        .mt(px(2.0))
+                        .into_any_element(),
+                    self.command_box(Command::ClaudeCodeMcp, CLAUDE_CODE_MCP.into(), p, cx),
+                ],
             ))
             .into_any_element()
     }

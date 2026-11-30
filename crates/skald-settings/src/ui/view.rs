@@ -151,7 +151,7 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// Looks again for `skald` on the PATH and the Claude skill's folder.
+    /// Looks again for `skald` on the PATH and the skill's folder.
     pub(super) fn look_again(&mut self, cx: &mut Context<Self>) {
         let setup = Setup::find();
         if setup != self.setup {

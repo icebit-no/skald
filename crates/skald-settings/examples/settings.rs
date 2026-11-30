@@ -11,10 +11,12 @@
 //!
 //! `--tab generelt|kenningar|historikk|agenter|om` opens that tab. `--nynorsk` starts with Skriftspråk set
 //! to nynorsk, so the window is in nynorsk (D-66), and `--switch` turns Skriftspråk between bokmål and
-//! nynorsk every three seconds, as the menu would. `--want-bokfink` starts with NB-Whisper Large downloaded
-//! and NB-ASR Bokfink chosen while it is missing, so its row offers the download. Agenter looks at this machine as the app
-//! does and installs the Claude skill into Claude Code's own folder, so give it another one to try the
-//! button: `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
+//! nynorsk every three seconds, as the menu would. `--ready` starts with NB-Whisper Large downloaded, as
+//! after the first run, so only NB-ASR Bokfink offers «Last ned». `--want-bokfink` starts with NB-Whisper
+//! Large downloaded and NB-ASR Bokfink chosen while it is missing, so its row offers the download. Agenter
+//! looks at this machine as the app does and installs the skill into the folder `skald skill install` uses,
+//! so give it another one to try the button:
+//! `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -54,6 +56,7 @@ fn main() {
     let want_bokfink = arguments
         .iter()
         .any(|argument| argument == "--want-bokfink");
+    let ready = arguments.iter().any(|argument| argument == "--ready");
 
     let application = gpui_kit::application().with_quit_mode(QuitMode::LastWindowClosed);
     application.run(move |cx: &mut App| {
@@ -61,11 +64,13 @@ fn main() {
         if nynorsk {
             model.config.language = Language::Nynorsk;
         }
-        if want_bokfink {
-            model.wanted_model = Some(BOKFINK.to_owned());
+        if want_bokfink || ready {
             model
                 .models
                 .insert(WHISPER.to_owned(), ModelState::OnDisk(Status::Ready));
+        }
+        if want_bokfink {
+            model.wanted_model = Some(BOKFINK.to_owned());
         }
         let app = Rc::new(Example {
             model: RefCell::new(model),
@@ -305,7 +310,11 @@ fn sample() -> SettingsModel {
         config,
         state,
         microphones: Microphones {
-            connected: vec!["MacBook Pro-mikrofon".into(), "Shure MV7".into()],
+            connected: vec![
+                "MacBook Pro-mikrofon".into(),
+                "Shure MV7".into(),
+                "iPhone-mikrofon".into(),
+            ],
             in_use: Some("Shure MV7".into()),
         },
         models: [(

@@ -16,6 +16,52 @@ him. Skald inserts numbers, dates and abbreviations as the model writes them and
 correction in Kenningar can still change a form the user wants otherwise. Word error rates in docs/research count
 them as errors; read the comparisons with that in mind. Changed: [design.md](design.md#insertion).
 
+## D-74 — Bokfink can be chosen as a beta, and a model chosen while Skald runs loads without a restart
+
+2026-11-30, the lead's brief, from Thomas's decision in D-73 to offer Bokfink as a beta beside NB-Whisper, the
+default; Claude (how a model is chosen, downloaded and switched to).
+
+**The file.** The Q8_0 GGUF is `nb-asr-bokfink02-Q8_0.gguf` in
+[icebit-app/nb-asr-bokfink02-gguf](https://huggingface.co/icebit-app/nb-asr-bokfink02-gguf), pinned at commit
+`4fa57900dfb7cfd5139a7241ec990fcb89d569fa`: 850 423 648 bytes, SHA-256
+`b074bc30068368f6aece078d75c01efc306fbc4a6702bfc2762e4d98694e907e`, Apache-2.0, converted from NbAiLab's weights at
+revision `71292119b4505ab54c8a48a0ffcd2784b25f1c71` (docs/research/bokfink-gguf.md); the account is `icebit-app`,
+not the `icebit-no` D-73 names. Hugging Face answers the pinned URL with that commit, size and hash, and the file
+was fetched through it in two runs with a resume, checked, and found the same as the one M3 measured. The credit
+stays the NB-ASR project's and the model card NbAiLab's; where the file comes from is named where the interface
+says where a model comes from: in Om, as «Filen:» under the card, for a model whose file is not in its card's
+repository, and in the first run's line on what the file is checked against, for every model.
+`THIRD-PARTY-NOTICES` says how the file was made and that it is not the National Library's release.
+
+**Choosing.** In Generelt a downloaded model is chosen at once. One that is not downloaded offers its download,
+«Last ned og bruk», and the model in use stays chosen until that download is checked; then the configuration
+names the new one. Writing the configuration at the click would leave it naming a model that may never arrive,
+and the next start would open the first run asking for it, which has no way back to the other model. For the same
+reason `skald model use` still refuses a model that is not downloaded; `skald model list` marks the beta.
+
+**Switching.** Skald loads the configuration's model whoever changed it, the settings window, `skald model use`
+or the file, once it is downloaded and checked; a file of the pinned size never checked is checked first, on the
+pipeline's thread, so no key waits for it. That thread drops the model in use and then loads the new one, so the
+two are never in memory together: on an M4 Pro the process went from 3160 MB with NB-Whisper to 467 MB with Bokfink
+(216 ms to load), and back. The load takes its turn among the takes: a take that ended before is transcribed by
+the model before, one that ends after waits for the new one, and the terminal says so («Opptaket venter til
+NB-ASR Bokfink er lastet.»). The running Skald asks for the model as it writes the change, before it answers, so
+`skald transcribe` sent right after `skald model use` waits for the new model rather than slipping in ahead of the
+loop's next look at the file, which it did in the first try. The settings window says «Lastes inn …» on the chosen
+row meanwhile, and Kenningar's meter counts again with the new model's tokenizer once it has loaded. The overlay
+says nothing of a switch: a take waiting for it carves a little longer. A model named in the file that is not
+downloaded leaves the one in use, said once, and is loaded when its file arrives. A model that will not load
+brings the one before back, and the configuration names that one again, so the window shows what runs and the
+next start does not fail.
+
+**First run.** The window opens on «Talemodell» for the chosen model whenever it is missing at start, Bokfink as
+well as NB-Whisper; only the line on where the file comes from is new. Evidence: the tests in
+`crates/skald/src/pipeline.rs` (the worker loads in its turn, drops first, goes back), `app.rs`, `control.rs`,
+`crates/skald-settings/src/general.rs` and `crates/skald-models/src/registry.rs`; and a Skald run in a scratch
+folder that switched both ways through the file and the socket, fell back from a broken file, waited for a missing
+one and loaded it the moment it arrived. Changed: [design.md](design.md#settings) (Settings, First run, Command
+line), [plan.md](plan.md) M3 and Waiting on Thomas.
+
 ## D-73 — A second of audio around the speech; no filters, no beam search
 
 2026-11-30, the lead, from the measurements Thomas asked for in D-71.
@@ -1216,6 +1262,8 @@ command line on its socket (D-28); a change made there is written to the file an
 a tenth of a second. A socket that cannot be made leaves Skald taking dictation, and the commands work on the
 files. Changed: [design.md](design.md#recording),
 [plan.md](plan.md) M1b.
+
+A new model is loaded while Skald runs since D-74.
 
 ## D-28 — The command line's protocol, and the same commands whether Skald runs or not
 

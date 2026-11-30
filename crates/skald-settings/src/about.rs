@@ -2,7 +2,7 @@
 //! (docs/design.md, Settings).
 
 use skald_core::config::Language;
-use skald_models::MODELS;
+use skald_models::{MODELS, ModelFile};
 
 use crate::model::{Compute, SettingsModel};
 
@@ -50,6 +50,13 @@ pub struct Credit {
     pub licence: &'static str,
     pub credit: &'static str,
     pub link: &'static str,
+    /// Where the model's file is downloaded from, when that is not the repository `link` names.
+    pub file: Option<&'static str>,
+}
+
+/// The label before [`Credit::file`].
+pub fn file_label(say: Language) -> &'static str {
+    say.pick("Filen:", "Fila:")
 }
 
 /// What runs the models, beside them in the app, in `say`. Silero VAD ships inside the app (docs/design.md,
@@ -64,6 +71,7 @@ fn engine(say: Language) -> Vec<Credit> {
                 "Køyrer talemodellen på maskina. Laga av handy-computer.",
             ),
             link: "https://github.com/handy-computer/transcribe.cpp",
+            file: None,
         },
         Credit {
             name: "ggml",
@@ -73,6 +81,7 @@ fn engine(say: Language) -> Vec<Credit> {
                 "Reknebiblioteket under transcribe.cpp. Laga av Georgi Gerganov og ggml-prosjektet.",
             ),
             link: "https://github.com/ggml-org/ggml",
+            file: None,
         },
         Credit {
             name: "Silero VAD",
@@ -82,6 +91,7 @@ fn engine(say: Language) -> Vec<Credit> {
                 "Finn talen i opptaket. Laga av Silero-teamet.",
             ),
             link: "https://github.com/snakers4/silero-vad",
+            file: None,
         },
     ]
 }
@@ -99,6 +109,10 @@ impl AboutTab {
                     licence: entry.licence,
                     credit: say.pick(entry.credit, entry.credit_nynorsk),
                     link: entry.card,
+                    file: entry
+                        .file()
+                        .map(ModelFile::home)
+                        .filter(|home| *home != entry.card),
                 })
                 .collect(),
             engine: engine(say),
@@ -174,6 +188,23 @@ mod tests {
             assert_eq!(credit.licence, "Apache-2.0");
             assert!(credit.link.starts_with("https://huggingface.co/NbAiLab/"));
         }
+        let files: Vec<(&str, Option<&str>)> = tab
+            .models
+            .iter()
+            .map(|credit| (credit.name, credit.file))
+            .collect();
+        assert_eq!(
+            files,
+            [
+                ("NB-Whisper Large", None),
+                (
+                    "NB-ASR Bokfink",
+                    Some("https://huggingface.co/icebit-app/nb-asr-bokfink02-gguf")
+                ),
+                ("Nordlyd", None),
+            ],
+            "a file is named only where it is not in the model card's repository"
+        );
         let engine: Vec<&str> = tab.engine.iter().map(|credit| credit.name).collect();
         assert_eq!(engine, ["transcribe.cpp", "ggml", "Silero VAD"]);
         assert!(tab.engine.iter().all(|credit| credit.licence == "MIT"));

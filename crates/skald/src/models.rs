@@ -11,6 +11,31 @@ use skald_models::{Cancel, Model, Status};
 
 use crate::say::Exit;
 
+/// Why a model cannot be loaded from the models folder yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ModelWait {
+    NotDownloaded,
+    /// The registry has it, but no file to fetch.
+    NotOffered,
+    /// Not in the registry, as one written by a newer Skald.
+    Unknown,
+}
+
+/// Why the model with this id cannot be loaded from the models folder yet; `None` when it can, a file of
+/// the pinned size that was never checked included, since loading checks it first.
+pub(crate) fn waits(id: &str, models_dir: &Path) -> Option<ModelWait> {
+    let Some(model) = skald_models::find(id) else {
+        return Some(ModelWait::Unknown);
+    };
+    match model.status(models_dir) {
+        None => Some(ModelWait::NotOffered),
+        Some(Status::Ready | Status::Unchecked) => None,
+        Some(Status::Missing | Status::Partial { .. } | Status::Other { .. }) => {
+            Some(ModelWait::NotDownloaded)
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ModelFiles {
     pub(crate) model: PathBuf,
@@ -151,8 +176,13 @@ mod tests {
     fn a_model_without_a_file_to_fetch_or_unknown_needs_one_given() {
         let paths = Paths::in_one_folder(Path::new("/skald"));
         assert_eq!(
-            ModelFiles::locate(&paths, "nb-asr-bokfink", None, None).unwrap_err(),
-            Exit::ModelNotOffered("NB-ASR Bokfink")
+            ModelFiles::locate(&paths, "nordlyd", None, None).unwrap_err(),
+            Exit::ModelNotOffered("Nordlyd")
+        );
+        let bokfink = ModelFiles::locate(&paths, "nb-asr-bokfink", None, None).unwrap();
+        assert_eq!(
+            bokfink.model,
+            Path::new("/skald/models/nb-asr-bokfink/nb-asr-bokfink02-Q8_0.gguf")
         );
         assert_eq!(
             ModelFiles::locate(&paths, "nb-whisper-tiny", None, None).unwrap_err(),

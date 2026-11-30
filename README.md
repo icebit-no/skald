@@ -83,7 +83,8 @@ offers them as MCP tools. All of them are in [docs/design.md](docs/design.md#com
 
 Skald's speech models are made by the National Library of Norway: NB-Whisper Large, the default, by its NoSTram
 project, and NB-ASR Bokfink by its NB-ASR project. They are published under the Apache License 2.0; Skald
-downloads a model from the National Library's own repository on Hugging Face and does not redistribute it.
+downloads NB-Whisper from the National Library's own repository on Hugging Face, and Bokfink as a GGUF converted
+from the National Library's weights, from `icebit-app/nb-asr-bokfink02-gguf`; it carries neither in its program.
 Skald transcribes with transcribe.cpp by handy-computer and ggml, finds speech with Silero VAD by the Silero
 Team, and sets the overlay's text in Alegreya Sans. [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES) credits all of
 it, and every Rust crate in the program, with its licence.

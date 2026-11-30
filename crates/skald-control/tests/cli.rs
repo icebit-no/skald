@@ -378,7 +378,7 @@ fn a_person_reads_plain_bokmål() {
     assert_eq!(
         ran.out,
         "NB-Whisper Large (nb-whisper-large) · lastet ned · i bruk\nNB-ASR Bokfink \
-         (nb-asr-bokfink) · ikke lastet ned\n"
+         (nb-asr-bokfink) · beta · ikke lastet ned\n"
     );
     let ran = skald(&paths, &["config"]);
     assert_eq!(

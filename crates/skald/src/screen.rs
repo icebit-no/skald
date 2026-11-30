@@ -55,6 +55,8 @@ pub(crate) struct Screen {
     state: State,
     microphones: MicrophoneList,
     model_loaded: bool,
+    /// The model being loaded, which the settings window says is loading.
+    loading_model: Option<String>,
     /// What the loaded model computes on, which Om shows.
     compute: Option<skald_engine::Compute>,
     /// The take the overlay shows: the latest that started, until it ends.
@@ -73,6 +75,7 @@ impl Default for Screen {
             state: State::default(),
             microphones: MicrophoneList::default(),
             model_loaded: false,
+            loading_model: None,
             compute: None,
             on_screen: None,
             recording: false,
@@ -150,8 +153,14 @@ impl Screen {
                 changed.settings = state != self.state;
                 self.state = state;
             }
+            Event::ModelLoading(model) => {
+                self.model_loaded = false;
+                self.loading_model = Some(model);
+                changed.settings = true;
+            }
             Event::ModelLoaded(compute) => {
                 self.model_loaded = true;
+                self.loading_model = None;
                 self.compute = Some(compute);
                 changed.settings = true;
             }
@@ -227,11 +236,12 @@ impl Screen {
         }
     }
 
-    /// What the settings window shows, with what of each model is on disk or arriving, and the meter's
-    /// counter while a model is loaded to count with.
+    /// What the settings window shows, with what of each model is on disk or arriving, the model chosen
+    /// there that waits for its download, and the meter's counter while a model is loaded to count with.
     pub(crate) fn settings(
         &self,
         models: BTreeMap<String, ModelState>,
+        wanted_model: Option<String>,
         tokens: Option<TokenCounter>,
     ) -> SettingsModel {
         SettingsModel {
@@ -242,6 +252,8 @@ impl Screen {
                 in_use: self.microphones.in_use.clone(),
             },
             models,
+            wanted_model,
+            loading_model: self.loading_model.clone(),
             tokens: tokens.filter(|_| self.model_loaded),
             version: env!("CARGO_PKG_VERSION").to_owned(),
             compute: self.compute.map(|compute| match compute {
@@ -307,6 +319,7 @@ pub(crate) fn test_dictation(event: &Event) -> Option<TestDictation> {
             }
         },
         Event::Level(_)
+        | Event::ModelLoading(_)
         | Event::MicrophoneChanged(_)
         | Event::Microphones(_)
         | Event::State(_)
@@ -665,7 +678,7 @@ mod tests {
         assert_eq!(screen.language(), Language::Nynorsk);
         assert_eq!(screen.tray().language, Language::Nynorsk);
         assert_eq!(
-            screen.settings(BTreeMap::new(), None).config.language,
+            screen.settings(BTreeMap::new(), None, None).config.language,
             Language::Nynorsk
         );
         let menu = screen.tray().menu();
@@ -690,7 +703,7 @@ mod tests {
     fn the_settings_window_counts_tokens_only_with_a_model_loaded() {
         let mut screen = Screen::default();
         let counter = || Some(TokenCounter::new(223, |text: &str| text.len()));
-        let model = screen.settings(BTreeMap::new(), counter());
+        let model = screen.settings(BTreeMap::new(), None, counter());
         assert!(model.tokens.is_none());
         assert_eq!(model.version, env!("CARGO_PKG_VERSION"));
         screen.apply(Event::ModelLoaded(skald_engine::Compute::Metal));
@@ -698,9 +711,32 @@ mod tests {
             connected: vec!["Yeti".into()],
             in_use: Some("Yeti".into()),
         }));
-        let model = screen.settings(BTreeMap::new(), counter());
+        let model = screen.settings(BTreeMap::new(), None, counter());
         assert_eq!(model.tokens.unwrap().count("Skald"), 5);
         assert_eq!(model.microphones.in_use.as_deref(), Some("Yeti"));
+    }
+
+    #[test]
+    fn while_another_model_loads_the_window_says_so_and_counts_nothing() {
+        let mut screen = Screen::default();
+        let counter = || Some(TokenCounter::new(223, |text: &str| text.len()));
+        screen.apply(Event::ModelLoaded(skald_engine::Compute::Metal));
+
+        let changed = screen.apply(Event::ModelLoading("nb-asr-bokfink".into()));
+        assert!(changed.settings);
+        let model = screen.settings(BTreeMap::new(), Some("nb-whisper-large".into()), counter());
+        assert_eq!(model.loading_model.as_deref(), Some("nb-asr-bokfink"));
+        assert_eq!(model.wanted_model.as_deref(), Some("nb-whisper-large"));
+        assert!(model.tokens.is_none(), "the other model counts differently");
+        assert_eq!(
+            test_dictation(&Event::ModelLoading("nb-asr-bokfink".into())),
+            None
+        );
+
+        screen.apply(Event::ModelLoaded(skald_engine::Compute::Metal));
+        let model = screen.settings(BTreeMap::new(), None, counter());
+        assert_eq!(model.loading_model, None);
+        assert!(model.tokens.is_some());
     }
 
     #[test]

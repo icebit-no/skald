@@ -7,6 +7,7 @@ use skald_core::config::{HoldKey, Language};
 use skald_models::{Model, Status};
 
 use crate::download::Download;
+use crate::format;
 
 /// What the window shows of the app's work. The app keeps one, changes it as the download and the test
 /// move on, and hands it to the window each time.
@@ -174,6 +175,8 @@ pub struct ModelCard {
     pub credit: [&'static str; 2],
     /// The pinned SHA-256 the file is checked against, lowercase hex.
     pub sha256: String,
+    /// The page of the repository the file is downloaded from.
+    pub home: String,
 }
 
 impl ModelCard {
@@ -186,6 +189,7 @@ impl ModelCard {
             licence: model.licence,
             credit: [model.credit, model.credit_nynorsk],
             sha256: file.sha256.to_string(),
+            home: file.home().to_owned(),
         })
     }
 }
@@ -195,6 +199,23 @@ impl ModelCard {
     pub fn credit_in(&self, say: Language) -> &'static str {
         let [bokmal, nynorsk] = self.credit;
         say.pick(bokmal, nynorsk)
+    }
+
+    /// Where the file comes from and what it is checked against: «Filen lastes ned fra
+    /// huggingface.co/NbAiLab/nb-whisper-large og kontrolleres mot SHA-256 0f2f66f2…a33e76 før den tas i
+    /// bruk.»
+    pub fn origin_in(&self, say: Language) -> String {
+        let home = self.home.trim_start_matches("https://");
+        let hash = format::short_hash(&self.sha256);
+        say.pick(
+            format!(
+                "Filen lastes ned fra {home} og kontrolleres mot SHA-256 {hash} før den tas i bruk."
+            ),
+            format!(
+                "Fila blir lasta ned frå {home} og kontrollert mot SHA-256 {hash} før ho blir teken i \
+                 bruk."
+            ),
+        )
     }
 }
 
@@ -280,6 +301,26 @@ mod tests {
             None,
             "a model that cannot be downloaded has no first run"
         );
+    }
+
+    #[test]
+    fn the_card_names_where_the_file_comes_from() {
+        let bokfink = ModelCard::of(skald_models::find("nb-asr-bokfink").unwrap()).unwrap();
+        assert_eq!(bokfink.name, "NB-ASR Bokfink");
+        assert_eq!(bokfink.size, 850_423_648);
+        assert_eq!(
+            bokfink.origin_in(Language::Bokmal),
+            "Filen lastes ned fra huggingface.co/icebit-app/nb-asr-bokfink02-gguf og kontrolleres mot \
+             SHA-256 b074bc30…4e907e før den tas i bruk."
+        );
+        assert_eq!(
+            whisper().origin_in(Language::Nynorsk),
+            "Fila blir lasta ned frå huggingface.co/NbAiLab/nb-whisper-large og kontrollert mot SHA-256 \
+             0f2f66f2…a33e76 før ho blir teken i bruk."
+        );
+        for card in [bokfink, whisper()] {
+            skald_core::nynorsk_check::assert_nynorsk(&card.origin_in(Language::Nynorsk));
+        }
     }
 
     #[test]

@@ -2,7 +2,8 @@
 //! and, while the model or a permission is missing, the first-run window. The dictation loop's events
 //! drive them through [`Screen`]; what the menu and the windows ask for is carried out here. A setting
 //! changes the configuration file through the same running Skald the socket answers for, so the menu, the
-//! settings window and `skald` change it alike.
+//! settings window and `skald` change it alike. A model chosen in the settings window while it is not
+//! downloaded becomes the configuration's model once its download is checked, and the loop loads it then.
 //!
 //! The first run comes before the loop: the loop starts when the window's test asks for it, or when the
 //! window is done, and the menu bar item appears once the window is done and the loop is ready. A loop the
@@ -86,6 +87,7 @@ pub(crate) fn run(
                 printer,
                 tokens: Rc::default(),
                 downloading: HashMap::new(),
+                wanted_model: None,
                 inbox,
                 this: this.clone(),
             })
@@ -180,6 +182,9 @@ struct Shell {
     tokens: Rc<RefCell<HashMap<String, usize>>>,
     /// The downloads running, by model id, with how to stop each and how much has arrived.
     downloading: HashMap<String, (Cancel, u64)>,
+    /// The model chosen in the settings window while it is not downloaded, which becomes the one in use
+    /// once its download is checked.
+    wanted_model: Option<String>,
     inbox: async_channel::Sender<Message>,
     this: Weak<RefCell<Shell>>,
 }
@@ -192,6 +197,10 @@ impl Shell {
         }
         if let Event::HoldKeyCaptured(Some(key)) = &event {
             self.change(&Change::HoldKey(key.clone()), cx);
+        }
+        if let Event::ModelLoaded(_) = &event {
+            // Counted by the model before, whose tokenizer may count otherwise.
+            self.tokens.borrow_mut().clear();
         }
         if let Some(window) = &mut self.first_run
             && window.first_run.model.test != TestDictation::NotStarted
@@ -461,6 +470,10 @@ impl Shell {
         match action {
             SettingsAction::Change(change) => self.change(&change, cx),
             SettingsAction::DownloadModel(id) => self.download(&id, cx),
+            SettingsAction::WantModel(id) => {
+                self.wanted_model = Some(id);
+                self.refresh_settings(cx);
+            }
             SettingsAction::StopDownload(id) => {
                 if let Some((cancel, _)) = self.downloading.get(&id) {
                     cancel.cancel();
@@ -487,6 +500,9 @@ impl Shell {
     /// Writes the change to the configuration file, only if it changes anything (D-19), and shows the
     /// result at once; the loop takes it in within a tenth of a second.
     fn change(&mut self, change: &Change, cx: &mut App) {
+        if let Change::Model(_) = change {
+            self.wanted_model = None;
+        }
         let Some(linked) = &self.linked else {
             return;
         };
@@ -518,7 +534,8 @@ impl Shell {
             .map(|(id, (_, received))| (id.clone(), *received))
             .collect();
         let models = screen::model_states(&self.paths.models_dir(), &downloading);
-        self.screen.settings(models, self.token_counter())
+        self.screen
+            .settings(models, self.wanted_model.clone(), self.token_counter())
     }
 
     /// Counts with the loaded model's tokenizer, once per text. It answers at once, also while a take is
@@ -609,6 +626,10 @@ impl Shell {
                 }
                 let name = skald_models::find(model).map_or(model, |model| model.name);
                 match result {
+                    Ok(()) if self.wanted_model.as_deref() == Some(model) => {
+                        self.printer.say(Line::Downloaded(name));
+                        self.change(&Change::Model(model.to_owned()), cx);
+                    }
                     Ok(()) => self.printer.say(Line::Downloaded(name)),
                     Err(skald_models::Error::Cancelled) => {}
                     Err(error) => self.printer.say(Line::DownloadFailed {
@@ -660,7 +681,8 @@ mod tests {
         let paths = Paths::in_one_folder(&scratch.0);
         let (events, _) = mpsc::channel();
         let worker = Worker::spawn(
-            move || Ok(FakeModel::new([])),
+            "fake".into(),
+            |_: &str| Ok(FakeModel::new([])),
             FakeInserter::answering(Ok(Inserted::PreviousRestored)),
             quiet(),
             State::default(),
@@ -669,7 +691,7 @@ mod tests {
         )
         .unwrap();
         let settings = Arc::new(Settings::new(Arc::new(Config::default())));
-        let control = Control::new(paths.clone(), Arc::clone(&settings), worker.handle());
+        let control = Control::new(paths.clone(), Arc::clone(&settings), worker.handle(), true);
 
         let menu = screen::change_for(&TrayAction::SetLanguage(Language::Nynorsk)).unwrap();
         apply(&menu, &control).unwrap();

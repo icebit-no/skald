@@ -333,6 +333,7 @@ fn model_list(skald: &dyn Skald) -> Result<Output, Error> {
                 active: model.id == active,
                 id: model.id,
                 name: model.name,
+                beta: model.beta,
                 downloaded: model.downloaded,
             })
             .collect(),

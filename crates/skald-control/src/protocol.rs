@@ -263,6 +263,8 @@ pub struct ModelList {
 pub struct ModelEntry {
     pub id: String,
     pub name: String,
+    /// Offered as a beta, as the settings window marks it.
+    pub beta: bool,
     pub downloaded: bool,
     /// The model the configuration names.
     pub active: bool,

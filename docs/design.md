@@ -40,14 +40,15 @@ nynorsk form beside it in the code.
 
 ## Sounds
 
-The set is chosen under «Lyd når opptaket starter og slutter», and choosing one plays its start and then its
-end. Skald's own sets also have a muted sound for «Hørte ingenting». A take cancelled by another key plays
+«Spill av lyd når opptaket starter og slutter» turns the sounds on or off, and while they are on the set is
+chosen under it; choosing one plays its start and then its end. Turning them on again brings back the set
+chosen before. Skald's own sets also have a muted sound for «Hørte ingenting». A take cancelled by another key plays
 nothing more, since a right-⌘ shortcut held a moment is common. Every sound of theirs is short, the start under 200 ms and the end under 400 ms, well below full scale and without a click
 at either end. They are synthesized by `scripts/sounds/sounds.py` and built into the binary.
 
 | Set | As a take arms | As its text is inserted | Hørte ingenting |
 |---|---|---|---|
-| Av | Nothing | Nothing | Nothing |
+| Off, the switch turned off | Nothing | Nothing | Nothing |
 | Systemets (standard) | macOS's Tink; on Linux the freedesktop sound theme's «audio-volume-change»; on Windows «Speech On» from its Media folder | Pop; «complete»; «Speech Off» | Nothing |
 | Runepinne | A knife's tap on dry oak | A soft wooden knock | A dull knock |
 | Smidd jern | A small, bright anvil ping | A lower clink | A clank damped by the hand |
@@ -218,58 +219,68 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 
 | Tab | Holds |
 |---|---|
-| Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open); the sound set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, System) |
+| Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open), each with its size; the sounds, on or off, with their set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, System) |
 | Kenningar | The sentence, the words with the token meter, the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Historikk | The five latest texts, «Kopier», correct a word |
-| Agenter | What `skald` and the Claude skill let the user and an agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; the MCP command; each command with «Kopier» |
+| Agenter | What `skald`, the skill and the MCP server let the user and an AI agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; `skald mcp`, with Claude Code's line as an example; each command with «Kopier» |
 | Om | Version, models and engine with their licences, where a model's file comes from when that is not its model card's repository, what the model computes on, source link |
 
-The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Talemodell», «Lyd
-når opptaket starter og slutter», «Kopier også teksten til utklippstavlen», «Start Skald ved innlogging» and
-«Overleggets utseende»; Kenningar holds «Setningen», «Ord og navn» and «Rettinger». «Lyd når opptaket starter
-og slutter» is a choice of «Av», «Systemets», «Runepinne», «Smidd jern» and «Tromme» ([Sounds](#sounds)) as radio
-buttons side by side; choosing one, with the mouse or the keyboard, plays its start and then its end, and «Av»
-plays nothing. Om has the wordmark at its left and «Skald» with the version, the licence and the source link at
-its right edge, and says under «Motoren» what the loaded model computes on: «Talemodellen regner på
-skjermkortet med Metal», «… med Vulkan» or «Talemodellen regner på prosessoren». The window follows the
-system's light or dark mode and looks the same on every system.
+The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Talemodell», «Spill
+av lyd når opptaket starter og slutter», «Kopier også teksten til utklippstavlen», «Start Skald ved innlogging»
+and «Overleggets utseende»; Kenningar holds «Setningen», «Ord og navn» and «Rettinger». «Spill av lyd når
+opptaket starter og slutter» is a switch in a row like the other two; while it is on, the sets «Systemets»,
+«Runepinne», «Smidd jern» and «Tromme» ([Sounds](#sounds)) stand under it as radio buttons side by side, and
+choosing one, with the mouse or the keyboard, plays its start and then its end. Turned off, the sets are hidden
+and nothing plays; turned on, it brings back the set chosen before and plays it. Om opens with «Versjon 0.1.0»,
+the licence and the source link centred over the site's line in runes; the wordmark is in the band above. It
+says under «Motoren» what the loaded model computes on: «Talemodellen regner på skjermkortet med Metal», «… med
+Vulkan» or «Talemodellen regner på prosessoren». The window follows the system's light or dark mode and looks
+the same on every system.
 
 In nynorsk (D-66) the window is «Innstillingar», its tabs Generelt, Kenningar, Historikk, Agentar and Om, and the
-settings «Tasten du held inne for å snakke», «Skriftspråk», «Mikrofonar», «Talemodell», «Lyd når opptaket
-startar og sluttar», «Kopier også teksten til utklippstavla», «Start Skald ved innlogging» and «Utsjånaden på
-overlegget»; Kenningar holds «Setninga», «Ord og namn» and «Rettingar», the system's sound set is «Frå systemet»,
-the themes are Usynleg, Runepinne, Smidd jern and System, and Om says «Talemodellen reknar på …». Choosing
-Skriftspråk turns the whole window at once, its title and the empty fields' words with it.
+settings «Tasten du held inne for å snakke», «Skriftspråk», «Mikrofonar», «Talemodell», «Spel av lyd når
+opptaket startar og sluttar», «Kopier også teksten til utklippstavla», «Start Skald ved innlogging» and
+«Utsjånaden på overlegget»; Kenningar holds «Setninga», «Ord og namn» and «Rettingar», the system's sound set is
+«Frå systemet», the themes are Usynleg, Runepinne, Smidd jern and System, and Om says «Talemodellen reknar på
+…». Choosing Skriftspråk turns the whole window at once, its title and the empty fields' words with it.
 
-Generelt shows whole without scrolling in the window as it opens, in light and dark mode: two columns, the hold
-key, Skriftspråk and the microphones on the left and the talemodell, the sound set and the two switches on the
-right, then «Overleggets utseende» across the window. Its four themes are tiles, two to a row, in the order
+Generelt shows whole without scrolling in the window as it opens, in light and dark mode, with five microphones
+listed and the sounds on: two columns, the hold key, Skriftspråk and the microphones on the left and the
+talemodell and the three switches, the sets under the first, on the right, then «Overleggets utseende» across
+the window. The window opens 792 pt tall and can be made no shorter, or as tall as a smaller screen leaves. Its four themes are tiles, two to a row, in the order
 Usynlig, Runepinne (standard), Smidd jern, System: each tile has the pill drawn small by the overlay's own code,
 wide enough to read its runes, and the theme's name under it. Usynlig's tile is an empty frame, since it draws
-nothing. The chosen tile has a gold edge and its name in bold. The tiles are a radio group: a click, Space or
-Enter chooses one, the arrow keys move the choice and the focus to the next or the previous, Tab stops only at
-the chosen one, and VoiceOver reads each by the theme's name. The sound set's radio buttons behave the same way.
+nothing. The chosen tile has a gold edge; every tile's name has the same weight, so choosing one moves nothing.
+The tiles are a radio group: a click, Space or Enter chooses one, the arrow keys move the choice and the focus to
+the next or the previous, Tab stops only at the chosen one, and VoiceOver reads each by the theme's name. The
+sound set's radio buttons behave the same way. In every radio group, Talemodell's and Skriftspråk's segments
+too, the chosen option keeps the weight of the rest: its radio mark, or its gold, says which it is.
 
 «Talemodell» lists NB-Whisper Large, NB-ASR Bokfink marked «beta», and Nordlyd, greyed with «Ikke åpnet for alle
-ennå» until the National Library opens it. Each model Skald can download shows its size and what of it is here,
-with «Last ned», the progress with «Stopp», and «Fortsett» after a stop. Choosing a downloaded model switches to
+ennå» until the National Library opens it. Each model Skald can download has one quiet line under its name that
+starts with its size in gigabytes, says «lastet ned» once it is here, and ends with what sets it apart, as
+Bokfink's «raskest»: «3,1 GB · lastet ned», «0,85 GB · raskest» with «Last ned» beside it. A download shows its
+progress with «Stopp», and «Fortsett» after a stop. Choosing a downloaded model switches to
 it while Skald runs: its row says «Lastes inn …» while Skald drops the model in use and loads it, a take made
 meanwhile waits for it, and nothing restarts. Choosing one that is not downloaded offers its download, «Må lastes
-ned først · 850 MB» with «Last ned og bruk»; the model in use stays chosen until that download is checked, the row
-says «Laster ned 425 av 850 MB · brukes når den er klar» meanwhile, and Skald switches then. `skald model use`
+ned først · 0,85 GB» with «Last ned og bruk»; the model in use stays chosen until that download is checked, the row
+says «Laster ned 0,43 av 0,85 GB · brukes når den er klar» meanwhile, and Skald switches then. `skald model use`
 and the file switch the same way. A model that will not load leaves the one before in use, and the setting goes
 back to it. In nynorsk the row says «Blir lasta inn …», «Må lastast ned først» and «… · blir brukt når han er
 klar».
 
-Agenter opens with what `skald` and the Claude skill let the user and an agent do, then three sections, each
-command on one line in a box with «Kopier», cut in the middle on screen when it is too long and copied whole.
+Agenter opens with what `skald`, the skill and the MCP tools let the user and an AI agent do, naming no agent,
+then three sections, each command on one line in a box with «Kopier», cut in the middle on screen when it is too
+long and copied whole.
 «Kommandoen skald» shows where `skald` is found on the PATH, or «Ikke funnet på PATH.» and the line that puts it
 there for how this Skald was installed: the program inside Skald.app, or one built from the source, is linked
 into `~/.local/bin` when that is on the PATH and else into /usr/local/bin with `sudo`; Scoop makes its shim
 again with `scoop reset skald`; any other copy on Windows adds its folder to the user's Path in PowerShell.
-Homebrew's cask, skald-bin and the Linux tarball put `skald` on the PATH themselves. «Skillen for Claude Code»
-says whether the skill is installed and where, with «Installer skillen», which does what `skald skill install`
-does, and that command for a terminal. «MCP-verktøy» gives `claude mcp add --scope user skald -- skald mcp`.
+Homebrew's cask, skald-bin and the Linux tarball put `skald` on the PATH themselves. «Skillen» says that it
+teaches an AI agent Skald's commands in the Agent Skills format several agents read, whether it is installed and
+where, with «Installer skillen», which does what `skald skill install` does, and that command for a terminal.
+«MCP-verktøy» gives `skald mcp`, the server any MCP client starts, and under «Eksempel for Claude Code:» `claude
+mcp add --scope user skald -- skald mcp`.
 The tab looks again each time it is chosen and when the window comes to the front on it, and shows whole
 without scrolling in the window as it opens. Nothing on it is a setting: an agent does all of it through
 `skald` already.

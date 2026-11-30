@@ -35,8 +35,8 @@ pub fn computes_on(compute: Compute, say: Language) -> &'static str {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AboutTab {
-    /// «Skald 0.1.0»
-    pub title: String,
+    /// «Versjon 0.1.0», the same in nynorsk.
+    pub version: String,
     pub models: Vec<Credit>,
     pub engine: Vec<Credit>,
     /// What the model computes on, once one has loaded.
@@ -101,7 +101,7 @@ impl AboutTab {
     pub fn of(model: &SettingsModel) -> Self {
         let say = model.config.language;
         Self {
-            title: format!("Skald {}", model.version),
+            version: format!("Versjon {}", model.version),
             models: MODELS
                 .iter()
                 .map(|entry| Credit {
@@ -181,7 +181,7 @@ mod tests {
             version: "0.1.0".into(),
             ..SettingsModel::default()
         });
-        assert_eq!(tab.title, "Skald 0.1.0");
+        assert_eq!(tab.version, "Versjon 0.1.0");
         assert_eq!(tab.models.len(), MODELS.len());
         for credit in &tab.models {
             assert!(credit.credit.contains("Nasjonalbiblioteket"), "{credit:?}");

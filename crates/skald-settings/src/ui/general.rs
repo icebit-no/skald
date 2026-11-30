@@ -1,5 +1,5 @@
 //! Generelt, drawn: two columns, then «Overleggets utseende» across the window as one tile per theme with
-//! the pill drawn in it, so the whole tab shows without scrolling (D-69).
+//! the pill drawn in it, so the whole tab shows without scrolling (D-69, D-77).
 
 use std::rc::Rc;
 
@@ -30,11 +30,11 @@ fn microphone_help(say: Language) -> &'static str {
     )
 }
 
-/// «Lyd når opptaket starter og slutter», the section's title and the radio group's name.
-fn sounds_title(say: Language) -> &'static str {
+/// The sounds' switch, which also names the radio group of their sets under it.
+fn sounds_label(say: Language) -> &'static str {
     say.pick(
-        "Lyd når opptaket starter og slutter",
-        "Lyd når opptaket startar og sluttar",
+        "Spill av lyd når opptaket starter og slutter",
+        "Spel av lyd når opptaket startar og sluttar",
     )
 }
 
@@ -69,16 +69,19 @@ impl SettingsView {
                 view.send(action, cx);
             }
         });
-        let sound_sets = radio_row(
-            "sound-set",
-            sounds_title(say),
-            &general.sound_set,
-            p,
-            window,
-            cx,
-            choose_sound_set,
-        );
-        let unknown_sound_set = general.sound_set.unknown.clone();
+        let sound_sets = general.sounds.then(|| {
+            radio_row(
+                "sound-set",
+                sounds_label(say),
+                &general.sound_set,
+                p,
+                window,
+                cx,
+                choose_sound_set,
+            )
+            .pb(px(9.0))
+        });
+        let unknown_sound_set = general.sound_set.unknown.clone().filter(|_| general.sounds);
         let themes = self.theme_tiles(&general.overlay_theme, p, window, cx);
         let unknown_theme = general.overlay_theme.unknown.clone();
 
@@ -117,7 +120,35 @@ impl SettingsView {
 
         let copy = !general.copy_to_clipboard;
         let login = !general.start_at_login;
+        // The sets stand under the sounds' switch, inside its rule, while the sounds are on.
+        let sounds = div()
+            .flex()
+            .flex_col()
+            .border_b_1()
+            .border_color(p.line)
+            .child(
+                switch_row(
+                    "sounds",
+                    sounds_label(say),
+                    general.sounds,
+                    p,
+                    self.on_click(cx, |view, _, cx| {
+                        for action in General::of(&view.model).toggle_sounds(&view.model.config) {
+                            view.send(action, cx);
+                        }
+                    }),
+                )
+                .border_b(px(0.0)),
+            )
+            .children(sound_sets)
+            .children(unknown_sound_set.map(|set| {
+                div()
+                    .pb(px(8.0))
+                    .child(unknown_note(&set, say, p))
+                    .into_any_element()
+            }));
         let switches = [
+            sounds.into_any_element(),
             switch_row(
                 "copy-to-clipboard",
                 say.pick(
@@ -188,14 +219,6 @@ impl SettingsView {
                 p,
                 [list(p, models).into_any_element()],
             ))
-            .child(section(
-                sounds_title(say),
-                None,
-                p,
-                [sound_sets.into_any_element()]
-                    .into_iter()
-                    .chain(unknown_sound_set.map(|set| unknown_note(&set, say, p))),
-            ))
             .child(
                 div()
                     .flex()
@@ -228,7 +251,8 @@ impl SettingsView {
     }
 
     /// «Overleggets utseende»: a tile per theme with the pill drawn small and the theme's name under it,
-    /// two to a row; the chosen tile has a gold edge. A radio group to the keyboard and to VoiceOver.
+    /// two to a row; the chosen tile has a gold edge, and every name the same weight, so choosing moves
+    /// nothing. A radio group to the keyboard and to VoiceOver.
     fn theme_tiles(
         &self,
         themes: &Choices<OverlayTheme>,
@@ -278,7 +302,6 @@ impl SettingsView {
                     .child(
                         div()
                             .text_color(p.text)
-                            .when(selected, |name| name.font_weight(FontWeight::BOLD))
                             .child(SharedString::from(choice.label.clone())),
                     )
             }))
@@ -572,14 +595,7 @@ impl SettingsView {
                                     .flex()
                                     .items_center()
                                     .gap(px(6.0))
-                                    .child(
-                                        div()
-                                            .text_color(colour)
-                                            .when(model.selected, |name| {
-                                                name.font_weight(FontWeight::BOLD)
-                                            })
-                                            .child(model.name.clone()),
-                                    )
+                                    .child(div().text_color(colour).child(model.name.clone()))
                                     .when(model.beta, |name| name.child(tag("beta", p))),
                             )
                             .child(

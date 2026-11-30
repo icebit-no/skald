@@ -16,7 +16,7 @@ use skald_core::paths::Paths;
 use skald_core::silence_gate::Decision;
 use skald_core::state::State;
 use skald_core::vocabulary::Prompt;
-use skald_engine::{Decoding, Engine, PROMPT_TOKENS, Take, TakeOptions};
+use skald_engine::{Decoding, Engine, Take, TakeOptions};
 use skald_input::PressRefused;
 use skald_models::{MODELS, Status};
 
@@ -183,11 +183,13 @@ impl Skald for Control {
         Ok(self.state()?.counts)
     }
 
+    /// Counts the prompt in the form the loaded model is given it, against that model's limit.
     fn prompt_tokens(&self, prompt: &Prompt) -> Option<Tokens> {
-        let used = self.worker.count_tokens(&prompt.text())?;
+        let counter = self.worker.counter()?;
+        let used = counter.count(&prompt.in_form(counter.form).text())?;
         Some(Tokens {
             used,
-            limit: PROMPT_TOKENS,
+            limit: counter.limit,
         })
     }
 
@@ -317,9 +319,12 @@ mod tests {
 
     /// A running Skald whose model has loaded, so its counts answer.
     fn running(name: &str, takes: Vec<Take>) -> Running {
+        running_model(name, FakeModel::new(takes.into_iter().map(Ok)))
+    }
+
+    fn running_model(name: &str, model: FakeModel) -> Running {
         let scratch = Scratch::new(name);
         let paths = Paths::in_one_folder(&scratch.0);
-        let model = FakeModel::new(takes.into_iter().map(Ok));
         let (events, received) = mpsc::channel();
         let worker = Worker::spawn(
             move || Ok(model),
@@ -452,7 +457,7 @@ mod tests {
                 .prompt_tokens(&prompt_source.vocabulary.prompt()),
             Some(Tokens {
                 used: 3,
-                limit: PROMPT_TOKENS
+                limit: skald_engine::PROMPT_TOKENS
             })
         );
 
@@ -478,6 +483,34 @@ mod tests {
                 .prompt_tokens(&prompt_source.vocabulary.prompt()),
             None
         );
+    }
+
+    #[test]
+    fn the_meter_counts_the_terms_a_model_given_terms_is_sent() {
+        let run = running_model("control-terms", FakeModel::new([]).taking_terms());
+        let mut prompt_source = Config::default();
+        prompt_source.vocabulary.sentence = "Vi merget pull-requesten i går.".into();
+        let tokens = |vocabulary: &skald_core::vocabulary::Vocabulary| {
+            run.control.prompt_tokens(&vocabulary.prompt())
+        };
+        // The sentence is not sent, so it takes nothing.
+        assert_eq!(
+            tokens(&prompt_source.vocabulary),
+            Some(Tokens {
+                used: 0,
+                limit: 223
+            })
+        );
+        prompt_source.vocabulary.add_word("Ola Nordmann");
+        prompt_source.vocabulary.add_word("PostgreSQL");
+        assert_eq!(
+            tokens(&prompt_source.vocabulary),
+            Some(Tokens {
+                used: 3,
+                limit: 223
+            })
+        );
+        run.worker.finish();
     }
 
     #[test]

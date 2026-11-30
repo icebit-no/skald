@@ -119,8 +119,12 @@ pub(crate) enum Request<'a> {
         prompt: Option<&'a CStr>,
     },
     /// Qwen3-ASR in a language code the GGUF declares; the model is told the language by the name the
-    /// GGUF gives that code. The whole take is decoded in one pass, without a prompt.
-    Qwen3Asr { language: &'a CStr },
+    /// GGUF gives that code. The terms, none or more, go into the system message, separated by spaces, as
+    /// keyword context. The whole take is decoded in one pass, however long.
+    Qwen3Asr {
+        language: &'a CStr,
+        terms: &'a [&'a CStr],
+    },
 }
 
 /// What one run wrote.
@@ -162,6 +166,7 @@ impl Session {
         // SAFETY: as above.
         unsafe { sys::transcribe_run_params_init(&mut params) };
         params.timestamps = sys::transcribe_timestamp_kind::TRANSCRIBE_TIMESTAMPS_NONE;
+        let mut term_ptrs: Vec<*const c_char> = Vec::new();
         match request {
             Request::Whisper { language, prompt } => {
                 whisper.initial_prompt = prompt.map_or(ptr::null(), CStr::as_ptr);
@@ -171,11 +176,22 @@ impl Session {
                 params.language = language.as_ptr();
                 params.family = (&raw const whisper).cast::<sys::transcribe_ext>();
             }
-            Request::Qwen3Asr { language } => params.language = language.as_ptr(),
+            Request::Qwen3Asr { language, terms } => {
+                params.language = language.as_ptr();
+                term_ptrs.extend(terms.iter().map(|term| term.as_ptr()));
+                if !term_ptrs.is_empty() {
+                    params.vocabulary = term_ptrs.as_ptr();
+                    params.n_vocabulary =
+                        i32::try_from(term_ptrs.len()).map_err(|_| Error::Transcribe {
+                            reason: "too many terms".into(),
+                        })?;
+                }
+            }
         }
 
         // SAFETY: the session is alive and used by this thread alone; the samples, the language, the
-        // prompt and both parameter structs outlive the call, which copies what it keeps.
+        // prompt, the terms and their pointers, and both parameter structs outlive the call, which copies
+        // what it keeps.
         let status =
             unsafe { sys::transcribe_run(self.ptr.as_ptr(), samples.as_ptr(), n_samples, &params) };
         use sys::transcribe_status as S;

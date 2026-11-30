@@ -1,12 +1,12 @@
-//! Transcription through transcribe.cpp: NB-Whisper loaded once and kept while the app runs, Silero VAD
-//! to find the speech in a take, the silence gate between them, and the model's tokenizer for the
-//! token meter of Kenningar. It also runs Qwen3-ASR models, the family of NB-ASR Bokfink, without a
-//! prompt.
+//! Transcription through transcribe.cpp: the speech model loaded once and kept while the app runs, Silero
+//! VAD to find the speech in a take, the silence gate between them, and the model's tokenizer for the
+//! token meter of Kenningar. It runs two model families: Whisper, as NB-Whisper, and Qwen3-ASR, as NB-ASR
+//! Bokfink. Each is given Kenningar in its own form ([`Form`]) and within its own limit.
 //!
 //! A take is 16 kHz mono samples, full scale ±1.0. [`Engine::take`] runs it through the silence gate in
 //! the order docs/design.md, Silence, gives, and transcribes it only when there is speech to transcribe.
 
-use std::ffi::CString;
+use std::ffi::{CStr, CString};
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -15,10 +15,11 @@ use std::time::{Duration, Instant};
 use skald_core::config::Language;
 use skald_core::silence::Silence;
 use skald_core::silence_gate::{self, Decision};
-use skald_core::vocabulary::{CountTokens, Fitted, Prompt};
+use skald_core::vocabulary::{CountTokens, Fitted, Form, Prompt};
 
 mod backends;
 mod native;
+mod text;
 mod vad;
 
 pub use backends::gpu_available;
@@ -48,11 +49,16 @@ impl Compute {
     }
 }
 
-/// The tokens the prompt may take (docs/design.md, Vocabulary and corrections): half of Whisper's
+/// The tokens a Whisper prompt may take (docs/design.md, Vocabulary and corrections): half of Whisper's
 /// 448-token decoder window, less one, comes before each 30-second window's own text. Skald's build of
 /// transcribe.cpp lets the prompt and the text before the window share that room, the prompt first
 /// (D-23), so the whole of it is the prompt's.
 pub const PROMPT_TOKENS: usize = 223;
+
+/// The tokens a Qwen3-ASR model's terms may take. Its context would hold far more, but NbAiLab asks for a
+/// short list for Bokfink, each token adds to the time of every take, and lists longer than this measured
+/// no better (D-75); with the same limit as Whisper's, a list fitted for one model fits the other.
+pub const TERMS_TOKENS: usize = 223;
 
 /// How the model picks each next token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -68,7 +74,8 @@ pub enum Decoding {
 #[derive(Debug, Clone, Copy)]
 pub struct TakeOptions<'a> {
     pub language: Language,
-    /// The prompt made from Kenningar, fitted to [`PROMPT_TOKENS`] before it is sent.
+    /// The prompt made from Kenningar, in any form: the engine turns it into the form the model takes and
+    /// fits it to the model's limit before it is sent.
     pub prompt: &'a Prompt,
     pub decoding: Decoding,
 }
@@ -90,7 +97,7 @@ pub struct Transcript {
     /// False when transcription stopped early, at the output limit or because the text began to
     /// repeat; the text is what came before.
     pub complete: bool,
-    /// The prompt as it was sent.
+    /// The prompt as it was sent, in the model's form.
     pub prompt: Fitted,
     pub timings: Timings,
 }
@@ -169,6 +176,38 @@ impl Family {
             (_, Language::Nynorsk) => "nn",
         }
     }
+
+    /// Whisper reads a prompt as text before its own. Qwen3-ASR takes keyword context in its system
+    /// message, and NbAiLab asks for Bokfink's as plain words and names separated by spaces, with no
+    /// sentence (docs/research/bokfink-gguf.md).
+    fn form(self) -> Form {
+        match self {
+            Self::Whisper => Form::Sentence,
+            Self::Qwen3Asr => Form::Terms,
+        }
+    }
+
+    fn prompt_limit(self) -> usize {
+        match self {
+            Self::Whisper => PROMPT_TOKENS,
+            Self::Qwen3Asr => TERMS_TOKENS,
+        }
+    }
+
+    /// The tokens a prompt's text takes as the family reads it: Whisper's after one space, as its
+    /// tokenizer reads the start of a text, Qwen3-ASR's as it stands, right after the system message's
+    /// opening. A text the tokenizer cannot take counts as more than any limit, so it is never sent.
+    fn count(self, model: &native::Model, text: &str) -> usize {
+        let text = text.trim();
+        if text.is_empty() {
+            return 0;
+        }
+        let tokens = match self {
+            Self::Whisper => model.tokenize(&format!(" {text}")),
+            Self::Qwen3Asr => model.tokenize(text),
+        };
+        tokens.map_or(usize::MAX, |tokens| tokens.len())
+    }
 }
 
 /// The loaded model, which a [`Tokenizer`] reads from other threads while the session computes on it.
@@ -205,6 +244,7 @@ impl Drop for SharedModel {
 #[derive(Clone)]
 pub struct Tokenizer {
     model: ModelCell,
+    family: Family,
 }
 
 impl fmt::Debug for Tokenizer {
@@ -214,9 +254,19 @@ impl fmt::Debug for Tokenizer {
 }
 
 impl Tokenizer {
-    /// The tokens a prompt takes, as [`Transcriber`] counts them; `None` once the model is dropped.
+    /// The tokens a prompt's text takes, as [`Transcriber`] counts them; `None` once the model is dropped.
     pub fn count(&self, text: &str) -> Option<usize> {
-        read_model(&self.model, |model| prompt_tokens(model, text))
+        read_model(&self.model, |model| self.family.count(model, text))
+    }
+
+    /// The form the model takes Kenningar in.
+    pub fn form(&self) -> Form {
+        self.family.form()
+    }
+
+    /// The most tokens the model is sent of Kenningar.
+    pub fn prompt_limit(&self) -> usize {
+        self.family.prompt_limit()
     }
 }
 
@@ -255,13 +305,25 @@ impl Transcriber {
     pub fn tokenizer(&self) -> Tokenizer {
         Tokenizer {
             model: Arc::clone(&self.model.0),
+            family: self.family,
         }
     }
 
-    /// Transcribes 16 kHz mono samples. For Whisper the prompt is fitted to [`PROMPT_TOKENS`] by dropping
-    /// whole parts from its front, and heads every 30-second window of a long take. A Qwen3-ASR model is
-    /// sent no prompt: the prompt is written for Whisper, and Bokfink asks for bare words in another
-    /// place (docs/research/bokfink-gguf.md).
+    /// The form the model takes Kenningar in.
+    pub fn form(&self) -> Form {
+        self.family.form()
+    }
+
+    /// The most tokens the model is sent of Kenningar.
+    pub fn prompt_limit(&self) -> usize {
+        self.family.prompt_limit()
+    }
+
+    /// Transcribes 16 kHz mono samples. The prompt is turned into the model's form and fitted to its
+    /// limit by dropping whole parts from its front, so the most important words are kept for either
+    /// family. Whisper's heads every 30-second window of a long take. A Qwen3-ASR model is given the
+    /// words and names as terms of keyword context, nothing when there are none, and runs the whole take
+    /// in one call; the control tags it may write, such as `<laughter>`, are taken out of its text.
     pub fn transcribe(
         &mut self,
         samples: &[f32],
@@ -271,33 +333,37 @@ impl Transcriber {
         let Decoding::Greedy = options.decoding;
         let language =
             CString::new(self.family.language(options.language)).map_err(|_| Error::Nul)?;
-        let (prompt, run) = match self.family {
+        let prompt = options.prompt.in_form(self.family.form());
+        let fitted = prompt.fit(self.family.prompt_limit(), self);
+        let run = match self.family {
             Family::Whisper => {
-                let prompt = options.prompt.fit(PROMPT_TOKENS, self);
-                let c_prompt = CString::new(prompt.text.as_str()).map_err(|_| Error::Nul)?;
+                let c_prompt = CString::new(fitted.text.as_str()).map_err(|_| Error::Nul)?;
                 let request = native::Request::Whisper {
                     language: &language,
-                    prompt: (!prompt.text.is_empty()).then_some(c_prompt.as_c_str()),
+                    prompt: (!fitted.text.is_empty()).then_some(c_prompt.as_c_str()),
                 };
-                let run = self.session.run(samples, request)?;
-                (prompt, run)
+                self.session.run(samples, request)?
             }
             Family::Qwen3Asr => {
+                let terms = prompt
+                    .kept(fitted.dropped)
+                    .into_iter()
+                    .map(|term| CString::new(term).map_err(|_| Error::Nul))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let terms: Vec<&CStr> = terms.iter().map(CString::as_c_str).collect();
                 let request = native::Request::Qwen3Asr {
                     language: &language,
+                    terms: &terms,
                 };
-                let unsent = Fitted {
-                    text: String::new(),
-                    tokens: 0,
-                    dropped: options.prompt.parts().len(),
-                };
-                (unsent, self.session.run(samples, request)?)
+                let mut run = self.session.run(samples, request)?;
+                run.text = text::without_control_tags(&run.text);
+                run
             }
         };
         Ok(Transcript {
             text: run.text,
             complete: run.complete,
-            prompt,
+            prompt: fitted,
             timings: Timings {
                 mel: run.mel,
                 encode: run.encode,
@@ -311,21 +377,9 @@ impl Transcriber {
 impl CountTokens for Transcriber {
     fn count_tokens(&self, text: &str) -> usize {
         self.model
-            .with(|model| prompt_tokens(model, text))
+            .with(|model| self.family.count(model, text))
             .unwrap_or(usize::MAX)
     }
-}
-
-/// Counts as the model reads a Whisper prompt: the text trimmed, after one space. A text the tokenizer
-/// cannot take counts as more than any budget, so it is never sent.
-fn prompt_tokens(model: &native::Model, text: &str) -> usize {
-    let text = text.trim();
-    if text.is_empty() {
-        return 0;
-    }
-    model
-        .tokenize(&format!(" {text}"))
-        .map_or(usize::MAX, |tokens| tokens.len())
 }
 
 /// The speech model and VAD together, which take a recording to text or to «Hørte ingenting». Like the
@@ -412,7 +466,10 @@ impl Engine {
         let transcript = self
             .transcriber
             .transcribe(take.speech.trim(samples), options)?;
-        take.decision = silence_gate::decide(loudest_dbfs, speech, &transcript.text, silence);
+        let prompt = options.prompt.in_form(self.transcriber.form());
+        let given = &prompt.parts()[transcript.prompt.dropped..];
+        take.decision =
+            silence_gate::decide(loudest_dbfs, speech, &transcript.text, silence, given);
         take.transcript = Some(transcript);
         Ok(take)
     }
@@ -441,6 +498,14 @@ mod tests {
         assert_eq!(Family::Whisper.language(Language::Nynorsk), "nn");
         assert_eq!(Family::Qwen3Asr.language(Language::Bokmal), "nb");
         assert_eq!(Family::Qwen3Asr.language(Language::Nynorsk), "nn");
+    }
+
+    #[test]
+    fn whisper_takes_the_sentence_and_qwen3_asr_the_terms() {
+        assert_eq!(Family::Whisper.form(), Form::Sentence);
+        assert_eq!(Family::Whisper.prompt_limit(), PROMPT_TOKENS);
+        assert_eq!(Family::Qwen3Asr.form(), Form::Terms);
+        assert_eq!(Family::Qwen3Asr.prompt_limit(), TERMS_TOKENS);
     }
 
     #[test]

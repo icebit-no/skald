@@ -84,7 +84,8 @@ If the shell does not find `skald`, tell the user that Skald's command line is n
   `skald vocab add "Ola Nordmann" --json`.
 - The sentence shows words in their inflected forms («Vi merget pull-requesten i går.»), which teaches the
   model more than a list of bare words. When a new word inflects, offer a sentence that holds it, and set it
-  with `skald vocab sentence "…" --json` only on the user's yes: it replaces the whole sentence.
+  with `skald vocab sentence "…" --json` only on the user's yes: it replaces the whole sentence. NB-ASR Bokfink
+  is given the words alone, not the sentence.
 
 ## Trying a correction on a recording
 

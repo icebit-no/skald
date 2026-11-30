@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use skald_core::Config;
 use skald_core::state::State;
+use skald_core::vocabulary::Form;
 use skald_models::Status;
 
 /// Everything the window shows. The app builds it from its own state and hands it over whenever any part
@@ -56,15 +57,23 @@ pub enum ModelState {
 #[derive(Clone)]
 pub struct TokenCounter {
     pub limit: usize,
+    /// How the model in use is given Kenningar.
+    pub form: Form,
     count: Rc<dyn Fn(&str) -> usize>,
 }
 
 impl TokenCounter {
+    /// For a model given Kenningar in the sentence form.
     pub fn new(limit: usize, count: impl Fn(&str) -> usize + 'static) -> Self {
         Self {
             limit,
+            form: Form::Sentence,
             count: Rc::new(count),
         }
+    }
+
+    pub fn with_form(self, form: Form) -> Self {
+        Self { form, ..self }
     }
 
     pub fn count(&self, text: &str) -> usize {
@@ -76,6 +85,7 @@ impl fmt::Debug for TokenCounter {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("TokenCounter")
             .field("limit", &self.limit)
+            .field("form", &self.form)
             .finish_non_exhaustive()
     }
 }

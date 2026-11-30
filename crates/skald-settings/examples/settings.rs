@@ -10,7 +10,8 @@
 //!
 //! `--tab generelt|kenningar|historikk|agenter|om` opens that tab. `--nynorsk` starts with Skriftspråk set
 //! to nynorsk, so the window is in nynorsk (D-66), and `--switch` turns Skriftspråk between bokmål and
-//! nynorsk every three seconds, as the menu would. Agenter looks at this machine as the app
+//! nynorsk every three seconds, as the menu would. `--terms` counts Kenningar as for a model given the words
+//! alone, as Bokfink is. Agenter looks at this machine as the app
 //! does and installs the Claude skill into Claude Code's own folder, so give it another one to try the
 //! button: `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
 
@@ -23,6 +24,7 @@ use skald_core::Config;
 use skald_core::config::Language;
 use skald_core::history::Entry;
 use skald_core::state::State;
+use skald_core::vocabulary::Form;
 use skald_models::Status;
 use skald_settings::{
     Action, Compute, Microphones, ModelState, SettingsModel, SettingsWindow, Tab, TokenCounter,
@@ -48,12 +50,16 @@ fn main() {
     };
     let nynorsk = arguments.iter().any(|argument| argument == "--nynorsk");
     let switch = arguments.iter().any(|argument| argument == "--switch");
+    let terms = arguments.iter().any(|argument| argument == "--terms");
 
     let application = gpui_kit::application().with_quit_mode(QuitMode::LastWindowClosed);
     application.run(move |cx: &mut App| {
         let mut model = sample();
         if nynorsk {
             model.config.language = Language::Nynorsk;
+        }
+        if terms {
+            model.tokens = model.tokens.map(|counter| counter.with_form(Form::Terms));
         }
         let app = Rc::new(Example {
             model: RefCell::new(model),

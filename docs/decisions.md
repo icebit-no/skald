@@ -5,6 +5,39 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-75 — Bokfink gets Kenningar's words as terms, the most important first; its silence and tags are handled
+
+2026-11-30, Claude, from the lead's brief for items 4 to 7 of what Skald needs in
+[research/bokfink-gguf.md](research/bokfink-gguf.md) and the measurements in
+[research/bokfink-kenningar.md](research/bokfink-kenningar.md).
+
+Bokfink is given Kenningar's words and names as terms of keyword context, each word or name one term so a name of
+several words stays whole, joined by spaces in the system message, as NbAiLab's card asks; the sentence is
+Whisper's and is not sent, and with no words nothing is sent, since the card prefers no context when there is no
+vocabulary. The terms go in reverse: Bokfink heeds the front of its list (with four keywords at the front of 60 to
+199 terms all four took effect, at the end one or none), while Whisper keeps the end of its prompt, so Kenningar
+keeps its one rule, the most important word last, for either model. The list is fitted to 223 tokens, the same as
+Whisper's prompt, by dropping the least important words: the context would hold tens of thousands, but the card asks
+for a short list, a full 223 tokens already adds 80 to 100 ms to a take, a list of 551 tokens measured no better,
+and a list fitted for one model then fits the other. The token meter counts what the model in use is sent, in its
+form and against its limit, and Kenningar says when the model in use gets the words alone.
+
+Bokfink has no no-speech probability, so the level and VAD must stop a silent take before it runs; they stopped
+all 40 silent and noisy takes. Without that, Bokfink writes nothing in bokmål, but «Det er.», «Ja.» or «Takk.» in
+nynorsk, and given words it may write one of them. «takk» joins the known phrases, and a text that is wholly one
+of the words or names the model was given counts as a known phrase too, under the same 350 ms of speech. A
+configuration file keeps the known phrases it was written with, so «takk» reaches new ones only. transcribe.cpp
+leaves the control tags Bokfink may write (`<laughter>`, `<inaudible>`) in its text, since its Qwen3-ASR family
+ignores `keep_special_tags`; `skald-engine` takes them out. Bokfink runs the whole take in one call, so nothing of
+Whisper's 30-second windows applies to it: a take of 103 s came back complete in 2.6 s. `skald bench --words`
+gives both models the words as Skald does, so the two can be measured with Kenningar.
+
+Evidence: [research/bokfink-kenningar.md](research/bokfink-kenningar.md), the tests in
+`crates/skald-core/src/vocabulary.rs`, `silence.rs` and `silence_gate.rs`, `crates/skald-engine/src/text.rs`, and
+the Bokfink tests in `crates/skald-engine/tests/model.rs`. Changed: [design.md](design.md#vocabulary-and-corrections)
+and [Silence](design.md#silence), [plan.md](plan.md) M3, [research/bokfink-gguf.md](research/bokfink-gguf.md), the
+default known phrases, packaging/skills/skald.
+
 ## D-73 — A second of audio around the speech; no filters, no beam search
 
 2026-11-30, the lead, from the measurements Thomas asked for in D-71.

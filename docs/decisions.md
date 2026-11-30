@@ -5,6 +5,17 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-76 — Numbers, dates and abbreviations stay as the model writes them
+
+2026-11-30, Thomas.
+
+In M3 a third of NB-Whisper's word errors on the USB microphone came from how it writes numbers: «3.12.» for «3.
+desember», «20.1.2027», «pga» for «på grunn av» ([research/bokfink-bench.md](research/bokfink-bench.md)). Thomas
+dictates mostly as input to AI agents, where shorter text and less of it is better, so these are not errors for
+him. Skald inserts numbers, dates and abbreviations as the model writes them and rewrites none of them; a
+correction in Kenningar can still change a form the user wants otherwise. Word error rates in docs/research count
+them as errors; read the comparisons with that in mind. Changed: [design.md](design.md#insertion).
+
 ## D-75 — Bokfink gets Kenningar's words as terms, the most important first; its silence and tags are handled
 
 2026-11-30, Claude, from the lead's brief for items 4 to 7 of what Skald needs in

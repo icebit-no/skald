@@ -20,17 +20,22 @@ to build, in which order, is the [plan](plan.md).
 
 ## Starting a worker
 
-Workers appear in the Herdr window as sub-tabs under the lead, indented beneath it. That happens when the lead
-starts them with `hc run` from its own terminal, which makes the worker a child of the lead:
+Each worker gets a tab of its own in the Herdr window, named after it, in the lead's space. The lead starts it
+with `hc run` from its own terminal, which makes the worker a child of the lead, then gives the terminal a tab:
 
 ```sh
 git worktree add ../skald-worktrees/<slug> -b thomastvedt/<slug> main
 hc run --bg --name skald-<slug> --cwd ../skald-worktrees/<slug> \
   claude --model claude-opus-5-5 --effort xhigh "<brief>"
+herdr-app do terminal.keep '{"terminal":"<address>"}'
+herdr-app do tab.rename '{"id":"<tab>","name":"skald-<slug>"}'
 ```
 
-- Start workers with `hc run`, never with `herdr-app do tab.new`: a tab made that way has no parent and shows
-  up as a tab of its own, not under the lead.
+- Start workers with `hc run`, not with `herdr-app do tab.new`: a tab made that way has no parent, so it does
+  not end with the lead or report to it.
+- `terminal.keep` puts the tab in the space the window shows. When that is not the lead's space, select the
+  lead's space first and show the person's space and tab again afterwards.
+- Closing a worker's tab ends the worker.
 - Put the brief in the `run` call; a message sent to an agent that is still starting can be lost. Check that
   `first_message.sent` is true in the reply.
 - A child ends when its parent ends. Keep the lead running for the whole run, and close each worker after its

@@ -127,7 +127,8 @@ as `<laughter>`, are taken out.
 
 The text is put on the clipboard and pasted with ⌘V (Ctrl+V) after the key is released, with a trailing space so
 consecutive takes do not run together. Then the previous clipboard is put back, unless «Kopier også teksten til
-utklippstavlen» is ticked. Corrections are applied before insertion.
+utklippstavlen» is ticked. Corrections are applied before insertion. Numbers, dates and abbreviations go in as the
+model writes them, «3.12.» or «pga» included (D-76).
 
 Putting the previous clipboard back means reading it, and macOS may ask once whether Skald may do that. If the
 user says no, the text stays on the clipboard. Contents marked concealed or transient, as password managers

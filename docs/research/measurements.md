@@ -14,7 +14,8 @@ distance; a check of every take outside the bench's scoring found none either. T
 D-16 came from diktafon (greedy whisper-server, no VAD, no silence cut); they do not show in Skald on these takes.
 What goes wrong at 1 m is words misheard in muffled audio. Close up, most word errors are spelling the model chose
 rather than words misheard: dates written as numerals, forms such as «utsatt» for «utsett», and now and then a
-bokmål form in a nynorsk text. These cost every configuration alike.
+bokmål form in a nynorsk text. These cost every configuration alike. Numbers and dates written short are what
+Thomas wants (D-76), so for him the rates here are higher than what he meets.
 
 ## Settings, one at a time and together
 

@@ -5,6 +5,60 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-78 — `skald start`, `skald stop` and `skald toggle` start and stop a take on every system
+
+2026-11-30, Thomas (the commands on every system, so a launcher, a Stream Deck button, a script or an agent can
+drive dictation); Claude (how a command's take meets the keys, and the answers).
+
+On macOS and Windows the three commands answered `invalid`, since Skald hears the keyboard itself there (D-39).
+They start and stop a take there too, with the overlay, the sounds and the menu bar item's dots as for any
+take, and they are MCP tools: D-39 kept them from agents as having no reason to hold the key, and Thomas
+wants an agent to be able to drive dictation.
+
+**A command's take is hands-free.** No key is held behind a command, so the two rules that tell a take from a
+right-⌘ shortcut, the 200 ms before arming and another key cancelling, have nothing to guard: the take starts at
+once, and while it runs the hold key starts nothing and other keys cancel nothing, so the user can type and
+use shortcuts. The overlay shows Håndfritt, the padlock and «⌃⌘X stopper», which holds: ⌃⌘X stops it, as it
+stops any hands-free take, and `skald stop` stops one ⌃⌘X started. The held take's «slipp ⌘» would name a
+key no one holds, and a third hint naming the command was not made. `start` while a hands-free take runs and
+`stop` while none does change nothing. A `start` with no `stop` ends at the 120 s cap, and its text is
+inserted, as a hands-free take's is; the watchdog reads the hold key's real state, which says nothing of a
+command.
+
+**A take held with the key is the key's.** While the hold key is down alone, armed or arming, `start`, `stop`
+and `toggle` leave the take alone and answer that the key holds one, and the release ends it. The hand on the
+key is the user's own, at that moment; a command may come from a script that cannot know it. A hold a
+shortcut spoiled holds no take while its key stays down, so a command may start one beside it, as the chord
+does.
+
+**Where.** The commands go to skald-input's hold machine, which already settles the hold key against the chord
+(D-36), so the rules between keys and commands live in one place and are tested on the fake clock. On macOS
+and Windows the listener's thread waits on the keyboard, which nothing else can wake, so a command handed to
+it could wait half a second; the socket's thread changes the machine itself, under the lock the listener's
+thread takes for each key, and every event is sent under that lock, so the events arrive in the machine's
+order. On Linux the desktop's key bindings run `start` and `stop` for the hold key, and Skald cannot tell a
+binding from a script, so there they stay the key's press and release, with the 200 ms, and `toggle` stays the
+chord, as D-39 has them.
+
+**Answers.** Each answers `take`, the take running afterwards (`none`, `held` or `hands_free`), and `changed`,
+false when the command found the take as it asks; either way it exits with 0, as `vocab add` of a word already
+there does. They replace the bare `pressed`, `released` and `toggled`. The requests are unchanged, so the
+protocol stays at version 1: a running Skald from before this carries out every request, and only its answer
+to these three, on Linux, is not understood by a newer `skald`. An MCP tool says whether a second call changes
+nothing more, which `toggle`'s does.
+
+**Not built: the text back.** An agent that wants the text rather than having it inserted could ask for it
+with `skald stop --print`. The text comes from the pipeline, which inserts it, after the stop has been
+answered; giving it back means carrying a reply from the stop through the hold machine's event, the take's
+job, the pipeline and the overlay's ending, so it is left as a possible next step. Meanwhile `skald last` has
+the text a few seconds after the stop.
+
+Evidence: the tests in `crates/skald-input/src/hold.rs`, `listener.rs` and `linux/listener.rs`,
+`crates/skald-control/tests/cli.rs` and `mcp.rs`, and `crates/skald/src/dictation.rs` and `control.rs`. Skald
+was not run beside the user's own for this: a second Skald on the same Mac would hear the same keys and
+insert into the same window. Changed: [design.md](design.md#recording) (Recording, Overlay, Command line),
+[plan.md](plan.md) M2, packaging/skills/skald.
+
 ## D-76 — Numbers, dates and abbreviations stay as the model writes them
 
 2026-11-30, Thomas.
@@ -917,6 +971,7 @@ the key's real state, with `invalid`. They are no MCP tools, since an agent has 
 and text is not inserted: each take is kept in the history and printed. Changed:
 [design.md](design.md#recording) (Recording, Command line), [plan.md](plan.md) M5.
 Insertion on Linux: D-42. The screen on Linux: D-44. The tray on Linux: D-46. Bindings only: D-47.
+On macOS and Windows the commands start and stop a take, and they are MCP tools: D-78.
 
 
 ## D-38 — Right Ctrl, Ctrl+V and the clipboard on Windows; a window run as administrator is checked first

@@ -36,7 +36,9 @@ const INSTRUCTIONS: &str = "Skald is the user's Norwegian push-to-talk dictation
     says Skald wrote a word wrong, read `last` or `history` first, add a correction with `fix_add` for the \
     wrong form as Skald wrote it, and, where the model needs to hear the word, add it with `vocab_add`. \
     Corrections come from evidence: add one only for a word that broke in a real dictation. The model \
-    keeps only the last 223 tokens of Kenningar, so the most important word goes last. An error is \
+    keeps only the last 223 tokens of Kenningar, so the most important word goes last. `start`, `stop` \
+    and `toggle` start and stop a take as the user's own keys do, and Skald inserts its text where the \
+    user's cursor is; start one only when the user asks. An error is \
     {\"error\": {\"code\", \"message\"}}, with the message in Norwegian bokmål for the user.";
 
 const PARSE_ERROR: i64 = -32700;
@@ -211,6 +213,8 @@ pub(crate) struct Tool {
     read_only: bool,
     /// Whether a call may overwrite or remove what is there, rather than only add to it.
     destructive: bool,
+    /// Whether a second call with the same arguments changes nothing more.
+    idempotent: bool,
 }
 
 pub(crate) struct Param {
@@ -237,7 +241,7 @@ const fn text(name: &'static str, about: &'static str) -> Param {
     }
 }
 
-pub(crate) const TOOLS: [Tool; 17] = [
+pub(crate) const TOOLS: [Tool; 20] = [
     Tool {
         name: "last",
         title: "Den siste teksten",
@@ -246,6 +250,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         params: &[],
         read_only: true,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "history",
@@ -254,6 +259,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         params: &[],
         read_only: true,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "fix_list",
@@ -262,6 +268,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         params: &[],
         read_only: true,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "fix_add",
@@ -279,6 +286,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         ],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "fix_remove",
@@ -287,6 +295,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         params: &[text("from", "The words the correction replaces.")],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "vocab_list",
@@ -297,6 +306,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         params: &[],
         read_only: true,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "vocab_add",
@@ -306,6 +316,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         params: &[text("word", "One word, or a name with spaces.")],
         read_only: false,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "vocab_remove",
@@ -314,6 +325,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         params: &[text("word", "The word exactly as `vocab_list` shows it.")],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "vocab_sentence",
@@ -323,6 +335,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         params: &[text("sentence", "The whole sentence.")],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "config_get",
@@ -336,6 +349,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         }],
         read_only: true,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "config_set",
@@ -357,6 +371,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         ],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "mic_list",
@@ -367,6 +382,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         params: &[],
         read_only: true,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "mic_use",
@@ -381,6 +397,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         }],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "mic_order",
@@ -395,6 +412,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         }],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "model_list",
@@ -404,6 +422,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         params: &[],
         read_only: true,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "model_use",
@@ -415,6 +434,7 @@ pub(crate) const TOOLS: [Tool; 17] = [
         )],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "transcribe",
@@ -426,6 +446,45 @@ pub(crate) const TOOLS: [Tool; 17] = [
         params: &[text("path", "The WAV file's full path.")],
         read_only: true,
         destructive: false,
+        idempotent: true,
+    },
+    Tool {
+        name: "start",
+        title: "Start et opptak",
+        about: "Starts a take, which records from the user's microphone with Skald's overlay showing until \
+                `stop`, the user's hands-free shortcut or the 120-second cap. Skald then inserts the text \
+                where the user's cursor is, in whatever app has the focus; it is not returned here, and \
+                `last` has it a few seconds after the take ends. `take` is the take running afterwards, \
+                `none`, `held` or `hands_free`, and `changed` is false when the call found it as asked. A \
+                take the user holds with the key to talk is left alone. On Linux, where the desktop's key \
+                bindings run `start` and `stop` for that key, they press and release it, so the take is \
+                `held`.",
+        params: &[],
+        read_only: false,
+        destructive: false,
+        idempotent: true,
+    },
+    Tool {
+        name: "stop",
+        title: "Stopp opptaket",
+        about: "Stops the take `start` began, or one the user started hands-free, and Skald inserts its \
+                text where the user's cursor is; `last` has it a few seconds later. A take the user holds \
+                with the key is left to the key. Answers like `start`, with `take` `none` once stopped and \
+                `changed` false when no take was running.",
+        params: &[],
+        read_only: false,
+        destructive: false,
+        idempotent: true,
+    },
+    Tool {
+        name: "toggle",
+        title: "Start eller stopp et håndfritt opptak",
+        about: "Starts a hands-free take, or stops the one running as `stop` does, as the user's hands-free \
+                shortcut does. Answers like `start`.",
+        params: &[],
+        read_only: false,
+        destructive: false,
+        idempotent: false,
     },
 ];
 
@@ -450,7 +509,7 @@ impl Tool {
         });
         if !self.read_only {
             annotations["destructiveHint"] = json!(self.destructive);
-            annotations["idempotentHint"] = json!(true);
+            annotations["idempotentHint"] = json!(self.idempotent);
         }
         json!({
             "name": self.name,
@@ -635,6 +694,9 @@ mod tests {
                     path: "/tmp/opptak.wav".into(),
                 },
             ),
+            ("start", json!({}), Request::Start),
+            ("stop", json!({}), Request::Stop),
+            ("toggle", json!({}), Request::Toggle),
         ]
     }
 

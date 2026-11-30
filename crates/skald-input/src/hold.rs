@@ -12,6 +12,11 @@
 //! between. While it runs the hold key starts nothing and other keys cancel nothing, so the user can type
 //! and use shortcuts. It can also end without the chord, at the cap or when its microphone goes away;
 //! the caller then says so with [`HoldMachine::hands_free_ended`], so the next press starts a new one.
+//!
+//! A [`Remote`] press comes from outside the keyboard, with no key held behind it, so there is no shortcut
+//! to tell apart from a take: a take it starts is hands-free and starts at once, and it stops the
+//! hands-free take running, whichever started it. While the hold key is down alone the take is the key's,
+//! and a remote press leaves it alone.
 
 use std::time::{Duration, Instant};
 
@@ -49,10 +54,32 @@ pub enum HoldEvent {
     /// Another key joined the hold key: the take is thrown away. Also a hands-free take whose key
     /// events can no longer be trusted, as after [`HoldMachine::reset`].
     Cancelled,
-    /// The hands-free chord was pressed: a hands-free take starts, and speech may begin at once.
+    /// The hands-free chord or a remote press started a hands-free take, and speech may begin at once.
     HandsFreeStarted { at: Instant },
-    /// The hands-free chord was pressed again: the hands-free take ends and is transcribed.
+    /// The hands-free chord was pressed again, or a remote press stopped the take: the hands-free take
+    /// ends and is transcribed.
     HandsFreeStopped,
+}
+
+/// A press from outside the keyboard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Remote {
+    /// Starts a hands-free take, unless a take runs.
+    Start,
+    /// Stops the hands-free take running.
+    Stop,
+    /// Starts a hands-free take, or stops the one running.
+    Toggle,
+}
+
+/// The take a hold is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Taking {
+    /// No take runs, and none is arming.
+    Idle,
+    /// The hold key is down alone: its take has armed, or arms if the key stays down.
+    Held,
+    HandsFree,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,6 +126,14 @@ impl HoldMachine {
 
     pub fn is_hands_free(&self) -> bool {
         self.state == State::HandsFree
+    }
+
+    pub fn taking(&self) -> Taking {
+        match self.state {
+            State::Pressed { .. } | State::Armed { .. } => Taking::Held,
+            State::HandsFree => Taking::HandsFree,
+            State::Idle | State::WaitingForRelease { .. } => Taking::Idle,
+        }
     }
 
     /// The hold key went down or up; `sample` says which.
@@ -212,6 +247,24 @@ impl HoldMachine {
                 Some(HoldEvent::HandsFreeStarted { at: now })
             }
             State::Pressed { .. } | State::Armed { .. } => self.other_key_pressed(now),
+        }
+    }
+
+    /// A press from outside the keyboard. A hold the key spoiled, its key still down, is no take, so a
+    /// take may start beside it, as the chord's does.
+    pub fn remote(&mut self, now: Instant, remote: Remote) -> Option<HoldEvent> {
+        match (self.state, remote) {
+            (State::Pressed { .. } | State::Armed { .. }, _)
+            | (State::HandsFree, Remote::Start)
+            | (State::Idle | State::WaitingForRelease { .. }, Remote::Stop) => None,
+            (State::HandsFree, Remote::Stop | Remote::Toggle) => {
+                self.state = State::Idle;
+                Some(HoldEvent::HandsFreeStopped)
+            }
+            (State::Idle | State::WaitingForRelease { .. }, Remote::Start | Remote::Toggle) => {
+                self.state = State::HandsFree;
+                Some(HoldEvent::HandsFreeStarted { at: now })
+            }
         }
     }
 
@@ -705,6 +758,125 @@ mod tests {
         assert!(!machine.is_hands_free());
     }
 
+    #[test]
+    fn a_remote_start_begins_a_hands_free_take_at_once_and_a_stop_ends_it() {
+        let clock = Clock::new();
+        let mut machine = HoldMachine::new();
+        assert_eq!(machine.remote(clock.at(0), Remote::Stop), None);
+        assert_eq!(machine.taking(), Taking::Idle);
+
+        assert_eq!(
+            machine.remote(clock.at(10), Remote::Start),
+            Some(HoldEvent::HandsFreeStarted { at: clock.at(10) })
+        );
+        assert_eq!(machine.taking(), Taking::HandsFree);
+        assert_eq!(
+            machine.next_tick(),
+            None,
+            "nothing arms and no key is watched"
+        );
+        assert_eq!(machine.remote(clock.at(500), Remote::Start), None);
+        assert_eq!(
+            machine.remote(clock.at(9000), Remote::Stop),
+            Some(HoldEvent::HandsFreeStopped)
+        );
+        assert_eq!(machine.taking(), Taking::Idle);
+
+        assert_eq!(
+            machine.remote(clock.at(10_000), Remote::Toggle),
+            Some(HoldEvent::HandsFreeStarted {
+                at: clock.at(10_000)
+            })
+        );
+        assert_eq!(
+            machine.remote(clock.at(11_000), Remote::Toggle),
+            Some(HoldEvent::HandsFreeStopped)
+        );
+    }
+
+    #[test]
+    fn keys_start_and_cancel_nothing_during_a_remote_take_and_the_chord_stops_it() {
+        let clock = Clock::new();
+        let mut machine = HoldMachine::new();
+        machine.remote(clock.at(0), Remote::Start);
+        // Right ⌘ held long enough to arm, then typing.
+        assert_eq!(machine.hold_key_changed(clock.at(1000), ALONE), None);
+        assert_eq!(machine.other_key_pressed(clock.at(1050)), None);
+        assert_eq!(run_until(&mut machine, clock.at(5000), ALONE), []);
+        assert_eq!(machine.hold_key_changed(clock.at(5100), UP), None);
+        assert!(machine.is_hands_free());
+        assert_eq!(
+            machine.hands_free_pressed(clock.at(6000)),
+            Some(HoldEvent::HandsFreeStopped)
+        );
+        machine.hands_free_released();
+
+        // A hands-free take the chord started stops at a remote press.
+        machine.hands_free_pressed(clock.at(7000));
+        machine.hands_free_released();
+        assert_eq!(
+            machine.remote(clock.at(8000), Remote::Stop),
+            Some(HoldEvent::HandsFreeStopped)
+        );
+    }
+
+    #[test]
+    fn a_remote_press_leaves_a_take_held_with_the_key_alone() {
+        let every = [Remote::Start, Remote::Stop, Remote::Toggle];
+        let clock = Clock::new();
+        let mut machine = HoldMachine::new();
+        machine.hold_key_changed(clock.at(0), ALONE);
+        for remote in every {
+            assert_eq!(machine.remote(clock.at(50), remote), None, "{remote:?}");
+        }
+        assert_eq!(machine.taking(), Taking::Held);
+        assert_eq!(
+            run_until(&mut machine, clock.at(200), ALONE),
+            [HoldEvent::Armed {
+                pressed_at: clock.at(0)
+            }]
+        );
+        for remote in every {
+            assert_eq!(machine.remote(clock.at(900), remote), None, "{remote:?}");
+        }
+        assert_eq!(machine.taking(), Taking::Held);
+        assert_eq!(
+            machine.hold_key_changed(clock.at(3000), UP),
+            Some(HoldEvent::Released)
+        );
+
+        // A hold a shortcut spoiled holds no take while its key stays down, so one may start beside it.
+        machine.hold_key_changed(clock.at(4000), ALONE);
+        assert_eq!(
+            machine.other_key_pressed(clock.at(4050)),
+            Some(HoldEvent::NotArmed)
+        );
+        assert_eq!(machine.taking(), Taking::Idle);
+        assert_eq!(
+            machine.remote(clock.at(4100), Remote::Start),
+            Some(HoldEvent::HandsFreeStarted { at: clock.at(4100) })
+        );
+        assert_eq!(machine.hold_key_changed(clock.at(4300), UP), None);
+        assert!(machine.is_hands_free());
+    }
+
+    #[test]
+    fn a_remote_take_ended_by_the_app_lets_the_next_start_begin_one() {
+        let clock = Clock::new();
+        let mut machine = HoldMachine::new();
+        machine.remote(clock.at(0), Remote::Start);
+        // The cap, at 120 s.
+        machine.hands_free_ended();
+        assert_eq!(machine.taking(), Taking::Idle);
+        assert_eq!(
+            machine.remote(clock.at(121_000), Remote::Start),
+            Some(HoldEvent::HandsFreeStarted {
+                at: clock.at(121_000)
+            })
+        );
+        assert_eq!(machine.reset(), Some(HoldEvent::Cancelled));
+    }
+
     /// Where a caller stands after the events so far: whether a microphone opened at the press is still
     /// open, and whether a take is running.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -734,8 +906,8 @@ mod tests {
 
     #[test]
     fn every_press_ends_in_armed_or_not_armed_and_every_take_ends_once() {
-        // Hands-free takes and the chord's key join the hold key's events; a take the app ends itself
-        // ends without an event.
+        // Hands-free takes, the chord's key and remote presses join the hold key's events; a take the app
+        // ends itself ends without an event.
         // A small linear congruential generator, so the sequences are the same on every run.
         let mut seed: u64 = 0x5eed;
         let mut next = |below: u64| {
@@ -754,7 +926,7 @@ mod tests {
                 ms += next(400);
                 let now = clock.at(ms);
                 let sample = samples[next(3) as usize];
-                let event = match next(7) {
+                let event = match next(8) {
                     0 => machine.hold_key_changed(now, sample),
                     1 => machine.other_key_pressed(now),
                     2 => machine.tick(now, sample),
@@ -771,6 +943,11 @@ mod tests {
                             machine.hands_free_ended();
                         }
                         None
+                    }
+                    6 => {
+                        let remote =
+                            [Remote::Start, Remote::Stop, Remote::Toggle][next(3) as usize];
+                        machine.remote(now, remote)
                     }
                     _ => (next(10) == 0).then(|| machine.reset()).flatten(),
                 };

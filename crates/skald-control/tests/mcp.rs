@@ -182,6 +182,9 @@ fn every_command_is_a_tool_and_install_and_mcp_are_not() {
             "model_list",
             "model_use",
             "transcribe",
+            "start",
+            "stop",
+            "toggle",
         ]
     );
     for tool in tools {
@@ -206,6 +209,43 @@ fn every_command_is_a_tool_and_install_and_mcp_are_not() {
     };
     assert_eq!(read_only("history"), true);
     assert_eq!(read_only("fix_add"), false);
+    let idempotent = |name: &str| {
+        tools.iter().find(|tool| tool["name"] == name).unwrap()["annotations"]["idempotentHint"]
+            .clone()
+    };
+    assert_eq!(idempotent("start"), true);
+    assert_eq!(idempotent("toggle"), false);
+}
+
+#[cfg(any(unix, windows))]
+#[test]
+fn a_take_is_started_and_stopped_through_the_running_skald() {
+    let (_folder, paths) = folder();
+    let (app, serving) = common::running(&paths);
+    let mut lines = initialize();
+    for (index, tool) in ["start", "start", "stop", "toggle"].iter().enumerate() {
+        lines.push(call(index + 1, tool, json!({})));
+    }
+    let answers = session(&paths, &lines);
+    let taken: Vec<Value> = answers[1..]
+        .iter()
+        .map(|answer| structured(answer).clone())
+        .collect();
+    assert_eq!(
+        taken,
+        [
+            json!({"running": true, "take": "hands_free", "changed": true}),
+            json!({"running": true, "take": "hands_free", "changed": false}),
+            json!({"running": true, "take": "none", "changed": true}),
+            json!({"running": true, "take": "hands_free", "changed": true}),
+        ]
+    );
+    assert_eq!(app.takes.lock().unwrap().len(), 4);
+    serving.stop();
+
+    let answer = call_once(&paths, "stop", json!({}));
+    assert_eq!(answer["result"]["isError"], true, "{answer}");
+    assert_eq!(structured(&answer)["error"]["code"], "not_running");
 }
 
 #[test]

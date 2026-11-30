@@ -7,8 +7,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use skald_audio::Connected;
-use skald_control::protocol::Tokens;
-use skald_control::{Error, ErrorCode, Machine, Microphones, Model, Skald, Transcribed};
+use skald_control::protocol::{TakeKind, TakeState, Tokens};
+use skald_control::{
+    Error, ErrorCode, Machine, Microphones, Model, Skald, TakeCommand, Transcribed,
+};
 use skald_core::Config;
 use skald_core::corrections::Counts;
 use skald_core::history::History;
@@ -17,7 +19,7 @@ use skald_core::silence_gate::Decision;
 use skald_core::state::State;
 use skald_core::vocabulary::Prompt;
 use skald_engine::{Decoding, Engine, PROMPT_TOKENS, Take, TakeOptions};
-use skald_input::PressRefused;
+use skald_input::{PressRefused, Remote, RemoteAnswer, Taking};
 use skald_models::{MODELS, Status};
 
 use crate::dictation::microphone_order;
@@ -222,23 +224,36 @@ impl Skald for Control {
             .map_err(failed)
     }
 
-    fn press_hold_key(&self, down: bool) -> Result<(), Error> {
-        skald_input::press_hold_key(down).map_err(refused)
-    }
-
-    fn toggle_hands_free(&self) -> Result<(), Error> {
-        skald_input::toggle_hands_free().map_err(refused)
+    /// The hold-key listener carries the command out beside the keys, so the two never fight over a take.
+    fn take(&self, command: TakeCommand) -> Result<TakeState, Error> {
+        skald_input::remote(remote(command))
+            .map(take_state)
+            .map_err(refused)
     }
 }
 
-/// Why a key binding's press reached no take, for the command line.
+fn remote(command: TakeCommand) -> Remote {
+    match command {
+        TakeCommand::Start => Remote::Start,
+        TakeCommand::Stop => Remote::Stop,
+        TakeCommand::Toggle => Remote::Toggle,
+    }
+}
+
+fn take_state(answer: RemoteAnswer) -> TakeState {
+    TakeState {
+        take: match answer.taking {
+            Taking::Idle => TakeKind::None,
+            Taking::Held => TakeKind::Held,
+            Taking::HandsFree => TakeKind::HandsFree,
+        },
+        changed: answer.changed,
+    }
+}
+
+/// Why a take asked for reached no listener, for the command line.
 fn refused(refused: PressRefused) -> Error {
     match refused {
-        PressRefused::KeyHeard => Error::new(
-            ErrorCode::Invalid,
-            "Her lytter Skald selv på tastaturet, så «skald start», «skald stop» og «skald toggle» \
-             trengs ikke.",
-        ),
         PressRefused::NotListening => {
             Error::new(ErrorCode::Failed, "Skald lytter ikke etter tasten nå.")
         }
@@ -629,24 +644,36 @@ mod tests {
     }
 
     #[test]
-    fn the_hold_key_is_pressed_only_where_a_key_binding_holds_it() {
-        let run = running("control-hold-key", Vec::new());
-        for refused in [
-            run.control.press_hold_key(true).unwrap_err(),
-            run.control.toggle_hands_free().unwrap_err(),
-        ] {
-            if cfg!(target_os = "linux") {
-                // No listener runs in the test, so the press reaches nothing.
-                assert_eq!(refused.code, ErrorCode::Failed);
-            } else {
-                assert_eq!(refused.code, ErrorCode::Invalid);
-                assert!(
-                    refused.message.contains("«skald start»"),
-                    "{}",
-                    refused.message
-                );
-            }
+    fn a_take_asked_for_goes_to_the_hold_key_listener_on_every_system() {
+        let run = running("control-take", Vec::new());
+        for command in [TakeCommand::Start, TakeCommand::Stop, TakeCommand::Toggle] {
+            // No listener runs in the test, so the command reaches nothing.
+            let refused = run.control.take(command).unwrap_err();
+            assert_eq!(refused.code, ErrorCode::Failed, "{command:?}");
         }
+        assert_eq!(remote(TakeCommand::Toggle), Remote::Toggle);
+        let answered = |changed, taking| take_state(RemoteAnswer { changed, taking });
+        assert_eq!(
+            answered(true, Taking::HandsFree),
+            TakeState {
+                take: TakeKind::HandsFree,
+                changed: true
+            }
+        );
+        assert_eq!(
+            answered(false, Taking::Held),
+            TakeState {
+                take: TakeKind::Held,
+                changed: false
+            }
+        );
+        assert_eq!(
+            answered(true, Taking::Idle),
+            TakeState {
+                take: TakeKind::None,
+                changed: true
+            }
+        );
     }
 
     #[test]

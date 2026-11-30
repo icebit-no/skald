@@ -90,6 +90,8 @@ The binary joins them.
 - [x] `skald` command line over a local socket only the user can open; `--json` on every command; writes the
       configuration file directly when the app is not running.
 - [x] Claude skill in `packaging/skills/skald/`, installed with `skald skill install`; `skald mcp`.
+- [x] `skald start`, `skald stop` and `skald toggle` start and stop a take on every system, for a launcher, a
+      button, a script or an agent, and are MCP tools (D-78).
 - [x] App icon in granite: 1024, 512, 256, 128 and 64 px from the chosen drawing, own drawings for 32 and
       16 px, and the one-colour ᚨ for the menu bar, with the source they are rendered from.
 - [ ] `.app` bundle signed with Developer ID and notarized: built and signed in `packaging/macos/`; ticked once

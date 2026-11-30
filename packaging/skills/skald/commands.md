@@ -120,14 +120,29 @@ would insert and `model_text` the model's text before corrections, both null whe
 `too_little_speech`, `no_words` or `known_phrase`. Without a running Skald, the command loads the model
 itself first.
 
-## The key, from a key binding
+## Takes
 
-**`skald start`** and **`skald stop`** press and release the key the user holds to talk, and **`skald toggle`**
-starts or stops a hands-free take. They are for key bindings of the desktop on Linux, where Skald cannot hear
-the keyboard itself, as in Hyprland's `bindn = , Control_R, exec, skald start`,
-`bindrn = CTRL, Control_R, exec, skald stop` and `bind = CTRL SUPER, X, exec, skald toggle`; they are no
-tools, and an agent has no reason to run them. `{"running"}`; `not_running` while Skald is not running, and
-`invalid` on a system where Skald listens to the keyboard itself.
+**`skald start`** · tool `start`. Starts a take as the user starts one: the overlay shows, the start sound
+plays, and Skald records from the user's microphone until `skald stop`, the hands-free shortcut (⌃⌘X on
+macOS, Ctrl+Win+X on Windows, Ctrl+Super+X on Linux) or the 120-second cap. Then it inserts the text where the
+user's cursor is, in whatever app has the focus. The text is not printed; `skald last` has it a few seconds
+after the take ends. On macOS and Windows the take is hands-free and starts at once, and keys the user
+presses meanwhile neither start nor cancel anything. A take the user holds with the key to talk is theirs:
+`start`, `stop` and `toggle` leave it alone.
+
+**`skald stop`** · tool `stop`. Stops the take `start` began, or one the user started hands-free, and its
+text is inserted.
+
+**`skald toggle`** · tool `toggle`. Starts a hands-free take, or stops the one running.
+
+Each answers `{"running", "take", "changed"}`: `take` is the take running afterwards, `none`, `held` (the user
+holds the key, and the take ends when they let go) or `hands_free`, and `changed` is false when the command
+found the take as it asks, as a `start` while a take runs. `not_running` while Skald is not running.
+
+On Linux the desktop's key bindings run these commands for the keys, as in Hyprland's
+`bindn = , Control_R, exec, skald start`, `bindrn = CTRL, Control_R, exec, skald stop` and
+`bind = CTRL SUPER, X, exec, skald toggle`. There `start` and `stop` press and release the key under its
+rules: the take arms once the key has been down for 200 ms, and it is `held`.
 
 ## Errors
 

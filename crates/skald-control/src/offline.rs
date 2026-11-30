@@ -12,8 +12,8 @@ use skald_core::paths::Paths;
 use skald_core::state::State;
 use skald_core::vocabulary::Prompt;
 
-use crate::protocol::{Error, ErrorCode, Tokens};
-use crate::skald::{Machine, Microphones, Model, Skald, Transcribed};
+use crate::protocol::{Error, ErrorCode, TakeState, Tokens};
+use crate::skald::{Machine, Microphones, Model, Skald, TakeCommand, Transcribed};
 
 pub(crate) struct Offline<'a> {
     paths: &'a Paths,
@@ -89,12 +89,8 @@ impl Skald for Offline<'_> {
         self.machine.transcribe(&self.config()?, wav)
     }
 
-    /// The hold key belongs to the running Skald's takes, so with none running there is nothing to press.
-    fn press_hold_key(&self, _down: bool) -> Result<(), Error> {
-        Err(not_running())
-    }
-
-    fn toggle_hands_free(&self) -> Result<(), Error> {
+    /// Only a running Skald takes dictation.
+    fn take(&self, _command: TakeCommand) -> Result<TakeState, Error> {
         Err(not_running())
     }
 }

@@ -14,7 +14,7 @@ use crate::protocol::{
     MicrophonePinned, ModelEntry, ModelList, ModelUsed, Output, Request, Setting, Settings, Text,
     Texts, Transcription, Value, VocabularyList, WordChange,
 };
-use crate::skald::{Microphones, Skald, Transcribed};
+use crate::skald::{Microphones, Skald, TakeCommand, Transcribed};
 
 pub fn execute(request: &Request, skald: &dyn Skald) -> Result<Output, Error> {
     match request {
@@ -57,9 +57,9 @@ pub fn execute(request: &Request, skald: &dyn Skald) -> Result<Output, Error> {
         Request::ModelList => model_list(skald),
         Request::ModelUse { id } => model_use(skald, id),
         Request::Transcribe { path } => transcribe(skald, path),
-        Request::Start => skald.press_hold_key(true).map(|()| Output::Pressed),
-        Request::Stop => skald.press_hold_key(false).map(|()| Output::Released),
-        Request::Toggle => skald.toggle_hands_free().map(|()| Output::Toggled),
+        Request::Start => skald.take(TakeCommand::Start).map(Output::Take),
+        Request::Stop => skald.take(TakeCommand::Stop).map(Output::Take),
+        Request::Toggle => skald.take(TakeCommand::Toggle).map(Output::Take),
     }
 }
 

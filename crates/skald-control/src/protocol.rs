@@ -71,13 +71,10 @@ pub enum Request {
     Transcribe {
         path: PathBuf,
     },
-    /// The hold key went down, as a key binding of the desktop reports it where Skald cannot hear the
-    /// keyboard itself. Skald applies the rules it applies to a key it hears.
     Start,
-    /// The hold key came up, as [`Request::Start`] reports the press.
+    /// Stops the take [`Request::Start`] began; its text is inserted.
     Stop,
-    /// The hands-free chord was pressed, as a key binding of the desktop reports it: a hands-free take
-    /// starts, or the one running stops.
+    /// Starts a hands-free take, or stops the one running.
     Toggle,
 }
 
@@ -119,9 +116,7 @@ pub enum Output {
     Models(ModelList),
     ModelUsed(ModelUsed),
     Transcription(Transcription),
-    Pressed,
-    Released,
-    Toggled,
+    Take(TakeState),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -291,6 +286,24 @@ pub struct Transcription {
 pub struct CorrectionRule {
     pub from: String,
     pub to: String,
+}
+
+/// The answer to `start`, `stop` and `toggle`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TakeState {
+    /// The take running once the command is carried out.
+    pub take: TakeKind,
+    /// The command changed the take, rather than finding it as the command asks.
+    pub changed: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TakeKind {
+    None,
+    /// The user holds the key: the take ends when it comes up.
+    Held,
+    HandsFree,
 }
 
 /// Why a take ended with «Hørte ingenting» (docs/design.md, Silence).
@@ -562,14 +575,35 @@ mod tests {
                 corrections: vec![],
                 heard_nothing: Some(HeardNothing::TooLittleSpeech),
             }),
-            Output::Pressed,
-            Output::Released,
-            Output::Toggled,
+            Output::Take(TakeState {
+                take: TakeKind::HandsFree,
+                changed: true,
+            }),
+            Output::Take(TakeState {
+                take: TakeKind::Held,
+                changed: false,
+            }),
+            Output::Take(TakeState {
+                take: TakeKind::None,
+                changed: true,
+            }),
         ];
         for output in outputs {
             let line = encode_response(&Ok(output.clone()));
             assert_eq!(decode_response(&line).unwrap(), output, "{line}");
         }
+    }
+
+    #[test]
+    fn a_take_answers_with_the_take_running_and_whether_it_changed() {
+        let line = encode_response(&Ok(Output::Take(TakeState {
+            take: TakeKind::HandsFree,
+            changed: false,
+        })));
+        assert_eq!(
+            line,
+            r#"{"v":1,"ok":{"output":"take","take":"hands_free","changed":false}}"#
+        );
     }
 
     #[test]

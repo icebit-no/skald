@@ -1012,6 +1012,75 @@ mod tests {
         assert!(dictation.take_jobs().is_empty());
     }
 
+    /// Gives the dictation what the hold machine made of an input, as the loop does.
+    fn drive(dictation: &mut Dictation<FakeMicrophones>, event: Option<HoldEvent>) {
+        if let Some(event) = event {
+            dictation.on_hold(event).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_remote_take_records_hands_free_beside_the_keys_until_stopped_or_capped() {
+        use std::time::Duration;
+
+        use skald_input::{HoldMachine, KeySample, Remote};
+
+        let Setup {
+            mut dictation,
+            played,
+            events,
+            log,
+        } = setup();
+        let mut machine = HoldMachine::new();
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let key = |down| KeySample {
+            hold_key_down: down,
+            other_modifiers_down: false,
+        };
+
+        drive(&mut dictation, machine.remote(at(0), Remote::Start));
+        assert_eq!(
+            dictation.take_events(),
+            [Event::Recording {
+                take: 1,
+                hands_free: true
+            }]
+        );
+        assert_eq!(played.sounds(), [(SoundSet::System, Sound::Armed)]);
+
+        // The hold key held long enough to arm, and typing, while it records.
+        drive(
+            &mut dictation,
+            machine.hold_key_changed(at(1000), key(true)),
+        );
+        drive(&mut dictation, machine.tick(at(1300), key(true)));
+        drive(&mut dictation, machine.other_key_pressed(at(1400)));
+        drive(
+            &mut dictation,
+            machine.hold_key_changed(at(1500), key(false)),
+        );
+        assert!(dictation.is_recording());
+        assert!(dictation.take_jobs().is_empty());
+        assert_eq!(log.borrow().opened.len(), 1);
+
+        drive(&mut dictation, machine.remote(at(5000), Remote::Stop));
+        assert_eq!(dictation.take_events(), [Event::Carving { take: 1 }]);
+        assert_eq!(dictation.take_jobs().len(), 1);
+
+        // A start with no stop ends at the cap, which frees the next start.
+        drive(&mut dictation, machine.remote(at(6000), Remote::Start));
+        events.borrow_mut().push(TakeEvent::Capped);
+        dictation.poll();
+        assert_eq!(dictation.take_jobs().len(), 1);
+        if dictation.take_hands_free_ended() {
+            machine.hands_free_ended();
+        }
+        drive(&mut dictation, machine.remote(at(127_000), Remote::Start));
+        assert!(dictation.is_recording());
+        assert_eq!(log.borrow().opened.len(), 3);
+    }
+
     #[test]
     fn a_held_take_ended_at_the_cap_tells_the_listener_nothing() {
         let Setup {

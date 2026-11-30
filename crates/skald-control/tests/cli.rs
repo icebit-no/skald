@@ -402,26 +402,48 @@ fn a_person_reads_plain_bokmål() {
     );
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[test]
-fn a_key_binding_presses_and_releases_the_hold_key_of_the_running_skald() {
+fn start_stop_and_toggle_reach_the_running_skald_and_say_what_they_did() {
+    use skald_control::TakeCommand::{Start, Stop, Toggle};
+
     let (_folder, paths) = folder();
     let (app, serving) = running(&paths);
-    let pressed = skald(&paths, &["start", "--json"]);
-    assert_eq!(pressed.code, 0, "{pressed:?}");
-    assert_eq!(pressed.json(), json!({"running": true}));
-    let released = skald(&paths, &["stop"]);
-    assert_eq!(released.code, 0, "{released:?}");
-    assert_eq!(released.out, "Tasten er sluppet.\n");
-    assert_eq!(*app.presses.lock().unwrap(), [true, false]);
-    let toggled = skald(&paths, &["toggle", "--json"]);
-    assert_eq!(toggled.json(), json!({"running": true}));
-    assert_eq!(app.toggles.load(std::sync::atomic::Ordering::SeqCst), 1);
+    let started = skald(&paths, &["start", "--json"]);
+    assert_eq!(started.code, 0, "{started:?}");
+    assert_eq!(
+        started.json(),
+        json!({"running": true, "take": "hands_free", "changed": true})
+    );
+    let again = skald(&paths, &["start"]);
+    assert_eq!(again.code, 0, "{again:?}");
+    assert_eq!(again.out, "Et håndfritt opptak går allerede.\n");
+    let stopped = skald(&paths, &["stop"]);
+    assert_eq!(stopped.code, 0, "{stopped:?}");
+    assert_eq!(stopped.out, "Opptaket stoppet.\n");
+    let nothing = skald(&paths, &["stop", "--json"]);
+    assert_eq!(
+        nothing.json(),
+        json!({"running": true, "take": "none", "changed": false})
+    );
+    assert_eq!(skald(&paths, &["stop"]).out, "Ingen opptak går.\n");
+    assert_eq!(
+        skald(&paths, &["toggle"]).out,
+        "Håndfritt opptak startet.\n"
+    );
+    assert_eq!(
+        skald(&paths, &["toggle", "--json"]).json(),
+        json!({"running": true, "take": "none", "changed": true})
+    );
+    assert_eq!(
+        *app.takes.lock().unwrap(),
+        [Start, Start, Stop, Stop, Stop, Toggle, Toggle]
+    );
     serving.stop();
 }
 
 #[test]
-fn without_a_running_skald_there_is_no_hold_key_to_press() {
+fn without_a_running_skald_there_is_no_take_to_start_or_stop() {
     let (_folder, paths) = folder();
     for command in ["start", "stop", "toggle"] {
         let ran = skald(&paths, &[command, "--json"]);

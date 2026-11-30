@@ -10,7 +10,7 @@ use skald_core::history::History;
 use skald_core::silence_gate::Reason;
 use skald_core::vocabulary::Prompt;
 
-use crate::protocol::{Error, Tokens};
+use crate::protocol::{Error, TakeState, Tokens};
 
 /// Skald as the commands see it: its configuration, what its takes left behind, its microphones and
 /// models, and its engine. The running app implements it; while Skald is not running, the command line
@@ -44,14 +44,17 @@ pub trait Skald {
     /// Kenningar and known phrases. Corrections are not applied: the command applies them.
     fn transcribe(&self, wav: &Path) -> Result<Transcribed, Error>;
 
-    /// Presses the hold key (`down`) or releases it, for a key binding of the desktop where Skald cannot
-    /// hear the keyboard itself. A take follows the same rules as with a key Skald hears: it arms once the
-    /// key has been down for 200 ms and ends when it comes up.
-    fn press_hold_key(&self, down: bool) -> Result<(), Error>;
+    /// Starts or stops a take, which shows and sounds as one the user starts, and answers with the take
+    /// running afterwards.
+    fn take(&self, command: TakeCommand) -> Result<TakeState, Error>;
+}
 
-    /// Presses the hands-free chord, for a key binding of the desktop where Skald cannot hear the keyboard
-    /// itself: a hands-free take starts, or the one running stops.
-    fn toggle_hands_free(&self) -> Result<(), Error>;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TakeCommand {
+    Start,
+    Stop,
+    /// Starts a hands-free take, or stops the one running.
+    Toggle,
 }
 
 /// What the command line asks of this machine itself while Skald is not running. The binary implements

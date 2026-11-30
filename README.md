@@ -74,7 +74,8 @@ says how to start Skald at login. Hold right Ctrl to talk.
 
 The `skald` binary is also Skald's command line, for you and for an AI agent: `skald last` prints the latest
 text, `skald fix add "mercha" "merget"` adds a correction, `skald vocab add merget` a word, and `skald config`,
-`skald mic` and `skald model` change what the settings window does. It talks to the running app over a
+`skald mic` and `skald model` change what the settings window does, and `skald start` and `skald stop` start
+and stop a take from a launcher, a button or a script. It talks to the running app over a
 connection only you can open, or writes the configuration file when Skald is not running, and every command
 takes `--json`. `skald skill install` installs a Claude skill that teaches an agent the commands, and `skald mcp`
 offers them as MCP tools. All of them are in [docs/design.md](docs/design.md#command-line).

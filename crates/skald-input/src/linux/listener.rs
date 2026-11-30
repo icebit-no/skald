@@ -4,7 +4,9 @@
 //! binding of its own that runs `skald toggle` ([`toggle_hands_free`]). A desktop with the GlobalShortcuts
 //! portal can report both there instead (`portal`). The presses go through the same rules as a key heard from
 //! the keyboard ([`HoldMachine`]): a take arms once the key has been down for 200 ms and ends when it comes
-//! up. A press reported twice, as by two bindings for the same key, counts once.
+//! up. A press reported twice, as by two bindings for the same key, counts once. A [`remote`] press is the
+//! binding's, since Skald cannot tell the two apart: a start and a stop are the hold key, a toggle the
+//! chord.
 //!
 //! A binding reports the hold key and nothing else. A shortcut made with it, as right Ctrl+C, does not
 //! cancel the take; held past arming it records, and the silence gate keeps a take without speech from
@@ -17,9 +19,9 @@ use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::Instant;
 
-use crate::hold::{HoldMachine, KeySample};
+use crate::hold::{HoldEvent, HoldMachine, KeySample, Remote};
 use crate::hotkey::HoldKey;
-use crate::listening::{ListenerEvent, PressRefused};
+use crate::listening::{ListenerEvent, PressRefused, RemoteAnswer};
 
 /// The running listener, which [`press_hold_key`] reaches from the socket's thread. The key is the
 /// session's, and one Skald takes dictation at a time, so there is at most one listener to reach.
@@ -32,11 +34,17 @@ struct Listening {
     commands: Sender<Command>,
 }
 
-/// What the app and the key binding tell the listener's thread.
+/// What the app and the key binding tell the listener's thread. A press with an `answer` is told what it
+/// did.
 #[derive(Debug)]
 enum Command {
-    HoldKey { down: bool },
-    HandsFreeChord,
+    HoldKey {
+        down: bool,
+        answer: Option<Sender<RemoteAnswer>>,
+    },
+    HandsFreeChord {
+        answer: Option<Sender<RemoteAnswer>>,
+    },
     HandsFreeEnded,
     Capture,
 }
@@ -105,13 +113,29 @@ impl Drop for HoldListener {
 
 /// Presses the hold key (`down`) or releases it, as the desktop's key binding reports it.
 pub fn press_hold_key(down: bool) -> Result<(), PressRefused> {
-    send(Command::HoldKey { down })
+    send(Command::HoldKey { down, answer: None })
 }
 
 /// Presses the hands-free chord once, as its key binding reports it: starts a hands-free take, or stops the
 /// one running.
 pub fn toggle_hands_free() -> Result<(), PressRefused> {
-    send(Command::HandsFreeChord)
+    send(Command::HandsFreeChord { answer: None })
+}
+
+/// A press from outside the keyboard, as a key binding's, answered once the listener has carried it out.
+pub fn remote(remote: Remote) -> Result<RemoteAnswer, PressRefused> {
+    let (answer, answered) = mpsc::channel();
+    let answer = Some(answer);
+    send(match remote {
+        Remote::Start => Command::HoldKey { down: true, answer },
+        Remote::Stop => Command::HoldKey {
+            down: false,
+            answer,
+        },
+        Remote::Toggle => Command::HandsFreeChord { answer },
+    })?;
+    // A thread that stops before it answers drops the press, and the answer with it.
+    answered.recv().map_err(|_| PressRefused::NotListening)
 }
 
 fn send(command: Command) -> Result<(), PressRefused> {
@@ -174,21 +198,32 @@ impl Driver {
 
     fn on_command(&mut self, command: Command) {
         match command {
-            Command::HoldKey { down } => {
+            Command::HoldKey { down, answer } => {
                 self.down = down;
-                if let Some(event) = self.machine.hold_key_changed(Instant::now(), self.sample()) {
-                    self.send(ListenerEvent::Hold(event));
-                }
+                let event = self.machine.hold_key_changed(Instant::now(), self.sample());
+                self.report(event, answer);
             }
-            Command::HandsFreeChord => {
-                if let Some(event) = self.machine.hands_free_pressed(Instant::now()) {
-                    self.send(ListenerEvent::Hold(event));
-                }
+            Command::HandsFreeChord { answer } => {
+                let event = self.machine.hands_free_pressed(Instant::now());
                 // A binding reports a press and no release, so the chord is up again at once.
                 self.machine.hands_free_released();
+                self.report(event, answer);
             }
             Command::HandsFreeEnded => self.machine.hands_free_ended(),
             Command::Capture => self.send(ListenerEvent::Captured(None)),
+        }
+    }
+
+    fn report(&self, event: Option<HoldEvent>, answer: Option<Sender<RemoteAnswer>>) {
+        if let Some(event) = event {
+            self.send(ListenerEvent::Hold(event));
+        }
+        if let Some(answer) = answer {
+            // Fails only when the press no longer waits for its answer.
+            let _ = answer.send(RemoteAnswer {
+                changed: event.is_some(),
+                taking: self.machine.taking(),
+            });
         }
     }
 
@@ -220,7 +255,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::hold::{ARM_AFTER, HoldEvent};
+    use crate::hold::{ARM_AFTER, Taking};
 
     /// Long enough for the thread to answer, short enough to fail a test that waits for nothing.
     const ANSWER_WITHIN: Duration = Duration::from_secs(2);
@@ -305,6 +340,32 @@ mod tests {
             ListenerEvent::Hold(HoldEvent::HandsFreeStopped)
         );
 
+        // A remote press is the binding's, and answers what it did.
+        let answer = |changed, taking| Ok(RemoteAnswer { changed, taking });
+        assert_eq!(remote(Remote::Start), answer(true, Taking::Held));
+        assert!(matches!(
+            next(&listener),
+            ListenerEvent::Hold(HoldEvent::Pressed { .. })
+        ));
+        assert_eq!(remote(Remote::Start), answer(false, Taking::Held));
+        assert!(matches!(
+            next(&listener),
+            ListenerEvent::Hold(HoldEvent::Armed { .. })
+        ));
+        assert_eq!(remote(Remote::Stop), answer(true, Taking::Idle));
+        assert_eq!(next(&listener), ListenerEvent::Hold(HoldEvent::Released));
+        assert_eq!(remote(Remote::Stop), answer(false, Taking::Idle));
+        assert_eq!(remote(Remote::Toggle), answer(true, Taking::HandsFree));
+        assert!(matches!(
+            next(&listener),
+            ListenerEvent::Hold(HoldEvent::HandsFreeStarted { .. })
+        ));
+        assert_eq!(remote(Remote::Toggle), answer(true, Taking::Idle));
+        assert_eq!(
+            next(&listener),
+            ListenerEvent::Hold(HoldEvent::HandsFreeStopped)
+        );
+
         // A listener started in its place takes the presses; dropping the old one leaves the new one.
         let replacement = HoldListener::start(HoldKey::RightControl).unwrap();
         assert_eq!(next(&replacement), ListenerEvent::Ready);
@@ -318,5 +379,6 @@ mod tests {
         drop(replacement);
         assert_eq!(press_hold_key(false), Err(PressRefused::NotListening));
         assert_eq!(toggle_hands_free(), Err(PressRefused::NotListening));
+        assert_eq!(remote(Remote::Start), Err(PressRefused::NotListening));
     }
 }

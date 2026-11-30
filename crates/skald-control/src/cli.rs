@@ -11,7 +11,8 @@ use skald_core::paths::Paths;
 use crate::commands::{self, SettingKey};
 use crate::offline::Offline;
 use crate::protocol::{
-    Error, ErrorCode, HeardNothing, MicrophoneList, Output, Request, Text, Tokens, VocabularyList,
+    Error, ErrorCode, HeardNothing, MicrophoneList, Output, Request, TakeKind, TakeState, Text,
+    Tokens, VocabularyList,
 };
 use crate::skald::Machine;
 use crate::skill::{self, Status};
@@ -55,15 +56,12 @@ pub(crate) const COMMANDS: [(&str, &str); 25] = [
         "transcribe <fil.wav>",
         "Skriv ut teksten i en lydfil, med rettingene brukt",
     ),
+    ("start", "Start et opptak, som går til «skald stop»"),
     (
-        "start",
-        "Trykk ned tasten for å snakke, fra en hurtigtast på Linux",
+        "stop",
+        "Stopp opptaket, og sett inn teksten der markøren er",
     ),
-    ("stop", "Slipp tasten for å snakke"),
-    (
-        "toggle",
-        "Start eller stopp et håndfritt opptak, fra en hurtigtast på Linux",
-    ),
+    ("toggle", "Start eller stopp et håndfritt opptak"),
     (
         "bench <mappe> [valg]",
         "Kjør et testsett gjennom konfigurasjonene og tell feilene",
@@ -568,14 +566,24 @@ fn render(output: &Output, request: &Request, running: bool) -> String {
                 )),
             }
         }
-        Output::Pressed => line("Tasten er nede til «skald stop»."),
-        Output::Released => line("Tasten er sluppet."),
-        Output::Toggled => line("Håndfritt opptak startet eller stoppet."),
+        Output::Take(state) => line(take_text(*state)),
     }
     if changed && !running {
         text.push_str("Skald kjører ikke. Endringen gjelder når Skald starter.\n");
     }
     text
+}
+
+fn take_text(state: TakeState) -> &'static str {
+    match (state.take, state.changed) {
+        (TakeKind::HandsFree, true) => "Håndfritt opptak startet.",
+        (TakeKind::HandsFree, false) => "Et håndfritt opptak går allerede.",
+        // Where a key binding holds the key, a start presses it.
+        (TakeKind::Held, true) => "Tasten er nede til «skald stop».",
+        (TakeKind::Held, false) => "Tasten holder et opptak nå; det slutter når tasten slippes.",
+        (TakeKind::None, true) => "Opptaket stoppet.",
+        (TakeKind::None, false) => "Ingen opptak går.",
+    }
 }
 
 fn skill_command(install: bool, named: Option<&Path>) -> Result<skill::Report, Error> {
@@ -850,6 +858,21 @@ mod tests {
                 to: "aktig".into()
             }
         );
+    }
+
+    #[test]
+    fn a_take_held_with_the_key_is_left_to_it_and_said_so() {
+        let held = |changed| {
+            take_text(TakeState {
+                take: TakeKind::Held,
+                changed,
+            })
+        };
+        assert_eq!(
+            held(false),
+            "Tasten holder et opptak nå; det slutter når tasten slippes."
+        );
+        assert_eq!(held(true), "Tasten er nede til «skald stop».");
     }
 
     #[test]

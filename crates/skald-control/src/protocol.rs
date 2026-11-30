@@ -73,17 +73,37 @@ pub enum Request {
     Transcribe {
         path: PathBuf,
     },
-    /// The hold key went down, as a key binding of the desktop reports it where Skald cannot hear the
-    /// keyboard itself. Skald applies the rules it applies to a key it hears.
-    Start,
-    /// The hold key came up, as [`Request::Start`] reports the press.
-    Stop,
-    /// The hands-free chord was pressed, as a key binding of the desktop reports it: a hands-free take
-    /// starts, or the one running stops.
-    Toggle,
+    /// With `print`, waits until the take it starts has ended, and answers with its text, which is not
+    /// inserted.
+    Start {
+        #[serde(default)]
+        print: bool,
+    },
+    /// Stops the take [`Request::Start`] began, and its text is inserted; with `print`, the text is the
+    /// answer instead.
+    Stop {
+        #[serde(default)]
+        print: bool,
+    },
+    /// Starts a hands-free take, or stops the one running; `print` as for the one it does.
+    Toggle {
+        #[serde(default)]
+        print: bool,
+    },
 }
 
 impl Request {
+    /// Whether the answer may take minutes: a file transcribed, or a take's text waited for.
+    pub fn waits_long(&self) -> bool {
+        matches!(
+            self,
+            Self::Transcribe { .. }
+                | Self::Start { print: true }
+                | Self::Stop { print: true }
+                | Self::Toggle { print: true }
+        )
+    }
+
     /// Whether the request changes the configuration.
     pub fn changes_settings(&self) -> bool {
         matches!(
@@ -122,9 +142,7 @@ pub enum Output {
     Models(ModelList),
     ModelUsed(ModelUsed),
     Transcription(Transcription),
-    Pressed,
-    Released,
-    Toggled,
+    Take(TakeState),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -302,6 +320,27 @@ pub struct Transcription {
 pub struct CorrectionRule {
     pub from: String,
     pub to: String,
+}
+
+/// The answer to `start`, `stop` and `toggle`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TakeState {
+    /// The take the command's press left running.
+    pub take: TakeKind,
+    /// The command changed the take, rather than finding it as the command asks.
+    pub changed: bool,
+    /// With `print`, the take the command started or stopped, as `transcribe` gives a file; `None`
+    /// without `print`, or when the command started or stopped no take.
+    pub transcription: Option<Transcription>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TakeKind {
+    None,
+    /// The user holds the key: the take ends when it comes up.
+    Held,
+    HandsFree,
 }
 
 /// Why a take ended with «Hørte ingenting» (docs/design.md, Silence).
@@ -508,9 +547,9 @@ mod tests {
             Request::Transcribe {
                 path: PathBuf::from("/Users/a/opptak æøå.wav"),
             },
-            Request::Start,
-            Request::Stop,
-            Request::Toggle,
+            Request::Start { print: false },
+            Request::Stop { print: true },
+            Request::Toggle { print: false },
         ]
     }
 
@@ -574,14 +613,61 @@ mod tests {
                 corrections: vec![],
                 heard_nothing: Some(HeardNothing::TooLittleSpeech),
             }),
-            Output::Pressed,
-            Output::Released,
-            Output::Toggled,
+            Output::Take(TakeState {
+                take: TakeKind::HandsFree,
+                changed: true,
+                transcription: None,
+            }),
+            Output::Take(TakeState {
+                take: TakeKind::Held,
+                changed: false,
+                transcription: None,
+            }),
+            Output::Take(TakeState {
+                take: TakeKind::None,
+                changed: true,
+                transcription: Some(Transcription {
+                    text: Some("Vi merget den.".into()),
+                    model_text: Some("Vi mercha den.".into()),
+                    corrections: vec![CorrectionRule {
+                        from: "mercha".into(),
+                        to: "merget".into(),
+                    }],
+                    heard_nothing: None,
+                }),
+            }),
         ];
         for output in outputs {
             let line = encode_response(&Ok(output.clone()));
             assert_eq!(decode_response(&line).unwrap(), output, "{line}");
         }
+    }
+
+    #[test]
+    fn a_take_answers_with_the_take_running_and_whether_it_changed() {
+        let line = encode_response(&Ok(Output::Take(TakeState {
+            take: TakeKind::HandsFree,
+            changed: false,
+            transcription: None,
+        })));
+        assert_eq!(
+            line,
+            r#"{"v":1,"ok":{"output":"take","take":"hands_free","changed":false,"transcription":null}}"#
+        );
+    }
+
+    #[test]
+    fn a_take_asked_for_without_print_reads_as_one_that_inserts() {
+        for (command, request) in [
+            ("start", Request::Start { print: false }),
+            ("stop", Request::Stop { print: false }),
+            ("toggle", Request::Toggle { print: false }),
+        ] {
+            let line = format!(r#"{{"v":1,"request":{{"command":"{command}"}}}}"#);
+            assert_eq!(decode_request(&line).unwrap(), request);
+            assert!(!request.waits_long());
+        }
+        assert!(Request::Stop { print: true }.waits_long());
     }
 
     #[test]

@@ -8,11 +8,11 @@ use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use serde_json::json;
-use skald_control::protocol::Tokens;
-use skald_control::{Error, Machine, Microphones, Model, Skald, Transcribed};
+use skald_control::protocol::{TakeKind, Tokens};
+use skald_control::{Error, Machine, Microphones, Model, Skald, TakeCommand, Took, Transcribed};
 use skald_core::Config;
 use skald_core::corrections::Counts;
 use skald_core::history::{Entry, History};
@@ -103,10 +103,10 @@ pub struct FakeApp {
     pub history: Mutex<History>,
     pub counts: Counts,
     pub changes: AtomicUsize,
-    /// Each press (true) and release of the hold key, in order.
-    pub presses: Mutex<Vec<bool>>,
-    /// How often the hands-free chord was pressed.
-    pub toggles: AtomicUsize,
+    /// Each start, stop and toggle, and whether it asked for the text back, in order.
+    pub takes: Mutex<Vec<(TakeCommand, bool)>>,
+    /// A hands-free take runs, as the commands left it.
+    pub hands_free: AtomicBool,
 }
 
 impl FakeApp {
@@ -116,8 +116,8 @@ impl FakeApp {
             history: Mutex::new(history),
             counts,
             changes: AtomicUsize::new(0),
-            presses: Mutex::new(Vec::new()),
-            toggles: AtomicUsize::new(0),
+            takes: Mutex::new(Vec::new()),
+            hands_free: AtomicBool::new(false),
         }
     }
 }
@@ -172,14 +172,27 @@ impl Skald for FakeApp {
         FakeMachine.transcribe(&self.config()?, wav)
     }
 
-    fn press_hold_key(&self, down: bool) -> Result<(), Error> {
-        self.presses.lock().unwrap().push(down);
-        Ok(())
-    }
-
-    fn toggle_hands_free(&self) -> Result<(), Error> {
-        self.toggles.fetch_add(1, Ordering::SeqCst);
-        Ok(())
+    /// A take asked for its text hears «Vi mercha pull-requesten.», which a correction makes right.
+    fn take(&self, command: TakeCommand, print: bool) -> Result<Took, Error> {
+        self.takes.lock().unwrap().push((command, print));
+        let before = self.hands_free.load(Ordering::SeqCst);
+        let after = match command {
+            TakeCommand::Start => true,
+            TakeCommand::Stop => false,
+            TakeCommand::Toggle => !before,
+        };
+        self.hands_free.store(after, Ordering::SeqCst);
+        let changed = after != before;
+        Ok(Took {
+            take: if after {
+                TakeKind::HandsFree
+            } else {
+                TakeKind::None
+            },
+            changed,
+            heard: (print && changed)
+                .then(|| Transcribed::Text("Vi mercha pull-requesten.".into())),
+        })
     }
 }
 

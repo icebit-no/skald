@@ -7,6 +7,10 @@
 //! finds the key up), at the 120-second cap, or when its microphone disappears; another key pressed while
 //! it runs cancels it. A hands-free take opens the microphone at the chord and ends at the chord's next
 //! press, at the cap, or when its microphone disappears.
+//!
+//! A command may wait for the text of the take its press started or stopped: the take then carries it to
+//! the pipeline, which gives the text to the command instead of inserting it, and a take that ends with no
+//! text tells the command why.
 
 use std::mem;
 use std::sync::Arc;
@@ -21,7 +25,7 @@ use skald_core::Config;
 use skald_input::HoldEvent;
 
 use crate::events::Event;
-use crate::pipeline::Job;
+use crate::pipeline::{Answer, AnswerTo, Job, tell};
 use crate::say::{Exit, Line};
 use crate::sounds::{Chime, Sound};
 
@@ -98,6 +102,8 @@ pub(crate) struct Dictation<M: Microphones> {
     takes_started: u64,
     /// A hands-free take ended without the chord, or could not start, since last asked.
     hands_free_ended: bool,
+    /// The commands waiting for the text of the take opening or recording.
+    answer_to: Vec<AnswerTo>,
     lines: Vec<Line>,
     events: Vec<Event>,
     jobs: Vec<Job>,
@@ -114,6 +120,7 @@ impl<M: Microphones> Dictation<M> {
             config,
             takes_started: 0,
             hands_free_ended: false,
+            answer_to: Vec::new(),
             lines: Vec::new(),
             events: Vec::new(),
             jobs: Vec::new(),
@@ -150,7 +157,27 @@ impl<M: Microphones> Dictation<M> {
         self.config = config;
     }
 
+    /// What a command's press made of the hold, with the command waiting for the text of the take it
+    /// started or stopped.
+    pub(crate) fn on_hold_answering(
+        &mut self,
+        event: HoldEvent,
+        answer_to: AnswerTo,
+    ) -> Result<(), Exit> {
+        self.answer_to.push(answer_to);
+        self.on_hold(event)
+    }
+
     pub(crate) fn on_hold(&mut self, event: HoldEvent) -> Result<(), Exit> {
+        let result = self.on_hold_event(event);
+        // A command waiting with no take left to give it text is let go, which tells it so.
+        if matches!(self.hold, Hold::Idle) {
+            self.answer_to.clear();
+        }
+        result
+    }
+
+    fn on_hold_event(&mut self, event: HoldEvent) -> Result<(), Exit> {
         if let Hold::Recording(Live {
             hands_free: true, ..
         }) = self.hold
@@ -246,10 +273,15 @@ impl<M: Microphones> Dictation<M> {
                 });
             }
             Err(Unopened::NoMicrophone) => {
+                tell(&mut self.answer_to, &Answer::NoMicrophone);
                 self.lines.push(Line::NoMicrophone);
                 self.events.push(Event::NoMicrophone);
             }
             Err(Unopened::Failed { microphone, error }) => {
+                tell(
+                    &mut self.answer_to,
+                    &Answer::MicrophoneNotOpened(microphone.clone()),
+                );
                 self.events.push(Event::MicrophoneNotOpened {
                     microphone: microphone.clone(),
                     error: error.clone(),
@@ -260,6 +292,7 @@ impl<M: Microphones> Dictation<M> {
     }
 
     fn cancel(&mut self, live: &Live<M::Take>) {
+        tell(&mut self.answer_to, &Answer::Cancelled);
         self.lines.push(Line::Cancelled);
         self.events.push(Event::Cancelled { take: live.number });
     }
@@ -346,6 +379,7 @@ impl<M: Microphones> Dictation<M> {
             config: Arc::clone(&self.config),
             ended_at: Instant::now(),
             unix_ms: unix_ms(SystemTime::now()),
+            answer_to: mem::take(&mut self.answer_to),
         });
         self.lines.push(Line::Carving);
         self.events.push(Event::Carving { take: live.number });
@@ -1009,6 +1043,140 @@ mod tests {
 
         // The chord pressed afterwards stops nothing here.
         hold(&mut dictation, &[HoldEvent::HandsFreeStopped]);
+        assert!(dictation.take_jobs().is_empty());
+    }
+
+    /// Gives the dictation what the hold machine made of an input, as the loop does.
+    fn drive(dictation: &mut Dictation<FakeMicrophones>, event: Option<HoldEvent>) {
+        if let Some(event) = event {
+            dictation.on_hold(event).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_remote_take_records_hands_free_beside_the_keys_until_stopped_or_capped() {
+        use std::time::Duration;
+
+        use skald_input::{HoldMachine, KeySample, Remote};
+
+        let Setup {
+            mut dictation,
+            played,
+            events,
+            log,
+        } = setup();
+        let mut machine = HoldMachine::new();
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let key = |down| KeySample {
+            hold_key_down: down,
+            other_modifiers_down: false,
+        };
+
+        drive(&mut dictation, machine.remote(at(0), Remote::Start));
+        assert_eq!(
+            dictation.take_events(),
+            [Event::Recording {
+                take: 1,
+                hands_free: true
+            }]
+        );
+        assert_eq!(played.sounds(), [(SoundSet::System, Sound::Armed)]);
+
+        // The hold key held long enough to arm, and typing, while it records.
+        drive(
+            &mut dictation,
+            machine.hold_key_changed(at(1000), key(true)),
+        );
+        drive(&mut dictation, machine.tick(at(1300), key(true)));
+        drive(&mut dictation, machine.other_key_pressed(at(1400)));
+        drive(
+            &mut dictation,
+            machine.hold_key_changed(at(1500), key(false)),
+        );
+        assert!(dictation.is_recording());
+        assert!(dictation.take_jobs().is_empty());
+        assert_eq!(log.borrow().opened.len(), 1);
+
+        drive(&mut dictation, machine.remote(at(5000), Remote::Stop));
+        assert_eq!(dictation.take_events(), [Event::Carving { take: 1 }]);
+        assert_eq!(dictation.take_jobs().len(), 1);
+
+        // A start with no stop ends at the cap, which frees the next start.
+        drive(&mut dictation, machine.remote(at(6000), Remote::Start));
+        events.borrow_mut().push(TakeEvent::Capped);
+        dictation.poll();
+        assert_eq!(dictation.take_jobs().len(), 1);
+        if dictation.take_hands_free_ended() {
+            machine.hands_free_ended();
+        }
+        drive(&mut dictation, machine.remote(at(127_000), Remote::Start));
+        assert!(dictation.is_recording());
+        assert_eq!(log.borrow().opened.len(), 3);
+    }
+
+    #[test]
+    fn a_command_waiting_for_a_take_s_text_goes_with_the_take_to_be_transcribed() {
+        use std::sync::mpsc;
+
+        let Setup {
+            mut dictation,
+            events,
+            ..
+        } = setup();
+        let waiting = |dictation: &mut Dictation<FakeMicrophones>, event| {
+            let (answer_to, answered) = mpsc::channel();
+            dictation.on_hold_answering(event, answer_to).unwrap();
+            answered
+        };
+
+        // Started waiting, stopped by the chord.
+        let _started = waiting(&mut dictation, hands_free_started());
+        hold(&mut dictation, &[HoldEvent::HandsFreeStopped]);
+        assert_eq!(dictation.take_jobs()[0].answer_to.len(), 1);
+
+        // Started without, stopped waiting.
+        hold(&mut dictation, &[hands_free_started()]);
+        let _stopped = waiting(&mut dictation, HoldEvent::HandsFreeStopped);
+        assert_eq!(dictation.take_jobs()[0].answer_to.len(), 1);
+
+        // Started waiting, ended at the cap.
+        let _capped = waiting(&mut dictation, hands_free_started());
+        events.borrow_mut().push(TakeEvent::Capped);
+        dictation.poll();
+        assert_eq!(dictation.take_jobs()[0].answer_to.len(), 1);
+
+        // A press the key binding held past arming, as on Linux.
+        let _held = waiting(&mut dictation, pressed());
+        hold(&mut dictation, &[armed(), HoldEvent::Released]);
+        assert_eq!(dictation.take_jobs()[0].answer_to.len(), 1);
+    }
+
+    #[test]
+    fn a_command_waiting_for_a_take_that_gives_no_text_is_told_why_or_let_go() {
+        use std::sync::mpsc::{self, TryRecvError};
+
+        let Setup { mut dictation, .. } = setup();
+        let waiting = |dictation: &mut Dictation<FakeMicrophones>, event| {
+            let (answer_to, answered) = mpsc::channel();
+            dictation.on_hold_answering(event, answer_to).unwrap();
+            answered
+        };
+
+        let cancelled = waiting(&mut dictation, hands_free_started());
+        hold(&mut dictation, &[HoldEvent::Cancelled]);
+        assert_eq!(cancelled.try_recv(), Ok(Answer::Cancelled));
+
+        let nothing_to_stop = waiting(&mut dictation, HoldEvent::HandsFreeStopped);
+        assert_eq!(nothing_to_stop.try_recv(), Err(TryRecvError::Disconnected));
+
+        let not_armed = waiting(&mut dictation, pressed());
+        hold(&mut dictation, &[HoldEvent::NotArmed]);
+        assert_eq!(not_armed.try_recv(), Err(TryRecvError::Disconnected));
+
+        dictation.microphones.active = None;
+        let no_microphone = waiting(&mut dictation, hands_free_started());
+        assert_eq!(no_microphone.try_recv(), Ok(Answer::NoMicrophone));
         assert!(dictation.take_jobs().is_empty());
     }
 

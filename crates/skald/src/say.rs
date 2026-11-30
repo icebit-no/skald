@@ -60,6 +60,8 @@ pub(crate) enum Line {
         error: CaptureError,
     },
     Inserted(String),
+    /// The text went to the commands waiting for it.
+    Answered(String),
     Truncated,
     PreviousUnreadable,
     PreviousMarkedPrivate,
@@ -215,6 +217,7 @@ impl fmt::Display for Line {
                 write!(f, "Kunne ikke åpne {microphone}: {}.", capture_reason(error))
             }
             Line::Inserted(text) => write!(f, "Satt inn: {text}"),
+            Line::Answered(text) => write!(f, "Til kommandolinjen: {text}"),
             Line::Truncated => f.write_str("Teksten stoppet tidlig og kan mangle slutten."),
             Line::PreviousUnreadable => f.write_str(
                 "Teksten ligger igjen på utklippstavlen; det som lå der før, kunne ikke leses.",
@@ -371,6 +374,12 @@ pub(crate) fn report_lines(report: &Report) -> Vec<Line> {
                 text: text.clone(),
                 error: error.clone(),
             });
+            if !complete {
+                lines.push(Line::Truncated);
+            }
+        }
+        Outcome::Answered { text, complete } => {
+            lines.push(Line::Answered(text.clone()));
             if !complete {
                 lines.push(Line::Truncated);
             }

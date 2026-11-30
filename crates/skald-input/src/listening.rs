@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::hold::{HoldEvent, KeySample};
+use crate::hold::{HoldEvent, KeySample, Taking};
 use crate::hotkey::HoldKey;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -13,6 +13,12 @@ pub enum ListenerEvent {
     /// [`ListenerEvent::Ready`] once it can listen again.
     Unavailable(Unavailable),
     Hold(HoldEvent),
+    /// What a remote press given a tag made of the hold, so the caller can follow the take it started or
+    /// stopped.
+    Remote {
+        event: HoldEvent,
+        tag: u64,
+    },
     /// What the listener saw on the way to a hold, so a log can show where a press that started no take
     /// was lost.
     Seen(Seen),
@@ -64,19 +70,24 @@ impl fmt::Display for Unavailable {
     }
 }
 
-/// Why a press from a key binding of the desktop reached no listener.
+/// What a remote press did to the hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RemoteAnswer {
+    /// The press changed the hold, rather than finding it as the press asks.
+    pub changed: bool,
+    /// The take once the press is carried out.
+    pub taking: Taking,
+}
+
+/// Why a remote press, or a key binding's, reached no listener.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PressRefused {
-    /// Skald listens to the keyboard itself on this system, so a binding has nothing to add.
-    KeyHeard,
-    /// No hold listener runs.
     NotListening,
 }
 
 impl fmt::Display for PressRefused {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            PressRefused::KeyHeard => "Skald listens to the keyboard itself on this system",
             PressRefused::NotListening => "no hold listener runs",
         })
     }

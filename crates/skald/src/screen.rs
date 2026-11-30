@@ -136,7 +136,9 @@ impl Screen {
                 self.carving = self.carving.saturating_sub(1);
                 if self.on_screen.take_if(|shown| *shown == take).is_some() {
                     changed.pills.push(match ending {
-                        Ending::Inserted(text) => Pill::Inserted(text),
+                        // The overlay never says the text was inserted, so a text given back carves
+                        // the same.
+                        Ending::Inserted(text) | Ending::Answered(text) => Pill::Inserted(text),
                         Ending::HeardNothing { microphone } => Pill::HeardNothing(microphone),
                         Ending::NotInserted(_) => Pill::NotInserted,
                         Ending::AdministratorWindow(_) => Pill::AdministratorWindow,
@@ -310,7 +312,8 @@ pub(crate) fn test_dictation(event: &Event) -> Option<TestDictation> {
         Event::Ended { ending, .. } => match ending {
             Ending::Inserted(text)
             | Ending::NotInserted(text)
-            | Ending::AdministratorWindow(text) => TestDictation::Heard { text: text.clone() },
+            | Ending::AdministratorWindow(text)
+            | Ending::Answered(text) => TestDictation::Heard { text: text.clone() },
             Ending::HeardNothing { microphone } => TestDictation::HeardNothing {
                 microphone: microphone.clone(),
             },

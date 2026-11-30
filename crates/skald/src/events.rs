@@ -73,6 +73,8 @@ pub(crate) enum Ending {
     AdministratorWindow(String),
     /// Why the model failed on the take.
     Failed(String),
+    /// The text, which went to the commands waiting for it rather than where the cursor is.
+    Answered(String),
 }
 
 impl Ending {
@@ -89,6 +91,7 @@ impl Ending {
             } => Self::AdministratorWindow(text.clone()),
             Outcome::NotInserted { text, .. } => Self::NotInserted(text.clone()),
             Outcome::Failed(reason) => Self::Failed(reason.clone()),
+            Outcome::Answered { text, .. } => Self::Answered(text.clone()),
         }
     }
 }

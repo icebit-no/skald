@@ -11,10 +11,10 @@ use skald_core::vocabulary::Vocabulary;
 use crate::protocol::{
     Cleared, CorrectionAdded, CorrectionCount, CorrectionList, CorrectionRemoved, CorrectionRule,
     Error, ErrorCode, HeardNothing, Last, MicrophoneEntry, MicrophoneList, MicrophoneOrder,
-    MicrophonePinned, ModelEntry, ModelList, ModelUsed, Output, Request, Setting, Settings, Text,
-    Texts, Transcription, Value, VocabularyList, WordChange,
+    MicrophonePinned, ModelEntry, ModelList, ModelUsed, Output, Request, Setting, Settings,
+    TakeState, Text, Texts, Transcription, Value, VocabularyList, WordChange,
 };
-use crate::skald::{Microphones, Skald, Transcribed};
+use crate::skald::{Microphones, Skald, TakeCommand, Transcribed};
 
 pub fn execute(request: &Request, skald: &dyn Skald) -> Result<Output, Error> {
     match request {
@@ -60,9 +60,9 @@ pub fn execute(request: &Request, skald: &dyn Skald) -> Result<Output, Error> {
         Request::ModelList => model_list(skald),
         Request::ModelUse { id } => model_use(skald, id),
         Request::Transcribe { path } => transcribe(skald, path),
-        Request::Start => skald.press_hold_key(true).map(|()| Output::Pressed),
-        Request::Stop => skald.press_hold_key(false).map(|()| Output::Released),
-        Request::Toggle => skald.toggle_hands_free().map(|()| Output::Toggled),
+        Request::Start { print } => take(skald, TakeCommand::Start, *print),
+        Request::Stop { print } => take(skald, TakeCommand::Stop, *print),
+        Request::Toggle { print } => take(skald, TakeCommand::Toggle, *print),
     }
 }
 
@@ -388,7 +388,26 @@ fn transcribe(skald: &dyn Skald, path: &std::path::Path) -> Result<Output, Error
             path.display()
         )));
     }
-    let transcription = match skald.transcribe(path)? {
+    let transcribed = skald.transcribe(path)?;
+    Ok(Output::Transcription(transcription(skald, transcribed)?))
+}
+
+fn take(skald: &dyn Skald, command: TakeCommand, print: bool) -> Result<Output, Error> {
+    let took = skald.take(command, print)?;
+    Ok(Output::Take(TakeState {
+        take: took.take,
+        changed: took.changed,
+        transcription: took
+            .heard
+            .map(|heard| transcription(skald, heard))
+            .transpose()?,
+    }))
+}
+
+/// What Skald would insert for what the model heard: its text with the corrections applied, and the rules
+/// that applied.
+fn transcription(skald: &dyn Skald, transcribed: Transcribed) -> Result<Transcription, Error> {
+    Ok(match transcribed {
         Transcribed::Text(model_text) => {
             let corrections = skald.config()?.corrections;
             let corrected = corrections.apply(&model_text);
@@ -423,8 +442,7 @@ fn transcribe(skald: &dyn Skald, path: &std::path::Path) -> Result<Output, Error
                 Reason::KnownPhrase => HeardNothing::KnownPhrase,
             }),
         },
-    };
-    Ok(Output::Transcription(transcription))
+    })
 }
 
 fn invalid(message: impl Into<String>) -> Error {

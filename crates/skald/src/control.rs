@@ -2,13 +2,18 @@
 //! Skald is not running, and [`Control`], the running Skald's answers on its socket. Both give the same
 //! microphones and models, and transcribe a file the same way, so a command answers alike either way.
 
+use std::collections::HashMap;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use skald_audio::Connected;
-use skald_control::protocol::Tokens;
-use skald_control::{Error, ErrorCode, Machine, Microphones, Model, Skald, Transcribed};
+use skald_control::protocol::{TakeKind, Tokens};
+use skald_control::{
+    Error, ErrorCode, Machine, Microphones, Model, Skald, TakeCommand, Took, Transcribed,
+};
 use skald_core::Config;
 use skald_core::corrections::Counts;
 use skald_core::history::History;
@@ -17,13 +22,13 @@ use skald_core::silence_gate::Decision;
 use skald_core::state::State;
 use skald_core::vocabulary::Prompt;
 use skald_engine::{Decoding, Engine, Take, TakeOptions};
-use skald_input::PressRefused;
+use skald_input::{PressRefused, Remote, RemoteAnswer, Taking};
 use skald_models::{MODELS, Status};
 
 use crate::dictation::microphone_order;
 use crate::files;
 use crate::models::ModelFiles;
-use crate::pipeline::{WorkerHandle, route_engine_logs};
+use crate::pipeline::{Answer, AnswerTo, WorkerHandle, route_engine_logs};
 use crate::say::{Exit, Line, capture_reason};
 use crate::wav;
 
@@ -127,6 +132,35 @@ pub(crate) struct Control {
     /// Held from reading the configuration file to writing it, so two commands at once do not lose each
     /// other's change.
     writing: Mutex<()>,
+    waiting: Waiting,
+}
+
+/// As long as the command line waits for the answer.
+const TEXT_WITHIN: Duration = Duration::from_secs(600);
+
+/// The commands waiting for a take's text, by the tag their press was given, until the loop takes each
+/// with the event its press made.
+#[derive(Debug, Default)]
+struct Waiting {
+    next: AtomicU64,
+    commands: Mutex<HashMap<u64, AnswerTo>>,
+}
+
+impl Waiting {
+    fn add(&self) -> (u64, Receiver<Answer>) {
+        let tag = self.next.fetch_add(1, Ordering::Relaxed);
+        let (answer_to, answered) = mpsc::channel();
+        self.commands().insert(tag, answer_to);
+        (tag, answered)
+    }
+
+    fn take(&self, tag: u64) -> Option<AnswerTo> {
+        self.commands().remove(&tag)
+    }
+
+    fn commands(&self) -> std::sync::MutexGuard<'_, HashMap<u64, AnswerTo>> {
+        self.commands.lock().unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
 impl Control {
@@ -142,6 +176,47 @@ impl Control {
             worker,
             follows_model,
             writing: Mutex::new(()),
+            waiting: Waiting::default(),
+        }
+    }
+
+    /// The command waiting for the take the event tagged `tag` starts or stops.
+    pub(crate) fn waiting_for(&self, tag: u64) -> Option<AnswerTo> {
+        self.waiting.take(tag)
+    }
+
+    /// The loop has stopped, so no take will answer the commands still waiting; letting them go tells
+    /// them so.
+    pub(crate) fn stop_waiting(&self) {
+        self.waiting.commands().clear();
+    }
+
+    /// [`Skald::take`] through `press`, which stands for the hold-key listener.
+    fn take_with(
+        &self,
+        command: TakeCommand,
+        print: bool,
+        press: impl FnOnce(Remote, Option<u64>) -> Result<RemoteAnswer, PressRefused>,
+    ) -> Result<Took, Error> {
+        let remote = remote(command);
+        if !print {
+            let answer = press(remote, None).map_err(refused)?;
+            return Ok(took(answer, None));
+        }
+        let (tag, answered) = self.waiting.add();
+        let answer = press(remote, Some(tag)).map_err(refused);
+        match answer {
+            Ok(answer) if answer.changed => {
+                let heard = answered.recv_timeout(TEXT_WITHIN);
+                self.waiting.take(tag);
+                let heard = heard.map_err(|_| failed("Opptaket ga ingen tekst.".to_owned()))?;
+                Ok(took(answer, Some(heard_or_why_not(heard)?)))
+            }
+            // No take started or stopped, so none will answer.
+            answer => {
+                self.waiting.take(tag);
+                answer.map(|answer| took(answer, None))
+            }
         }
     }
 
@@ -231,23 +306,49 @@ impl Skald for Control {
             .map_err(failed)
     }
 
-    fn press_hold_key(&self, down: bool) -> Result<(), Error> {
-        skald_input::press_hold_key(down).map_err(refused)
-    }
-
-    fn toggle_hands_free(&self) -> Result<(), Error> {
-        skald_input::toggle_hands_free().map_err(refused)
+    /// The hold-key listener carries the command out beside the keys, so the two never fight over a take.
+    fn take(&self, command: TakeCommand, print: bool) -> Result<Took, Error> {
+        self.take_with(command, print, skald_input::remote)
     }
 }
 
-/// Why a key binding's press reached no take, for the command line.
+fn remote(command: TakeCommand) -> Remote {
+    match command {
+        TakeCommand::Start => Remote::Start,
+        TakeCommand::Stop => Remote::Stop,
+        TakeCommand::Toggle => Remote::Toggle,
+    }
+}
+
+fn took(answer: RemoteAnswer, heard: Option<Transcribed>) -> Took {
+    Took {
+        take: match answer.taking {
+            Taking::Idle => TakeKind::None,
+            Taking::Held => TakeKind::Held,
+            Taking::HandsFree => TakeKind::HandsFree,
+        },
+        changed: answer.changed,
+        heard,
+    }
+}
+
+/// What a take heard, or why it gave no text, for the command line.
+fn heard_or_why_not(answer: Answer) -> Result<Transcribed, Error> {
+    match answer {
+        Answer::Heard(text) => Ok(Transcribed::Text(text)),
+        Answer::HeardNothing(reason) => Ok(Transcribed::HeardNothing(reason)),
+        Answer::Failed(reason) => Err(failed(format!("Transkriberingen feilet: {reason}"))),
+        Answer::Cancelled => Err(failed("Opptaket ble avbrutt.".to_owned())),
+        Answer::NoMicrophone => Err(failed("Ingen mikrofon er koblet til.".to_owned())),
+        Answer::MicrophoneNotOpened(microphone) => {
+            Err(failed(format!("{microphone} kunne ikke åpnes.")))
+        }
+    }
+}
+
+/// Why a take asked for reached no listener, for the command line.
 fn refused(refused: PressRefused) -> Error {
     match refused {
-        PressRefused::KeyHeard => Error::new(
-            ErrorCode::Invalid,
-            "Her lytter Skald selv på tastaturet, så «skald start», «skald stop» og «skald toggle» \
-             trengs ikke.",
-        ),
         PressRefused::NotListening => {
             Error::new(ErrorCode::Failed, "Skald lytter ikke etter tasten nå.")
         }
@@ -682,24 +783,109 @@ mod tests {
     }
 
     #[test]
-    fn the_hold_key_is_pressed_only_where_a_key_binding_holds_it() {
-        let run = running("control-hold-key", Vec::new());
-        for refused in [
-            run.control.press_hold_key(true).unwrap_err(),
-            run.control.toggle_hands_free().unwrap_err(),
-        ] {
-            if cfg!(target_os = "linux") {
-                // No listener runs in the test, so the press reaches nothing.
-                assert_eq!(refused.code, ErrorCode::Failed);
-            } else {
-                assert_eq!(refused.code, ErrorCode::Invalid);
-                assert!(
-                    refused.message.contains("«skald start»"),
-                    "{}",
-                    refused.message
-                );
+    fn a_take_asked_for_goes_to_the_hold_key_listener_on_every_system() {
+        let run = running("control-take", Vec::new());
+        for command in [TakeCommand::Start, TakeCommand::Stop, TakeCommand::Toggle] {
+            for print in [false, true] {
+                // No listener runs in the test, so the command reaches nothing.
+                let refused = run.control.take(command, print).unwrap_err();
+                assert_eq!(refused.code, ErrorCode::Failed, "{command:?}");
             }
         }
+        assert!(run.control.waiting.commands().is_empty());
+
+        let took = run
+            .control
+            .take_with(TakeCommand::Toggle, false, |remote, tag| {
+                assert_eq!((remote, tag), (Remote::Toggle, None));
+                Ok(RemoteAnswer {
+                    changed: false,
+                    taking: Taking::Held,
+                })
+            })
+            .unwrap();
+        assert_eq!(
+            took,
+            Took {
+                take: TakeKind::Held,
+                changed: false,
+                heard: None
+            }
+        );
+    }
+
+    /// A stop that ended a take, whose take answers at once with `answer` once the loop has handed it the
+    /// command waiting; with none, the take lets the command go.
+    fn stopped_answering(control: &Control, answer: Option<Answer>) -> Result<Took, Error> {
+        control.take_with(TakeCommand::Stop, true, |_, tag| {
+            let answer_to = control.waiting_for(tag.unwrap()).unwrap();
+            if let Some(answer) = answer {
+                answer_to.send(answer).unwrap();
+            }
+            Ok(RemoteAnswer {
+                changed: true,
+                taking: Taking::Idle,
+            })
+        })
+    }
+
+    #[test]
+    fn a_command_waiting_for_a_take_gets_what_it_heard_or_why_not() {
+        let run = running("control-take-text", Vec::new());
+        assert_eq!(
+            stopped_answering(&run.control, Some(Answer::Heard("Vi mercha den.".into()))),
+            Ok(Took {
+                take: TakeKind::None,
+                changed: true,
+                heard: Some(Transcribed::Text("Vi mercha den.".into()))
+            })
+        );
+        assert_eq!(
+            stopped_answering(
+                &run.control,
+                Some(Answer::HeardNothing(Reason::TooLittleSpeech))
+            )
+            .unwrap()
+            .heard,
+            Some(Transcribed::HeardNothing(Reason::TooLittleSpeech))
+        );
+        for (answer, message) in [
+            (Some(Answer::Cancelled), "Opptaket ble avbrutt."),
+            (Some(Answer::NoMicrophone), "Ingen mikrofon er koblet til."),
+            (
+                Some(Answer::MicrophoneNotOpened("Yeti".into())),
+                "Yeti kunne ikke åpnes.",
+            ),
+            (
+                Some(Answer::Failed("out of memory".into())),
+                "Transkriberingen feilet: out of memory",
+            ),
+            (None, "Opptaket ga ingen tekst."),
+        ] {
+            let error = stopped_answering(&run.control, answer).unwrap_err();
+            assert_eq!(error.code, ErrorCode::Failed);
+            assert_eq!(error.message, message);
+        }
+
+        // A press that started or stopped no take waits for none.
+        let took = run
+            .control
+            .take_with(TakeCommand::Start, true, |_, tag| {
+                assert!(tag.is_some());
+                Ok(RemoteAnswer {
+                    changed: false,
+                    taking: Taking::HandsFree,
+                })
+            })
+            .unwrap();
+        assert_eq!(took.heard, None);
+        assert!(run.control.waiting.commands().is_empty());
+
+        // When the loop stops, a command still waiting is let go.
+        let (tag, answered) = run.control.waiting.add();
+        run.control.stop_waiting();
+        assert!(answered.recv().is_err());
+        assert!(run.control.waiting_for(tag).is_none());
     }
 
     #[test]

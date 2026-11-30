@@ -27,6 +27,14 @@ nynorsk form beside it in the code.
   Norwegian layouts.
   While a hands-free take runs, the hold key starts nothing and other keys cancel nothing, so the user can type
   and use shortcuts; the chord itself never reaches the app in front.
+- `skald start` starts a take and `skald stop` stops it, and `skald toggle` does whichever is due, so a
+  launcher, a button, a script or an agent can drive dictation; the overlay, the sounds and the menu bar item's
+  dots show the take as any other (D-78). On macOS and Windows no key is held behind a command, so there is no
+  shortcut to tell apart from a take: the take is hands-free and starts at once, ⌃⌘X stops it as it stops any
+  hands-free take, and `skald stop` stops one ⌃⌘X started. While the hold key holds a take, down alone, the
+  commands leave it to the key. A `start` with no `stop` ends at the cap. On Linux the desktop's key bindings
+  run these commands for the keys, so there `start` and `stop` are the hold key, with the 200 ms, and `toggle`
+  the chord.
 - A take is capped at 120 seconds. A sound plays when a take arms and another as its text is inserted, from
   the set the user chose ([Sounds](#sounds)).
 
@@ -85,7 +93,7 @@ colour of the panel; Usynlig draws no pill.
 | Ingen mikrofon | «Ingen mikrofon er koblet til», when a take arms without one |
 | Mikrofon åpnet ikke | «<mikrofon> · kunne ikke åpnes», when a take arms on a microphone that cannot be opened: another program holds it, its audio format is not one Skald reads, or it went away a moment before |
 | Mikrofon byttet | «<mikrofon> · koblet til, brukes nå», once, when the active microphone changes |
-| Håndfritt | A padlock instead of the dot, and «⌃⌘X stopper» («Ctrl+Win+X stopper» on Windows, «Ctrl+Super+X stopper» on Linux) |
+| Håndfritt | A padlock instead of the dot, and «⌃⌘X stopper» («Ctrl+Win+X stopper» on Windows, «Ctrl+Super+X stopper» on Linux); also for a take `skald start` began on macOS and Windows |
 
 The chisel's speed comes from this machine's measured seconds of work per second of audio, kept from recent
 takes, so it reaches the end about when the text arrives. Past 96 % it slows down instead of stopping. It never
@@ -366,14 +374,20 @@ writes the configuration file directly. Every command takes `--json`.
 | `skald mic list\|use\|order` | Microphones and their order |
 | `skald model list\|use` | Models, which are downloaded and which is a beta; `use` switches to a downloaded model, which a running Skald loads at once |
 | `skald transcribe <file.wav>` | Transcribe a file, so an agent can try a correction |
-| `skald start`, `skald stop` | Press and release the hold key, for a key binding of the desktop on Linux |
-| `skald toggle` | Start or stop a hands-free take, for a key binding of the desktop on Linux |
+| `skald start`, `skald stop` | Start a take, and stop it so its text is inserted where the cursor is ([Recording](#recording)); `--print` gives the text back instead |
+| `skald toggle` | Start or stop a hands-free take; `--print` as for the one it does |
 | `skald bench <folder>` | Run a test set through the configurations and count errors |
 | `skald skill install\|uninstall [--dir DIR]` | Install the Claude skill that teaches an agent these commands, or take it out |
 | `skald mcp` | The same commands as MCP tools over standard input and output |
 
 An exchange it is made for: «Skald skrev "mercha", det skal være "merget"» → `skald fix add "mercha" "merget"`
 and `skald vocab add merget`.
+
+With `--print`, the command that starts or stops a take waits for its text and prints it, and nothing is
+inserted; with `--json` it answers the take's transcription as `skald transcribe` does, or why it heard
+nothing. `skald start --print` waits until the take ends, by ⌃⌘X, `skald stop` or the cap, so one call takes
+the user's dictation, which is how an agent asks for it. The take otherwise runs as any, with the overlay, the
+sounds, the corrections and the history, and the clipboard is left alone (D-78).
 
 The skill goes into Claude Code's own skills, `~/.claude/skills/skald`, or the folder named; an install replaces
 Skald's files and leaves anything else in the folder alone. Agenter in the settings window installs it the same

@@ -11,7 +11,8 @@ use skald_core::paths::Paths;
 use crate::commands::{self, SettingKey};
 use crate::offline::Offline;
 use crate::protocol::{
-    Error, ErrorCode, HeardNothing, MicrophoneList, Output, Request, Text, Tokens, VocabularyList,
+    Error, ErrorCode, HeardNothing, MicrophoneList, Output, Request, TakeKind, TakeState, Text,
+    Tokens, VocabularyList,
 };
 use crate::skald::Machine;
 use crate::skill::{self, Status};
@@ -60,14 +61,14 @@ pub(crate) const COMMANDS: [(&str, &str); 26] = [
         "Skriv ut teksten i en lydfil, med rettingene brukt",
     ),
     (
-        "start",
-        "Trykk ned tasten for å snakke, fra en hurtigtast på Linux",
+        "start [--print]",
+        "Start et opptak, som går til «skald stop»",
     ),
-    ("stop", "Slipp tasten for å snakke"),
     (
-        "toggle",
-        "Start eller stopp et håndfritt opptak, fra en hurtigtast på Linux",
+        "stop [--print]",
+        "Stopp opptaket, og sett inn teksten der markøren er",
     ),
+    ("toggle [--print]", "Start eller stopp et håndfritt opptak"),
     (
         "bench <mappe> [valg]",
         "Kjør et testsett gjennom konfigurasjonene og tell feilene",
@@ -95,7 +96,8 @@ fn help() -> String {
     }
     text.push_str(
         "\nSett ord og navn med mellomrom i anførselstegn: skald fix add \"Rosen borg\" \
-         \"Rosenborg\"\nMed --json skriver hver kommando ett JSON-objekt.\nNår Skald ikke kjører, \
+         \"Rosenborg\"\nMed --json skriver hver kommando ett JSON-objekt.\nMed --print settes ikke \
+         teksten inn: kommandoen venter til opptaket er slutt, og skriver den ut.\nNår Skald ikke kjører, \
          skrives endringene rett i innstillingsfilen.\n\nInnstillinger for «skald config»:\n",
     );
     let width = SettingKey::ALL
@@ -279,6 +281,7 @@ fn parse(args: &[OsString]) -> Result<Invocation, Error> {
     let mut words: Vec<String> = Vec::new();
     let mut help = false;
     let mut first = false;
+    let mut print = false;
     let mut dir: Option<PathBuf> = None;
     let mut options_end = false;
     let mut args = args.iter();
@@ -297,6 +300,7 @@ fn parse(args: &[OsString]) -> Result<Invocation, Error> {
             "--json" => {}
             "-h" | "--help" => help = true,
             "--first" => first = true,
+            "--print" => print = true,
             // A folder's name need not be UTF-8.
             "--dir" => match args.next() {
                 Some(folder) => dir = Some(PathBuf::from(folder)),
@@ -311,6 +315,11 @@ fn parse(args: &[OsString]) -> Result<Invocation, Error> {
     }
     if first && !matches!(words.as_slice(), ["mic", "use", ..]) {
         return Err(usage("--first hører til «skald mic use»."));
+    }
+    if print && !matches!(words.as_slice(), ["start" | "stop" | "toggle"]) {
+        return Err(usage(
+            "--print hører til «skald start», «skald stop» og «skald toggle».",
+        ));
     }
     let invocation = match words.as_slice() {
         ["skill", verb @ ("install" | "uninstall")] => Some(Invocation::Skill {
@@ -391,9 +400,9 @@ fn parse(args: &[OsString]) -> Result<Invocation, Error> {
         ["transcribe", file] => Request::Transcribe {
             path: PathBuf::from(file),
         },
-        ["start"] => Request::Start,
-        ["stop"] => Request::Stop,
-        ["toggle"] => Request::Toggle,
+        ["start"] => Request::Start { print },
+        ["stop"] => Request::Stop { print },
+        ["toggle"] => Request::Toggle { print },
         _ => return Err(misuse(&words)),
     };
     Ok(Invocation::Command(request))
@@ -572,20 +581,42 @@ fn render(output: &Output, request: &Request, running: bool) -> String {
                         line(&format!("Før rettinger: {model_text}"));
                     }
                 }
-                (None, reason) => line(&format!(
-                    "Hørte ingenting: {}.",
-                    heard_nothing_text(reason.unwrap_or(HeardNothing::NoWords))
-                )),
+                (None, reason) => line(&heard_nothing_line(reason)),
             }
         }
-        Output::Pressed => line("Tasten er nede til «skald stop»."),
-        Output::Released => line("Tasten er sluppet."),
-        Output::Toggled => line("Håndfritt opptak startet eller stoppet."),
+        // The text alone, so a script can take it as it stands.
+        Output::Take(TakeState {
+            transcription: Some(transcription),
+            ..
+        }) => match &transcription.text {
+            Some(text) => line(text),
+            None => line(&heard_nothing_line(transcription.heard_nothing)),
+        },
+        Output::Take(state) => line(take_text(state)),
     }
     if changed && !running {
         text.push_str("Skald kjører ikke. Endringen gjelder når Skald starter.\n");
     }
     text
+}
+
+fn heard_nothing_line(reason: Option<HeardNothing>) -> String {
+    format!(
+        "Hørte ingenting: {}.",
+        heard_nothing_text(reason.unwrap_or(HeardNothing::NoWords))
+    )
+}
+
+fn take_text(state: &TakeState) -> &'static str {
+    match (state.take, state.changed) {
+        (TakeKind::HandsFree, true) => "Håndfritt opptak startet.",
+        (TakeKind::HandsFree, false) => "Et håndfritt opptak går allerede.",
+        // Where a key binding holds the key, a start presses it.
+        (TakeKind::Held, true) => "Tasten er nede til «skald stop».",
+        (TakeKind::Held, false) => "Tasten holder et opptak nå; det slutter når tasten slippes.",
+        (TakeKind::None, true) => "Opptaket stoppet.",
+        (TakeKind::None, false) => "Ingen opptak går.",
+    }
 }
 
 fn skill_command(install: bool, named: Option<&Path>) -> Result<skill::Report, Error> {
@@ -861,6 +892,22 @@ mod tests {
                 to: "aktig".into()
             }
         );
+    }
+
+    #[test]
+    fn a_take_held_with_the_key_is_left_to_it_and_said_so() {
+        let held = |changed| {
+            take_text(&TakeState {
+                take: TakeKind::Held,
+                changed,
+                transcription: None,
+            })
+        };
+        assert_eq!(
+            held(false),
+            "Tasten holder et opptak nå; det slutter når tasten slippes."
+        );
+        assert_eq!(held(true), "Tasten er nede til «skald stop».");
     }
 
     #[test]

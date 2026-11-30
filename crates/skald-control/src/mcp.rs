@@ -36,7 +36,11 @@ const INSTRUCTIONS: &str = "Skald is the user's Norwegian push-to-talk dictation
     says Skald wrote a word wrong, read `last` or `history` first, add a correction with `fix_add` for the \
     wrong form as Skald wrote it, and, where the model needs to hear the word, add it with `vocab_add`. \
     Corrections come from evidence: add one only for a word that broke in a real dictation. The model \
-    keeps only the last 223 tokens of Kenningar, so the most important word goes last. An error is \
+    keeps only the last 223 tokens of Kenningar, so the most important word goes last. `start`, `stop` \
+    and `toggle` start and stop a take as the user's own keys do, and Skald inserts its text where the \
+    user's cursor is; with `print` the text comes back to you instead. To take the user's dictation, \
+    call `start` with `print`: it returns once the user has stopped the take. Start one only when the user \
+    asks. An error is \
     {\"error\": {\"code\", \"message\"}}, with the message in Norwegian bokmål for the user.";
 
 const PARSE_ERROR: i64 = -32700;
@@ -211,6 +215,8 @@ pub(crate) struct Tool {
     read_only: bool,
     /// Whether a call may overwrite or remove what is there, rather than only add to it.
     destructive: bool,
+    /// Whether a second call with the same arguments changes nothing more.
+    idempotent: bool,
 }
 
 pub(crate) struct Param {
@@ -224,9 +230,18 @@ pub(crate) struct Param {
 enum Kind {
     Text,
     Texts,
+    Bool,
     /// A key of `skald config`.
     SettingKey,
 }
+
+/// The text back rather than inserted, for the commands that start and stop a take.
+const PRINT: Param = Param {
+    name: "print",
+    kind: Kind::Bool,
+    required: false,
+    about: "True to wait for the take to end and get its text back, which is then not inserted.",
+};
 
 const fn text(name: &'static str, about: &'static str) -> Param {
     Param {
@@ -237,7 +252,7 @@ const fn text(name: &'static str, about: &'static str) -> Param {
     }
 }
 
-pub(crate) const TOOLS: [Tool; 18] = [
+pub(crate) const TOOLS: [Tool; 21] = [
     Tool {
         name: "last",
         title: "Den siste teksten",
@@ -246,6 +261,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         params: &[],
         read_only: true,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "history",
@@ -255,6 +271,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         params: &[],
         read_only: true,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "history_clear",
@@ -265,6 +282,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         params: &[],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "fix_list",
@@ -273,6 +291,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         params: &[],
         read_only: true,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "fix_add",
@@ -290,6 +309,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         ],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "fix_remove",
@@ -298,6 +318,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         params: &[text("from", "The words the correction replaces.")],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "vocab_list",
@@ -308,6 +329,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         params: &[],
         read_only: true,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "vocab_add",
@@ -317,6 +339,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         params: &[text("word", "One word, or a name with spaces.")],
         read_only: false,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "vocab_remove",
@@ -325,6 +348,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         params: &[text("word", "The word exactly as `vocab_list` shows it.")],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "vocab_sentence",
@@ -334,6 +358,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         params: &[text("sentence", "The whole sentence.")],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "config_get",
@@ -347,6 +372,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         }],
         read_only: true,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "config_set",
@@ -368,6 +394,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         ],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "mic_list",
@@ -378,6 +405,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         params: &[],
         read_only: true,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "mic_use",
@@ -392,6 +420,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         }],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "mic_order",
@@ -406,6 +435,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         }],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "model_list",
@@ -415,6 +445,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         params: &[],
         read_only: true,
         destructive: false,
+        idempotent: true,
     },
     Tool {
         name: "model_use",
@@ -426,6 +457,7 @@ pub(crate) const TOOLS: [Tool; 18] = [
         )],
         read_only: false,
         destructive: true,
+        idempotent: true,
     },
     Tool {
         name: "transcribe",
@@ -437,6 +469,48 @@ pub(crate) const TOOLS: [Tool; 18] = [
         params: &[text("path", "The WAV file's full path.")],
         read_only: true,
         destructive: false,
+        idempotent: true,
+    },
+    Tool {
+        name: "start",
+        title: "Start et opptak",
+        about: "Starts a take, which records from the user's microphone with Skald's overlay showing until \
+                `stop`, the user's hands-free shortcut or the 120-second cap. Skald then inserts the text \
+                where the user's cursor is, in whatever app has the focus. With `print` true the call \
+                waits until the take has ended, which can take two minutes, and answers with its \
+                `transcription` as `transcribe` does, and nothing is inserted: this is how to take the \
+                user's dictation. `take` is the take the call left running, `none`, `held` or \
+                `hands_free`, and `changed` is false when the call found it as asked, and then there is no \
+                `transcription`. A take the user holds with the key to talk is left alone. On Linux, where \
+                the desktop's key bindings run `start` and `stop` for that key, they press and release it, \
+                so the take is `held`.",
+        params: &[PRINT],
+        read_only: false,
+        destructive: false,
+        idempotent: true,
+    },
+    Tool {
+        name: "stop",
+        title: "Stopp opptaket",
+        about: "Stops the take `start` began, or one the user started hands-free, and Skald inserts its \
+                text where the user's cursor is; `last` has it a few seconds later. With `print` true the \
+                call answers with the take's `transcription` instead, once it is transcribed, and nothing \
+                is inserted. A take the user holds with the key is left to the key. Answers like `start`, \
+                with `take` `none` once stopped and `changed` false when no take was running.",
+        params: &[PRINT],
+        read_only: false,
+        destructive: false,
+        idempotent: true,
+    },
+    Tool {
+        name: "toggle",
+        title: "Start eller stopp et håndfritt opptak",
+        about: "Starts a hands-free take, or stops the one running as `stop` does, as the user's hands-free \
+                shortcut does; `print` as for `start` or `stop`. Answers like `start`.",
+        params: &[PRINT],
+        read_only: false,
+        destructive: false,
+        idempotent: false,
     },
 ];
 
@@ -461,7 +535,7 @@ impl Tool {
         });
         if !self.read_only {
             annotations["destructiveHint"] = json!(self.destructive);
-            annotations["idempotentHint"] = json!(true);
+            annotations["idempotentHint"] = json!(self.idempotent);
         }
         json!({
             "name": self.name,
@@ -508,6 +582,7 @@ impl Tool {
                         self.name,
                         match param.kind {
                             Kind::Texts => "en liste med tekster",
+                            Kind::Bool => "true eller false",
                             Kind::Text | Kind::SettingKey => "en tekst",
                         }
                     )));
@@ -528,6 +603,7 @@ impl Param {
             Kind::Texts => value
                 .as_array()
                 .is_some_and(|items| items.iter().all(Value::is_string)),
+            Kind::Bool => value.is_boolean(),
         }
     }
 
@@ -539,6 +615,7 @@ impl Param {
                 "items": { "type": "string" },
                 "description": self.about,
             }),
+            Kind::Bool => json!({ "type": "boolean", "description": self.about }),
             Kind::SettingKey => {
                 let values: Vec<String> = SettingKey::ALL
                     .iter()
@@ -647,6 +724,21 @@ mod tests {
                     path: "/tmp/opptak.wav".into(),
                 },
             ),
+            (
+                "start",
+                json!({"print": true}),
+                Request::Start { print: true },
+            ),
+            (
+                "stop",
+                json!({"print": false}),
+                Request::Stop { print: false },
+            ),
+            (
+                "toggle",
+                json!({"print": true}),
+                Request::Toggle { print: true },
+            ),
         ]
     }
 
@@ -682,6 +774,10 @@ mod tests {
             tool("config_get").request(&none).unwrap(),
             Request::ConfigGet { key: None }
         );
+        assert_eq!(
+            tool("stop").request(&none).unwrap(),
+            Request::Stop { print: false }
+        );
     }
 
     #[test]
@@ -712,6 +808,10 @@ mod tests {
         assert_eq!(
             refused("mic_order", json!({"names": "Yeti"})),
             "«names» til mic_order er en liste med tekster."
+        );
+        assert_eq!(
+            refused("start", json!({"print": "ja"})),
+            "«print» til start er true eller false."
         );
     }
 

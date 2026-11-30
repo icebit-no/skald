@@ -457,26 +457,82 @@ fn clearing_the_history_says_how_many_texts_went() {
     assert_eq!(state.counts.get("mercha"), 2, "the counts stay");
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[test]
-fn a_key_binding_presses_and_releases_the_hold_key_of_the_running_skald() {
+fn start_stop_and_toggle_reach_the_running_skald_and_say_what_they_did() {
+    use skald_control::TakeCommand::{Start, Stop, Toggle};
+
     let (_folder, paths) = folder();
     let (app, serving) = running(&paths);
-    let pressed = skald(&paths, &["start", "--json"]);
-    assert_eq!(pressed.code, 0, "{pressed:?}");
-    assert_eq!(pressed.json(), json!({"running": true}));
-    let released = skald(&paths, &["stop"]);
-    assert_eq!(released.code, 0, "{released:?}");
-    assert_eq!(released.out, "Tasten er sluppet.\n");
-    assert_eq!(*app.presses.lock().unwrap(), [true, false]);
-    let toggled = skald(&paths, &["toggle", "--json"]);
-    assert_eq!(toggled.json(), json!({"running": true}));
-    assert_eq!(app.toggles.load(std::sync::atomic::Ordering::SeqCst), 1);
+    let started = skald(&paths, &["start", "--json"]);
+    assert_eq!(started.code, 0, "{started:?}");
+    assert_eq!(
+        started.json(),
+        json!({"running": true, "take": "hands_free", "changed": true, "transcription": null})
+    );
+    let again = skald(&paths, &["start"]);
+    assert_eq!(again.code, 0, "{again:?}");
+    assert_eq!(again.out, "Et håndfritt opptak går allerede.\n");
+    let stopped = skald(&paths, &["stop"]);
+    assert_eq!(stopped.code, 0, "{stopped:?}");
+    assert_eq!(stopped.out, "Opptaket stoppet.\n");
+    let nothing = skald(&paths, &["stop", "--json"]);
+    assert_eq!(
+        nothing.json(),
+        json!({"running": true, "take": "none", "changed": false, "transcription": null})
+    );
+    assert_eq!(skald(&paths, &["stop"]).out, "Ingen opptak går.\n");
+    assert_eq!(
+        skald(&paths, &["toggle"]).out,
+        "Håndfritt opptak startet.\n"
+    );
+    assert_eq!(
+        skald(&paths, &["toggle", "--json"]).json(),
+        json!({"running": true, "take": "none", "changed": true, "transcription": null})
+    );
+    let commands: Vec<_> = app.takes.lock().unwrap().iter().map(|(c, _)| *c).collect();
+    assert_eq!(commands, [Start, Start, Stop, Stop, Stop, Toggle, Toggle]);
+    serving.stop();
+}
+
+#[cfg(any(unix, windows))]
+#[test]
+fn with_print_a_take_s_text_is_the_answer_with_the_corrections_applied() {
+    use skald_control::TakeCommand::{Start, Stop};
+
+    let (_folder, paths) = folder();
+    let (app, serving) = running(&paths);
+    let started = skald(&paths, &["start", "--print", "--json"]);
+    assert_eq!(started.code, 0, "{started:?}");
+    assert_eq!(
+        started.json(),
+        json!({"running": true, "take": "hands_free", "changed": true, "transcription": {
+            "text": "Vi merget pull-requesten.", "model_text": "Vi mercha pull-requesten.",
+            "corrections": [{"from": "mercha", "to": "merget"}], "heard_nothing": null}})
+    );
+    // The text alone, for a script.
+    let stopped = skald(&paths, &["stop", "--print"]);
+    assert_eq!(stopped.out, "Vi merget pull-requesten.\n");
+    // Nothing to stop, so no text.
+    let nothing = skald(&paths, &["stop", "--print"]);
+    assert_eq!(nothing.code, 0, "{nothing:?}");
+    assert_eq!(nothing.out, "Ingen opptak går.\n");
+    assert_eq!(
+        *app.takes.lock().unwrap(),
+        [(Start, true), (Stop, true), (Stop, true)]
+    );
+
+    let misused = skald(&paths, &["last", "--print"]);
+    assert_eq!(misused.code, 2, "{misused:?}");
+    assert_eq!(
+        misused.err,
+        "--print hører til «skald start», «skald stop» og «skald toggle».\nSe «skald help».\n"
+    );
     serving.stop();
 }
 
 #[test]
-fn without_a_running_skald_there_is_no_hold_key_to_press() {
+fn without_a_running_skald_there_is_no_take_to_start_or_stop() {
     let (_folder, paths) = folder();
     for command in ["start", "stop", "toggle"] {
         let ran = skald(&paths, &[command, "--json"]);

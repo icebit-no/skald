@@ -58,6 +58,8 @@ struct TakeLine<'a> {
     model_text: Option<&'a str>,
     heard_nothing: Option<&'static str>,
     complete: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fallbacks: Option<u32>,
     reference_words: usize,
     word_errors: usize,
     spacing_word_errors: usize,
@@ -148,6 +150,7 @@ fn take_line<'a>(
         model_text: result.model_text.as_deref(),
         heard_nothing: result.heard_nothing.map(reason_id),
         complete: result.complete,
+        fallbacks: result.fallbacks,
         reference_words: result.score.reference.len(),
         word_errors: result.score.word_errors(),
         spacing_word_errors: result.score.spacing_word_errors(),
@@ -398,8 +401,17 @@ pub struct About {
     pub models: BTreeMap<String, PathBuf>,
     pub language: &'static str,
     pub prompt: Option<PathBuf>,
+    /// When whisper.cpp ran configurations.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub whisper_cli: Option<Tool>,
     pub started: String,
     pub results: PathBuf,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Tool {
+    pub path: PathBuf,
+    pub version: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -423,6 +435,14 @@ impl Summary {
         );
         for (model, path) in &about.models {
             let _ = writeln!(out, "- {model}: `{}`", path.display());
+        }
+        if let Some(tool) = &about.whisper_cli {
+            let _ = writeln!(
+                out,
+                "- whisper.cpp {}: `{}`, med --beam-size 5 for beam5 og 1 for greedy, --best-of 1 og --suppress-nst",
+                tool.version,
+                tool.path.display()
+            );
         }
         let prompt = about
             .prompt
@@ -547,6 +567,7 @@ mod tests {
             model_text: Some(text.to_owned()),
             heard_nothing: None,
             complete: true,
+            fallbacks: None,
             score: Score::new(reference, text),
             audio: Duration::from_secs(3),
             speech: Duration::from_secs(2),
@@ -608,6 +629,13 @@ mod tests {
             json.starts_with(r#"{"configuration":"nb-whisper-large,greedy,trim","take":"s01""#),
             "{json}"
         );
+        assert!(!json.contains("fallbacks"), "{json}");
+        let result = TakeResult {
+            fallbacks: Some(2),
+            ..result
+        };
+        let json = serde_json::to_string(&take_line(&Configuration::default(), &clip, &result));
+        assert!(json.unwrap().contains(r#""complete":true,"fallbacks":2,"#));
     }
 
     #[test]
@@ -663,6 +691,10 @@ mod tests {
                 models: BTreeMap::new(),
                 language: "bokmål",
                 prompt: None,
+                whisper_cli: Some(Tool {
+                    path: PathBuf::from("/opt/homebrew/bin/whisper-cli"),
+                    version: "1.9.6".into(),
+                }),
                 started: "2026-11-27T183012Z".into(),
                 results: PathBuf::from("/set/bench-results/x"),
             },
@@ -671,6 +703,12 @@ mod tests {
         let markdown = summary.markdown();
         assert!(
             markdown.contains("| `nb-whisper-large,greedy,trim` | 3 | 9 | 3 | 33,3 % | 11,1 % | 1 | 0 | 1 | 0 | 1,5 s |"),
+            "{markdown}"
+        );
+        assert!(
+            markdown.contains(
+                "- whisper.cpp 1.9.6: `/opt/homebrew/bin/whisper-cli`, med --beam-size 5"
+            ),
             "{markdown}"
         );
         assert!(markdown.contains(

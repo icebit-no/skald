@@ -19,6 +19,7 @@ use skald_core::history::Entry;
 use skald_core::silence::Silence;
 use skald_core::silence_gate::{Decision, Reason};
 use skald_core::state::State;
+use skald_core::vocabulary::Form;
 use skald_engine::{Decoding, Engine, Take, TakeOptions};
 use skald_input::{InsertError, InsertOptions, Inserted};
 
@@ -26,9 +27,35 @@ use crate::files;
 use crate::sounds::{Chime, Sound};
 use crate::wav;
 
-/// Counts the tokens a text takes for the loaded model, from any thread and at once, as the token meter of
-/// Kenningar counts them; `None` once the model is dropped.
-pub(crate) type Counter = Arc<dyn Fn(&str) -> Option<usize> + Send + Sync>;
+/// The loaded model's view of Kenningar for the token meter: the form it is given Kenningar in, the most
+/// tokens it is sent, and its tokenizer, which counts from any thread and at once.
+#[derive(Clone)]
+pub(crate) struct Counter {
+    pub(crate) form: Form,
+    pub(crate) limit: usize,
+    count: CountTokens,
+}
+
+type CountTokens = Arc<dyn Fn(&str) -> Option<usize> + Send + Sync>;
+
+impl Counter {
+    pub(crate) fn new(
+        form: Form,
+        limit: usize,
+        count: impl Fn(&str) -> Option<usize> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            form,
+            limit,
+            count: Arc::new(count),
+        }
+    }
+
+    /// The tokens a prompt's text takes; `None` once the model is dropped.
+    pub(crate) fn count(&self, text: &str) -> Option<usize> {
+        (self.count)(text)
+    }
+}
 
 /// The speech model and the silence gate around it.
 pub(crate) trait Transcribe {
@@ -58,7 +85,9 @@ impl Transcribe for Engine {
 
     fn token_counter(&self) -> Counter {
         let tokenizer = self.tokenizer();
-        Arc::new(move |text| tokenizer.count(text))
+        Counter::new(tokenizer.form(), tokenizer.prompt_limit(), move |text| {
+            tokenizer.count(text)
+        })
     }
 
     fn take(
@@ -702,8 +731,15 @@ pub(crate) struct WorkerHandle {
 impl WorkerHandle {
     /// The tokens `text` takes for the model, at once; `None` while a model loads and once it is
     /// dropped.
+    #[cfg(test)]
     pub(crate) fn count_tokens(&self, text: &str) -> Option<usize> {
-        (self.tokens.get()?)(text)
+        self.tokens.get()?.count(text)
+    }
+
+    /// The loaded model's counter, with the form it takes Kenningar in and its limit; `None` while the
+    /// model loads.
+    pub(crate) fn counter(&self) -> Option<Counter> {
+        self.tokens.get()
     }
 
     /// Loads another model in place of the one in use, after the work handed over before; work handed
@@ -825,6 +861,7 @@ pub(crate) mod tests {
         takes: VecDeque<Result<Take, skald_engine::Error>>,
         seen: Arc<Mutex<Seen>>,
         dropped: Arc<AtomicBool>,
+        form: Form,
     }
 
     impl FakeModel {
@@ -835,7 +872,14 @@ pub(crate) mod tests {
                 takes: takes.into_iter().collect(),
                 seen: Arc::default(),
                 dropped: Arc::default(),
+                form: Form::Sentence,
             }
+        }
+
+        /// A model given Kenningar as terms, as Bokfink is.
+        pub(crate) fn taking_terms(mut self) -> Self {
+            self.form = Form::Terms;
+            self
         }
     }
 
@@ -847,7 +891,7 @@ pub(crate) mod tests {
         /// A word a token, and nothing once the model is dropped, as the engine's tokenizer.
         fn token_counter(&self) -> Counter {
             let dropped = Arc::clone(&self.dropped);
-            Arc::new(move |text: &str| {
+            Counter::new(self.form, 223, move |text: &str| {
                 (!dropped.load(Ordering::SeqCst)).then(|| text.split_whitespace().count())
             })
         }
@@ -1415,12 +1459,15 @@ pub(crate) mod tests {
         .unwrap();
         let handle = worker.handle();
         assert_eq!(handle.count_tokens("Vi merget den."), None);
+        assert!(handle.counter().is_none());
         load.send(()).unwrap();
         assert!(matches!(
             received.recv_timeout(Duration::from_secs(5)),
             Ok(WorkerEvent::Loaded { .. })
         ));
         assert_eq!(handle.count_tokens("Vi merget den."), Some(3));
+        let counter = handle.counter().unwrap();
+        assert_eq!((counter.form, counter.limit), (Form::Sentence, 223));
         worker.finish();
     }
 

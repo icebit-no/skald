@@ -25,7 +25,6 @@ use async_channel::Receiver;
 use gpui_kit::{ActivationPolicy, App, ClipboardItem, QuitMode};
 use skald_control::Skald;
 use skald_core::paths::Paths;
-use skald_engine::PROMPT_TOKENS;
 use skald_firstrun::{
     Action as FirstRunAction, Download as FirstRunDownload, FirstRunWindow, TestDictation,
     TestFailure,
@@ -538,21 +537,24 @@ impl Shell {
             .settings(models, self.wanted_model.clone(), self.token_counter())
     }
 
-    /// Counts with the loaded model's tokenizer, once per text. It answers at once, also while a take is
+    /// Counts with the loaded model's tokenizer, once per text, in the form the model is given Kenningar
+    /// and against its limit; `None` while the model loads. It answers at once, also while a take is
     /// transcribed, so the main thread never waits for the pipeline.
     fn token_counter(&self) -> Option<TokenCounter> {
-        let worker = self.linked.as_ref()?.worker.clone();
+        let counter = self.linked.as_ref()?.worker.counter()?;
+        let (form, limit) = (counter.form, counter.limit);
         let counted = Rc::clone(&self.tokens);
-        Some(TokenCounter::new(PROMPT_TOKENS, move |text| {
+        let count = move |text: &str| {
             if let Some(&tokens) = counted.borrow().get(text) {
                 return tokens;
             }
-            let Some(tokens) = worker.count_tokens(text) else {
+            let Some(tokens) = counter.count(text) else {
                 return 0;
             };
             counted.borrow_mut().insert(text.to_owned(), tokens);
             tokens
-        }))
+        };
+        Some(TokenCounter::new(limit, count).with_form(form))
     }
 
     /// Fetches the model on a thread of its own, from where an earlier download stopped, or checks a file

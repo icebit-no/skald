@@ -12,7 +12,8 @@
 //! `--tab generelt|kenningar|historikk|agenter|om` opens that tab. `--nynorsk` starts with Skriftspråk set
 //! to nynorsk, so the window is in nynorsk (D-66), and `--switch` turns Skriftspråk between bokmål and
 //! nynorsk every three seconds, as the menu would. `--want-bokfink` starts with NB-Whisper Large downloaded
-//! and NB-ASR Bokfink chosen while it is missing, so its row offers the download. Agenter looks at this machine as the app
+//! and NB-ASR Bokfink chosen while it is missing, so its row offers the download. `--terms` counts Kenningar
+//! as for a model given the words alone, as Bokfink is. Agenter looks at this machine as the app
 //! does and installs the Claude skill into Claude Code's own folder, so give it another one to try the
 //! button: `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
 
@@ -25,6 +26,7 @@ use skald_core::Config;
 use skald_core::config::Language;
 use skald_core::history::Entry;
 use skald_core::state::State;
+use skald_core::vocabulary::Form;
 use skald_models::Status;
 use skald_settings::{
     Action, Change, Compute, Microphones, ModelState, SettingsModel, SettingsWindow, Tab,
@@ -54,6 +56,7 @@ fn main() {
     let want_bokfink = arguments
         .iter()
         .any(|argument| argument == "--want-bokfink");
+    let terms = arguments.iter().any(|argument| argument == "--terms");
 
     let application = gpui_kit::application().with_quit_mode(QuitMode::LastWindowClosed);
     application.run(move |cx: &mut App| {
@@ -66,6 +69,9 @@ fn main() {
             model
                 .models
                 .insert(WHISPER.to_owned(), ModelState::OnDisk(Status::Ready));
+        }
+        if terms {
+            model.tokens = model.tokens.map(|counter| counter.with_form(Form::Terms));
         }
         let app = Rc::new(Example {
             model: RefCell::new(model),

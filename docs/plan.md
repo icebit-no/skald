@@ -114,8 +114,10 @@ Design: [Audio in](design.md#audio-in).
       [bokfink-bench.md](research/bokfink-bench.md).
 - [x] Beam search 5 in transcribe.cpp's Whisper decoder, only if the comparison shows it helps (D-71): it does
       not, once the margin is a second (D-73).
-- [ ] Bokfink in the model choice, marked beta: Q8_0 from `icebit-app` on Hugging Face, Kenningar's words given
-      to it as bare terms, its own silence phrase in the gate (research/bokfink-gguf.md).
+- [x] Bokfink in the model choice, marked beta: Q8_0 from `icebit-app` on Hugging Face, Kenningar's words given
+      to it as bare terms, its own silence phrase in the gate (research/bokfink-gguf.md). The model choice and
+      switching in D-74; the terms, the silence gate, the control tags and long takes in D-75
+      ([bokfink-kenningar.md](research/bokfink-kenningar.md)).
 
 ## M4 Windows
 

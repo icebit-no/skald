@@ -359,6 +359,7 @@ allows redistribution either way. Whether to host a copy before asking NbAiLab i
   and it does on all 48 runs.
 - **Upstream review** of the patch has not happened; it is a local branch in a scratch checkout of transcribe.cpp.
 - **Control tokens in the output** are untested: read speech and silence gave the model no reason to emit them.
+  Skald takes them out of Bokfink's text whether or not they come (D-75).
 
 ## What Skald needs before Bokfink can be offered as a beta choice
 
@@ -372,15 +373,20 @@ allows redistribution either way. Whether to host a copy before asking NbAiLab i
 4. **Vocabulary per model.** For NB-Whisper, Skald's prompt is a sentence with inflected forms, the most important
    names last (CLAUDE.md). Bokfink's card asks for plain words separated by spaces, with no sentence and no
    instructions. Skald needs to send its vocabulary to Bokfink as a list of terms, not as the Whisper sentence.
+   *Done in D-75:* the words and names as terms, the most important first, fitted to 223 tokens
+   ([bokfink-kenningar.md](bokfink-kenningar.md)).
 5. **The silence gate without a no-speech probability.** D-11's third check, the model's no-speech probability, is
    Whisper's; Qwen3-ASR has none. Bokfink returns empty text on silence and noise in bokmål, but «Det er.» in
    nynorsk, so the level and VAD checks must run before Bokfink, and «Det er.» goes in the list of known phrases.
+   *Done in D-75:* the level and VAD stopped every silent and noisy take before the model; «Takk.» and the words
+   Bokfink was given count as known phrases beside «Det er.».
 6. **Control tokens out of the text.** transcribe.cpp returns any control token Bokfink emits (`<laughter>`,
    `<inaudible>`) as text, where NbAiLab's script drops it. Either transcribe.cpp's Qwen3-ASR family honours
    `keep_special_tags` like its other families (a second small upstream change), or Skald removes the tags before
-   inserting the text.
+   inserting the text. *Done in D-75:* `skald-engine` removes them.
 7. **Long takes.** transcribe.cpp runs Qwen3-ASR on the whole take in one call (up to about 87 minutes); there are no
-   30-second windows. The Whisper rule of carrying the prompt into every window does not apply.
+   30-second windows. The Whisper rule of carrying the prompt into every window does not apply. *Checked in
+   D-75:* nothing of Whisper's windows reaches Bokfink, and a 103 s take came back complete in one call.
 8. **Its measurement in M3.** Word error rate and spacing errors on Skald's own recordings against NB-Whisper Large,
    for the quantization chosen, before the beta label goes on.
 

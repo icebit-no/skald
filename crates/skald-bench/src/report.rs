@@ -401,6 +401,7 @@ pub struct About {
     pub models: BTreeMap<String, PathBuf>,
     pub language: &'static str,
     pub prompt: Option<PathBuf>,
+    pub words: Option<PathBuf>,
     /// When whisper.cpp ran configurations.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub whisper_cli: Option<Tool>,
@@ -444,14 +445,16 @@ impl Summary {
                 tool.path.display()
             );
         }
-        let prompt = about
-            .prompt
-            .as_ref()
-            .map_or_else(|| "ingen".to_owned(), |p| format!("`{}`", p.display()));
+        let file = |path: &Option<PathBuf>| {
+            path.as_ref()
+                .map_or_else(|| "ingen".to_owned(), |p| format!("`{}`", p.display()))
+        };
         let _ = writeln!(
             out,
-            "- Språk: {}; setningen i Kenningar: {prompt}",
-            about.language
+            "- Språk: {}; setningen i Kenningar: {}; ord og navn: {}",
+            about.language,
+            file(&about.prompt),
+            file(&about.words)
         );
         let _ = writeln!(
             out,
@@ -691,6 +694,7 @@ mod tests {
                 models: BTreeMap::new(),
                 language: "bokmål",
                 prompt: None,
+                words: None,
                 whisper_cli: Some(Tool {
                     path: PathBuf::from("/opt/homebrew/bin/whisper-cli"),
                     version: "1.9.6".into(),

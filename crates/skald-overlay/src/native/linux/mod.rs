@@ -17,7 +17,7 @@ pub(crate) fn let_clicks_through(window: &Window) {
     window.set_input_region(Some(&[]));
 }
 
-pub(crate) fn no_window_frame(_: &Window) {}
+pub(crate) fn no_window_frame(_: &Window, _see_through: bool) {}
 
 pub(crate) fn active_display() -> Option<u64> {
     None

@@ -7,7 +7,9 @@ use gpui_kit::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::Graphics::Dwm::{
-    DWMWA_BORDER_COLOR, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DwmSetWindowAttribute,
+    DWMNCRP_DISABLED, DWMSBT_NONE, DWMWA_BORDER_COLOR, DWMWA_NCRENDERING_POLICY,
+    DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
+    DwmSetWindowAttribute,
 };
 use windows_sys::Win32::Graphics::Gdi::{
     CreateRoundRectRgn, MONITOR_DEFAULTTONEAREST, MonitorFromWindow, SetWindowRgn,
@@ -45,33 +47,40 @@ pub(crate) fn let_clicks_through(window: &Window) {
     }
 }
 
-/// Takes the window's frame off. Windows 11 draws a hairline border around every top-level window and
-/// rounds its corners; the overlay's window is a transparent rectangle with the pill in the middle and
-/// room for its shadow all round, so that border reads as a frame out at the rectangle's edge, well clear
-/// of the pill. The System theme cuts the window down to the pill (`shape_material`), which hides it, but
-/// the painted themes leave the rectangle whole, so the border is told to draw in no colour and the
-/// corners to stay square (D-81). Both attributes are reasserted whenever the window is dressed.
-pub(crate) fn no_window_frame(window: &Window) {
+/// Takes the window's frame off, and for a see-through theme its system backdrop with it. Windows 11 gives
+/// every top-level window a hairline border and rounded corners, and where a theme leaves the window's
+/// rectangle whole — the painted themes, rather than the System theme that cuts the window down to the
+/// pill with `shape_material` — it also washes the rectangle with the Mica backdrop and lights a line
+/// along its top edge. The overlay's window is a see-through rectangle with the pill in the middle and
+/// room for its shadow all round, so each of these shows out around the pill. So the border is drawn in
+/// no colour and the corners kept square for every theme, and for a `see_through` theme the system
+/// backdrop is turned off, which takes the wash and the top line with it, and DWM's drawing of the
+/// non-client area is turned off as well (D-81). The attributes are reasserted whenever the window is
+/// dressed.
+pub(crate) fn no_window_frame(window: &Window, see_through: bool) {
     let Some(hwnd) = hwnd(window) else {
         return;
     };
-    // DWM reads 0xFFFFFFFE as «no colour»: the border is not drawn.
-    let no_color: u32 = 0xFFFF_FFFE;
-    let square: i32 = DWMWCP_DONOTROUND;
-    // Safety: the window is GPUI's and alive while borrowed; each call only sets an attribute, which DWM
-    // copies from the value given, whose size in bytes is passed with it.
+    // DWM reads 0xFFFFFFFE as «no colour», so the border is not drawn.
+    set_attribute(hwnd, DWMWA_BORDER_COLOR, &0xFFFF_FFFEu32);
+    set_attribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &DWMWCP_DONOTROUND);
+    if see_through {
+        set_attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, &DWMSBT_NONE);
+        set_attribute(hwnd, DWMWA_NCRENDERING_POLICY, &DWMNCRP_DISABLED);
+    }
+}
+
+/// Sets one DWM window attribute from a value, passing its address and length in bytes as the call wants.
+/// The window must be live, as it is here: its handle was just taken.
+fn set_attribute<T>(hwnd: HWND, attribute: i32, value: &T) {
+    // Safety: the handle is a live window's, and each attribute set here takes a value of this type and
+    // size; the call copies the value and keeps no pointer.
     unsafe {
         DwmSetWindowAttribute(
             hwnd,
-            DWMWA_BORDER_COLOR as u32,
-            (&no_color as *const u32).cast(),
-            size_of::<u32>() as u32,
-        );
-        DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_WINDOW_CORNER_PREFERENCE as u32,
-            (&square as *const i32).cast(),
-            size_of::<i32>() as u32,
+            attribute as u32,
+            (value as *const T).cast(),
+            size_of::<T>() as u32,
         );
     }
 }

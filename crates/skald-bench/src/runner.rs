@@ -92,7 +92,7 @@ pub fn run(
 
     let mut outcomes: Vec<Option<Outcome>> = configurations
         .iter()
-        .map(|c| c.unavailable().map(Outcome::Unavailable))
+        .map(|c| unavailable(c, &setup.models).map(Outcome::Unavailable))
         .collect();
     for (index, configuration) in configurations.iter().enumerate() {
         if let Some(outcome) = &outcomes[index] {
@@ -202,6 +202,18 @@ pub fn run(
         .into_iter()
         .map(|outcome| outcome.expect("every configuration has run, failed or is unavailable"))
         .collect())
+}
+
+/// Why the bench cannot run a configuration, if it cannot, in bokmål: something the engine lacks, or a model
+/// without a file.
+fn unavailable(
+    configuration: &Configuration,
+    models: &BTreeMap<Model, PathBuf>,
+) -> Option<&'static str> {
+    configuration.unavailable().or_else(|| {
+        (!models.contains_key(&configuration.model))
+            .then_some("ingen fil for modellen; oppgi den med --model ID=FIL")
+    })
 }
 
 fn model_path(model: Model, setup: &Setup) -> Result<&Path, String> {
@@ -408,6 +420,18 @@ fn loudest_dbfs(samples: &[f32]) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_model_without_a_file_is_not_available() {
+        let bokfink = Configuration::parse("bokfink-q8_0").unwrap();
+        let mut models = BTreeMap::new();
+        assert_eq!(
+            unavailable(&bokfink, &models),
+            Some("ingen fil for modellen; oppgi den med --model ID=FIL")
+        );
+        models.insert(Model::BokfinkQ8, PathBuf::from("/models/bokfink.gguf"));
+        assert_eq!(unavailable(&bokfink, &models), None);
+    }
 
     #[test]
     fn loudest_reading_of_a_take() {

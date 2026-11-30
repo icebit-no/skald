@@ -56,8 +56,8 @@ Valg:
   --whisper-cli FIL  whisper-cli fra whisper.cpp, som whisper-cpp kjøres med. Den kan dekode med beam5,
                    og får samme lyd, språk og setning som motoren. Uten --config kjøres
                    whisper-cpp,greedy og whisper-cpp,beam5 i tillegg til konfigurasjonene over.
-  --model ID=FIL   Filen til en modell. NB-Whisper leses ellers fra Skalds modellmappe; whisper-cpp
-                   trenger NbAiLabs ggml-model.bin.
+  --model ID=FIL   Filen til en modell. NB-Whisper leses ellers fra Skalds modellmappe; Bokfink
+                   må alltid oppgis, og whisper-cpp trenger NbAiLabs ggml-model.bin.
   --vad FIL        Silero VAD. Leses ellers fra Skalds modellmappe.
   --prompt FIL     En tekst som sendes til modellen som setningen i Kenningar. Ellers ingen.
   --nynorsk        Transkriber til nynorsk i stedet for bokmål. Står det language = \"nynorsk\" i

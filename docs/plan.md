@@ -108,7 +108,8 @@ Design: [Audio in](design.md#audio-in).
 - [ ] Compare greedy and beam 5, level normalisation, an 80 Hz high-pass, RNNoise, cutting the silence around
       the speech or not, and NB-Whisper against Bokfink as BF16 and as Q8_0 (Q5_K_M changed 9 of 48 texts in
       M1a and is left out). Keep what helps; write the numbers into `docs/research/`. Greedy against beam 5
-      on the nynorsk set: [beam-search.md](research/beam-search.md).
+      on the nynorsk set: [beam-search.md](research/beam-search.md). NB-Whisper against Bokfink:
+      [bokfink-bench.md](research/bokfink-bench.md).
 - [ ] Beam search 5 in transcribe.cpp's Whisper decoder, as a pull request upstream, only if the comparison
       shows it helps (D-71).
 - [ ] Bokfink in the model choice, marked beta.

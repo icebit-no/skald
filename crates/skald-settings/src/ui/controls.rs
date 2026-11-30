@@ -7,8 +7,8 @@ use gpui_kit::base::input::InputState;
 use gpui_kit::base::{Button, Checkbox, Input, Radio, RadioGroup, Switch};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Axis, ClickEvent, Div, ElementId, Entity, FocusHandle, Focusable, FontWeight,
-    KeyDownEvent, SharedString, Window, div, px,
+    App, Axis, ClickEvent, Div, ElementId, Entity, FocusHandle, Focusable, KeyDownEvent,
+    SharedString, Window, div, px,
 };
 
 use crate::general::Choices;
@@ -125,6 +125,7 @@ pub(crate) fn radio_option<T>(
 }
 
 /// One setting's options side by side as radio buttons, wrapping onto a new line where the column ends.
+/// The radio's disc marks the chosen one; every label keeps one weight, so choosing moves nothing.
 pub(crate) fn radio_row<T>(
     id: &'static str,
     label: &'static str,
@@ -158,7 +159,6 @@ pub(crate) fn radio_row<T>(
                     div()
                         .text_color(palette.text)
                         .whitespace_nowrap()
-                        .when(choice.selected, |label| label.font_weight(FontWeight::BOLD))
                         .child(SharedString::from(choice.label.clone())),
                 )
         }))
@@ -171,7 +171,7 @@ pub(crate) fn switch_row(
     on: bool,
     palette: &Palette,
     on_click: OnClick,
-) -> impl IntoElement {
+) -> Switch {
     let switch = Switch::new(id)
         .checked(on)
         .accessibility_label(label)

@@ -1,8 +1,8 @@
-//! Agenter: what `skald` and the Claude skill let the user and an agent do, and how to set them up, each
-//! with the command that does it from a terminal (docs/design.md, Settings; D-70).
+//! Agenter: what `skald`, the skill and the MCP server let the user and an AI agent do, and how to set them
+//! up, each with the command that does it from a terminal (docs/design.md, Settings; D-70, D-77).
 //!
 //! The tab is drawn from a [`Setup`], found on this machine by [`Setup::find`]: where `skald` is on the
-//! PATH, how this Skald was installed, and what Claude Code's skills folder holds. [`AgentsTab::of`] turns
+//! PATH, how this Skald was installed, and what the skill's folder holds. [`AgentsTab::of`] turns
 //! it into what the tab says, with no window and no file in it, so it is tested without either. Nothing
 //! here is a setting: an agent already does all of it through `skald`.
 
@@ -13,24 +13,26 @@ use std::path::{Path, PathBuf};
 use skald_control::skill::{self, Installed};
 use skald_core::config::Language;
 
-/// What the tab opens with.
+/// What the tab opens with. It names no agent: the skill's format and MCP are read by several (D-77).
 pub fn intro(say: Language) -> &'static str {
     say.pick(
-        "Alt du kan stille inn i Skald, kan en agent stille inn med kommandoen skald, og du kan bruke den \
-         selv i terminalen. Med skillen for Claude Code kan du skrive til agenten at Skald skrev «Rosen \
-         borg» der det skulle stå «Rosenborg», så legger agenten inn rettingen.",
-        "Alt du kan stille inn i Skald, kan ein agent stille inn med kommandoen skald, og du kan bruke han \
-         sjølv i terminalen. Med skillen for Claude Code kan du skrive til agenten at Skald skreiv «Rosen \
-         borg» der det skulle stå «Rosenborg», så legg agenten inn rettinga.",
+        "Alt du kan stille inn i Skald, kan en AI-agent stille inn med kommandoen skald, og du kan bruke \
+         den selv i terminalen. Har agenten skillen eller MCP-verktøyene, kan du skrive til den at Skald \
+         skrev «Rosen borg» der det skulle stå «Rosenborg», så legger den inn rettingen.",
+        "Alt du kan stille inn i Skald, kan ein AI-agent stille inn med kommandoen skald, og du kan bruke \
+         han sjølv i terminalen. Har agenten skillen eller MCP-verktøya, kan du skrive til han at Skald \
+         skreiv «Rosen borg» der det skulle stå «Rosenborg», så legg han inn rettinga.",
     )
 }
 
-/// The headings and the button read the same in nynorsk.
+/// The headings, the button and the label read the same in nynorsk.
 pub const PATH_HEADING: &str = "Kommandoen skald";
-pub const SKILL_HEADING: &str = "Skillen for Claude Code";
+pub const SKILL_HEADING: &str = "Skillen";
 pub const INSTALL_SKILL: &str = "Installer skillen";
 pub const SKILL_COMMAND: &str = "skald skill install";
 pub const MCP_HEADING: &str = "MCP-verktøy";
+/// Above [`CLAUDE_CODE_MCP`], one client's way among many to add the server.
+pub const CLAUDE_CODE_EXAMPLE: &str = "Eksempel for Claude Code:";
 
 pub fn path_help(say: Language) -> &'static str {
     say.pick(
@@ -41,28 +43,32 @@ pub fn path_help(say: Language) -> &'static str {
 
 pub fn skill_help(say: Language) -> &'static str {
     say.pick(
-        "Lærer agenten kommandoene, så den kan rette ordene Skald skriver feil.",
-        "Lærer agenten kommandoane, så han kan rette orda Skald skriv feil.",
+        "Lærer en AI-agent kommandoene til Skald. Skillen er i formatet Agent Skills, som flere agenter \
+         leser.",
+        "Lærer ein AI-agent kommandoane til Skald. Skillen er i formatet Agent Skills, som fleire agentar \
+         les.",
     )
 }
 
 pub fn mcp_help(say: Language) -> &'static str {
     say.pick(
-        "En agent som bruker MCP, får de samme kommandoene som verktøy. Slik legger du dem til i Claude \
-         Code:",
-        "Ein agent som brukar MCP, får dei same kommandoane som verktøy. Slik legg du dei til i Claude \
-         Code:",
+        "Legg til MCP-serveren skald mcp i agenten, så får den de samme kommandoene som verktøy:",
+        "Legg til MCP-serveren skald mcp i agenten, så får han dei same kommandoane som verktøy:",
     )
 }
-/// The form packaging/skills/skald/SKILL.md gives.
-pub const MCP_COMMAND: &str = "claude mcp add --scope user skald -- skald mcp";
+
+/// The server any MCP client starts.
+pub const MCP_SERVER: &str = "skald mcp";
+/// Claude Code's line for adding the server, in the form packaging/skills/skald/SKILL.md gives.
+pub const CLAUDE_CODE_MCP: &str = "claude mcp add --scope user skald -- skald mcp";
 
 /// The commands the tab shows, each with its own «Kopier».
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
     Path,
     Skill,
-    Mcp,
+    McpServer,
+    ClaudeCodeMcp,
 }
 
 /// What the tab is drawn from, found on this machine by [`Setup::find`].
@@ -77,7 +83,8 @@ pub struct Setup {
     pub install: Option<Install>,
     /// `~/.local/bin` is on the PATH Skald runs with, so `skald` linked there needs no `sudo`.
     pub local_bin_on_path: bool,
-    /// Claude Code's folder for the skill and what it holds, or why there is no such folder.
+    /// The folder `skald skill install` puts the skill in and what it holds, or why there is no such
+    /// folder.
     pub skill: Result<(PathBuf, Installed), String>,
 }
 
@@ -320,7 +327,7 @@ fn add_to_windows_path(folder: &str) -> String {
 }
 
 impl Setup {
-    /// Looks on this machine: the PATH, the program running, and Claude Code's skills folder. It reads a
+    /// Looks on this machine: the PATH, the program running, and the skill's folder. It reads a
     /// few folders and two small files, and writes nothing.
     pub fn find() -> Self {
         let system = System::this();
@@ -741,6 +748,7 @@ mod tests {
         for text in [intro(say), path_help(say), skill_help(say), mcp_help(say)] {
             skald_core::nynorsk_check::assert_nynorsk(text);
         }
+        skald_core::nynorsk_check::assert_nynorsk(CLAUDE_CODE_EXAMPLE);
         let app = Setup {
             install: Some(Install::MacApp(
                 "/Applications/Skald.app/Contents/MacOS/skald".into(),

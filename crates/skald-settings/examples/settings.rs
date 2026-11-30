@@ -11,12 +11,14 @@
 //!
 //! `--tab generelt|kenningar|historikk|agenter|om` opens that tab. `--nynorsk` starts with Skriftspråk set
 //! to nynorsk, so the window is in nynorsk (D-66), and `--switch` turns Skriftspråk between bokmål and
-//! nynorsk every three seconds, as the menu would. `--want-bokfink` starts with NB-Whisper Large downloaded
-//! and NB-ASR Bokfink chosen while it is missing, so its row offers the download. `--terms` counts Kenningar
-//! as for a model given the words alone, as Bokfink is. `--size 0|3|5|10` keeps that many texts, and `--held`
-//! keeps none and holds one text that could not be inserted, as the app does until the next take. Agenter looks at this machine as the app
-//! does and installs the Claude skill into Claude Code's own folder, so give it another one to try the
-//! button: `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
+//! nynorsk every three seconds, as the menu would. `--ready` starts with NB-Whisper Large downloaded, as
+//! after the first run, so only NB-ASR Bokfink offers «Last ned». `--want-bokfink` starts with NB-Whisper
+//! Large downloaded and NB-ASR Bokfink chosen while it is missing, so its row offers the download. `--terms`
+//! counts Kenningar as for a model given the words alone, as Bokfink is. `--size 0|3|5|10` keeps that many
+//! texts, and `--held` keeps none and holds one text that could not be inserted, as the app does until the
+//! next take. Agenter looks at this machine as the app does and installs the skill into the folder `skald
+//! skill install` uses, so give it another one to try the button:
+//! `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -57,6 +59,7 @@ fn main() {
     let want_bokfink = arguments
         .iter()
         .any(|argument| argument == "--want-bokfink");
+    let ready = arguments.iter().any(|argument| argument == "--ready");
     let terms = arguments.iter().any(|argument| argument == "--terms");
     let size: Option<u32> = arguments
         .iter()
@@ -71,11 +74,13 @@ fn main() {
         if nynorsk {
             model.config.language = Language::Nynorsk;
         }
-        if want_bokfink {
-            model.wanted_model = Some(BOKFINK.to_owned());
+        if want_bokfink || ready {
             model
                 .models
                 .insert(WHISPER.to_owned(), ModelState::OnDisk(Status::Ready));
+        }
+        if want_bokfink {
+            model.wanted_model = Some(BOKFINK.to_owned());
         }
         if terms {
             model.tokens = model.tokens.map(|counter| counter.with_form(Form::Terms));
@@ -348,7 +353,11 @@ fn sample() -> SettingsModel {
         config,
         state,
         microphones: Microphones {
-            connected: vec!["MacBook Pro-mikrofon".into(), "Shure MV7".into()],
+            connected: vec![
+                "MacBook Pro-mikrofon".into(),
+                "Shure MV7".into(),
+                "iPhone-mikrofon".into(),
+            ],
             in_use: Some("Shure MV7".into()),
         },
         models: [(

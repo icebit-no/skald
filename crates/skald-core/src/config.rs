@@ -53,10 +53,15 @@ pub struct Config {
     /// Skald honours off, and read only from a file without `sound_set` (D-64). Set with
     /// [`Config::set_sound_set`].
     sounds: bool,
-    /// «Lyd når opptaket starter og slutter» (D-64). Missing only from a file older than the key, where
+    /// The set whose sounds play, or `off` (D-64). Missing only from a file older than the key, where
     /// `sounds` decides; [`Config::from_toml`] fills it in from there, so it is written from then on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     sound_set: Option<SoundSet>,
+    /// The set chosen before the sounds were turned off, which turning them on brings back (D-77). Written
+    /// only while `sound_set` is `off`, so `sound_set` alone still says what plays to every Skald that reads
+    /// it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_sound_set: Option<SoundSet>,
     /// «Overleggets utseende» (D-24, D-65).
     pub overlay_theme: OverlayTheme,
     /// How many of the latest texts are kept: one of [`history::SIZES`], 5 in a file older than the key
@@ -82,6 +87,7 @@ impl Default for Config {
             start_at_login: false,
             sounds: true,
             sound_set: Some(SoundSet::default()),
+            last_sound_set: None,
             overlay_theme: OverlayTheme::default(),
             history_size: history::DEFAULT_SIZE,
             vocabulary: Vocabulary::default(),
@@ -119,10 +125,37 @@ impl Config {
         }
     }
 
-    /// Chooses the sound set, and `sounds` with it, so an older Skald honours off.
+    /// Chooses the sound set, and `sounds` with it, so an older Skald honours off. Turning the sounds off
+    /// keeps the set chosen before, for [`Config::sound_set_to_bring_back`].
     pub fn set_sound_set(&mut self, set: SoundSet) {
+        let before = self.sound_set();
         self.sounds = set != SoundSet::Off;
+        if set == SoundSet::Off {
+            if before != SoundSet::Off {
+                self.last_sound_set = Some(before);
+            }
+        } else {
+            self.last_sound_set = None;
+        }
         self.sound_set = Some(set);
+    }
+
+    /// Whether any sound plays: what «Spill av lyd når opptaket starter og slutter» shows (D-77).
+    pub fn sounds_on(&self) -> bool {
+        self.played_sound_set() != SoundSet::Off
+    }
+
+    /// The set turning the sounds on chooses: the one chosen before they were turned off, or the system's
+    /// where none was. While the sounds are on, the set chosen.
+    pub fn sound_set_to_bring_back(&self) -> SoundSet {
+        match self.sound_set() {
+            SoundSet::Off => self
+                .last_sound_set
+                .clone()
+                .filter(|set| *set != SoundSet::Off)
+                .unwrap_or_default(),
+            set => set,
+        }
     }
 
     /// Writes every setting, the defaults included, so the file shows what can be set.
@@ -188,7 +221,7 @@ impl From<OverlayTheme> for String {
     }
 }
 
-/// «Lyd når opptaket starter og slutter»: no sounds, the system's, or one of Skald's own sets (D-64).
+/// The sounds as a take starts and ends: none, the system's, or one of Skald's own sets (D-64).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
 pub enum SoundSet {
@@ -638,6 +671,66 @@ mod tests {
         assert_eq!(config.played_sound_set(), SoundSet::Tromme);
         let config = Config::from_toml("sounds = true\nsound_set = \"off\"").unwrap();
         assert_eq!(config.played_sound_set(), SoundSet::Off);
+    }
+
+    #[test]
+    fn turning_the_sounds_off_keeps_the_set_for_turning_them_on() {
+        let mut config = Config::default();
+        config.set_sound_set(SoundSet::Tromme);
+        assert!(config.sounds_on());
+        assert_eq!(config.sound_set_to_bring_back(), SoundSet::Tromme);
+        assert!(
+            !config.to_toml().unwrap().contains("last_sound_set"),
+            "nothing to keep while the sounds are on"
+        );
+
+        config.set_sound_set(SoundSet::Off);
+        assert!(!config.sounds_on());
+        let written = config.to_toml().unwrap();
+        assert!(written.contains("sound_set = \"off\"\n"), "{written}");
+        assert!(written.contains("sounds = false\n"), "{written}");
+        assert!(
+            written.contains("last_sound_set = \"tromme\"\n"),
+            "{written}"
+        );
+        let read = Config::from_toml(&written).unwrap();
+        assert_eq!(read.sound_set(), SoundSet::Off, "off to every Skald");
+        assert_eq!(read.played_sound_set(), SoundSet::Off);
+        assert_eq!(read.sound_set_to_bring_back(), SoundSet::Tromme);
+
+        config.set_sound_set(SoundSet::Off);
+        assert_eq!(
+            config.sound_set_to_bring_back(),
+            SoundSet::Tromme,
+            "off again keeps the set"
+        );
+        config.set_sound_set(SoundSet::Runepinne);
+        assert!(!config.to_toml().unwrap().contains("last_sound_set"));
+    }
+
+    #[test]
+    fn sounds_turned_on_where_no_set_was_kept_bring_the_systems() {
+        for text in [
+            "sounds = false",
+            "sounds = false\nsound_set = \"off\"",
+            "sound_set = \"off\"\nlast_sound_set = \"off\"",
+        ] {
+            let config = Config::from_toml(text).unwrap();
+            assert!(!config.sounds_on(), "{text:?}");
+            assert_eq!(
+                config.sound_set_to_bring_back(),
+                SoundSet::System,
+                "{text:?}"
+            );
+        }
+        // Kept as written, and played as the system's while the sounds are on.
+        let mut config = Config::from_toml("sound_set = \"bukkehorn\"").unwrap();
+        assert!(config.sounds_on());
+        config.set_sound_set(SoundSet::Off);
+        assert_eq!(
+            config.sound_set_to_bring_back(),
+            SoundSet::Unknown("bukkehorn".into())
+        );
     }
 
     #[test]

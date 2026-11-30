@@ -1,6 +1,6 @@
 //! Generelt: the hold key, bokmål or nynorsk, the microphones in order with the pin, the talemodell with
-//! what of it is downloaded, the sound set, «Overleggets utseende», copying to the clipboard and starting at
-//! login (docs/design.md, Settings, Microphones and Sounds).
+//! its size and what of it is downloaded, the sounds with their set, «Overleggets utseende», copying to the
+//! clipboard and starting at login (docs/design.md, Settings, Microphones and Sounds).
 
 use std::borrow::Cow;
 
@@ -21,7 +21,9 @@ pub struct General {
     /// A microphone is pinned, so «Bruk den første som er koblet til» has something to undo.
     pub pinned: bool,
     pub models: Vec<ModelRow>,
-    /// «Lyd når opptaket starter og slutter».
+    /// «Spill av lyd når opptaket starter og slutter» (D-77).
+    pub sounds: bool,
+    /// The sets to play, shown while the sounds are on. Off is the switch, not a set.
     pub sound_set: Choices<SoundSet>,
     /// One tile per theme, with the pill drawn small (D-69).
     pub overlay_theme: Choices<OverlayTheme>,
@@ -246,6 +248,7 @@ impl General {
             microphones: microphones(model),
             pinned: config.pinned_microphone.is_some(),
             models: models(model),
+            sounds: config.sounds_on(),
             sound_set: sound_sets(config, say),
             overlay_theme: overlay_themes(&config.overlay_theme, config.language),
             copy_to_clipboard: config.copy_to_clipboard,
@@ -255,7 +258,7 @@ impl General {
 
     /// Choosing a sound set by its radio button, with the mouse or the keyboard: the change, and then the
     /// set's start and end played, so the user hears what was chosen (D-69). The set already chosen changes
-    /// and plays nothing. «Av» has nothing to play; playing it stops the end of a set chosen a moment before.
+    /// and plays nothing.
     pub fn choose_sound_set(&self, index: usize) -> Vec<Action> {
         let Some(choice) = self.sound_set.options.get(index) else {
             return Vec::new();
@@ -267,6 +270,23 @@ impl General {
             ],
             None => Vec::new(),
         }
+    }
+
+    /// Turning the sounds off or on, as `skald config set sound_set` does: off writes `off`; on brings back
+    /// the set chosen before they were turned off and plays it, as choosing it would (D-77). Off plays
+    /// nothing, which stops the end of a set chosen a moment before.
+    pub fn toggle_sounds(&self, config: &Config) -> Vec<Action> {
+        let set = if self.sounds {
+            SoundSet::Off
+        } else {
+            config.sound_set_to_bring_back()
+        };
+        let mut turned = config.clone();
+        turned.set_sound_set(set.clone());
+        vec![
+            Action::Change(Change::SoundSet(set)),
+            Action::PlaySounds(turned.played_sound_set()),
+        ]
     }
 
     /// Moves the microphone one place up or down. A connected microphone that was not in the order joins
@@ -371,27 +391,34 @@ fn overlay_themes(current: &OverlayTheme, language: Language) -> Choices<Overlay
     }
 }
 
+/// The sets the sounds can play. While they are off, the set turning them on brings back shows as chosen.
 fn sound_sets(config: &Config, say: Language) -> Choices<SoundSet> {
-    // A set from a newer Skald plays as the system's or none, so that one shows as chosen.
-    let played = config.played_sound_set();
+    let set = config.sound_set_to_bring_back();
+    // A set from a newer Skald plays as the system's, so that one shows as chosen.
+    let shown = match &set {
+        SoundSet::Unknown(_) => SoundSet::System,
+        known => known.clone(),
+    };
     Choices {
         options: SoundSet::ALL
             .into_iter()
+            .filter(|value| *value != SoundSet::Off)
             .map(|value| Choice {
-                selected: value == played,
+                selected: value == shown,
                 label: match value {
-                    SoundSet::Off => say.pick("Av", "Av"),
                     SoundSet::System => say.pick("Systemets (standard)", "Frå systemet (standard)"),
                     SoundSet::Runepinne => say.pick("Runepinne", "Runepinne"),
                     SoundSet::SmiddJern => say.pick("Smidd jern", "Smidd jern"),
                     SoundSet::Tromme => say.pick("Tromme", "Tromme"),
-                    SoundSet::Unknown(_) => unreachable!("ALL holds the sets this version knows"),
+                    SoundSet::Off | SoundSet::Unknown(_) => {
+                        unreachable!("the sets this version knows, off left out")
+                    }
                 }
                 .into(),
                 value,
             })
             .collect(),
-        unknown: match config.sound_set() {
+        unknown: match set {
             SoundSet::Unknown(name) => Some(name),
             _ => None,
         },
@@ -483,7 +510,14 @@ fn models(model: &SettingsModel) -> Vec<ModelRow> {
                         .get(entry.id)
                         .copied()
                         .unwrap_or(ModelState::OnDisk(Status::Missing));
-                    let row = downloadable(base, state, file.size, Some(entry.id) == wanted, say);
+                    let row = downloadable(
+                        base,
+                        state,
+                        file.size,
+                        Some(entry.id) == wanted,
+                        fact(entry.id, say),
+                        say,
+                    );
                     if selected && Some(entry.id) == loading && row.ready {
                         ModelRow {
                             status: say.pick("Lastes inn …", "Blir lasta inn …").to_owned(),
@@ -518,19 +552,35 @@ fn models(model: &SettingsModel) -> Vec<ModelRow> {
     rows
 }
 
-/// A model Skald can download, by what of it is here. A `wanted` model was chosen while it was missing, so
-/// its row offers the download that switches to it, and says so while it runs.
+/// What sets a model apart from the others in the list, after its size and whether it is here.
+fn fact(id: &str, say: Language) -> Option<&'static str> {
+    // Four to five times faster than NB-Whisper Large in M3's measurements (D-73).
+    (id == "nb-asr-bokfink").then(|| say.pick("raskest", "raskast"))
+}
+
+/// A model Skald can download, by what of it is here: one quiet line that starts with its size and ends with
+/// its `fact`, as «0,85 GB · lastet ned · raskest», or what is under way. «Last ned» beside a missing model
+/// says it is not here. A `wanted` model was chosen while it was missing, so its row offers the download that
+/// switches to it, and says so while it runs.
 fn downloadable(
     row: ModelRow,
     state: ModelState,
     size: u64,
     wanted: bool,
+    fact: Option<&str>,
     say: Language,
 ) -> ModelRow {
     let total = words::size(size);
+    let line = |here: Option<&str>| {
+        [Some(total.as_str()), here, fact]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" · ")
+    };
     let (status, button, progress) = match state {
         ModelState::OnDisk(Status::Ready) => {
-            (say.pick("Lastet ned", "Lasta ned").to_owned(), None, None)
+            (line(Some(say.pick("lastet ned", "lasta ned"))), None, None)
         }
         ModelState::OnDisk(Status::Missing | Status::Other { .. }) if wanted => (
             say.pick(
@@ -540,14 +590,7 @@ fn downloadable(
             Some(ModelButton::DownloadAndUse),
             None,
         ),
-        ModelState::OnDisk(Status::Missing) => (
-            say.pick(
-                format!("Ikke lastet ned · {total}"),
-                format!("Ikkje lasta ned · {total}"),
-            ),
-            Some(ModelButton::Download),
-            None,
-        ),
+        ModelState::OnDisk(Status::Missing) => (line(None), Some(ModelButton::Download), None),
         ModelState::OnDisk(Status::Partial { received }) => {
             let part = words::part_of(received, size);
             (
@@ -655,7 +698,11 @@ mod tests {
         assert_eq!(selected, ["Nynorsk"]);
         assert!(general.copy_to_clipboard);
         assert!(!general.start_at_login);
-        assert!(general.sound_set.options[0].selected, "Av");
+        assert!(!general.sounds);
+        assert!(
+            general.sound_set.options[0].selected,
+            "Frå systemet comes back when the sounds are turned on"
+        );
         let themes: Vec<(&str, bool)> = general
             .overlay_theme
             .options
@@ -730,6 +777,7 @@ mod tests {
     #[test]
     fn the_sound_sets_are_listed_and_choosing_one_plays_it() {
         let general = General::of(&model(|_| {}));
+        assert!(general.sounds);
         let sets: Vec<(&str, bool)> = general
             .sound_set
             .options
@@ -739,38 +787,62 @@ mod tests {
         assert_eq!(
             sets,
             [
-                ("Av", false),
                 ("Systemets (standard)", true),
                 ("Runepinne", false),
                 ("Smidd jern", false),
                 ("Tromme", false)
-            ]
+            ],
+            "off is the switch, not a set (D-77)"
         );
         assert_eq!(
-            general.choose_sound_set(4),
+            general.choose_sound_set(3),
             [
                 Action::Change(Change::SoundSet(SoundSet::Tromme)),
                 Action::PlaySounds(SoundSet::Tromme)
             ]
         );
         assert_eq!(
-            general.choose_sound_set(1),
+            general.choose_sound_set(0),
             [],
             "the set already chosen neither changes nor plays"
         );
+        assert_eq!(general.choose_sound_set(4), [], "no such set");
+    }
+
+    #[test]
+    fn turning_the_sounds_off_and_on_brings_back_the_set_chosen_last() {
+        let mut settings = model(|config| config.set_sound_set(SoundSet::Tromme));
+        let general = General::of(&settings);
         assert_eq!(
-            general.choose_sound_set(0),
+            general.toggle_sounds(&settings.config),
             [
                 Action::Change(Change::SoundSet(SoundSet::Off)),
                 Action::PlaySounds(SoundSet::Off)
             ],
-            "Av plays nothing, and so stops a set chosen a moment before"
+            "off plays nothing, and so stops a set chosen a moment before"
         );
-        assert_eq!(general.choose_sound_set(5), [], "no such set");
-
-        let off = General::of(&model(|config| config.set_sound_set(SoundSet::Off)));
+        for action in general.toggle_sounds(&settings.config) {
+            if let Action::Change(change) = action {
+                change.apply(&mut settings.config);
+            }
+        }
+        let off = General::of(&settings);
+        assert!(!off.sounds);
+        assert!(off.sound_set.options[3].selected, "Tromme, hidden");
         assert_eq!(
-            off.choose_sound_set(1),
+            off.toggle_sounds(&settings.config),
+            [
+                Action::Change(Change::SoundSet(SoundSet::Tromme)),
+                Action::PlaySounds(SoundSet::Tromme)
+            ],
+            "on again plays the set it brings back"
+        );
+
+        let never_chosen = model(|config| config.set_sound_set(SoundSet::Off));
+        let general = General::of(&never_chosen);
+        assert!(!general.sounds);
+        assert_eq!(
+            general.toggle_sounds(&never_chosen.config),
             [
                 Action::Change(Change::SoundSet(SoundSet::System)),
                 Action::PlaySounds(SoundSet::System)
@@ -784,12 +856,13 @@ mod tests {
             config.set_sound_set(SoundSet::Unknown("bukkehorn".into()));
         }));
         assert_eq!(general.sound_set.unknown.as_deref(), Some("bukkehorn"));
+        assert!(general.sounds);
         assert!(
-            general.sound_set.options[1].selected,
+            general.sound_set.options[0].selected,
             "it plays as Systemets"
         );
         assert_eq!(
-            general.choose_sound_set(1),
+            general.choose_sound_set(0),
             [
                 Action::Change(Change::SoundSet(SoundSet::System)),
                 Action::PlaySounds(SoundSet::System)
@@ -805,7 +878,7 @@ mod tests {
         }));
         assert_eq!(general.sound_set.unknown.as_deref(), Some("lur"));
         assert!(
-            general.sound_set.options[1].selected,
+            general.sound_set.options[0].selected,
             "it plays as Systemets"
         );
         assert!(
@@ -1007,11 +1080,11 @@ mod tests {
         let rows = status(&settings);
         let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
         assert_eq!(names, ["NB-Whisper Large", "NB-ASR Bokfink", "Nordlyd"]);
-        assert_eq!(rows[0].status, "Ikke lastet ned · 3,1 GB");
+        assert_eq!(rows[0].status, "3,1 GB");
         assert_eq!(rows[0].button, Some(ModelButton::Download));
         assert!(rows[0].selected && !rows[0].ready);
         assert!(rows[1].beta && rows[1].selectable && !rows[1].greyed);
-        assert_eq!(rows[1].status, "Ikke lastet ned · 850 MB");
+        assert_eq!(rows[1].status, "0,85 GB · raskest");
         assert_eq!(rows[1].button, Some(ModelButton::Download));
         assert!(rows[2].greyed && !rows[2].selectable);
 
@@ -1055,8 +1128,15 @@ mod tests {
             .models
             .insert("nb-whisper-large".into(), ModelState::OnDisk(Status::Ready));
         let row = &status(&settings)[0];
-        assert_eq!(row.status, "Lastet ned");
+        assert_eq!(row.status, "3,1 GB · lastet ned");
         assert!(row.ready && row.button.is_none());
+        settings
+            .models
+            .insert("nb-asr-bokfink".into(), ModelState::OnDisk(Status::Ready));
+        assert_eq!(
+            status(&settings)[1].status,
+            "0,85 GB · lastet ned · raskest"
+        );
     }
 
     #[test]
@@ -1098,7 +1178,7 @@ mod tests {
         let bokfink = |settings: &SettingsModel| General::of(settings).models[1].clone();
 
         let row = bokfink(&settings);
-        assert_eq!(row.status, "Må lastes ned først · 850 MB");
+        assert_eq!(row.status, "Må lastes ned først · 0,85 GB");
         assert_eq!(row.button, Some(ModelButton::DownloadAndUse));
         assert_eq!(
             row.button.unwrap().label(Language::Bokmal),
@@ -1116,20 +1196,20 @@ mod tests {
         settings.models.insert(
             "nb-asr-bokfink".into(),
             ModelState::Downloading {
-                received: 425_000_000,
+                received: 430_000_000,
             },
         );
         let row = bokfink(&settings);
         assert_eq!(
             row.status,
-            "Laster ned 425 av 850 MB · brukes når den er klar"
+            "Laster ned 0,43 av 0,85 GB · brukes når den er klar"
         );
         assert_eq!(row.button, Some(ModelButton::Stop));
 
         settings.models.insert(
             "nb-asr-bokfink".into(),
             ModelState::OnDisk(Status::Partial {
-                received: 425_000_000,
+                received: 430_000_000,
             }),
         );
         assert_eq!(bokfink(&settings).button, Some(ModelButton::Resume));
@@ -1138,10 +1218,10 @@ mod tests {
         settings.models.insert(
             "nb-asr-bokfink".into(),
             ModelState::Downloading {
-                received: 425_000_000,
+                received: 430_000_000,
             },
         );
-        assert_eq!(bokfink(&settings).status, "Laster ned 425 av 850 MB");
+        assert_eq!(bokfink(&settings).status, "Laster ned 0,43 av 0,85 GB");
     }
 
     #[test]
@@ -1155,7 +1235,10 @@ mod tests {
         assert!(rows[1].selected);
         assert_eq!(rows[1].status, "Lastes inn …");
         settings.loading_model = None;
-        assert_eq!(General::of(&settings).models[1].status, "Lastet ned");
+        assert_eq!(
+            General::of(&settings).models[1].status,
+            "0,85 GB · lastet ned · raskest"
+        );
     }
 
     #[test]

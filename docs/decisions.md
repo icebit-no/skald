@@ -5,6 +5,23 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-85 — On Omarchy, «Systemets» inserts the text to a short tick
+
+2026-12-01, Thomas (that the end sound must change, on Omarchy); Claude for the sound.
+
+Thomas tried Skald on Omarchy (#40) and found the system set's end sound irritating. On Linux «Systemets» plays the
+freedesktop sound theme ([[#D-47]]): «audio-volume-change» as a take arms, 0.07 s, and «complete» as its text
+is inserted, which lasts 1.09 s and peaks at −3 dB, nearly full scale. That is far past what Skald asks of its
+own sounds (the end under 400 ms, well below full scale, [[#D-64]]), and it plays after every take. Omarchy has
+no sounds of its own to use instead; the freedesktop theme is there only as libcanberra's dependency.
+
+So on Omarchy the text is inserted to the theme's «dialog-information», a tick of 0.06 s that peaks at −13.5 dB,
+and the take still arms to «audio-volume-change»: two short ticks of different timbre. Of the theme's sounds under
+400 ms it is the shortest and among the quietest; «message» (0.31 s) peaks at −5.9 dB and «bell» is sharper.
+Thomas asked for the change on Omarchy only, so other Linux desktops keep «complete». Skald knows it runs on
+Omarchy by `OMARCHY_PATH`, which Omarchy's session sets for every program it starts, or by `/usr/share/omarchy`,
+where its package lives.
+
 ## D-84 — Omarchy's Lua lines beside Hyprland's own; `skald --help` names the key set and where the lines are
 
 2026-12-01, Thomas, after trying Skald on Omarchy (#40); the fix to `skald --help` set by the lead's brief;
@@ -936,7 +953,6 @@ can be tried on Windows without building it; it shares the Vulkan SDK's installa
 Signing through SignPath Foundation (D-14) waits for Thomas's application; `packaging/windows/README.md` lists
 what SignPath asks for. Changed: [plan.md](plan.md) M4.
 
-
 ## D-50 — On Linux transcribe.cpp's Vulkan backend is linked in
 
 2026-11-27, Claude.
@@ -955,7 +971,6 @@ run): the first-run window's «Talemodell» step, the line printed as the model 
 glslc, and has no GPU, so its tests compute on the CPU. Evidence: in a container, the engine's tests and
 Skald with NB-Whisper loaded pass with lavapipe and with no Vulkan driver at all, and the binary links
 `libvulkan.so.1`. Changed: [design.md](design.md#first-run), [plan.md](plan.md) M5.
-
 
 ## D-49 — Skald runs its screen on Windows; the overlay lets clicks through as a layered window
 
@@ -1128,7 +1143,6 @@ version transcribe.cpp's own Windows build uses, checked by its SHA-256. The run
 there compute on the CPU module; the Vulkan path is tried on Thomas's RTX machine. Changed:
 [design.md](design.md#first-run), [research.md](research.md#stack).
 
-
 ## D-42 — On Wayland the clipboard goes through data-control in Skald itself, and Ctrl+V through wtype
 
 2026-11-27, Claude; data-control or wl-clipboard, and wtype, offered by the lead's brief for M5.
@@ -1155,7 +1169,6 @@ layout. A Wayland program cannot see which keys are down, so the paste is sent a
 clipboard; the hold key is up by then, since its release ended the take. The insertion is tried in CI on a
 headless sway, with wl-clipboard and wev to look at the clipboard and the window in front. Changed:
 [design.md](design.md#insertion).
-
 
 ## D-41 — Ctrl+Win+X on Windows; the overlay names an administrator window; no UI Access yet
 
@@ -1233,7 +1246,6 @@ and text is not inserted: each take is kept in the history and printed. Changed:
 Insertion on Linux: D-42. The screen on Linux: D-44. The tray on Linux: D-46. Bindings only: D-47.
 On macOS and Windows the commands start and stop a take, and they are MCP tools: D-78.
 The lines in Omarchy's Lua configuration: D-84.
-
 
 ## D-38 — Right Ctrl, Ctrl+V and the clipboard on Windows; a window run as administrator is checked first
 

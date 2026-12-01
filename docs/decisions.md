@@ -5,6 +5,33 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-90 — Rund draws a flat material capsule on Windows, not a blurred backdrop
+
+2026-12-01, Claude, from testing Skald on Thomas's Windows PC with its RTX GPU (#57).
+
+On the Rund theme the material filled the whole overlay rectangle instead of the pill's capsule. GPUI draws a
+blurred window with `SetWindowCompositionAttribute` and `ACCENT_ENABLE_ACRYLICBLURBEHIND`, and that acrylic
+fills the window's rectangle and ignores the window region. `shape_material` cut the window to the pill with
+`SetWindowRgn` to shape the acrylic, but the acrylic never respected it, so the blur stood as a rectangle
+around the pill. Windows has no way to hold that acrylic to a capsule (the region is ignored, and the accent
+blur takes no mask).
+
+So on Windows the Rund theme no longer asks for a blurred window. It draws its material as a flat capsule on a
+see-through window — the `Behind::Window` path the theme already uses where it stands on another window and in
+the settings preview — so the shape is the pill's own drawing, correct and with its shadow, and nothing spills.
+The trade is that Rund no longer blurs what is behind it on Windows; it shows the material's colour instead.
+macOS is unchanged: it masks a real material view to the pill. `shape_material` is now a no-op on Windows. The
+new System theme falls back to Rund on Windows (no desktop look there), so this fixes System there too.
+
+With the material no longer a rectangle, a second thing showed: the pill's shadow was cut off straight across a
+little above the taskbar. The window held only `SHADOW_ROOM` (24 pt) below the pill, but the shadow reaches
+about 30 pt down (its offset and blur together), and the pill sits `ABOVE_BOTTOM` (32 pt) above the screen's
+edge. So `SHADOW_ROOM` is now 32 pt, the same as that gap: the window reaches the screen's edge and the shadow
+fades out within it instead of being clipped. The pill does not move, as it stays anchored to `ABOVE_BOTTOM`.
+Changed: `crates/skald-overlay/src/overlay.rs`, `crates/skald-overlay/src/native/windows.rs`,
+`crates/skald-overlay/src/draw.rs`, `crates/skald-overlay/src/native.rs`,
+`crates/skald-overlay/src/geometry.rs`.
+
 ## D-89 — The GlobalShortcuts portal gets a connection of its own and the desktop entry, and a refusal is said
 
 2026-12-01, Claude, from testing Skald on Thomas's Omarchy (#40).

@@ -11,10 +11,7 @@ use windows_sys::Win32::Graphics::Dwm::{
     DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
     DwmSetWindowAttribute,
 };
-use windows_sys::Win32::Graphics::Gdi::{
-    CreateRoundRectRgn, MONITOR_DEFAULTTONEAREST, MonitorFromWindow, SetWindowRgn,
-};
-use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
+use windows_sys::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GetForegroundWindow, GetWindowLongPtrW, SPI_GETCLIENTAREAANIMATION,
     SetWindowLongPtrW, SystemParametersInfoW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT,
@@ -114,26 +111,7 @@ pub(crate) fn prefers_reduced_motion() -> bool {
     read != 0 && animates == 0
 }
 
-/// Cuts the window to the pill, so the acrylic behind it takes the capsule's shape. The window is given
-/// in points; the region is in the display's pixels.
-pub(crate) fn shape_material(window: &Window, pill: PillFrame) {
-    let Some(hwnd) = hwnd(window) else {
-        return;
-    };
-    // Safety: the window is GPUI's and alive while borrowed; once set, the region is the system's.
-    unsafe {
-        let scale = f64::from(GetDpiForWindow(hwnd).max(96)) / 96.0;
-        let at = |value: f64| (value * scale).round() as i32;
-        let region = CreateRoundRectRgn(
-            at(pill.x),
-            at(pill.y),
-            at(pill.x + pill.width) + 1,
-            at(pill.y + pill.height) + 1,
-            at(pill.radius * 2.0),
-            at(pill.radius * 2.0),
-        );
-        if !region.is_null() {
-            SetWindowRgn(hwnd, region, 1);
-        }
-    }
-}
+/// Nothing to cut on Windows: Rund draws its material as a flat capsule on a see-through window (D-90), so
+/// the pill's own drawing gives the shape. Windows' acrylic ignores the window region, so cutting the window
+/// never shaped it anyway. macOS masks its material view here instead.
+pub(crate) fn shape_material(_window: &Window, _pill: PillFrame) {}

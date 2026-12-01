@@ -66,6 +66,8 @@ pub(crate) struct Face {
 /// window, where System's glass stands on its material flattened to one colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Behind {
+    // On Windows the overlay never stands on its own material (D-90), so this is drawn only elsewhere.
+    #[cfg_attr(windows, allow(dead_code))]
     Material,
     Window,
 }

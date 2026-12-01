@@ -310,6 +310,12 @@ fn placement(cx: &App) -> (Option<DisplayId>, Bounds<Pixels>) {
 
 fn background(theme: Theme) -> WindowBackgroundAppearance {
     match theme {
+        // Windows' acrylic cannot be held to the pill's shape — it fills the window's rectangle and ignores
+        // the window region — so Rund draws its material as a flat capsule on a see-through window there,
+        // the way it does when it stands on another window, rather than blurring what is behind it (D-90).
+        #[cfg(windows)]
+        Theme::Rund => WindowBackgroundAppearance::Transparent,
+        #[cfg(not(windows))]
         Theme::Rund => WindowBackgroundAppearance::Blurred,
         // System's box on Omarchy is drawn a little see-through; Hyprland blurs what is behind it when
         // the `skald` layer is given blur.
@@ -321,9 +327,14 @@ fn background(theme: Theme) -> WindowBackgroundAppearance {
 
 /// The window's background for the theme: clear, or the system's material in the pill's shape.
 fn dress(window: &mut Window, theme: Theme) {
-    // The painted themes leave the window see-through around the pill; Rund fills it with the system
-    // material, cut to the pill below.
-    native::no_window_frame(window, theme != Theme::Rund);
+    // On Windows every theme draws on a see-through window — the painted ones, Omarchy, and now Rund too,
+    // which draws a flat material capsule rather than blurring behind it (D-90). On macOS and Linux this is
+    // ignored; only there does Rund keep a blurred backdrop that fills the window.
+    #[cfg(windows)]
+    let see_through = true;
+    #[cfg(not(windows))]
+    let see_through = theme != Theme::Rund;
+    native::no_window_frame(window, see_through);
     window.set_background_appearance(background(theme));
     if theme == Theme::Rund {
         native::shape_material(
@@ -373,13 +384,13 @@ impl Render for PillView {
             let mut painter = Painter::new(window, cx, origin);
             let scene = pill.scene(now, motion);
             let message = draw::message_share(&scene);
-            draw::plate(
-                &mut painter,
-                &style,
-                face.as_ref(),
-                Behind::Material,
-                message,
-            );
+            // On Windows Rund draws its material as a flat capsule, since the window carries no blurred
+            // backdrop there (D-90); elsewhere the window's own material stands behind it.
+            #[cfg(windows)]
+            let behind = Behind::Window;
+            #[cfg(not(windows))]
+            let behind = Behind::Material;
+            draw::plate(&mut painter, &style, face.as_ref(), behind, message);
             let runes = theme.carves_runes();
             draw::states(&mut painter, &scene, &style, runes, key, language);
         };

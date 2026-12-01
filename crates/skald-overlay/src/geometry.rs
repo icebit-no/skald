@@ -5,8 +5,10 @@ pub const H: f32 = 58.0;
 /// The line the bars, the runes and the dot are centred on.
 pub const MIDDLE: f32 = H / 2.0;
 
-/// Room around the pill inside its window, for the shadow.
-pub const SHADOW_ROOM: f32 = 24.0;
+/// Room around the pill inside its window, for the shadow. As wide as the gap below the pill, so the
+/// shadow — which reaches about 30 pt down, offset and blur together — has room to fade out before the
+/// window's edge instead of being cut off above the Dock or taskbar (D-90).
+pub const SHADOW_ROOM: f32 = 32.0;
 
 /// The gap between the pill and the bottom of the screen's usable area, above the Dock.
 pub const ABOVE_BOTTOM: f32 = 32.0;

@@ -312,16 +312,22 @@ mod tests {
 
     #[test]
     fn the_help_names_the_key_set() {
+        // The paragraph is wrapped to the terminal, and where it breaks differs by system: Windows calls
+        // the panel «systemstatusfeltet». So the words are read with every break as a space.
+        let flat = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
         let super_key = help("høyre Super", None);
-        assert!(super_key.contains("hold høyre Super, snakk"), "{super_key}");
-        assert!(!super_key.contains("høyre Ctrl"), "{super_key}");
+        assert!(
+            flat(&super_key).contains("hold høyre Super, snakk"),
+            "{super_key}"
+        );
+        assert!(!flat(&super_key).contains("høyre Ctrl"), "{super_key}");
         assert!(
             super_key.starts_with("Skald: norsk tale til tekst"),
             "{super_key}"
         );
         assert!(super_key.ends_with("skald bench --help"), "{super_key}");
         let f13 = help("F13", None);
-        assert!(f13.contains("hold F13, snakk"), "{f13}");
+        assert!(flat(&f13).contains("hold F13, snakk"), "{f13}");
     }
 
     #[test]

@@ -35,6 +35,26 @@ fn corrections_help(say: Language) -> &'static str {
     )
 }
 
+/// The line the tab opens with: what Kenningar is for, in plain words.
+fn intro(say: Language) -> &'static str {
+    say.pick(
+        "Her former du talemodellen etter deg: setningen og ordene lærer den navn og uttrykk du bruker, og \
+         rettingene bytter ord den hører riktig, men skriver feil.",
+        "Her formar du talemodellen etter deg: setninga og orda lærer modellen namn og uttrykk du brukar, \
+         og rettingane byter ord modellen høyrer rett, men skriv feil.",
+    )
+}
+
+/// Under the tab: the same can be asked of an AI agent, which the Agenter tab sets up.
+fn agent_note(say: Language) -> &'static str {
+    say.pick(
+        "Du kan også be en AI-agent om dette: «dette ordet ble feil, legg det til» eller «lag en retting \
+         fra X til Y». Se Agenter.",
+        "Du kan òg be ein AI-agent om dette: «dette ordet vart feil, legg det til» eller «lag ei retting \
+         frå X til Y». Sjå Agenter.",
+    )
+}
+
 impl SettingsView {
     pub(super) fn render_vocabulary(
         &mut self,
@@ -224,11 +244,14 @@ impl SettingsView {
                 })),
         );
 
-        look::columns(
-            tab_column().child(sentence).child(words_section),
-            tab_column().child(corrections_section).child(try_section),
-        )
-        .into_any_element()
+        tab_column()
+            .child(look::help(intro(say), p))
+            .child(look::columns(
+                tab_column().child(sentence).child(words_section),
+                tab_column().child(corrections_section).child(try_section),
+            ))
+            .child(look::help(agent_note(say), p))
+            .into_any_element()
     }
 
     fn corrections(

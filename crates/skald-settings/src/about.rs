@@ -4,7 +4,7 @@
 use skald_core::config::Language;
 use skald_models::{MODELS, ModelFile};
 
-use crate::model::{Compute, SettingsModel};
+use crate::model::SettingsModel;
 
 pub const SOURCE: &str = "https://github.com/icebit-no/skald";
 
@@ -15,32 +15,12 @@ pub fn licence(say: Language) -> &'static str {
     )
 }
 
-/// What the loaded model computes on, as «Motoren» says it.
-pub fn computes_on(compute: Compute, say: Language) -> &'static str {
-    match compute {
-        Compute::Metal => say.pick(
-            "Talemodellen regner på skjermkortet med Metal.",
-            "Talemodellen reknar på skjermkortet med Metal.",
-        ),
-        Compute::Vulkan => say.pick(
-            "Talemodellen regner på skjermkortet med Vulkan.",
-            "Talemodellen reknar på skjermkortet med Vulkan.",
-        ),
-        Compute::Cpu => say.pick(
-            "Talemodellen regner på prosessoren.",
-            "Talemodellen reknar på prosessoren.",
-        ),
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AboutTab {
     /// «Versjon 0.1.0», the same in nynorsk.
     pub version: String,
     pub models: Vec<Credit>,
     pub engine: Vec<Credit>,
-    /// What the model computes on, once one has loaded.
-    pub compute: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -116,7 +96,6 @@ impl AboutTab {
                 })
                 .collect(),
             engine: engine(say),
-            compute: model.compute.map(|compute| computes_on(compute, say)),
         }
     }
 }
@@ -126,41 +105,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn says_what_the_model_computes_on_once_one_has_loaded() {
-        let on = |compute| {
-            AboutTab::of(&SettingsModel {
-                compute,
-                ..SettingsModel::default()
-            })
-            .compute
-        };
-        assert_eq!(on(None), None);
-        assert_eq!(
-            on(Some(Compute::Metal)),
-            Some("Talemodellen regner på skjermkortet med Metal.")
-        );
-        assert_eq!(
-            on(Some(Compute::Vulkan)),
-            Some("Talemodellen regner på skjermkortet med Vulkan.")
-        );
-        assert_eq!(
-            on(Some(Compute::Cpu)),
-            Some("Talemodellen regner på prosessoren.")
-        );
-    }
-
-    #[test]
-    fn in_nynorsk_om_credits_and_computes_in_nynorsk() {
-        let mut model = SettingsModel {
-            compute: Some(Compute::Metal),
-            ..SettingsModel::default()
-        };
+    fn in_nynorsk_om_credits_in_nynorsk() {
+        let mut model = SettingsModel::default();
         model.config.language = Language::Nynorsk;
         let tab = AboutTab::of(&model);
-        assert_eq!(
-            tab.compute,
-            Some("Talemodellen reknar på skjermkortet med Metal.")
-        );
         for credit in tab.models.iter().chain(&tab.engine) {
             assert!(credit.credit.starts_with("Laga av") || credit.credit.contains(". Laga av"));
         }

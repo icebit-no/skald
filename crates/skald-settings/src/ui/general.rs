@@ -147,8 +147,8 @@ impl SettingsView {
                     .child(unknown_note(&set, say, p))
                     .into_any_element()
             }));
+        // The sounds switch sits under starting at login, so the two plain on/off rows come first (D-77).
         let switches = [
-            sounds.into_any_element(),
             switch_row(
                 "copy-to-clipboard",
                 say.pick(
@@ -172,6 +172,7 @@ impl SettingsView {
                 }),
             )
             .into_any_element(),
+            sounds.into_any_element(),
         ];
 
         let left = tab_column()
@@ -287,12 +288,14 @@ impl SettingsView {
                     .pb(px(6.0))
                     .rounded(px(5.0))
                     .bg(p.surface)
+                    // A 2 pt edge on every tile — gold on the chosen one — so choosing only recolours it and
+                    // never changes the tile's size, and the grid does not jump (D-69).
+                    .border_2()
                     .map(|tile| {
                         if selected {
-                            tile.border_2().border_color(p.gold_edge)
+                            tile.border_color(p.gold_edge)
                         } else {
-                            tile.border_1()
-                                .border_color(p.line)
+                            tile.border_color(p.line)
                                 .hover(move |style| style.border_color(pp.edge))
                         }
                     })

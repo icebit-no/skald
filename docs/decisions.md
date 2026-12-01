@@ -5,6 +5,23 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-85 — On Omarchy, «Systemets» inserts the text to a short tick
+
+2026-12-01, Thomas (that the end sound must change, on Omarchy); Claude for the sound.
+
+Thomas tried Skald on Omarchy (#40) and found the system set's end sound irritating. On Linux «Systemets» plays the
+freedesktop sound theme ([[#D-47]]): «audio-volume-change» as a take arms, 0.07 s, and «complete» as its text
+is inserted, which lasts 1.09 s and peaks at −3 dB, nearly full scale. That is far past what Skald asks of its
+own sounds (the end under 400 ms, well below full scale, [[#D-64]]), and it plays after every take. Omarchy has
+no sounds of its own to use instead; the freedesktop theme is there only as libcanberra's dependency.
+
+So on Omarchy the text is inserted to the theme's «dialog-information», a tick of 0.06 s that peaks at −13.5 dB,
+and the take still arms to «audio-volume-change»: two short ticks of different timbre. Of the theme's sounds under
+400 ms it is the shortest and among the quietest; «message» (0.31 s) peaks at −5.9 dB and «bell» is sharper.
+Thomas asked for the change on Omarchy only, so other Linux desktops keep «complete». Skald knows it runs on
+Omarchy by `OMARCHY_PATH`, which Omarchy's session sets for every program it starts, or by `/usr/share/omarchy`,
+where its package lives.
+
 ## D-83 — Whether the model computes on the graphics card or the processor is shown under Talemodell
 
 2026-12-01, Thomas and Claude.

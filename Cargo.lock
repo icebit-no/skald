@@ -5558,6 +5558,7 @@ dependencies = [
  "skald-overlay",
  "skald-settings",
  "skald-tray",
+ "skald-ui",
  "windows-sys 0.61.2",
 ]
 

@@ -69,19 +69,32 @@ same in every theme that shows them. The settings window has no themes.
 |---|---|
 | Runepinne (standard) | A rune stick of dark oak: the level bars are knife notches, and the runes are cut with a knife behind the chisel |
 | Smidd jern | A hammered iron plate with domed rivets; the gold edge is two Urnes-style serpents biting each other's tails |
-| System | Looks like the rest of the system: on macOS a HUD panel in the system's material and type, on Windows 11 its acrylic surface and Segoe UI, on Linux the desktop's own colours. No ornament and no runes: the chisel line crosses the bars in the Viking themes' gold, a darker gold on a light panel |
+| Rund | A capsule in the system's material and type, as macOS draws a HUD panel, light or dark as the system is. No ornament and no runes: the chisel line crosses the bars in the Viking themes' gold, a darker gold on a light panel. It can be chosen on every system |
+| System | Looks like the system it runs on. On Omarchy, a box in the current Omarchy theme (below). Where Skald has no look of the system's own yet, on macOS, on Windows and on Linux without an Omarchy theme it can read, System draws as Rund |
 | Usynlig | Shows nothing, and the overlay's window never opens. The sounds and the menu bar item's dots still tell the state |
 
-The configuration writes them `runepinne`, `smidd-jern`, `system` and `usynlig`; System and Usynlig were
-called Kjedelig and Gjennomsiktig, and `kjedelig`, `gjennomsiktig` and nynorsk `usynleg` are still read as them.
+The configuration writes them `runepinne`, `smidd-jern`, `rund`, `system` and `usynlig`. Usynlig was called
+Gjennomsiktig, and Rund, System's look until each system got its own, was called Kjedelig; `kjedelig`,
+`gjennomsiktig` and nynorsk `usynleg` are still read as Rund and Usynlig.
 
-The colours named below are the two Viking themes'; System uses the system's label colours, and their gold
-where it carves.
+**System on Omarchy** looks like the windows and the bar around it (D-87): a box whose corners are Hyprland's
+`decoration:rounding`, with a 2 pt border in the theme's `accent` and its `background` at 92 % (94 % in a light
+theme), so Hyprland's blur for the `skald` layer shows through; «skald» is set into the top border at the left,
+as a terminal program titles a panel. The words are in the font fontconfig gives for `monospace`, the one the
+bar and the terminals use: the theme's `foreground`, and its `dark_foreground` made readable on the background
+for the quieter words. Opptak shows a small square in the theme's `red` and the level as block characters
+(▁▂▃▄▅▆▇█): square bars standing on one line, eight heights, in the foreground. Rister carves no runes: the bars
+the chisel has passed turn to the accent behind a block cursor █ that steps from bar to bar, and the bars still
+ahead are the theme's `muted`. Håndfritt has a padlock drawn in outline in the accent. A message's border and
+title are in the muted colour. The box follows a change of Omarchy theme while Skald runs.
+
+The colours named below are the two Viking themes'; Rund uses the system's label colours, and their gold where
+it carves, and System on Omarchy the theme's.
 
 The settings window shows each theme as a still miniature of the pill, drawn by the overlay's own code at the
 moment that tells the themes apart: halfway through Rister, with runes cut behind the chisel and the bars still
-to come in front of it. System's material cannot be seen through another window, so there it is one flat
-colour of the panel; Usynlig draws no pill.
+to come in front of it. Rund's material cannot be seen through another window, so there it is one flat
+colour of the panel; System's tile on Omarchy is the box in the current theme; Usynlig draws no pill.
 
 | State | What it shows |
 |---|---|
@@ -250,7 +263,7 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 
 | Tab | Holds |
 |---|---|
-| Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open), each with its size, and a line that says what the loaded model computes on; the sounds, on or off, with their set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, System) |
+| Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open), each with its size, and a line that says what the loaded model computes on; the sounds, on or off, with their set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, Rund, System) |
 | Kenningar | The sentence, the words with the token meter, the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Historikk | «Tekster Skald tar vare på» (Ingen, 3, 5, 10) and «Tøm historikken»; the latest texts, «Kopier», correct a word |
 | Agenter | What `skald`, the skill and the MCP server let the user and an AI agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; `skald mcp`, with Claude Code's line as an example; each command with «Kopier» |
@@ -272,17 +285,18 @@ In nynorsk (D-66) the window is «Innstillingar», its tabs Generelt, Kenningar,
 settings «Tasten du held inne for å snakke», «Skriftspråk», «Mikrofonar», «Talemodell», «Spel av lyd når
 opptaket startar og sluttar», «Kopier også teksten til utklippstavla», «Start Skald ved innlogging» and
 «Utsjånaden på overlegget»; Kenningar holds «Setninga», «Ord og namn» and «Rettingar», the system's sound set is
-«Frå systemet», the themes are Usynleg, Runepinne, Smidd jern and System, and the line under «Talemodell» reads «Reknar på
+«Frå systemet», the themes are Usynleg, Runepinne, Smidd jern, Rund and System, and the line under «Talemodell» reads «Reknar på
 skjermkortet med Metal», «… med Vulkan», «Reknar på prosessoren» or «Talemodellen er ikkje lasta enno».
 Choosing Skriftspråk turns the whole window at once, its title and the empty fields' words with it.
 
 Generelt shows whole without scrolling in the window as it opens, in light and dark mode, with five microphones
 listed and the sounds on: two columns, the hold key, Skriftspråk and the microphones on the left and the
 talemodell and the three switches, the sets under the first, on the right, then «Overleggets utseende» across
-the window. The window opens 792 pt tall and can be made no shorter, or as tall as a smaller screen leaves. Its four themes are tiles, two to a row, in the order
-Usynlig, Runepinne (standard), Smidd jern, System: each tile has the pill drawn small by the overlay's own code,
-wide enough to read its runes, and the theme's name under it. Usynlig's tile is an empty frame, since it draws
-nothing. The chosen tile has a gold edge; every tile's name has the same weight, so choosing one moves nothing.
+the window. The window opens 792 pt tall and can be made no shorter, or as tall as a smaller screen leaves. Its
+five themes are tiles, three to a row, in the order Usynlig, Runepinne (standard), Smidd jern, Rund, System:
+each tile has the pill drawn small by the overlay's own code, wide enough to read its runes, and the theme's
+name under it. Usynlig's tile is an empty frame, since it draws nothing; System's shows the look it has on this
+system. The chosen tile has a gold edge; every tile's name has the same weight, so choosing one moves nothing.
 The tiles are a radio group: a click, Space or Enter chooses one, the arrow keys move the choice and the focus to
 the next or the previous, Tab stops only at the chosen one, and VoiceOver reads each by the theme's name. The
 sound set's radio buttons behave the same way. In every radio group, Talemodell's and Skriftspråk's segments

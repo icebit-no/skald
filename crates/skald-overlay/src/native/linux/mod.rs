@@ -1,9 +1,13 @@
 //! The overlay on Linux. On Wayland it is a layer-shell surface on the overlay layer, anchored to the bottom
 //! of the output the compositor chooses, the one with the focus; it takes no keyboard and lets every click
 //! through. On X11 it is GPUI's pop-up window, which takes no focus. Reduced motion comes from the
-//! desktop's Settings portal (`appearance`); the system's material is not drawn here.
+//! desktop's Settings portal (`appearance`); the system's material is not drawn here. System's Omarchy look
+//! takes Hyprland's rounding and fontconfig's monospace family (`desktop`).
 
 mod appearance;
+mod desktop;
+
+pub(crate) use desktop::{monospace_family, reread_rounding, rounding};
 
 use gpui_kit::layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions};
 use gpui_kit::{Window, WindowKind, px};

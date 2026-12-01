@@ -502,7 +502,9 @@ impl SettingKey {
         match self {
             Self::HoldKey => Choices::Words(&skald_core::hold_key::NAMES),
             Self::Language => Choices::Words(&["bokmal", "nynorsk"]),
-            Self::OverlayTheme => Choices::Words(&["runepinne", "smidd-jern", "system", "usynlig"]),
+            Self::OverlayTheme => {
+                Choices::Words(&["runepinne", "smidd-jern", "rund", "system", "usynlig"])
+            }
             Self::SoundSet => {
                 Choices::Words(&["off", "system", "runepinne", "smidd-jern", "tromme"])
             }
@@ -606,7 +608,7 @@ impl SettingKey {
                 }
             }
             Choices::Words(words) => {
-                // A theme's old names are read as the theme and written by its name (D-68).
+                // A theme's old names are read as the theme and written by its name (D-68, D-87).
                 let theme_named;
                 let word = match self {
                     Self::Language if value == "bokmål" => "bokmal",
@@ -762,7 +764,7 @@ mod tests {
     #[test]
     fn a_theme_is_set_by_its_old_names_and_read_by_its_new_one() {
         for (old, new) in [
-            ("kjedelig", "system"),
+            ("kjedelig", "rund"),
             ("gjennomsiktig", "usynlig"),
             ("usynleg", "usynlig"),
         ] {
@@ -778,8 +780,8 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error.message,
-            "«nordlys» er ikke en verdi for overlay_theme. Velg runepinne, smidd-jern, system eller \
-             usynlig."
+            "«nordlys» er ikke en verdi for overlay_theme. Velg runepinne, smidd-jern, rund, system \
+             eller usynlig."
         );
     }
 

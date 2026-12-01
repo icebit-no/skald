@@ -37,13 +37,13 @@ pub(crate) fn load_fonts(cx: &mut App) {
 const ALEGREYA_SANS_REGULAR: &[u8] = include_bytes!("../assets/fonts/AlegreyaSans-Regular.ttf");
 const ALEGREYA_SANS_MEDIUM: &[u8] = include_bytes!("../assets/fonts/AlegreyaSans-Medium.ttf");
 
-/// The theme's plate face at `scale` pixels per point, rendered the first time it is needed; System has
-/// none.
+/// The theme's plate face at `scale` pixels per point, rendered the first time it is needed; Rund and
+/// System have none.
 pub(crate) fn face(theme: Theme, scale: f32, cx: &mut App) -> Option<Face> {
     let face = match theme {
         Theme::Runepinne => texture::Face::Oak,
         Theme::SmiddJern => texture::Face::Iron,
-        Theme::System => return None,
+        Theme::Rund | Theme::Omarchy(_) => return None,
     };
     let key = (face, (scale * 100.0).round() as u32);
     let image = cx

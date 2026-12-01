@@ -165,8 +165,9 @@ impl Config {
 }
 
 /// How the overlay looks; the states and their texts are the same in every theme that shows them (D-24).
-/// Usynlig shows none of them (D-65). System and Usynlig were called Kjedelig and Gjennomsiktig, and those
-/// words are still read (D-68).
+/// Usynlig shows none of them (D-65). Usynlig was called Gjennomsiktig (D-68); Rund is the look System had
+/// until each system got its own (D-87), and was called Kjedelig before that, so `kjedelig` is read as Rund.
+/// The old words are still read.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(from = "String", into = "String")]
 pub enum OverlayTheme {
@@ -175,7 +176,10 @@ pub enum OverlayTheme {
     Runepinne,
     /// `smidd-jern`
     SmiddJern,
-    /// `system`, read from `kjedelig` too: looks like the rest of the system.
+    /// `rund`, read from `kjedelig` too: a capsule in the system's material, the look System had before
+    /// D-87.
+    Rund,
+    /// `system`: each system's own look; on Omarchy the current theme's (D-87).
     System,
     /// `usynlig`, read from `gjennomsiktig` and nynorsk `usynleg` too: the overlay shows nothing; the
     /// sounds and the menu bar item's dots tell the state.
@@ -189,7 +193,8 @@ impl From<String> for OverlayTheme {
         match name.as_str() {
             "runepinne" => Self::Runepinne,
             "smidd-jern" => Self::SmiddJern,
-            "system" | "kjedelig" => Self::System,
+            "rund" | "kjedelig" => Self::Rund,
+            "system" => Self::System,
             "usynlig" | "usynleg" | "gjennomsiktig" => Self::Usynlig,
             _ => Self::Unknown(name),
         }
@@ -203,6 +208,7 @@ impl OverlayTheme {
         match self {
             Self::Runepinne | Self::Unknown(_) => language.pick("Runepinne", "Runepinne"),
             Self::SmiddJern => language.pick("Smidd jern", "Smidd jern"),
+            Self::Rund => language.pick("Rund", "Rund"),
             Self::System => language.pick("System", "System"),
             Self::Usynlig => language.pick("Usynlig", "Usynleg"),
         }
@@ -214,6 +220,7 @@ impl From<OverlayTheme> for String {
         match theme {
             OverlayTheme::Runepinne => "runepinne".to_owned(),
             OverlayTheme::SmiddJern => "smidd-jern".to_owned(),
+            OverlayTheme::Rund => "rund".to_owned(),
             OverlayTheme::System => "system".to_owned(),
             OverlayTheme::Usynlig => "usynlig".to_owned(),
             OverlayTheme::Unknown(name) => name,
@@ -347,6 +354,7 @@ mod tests {
         };
         assert_eq!(named(OverlayTheme::Runepinne), ("Runepinne", "Runepinne"));
         assert_eq!(named(OverlayTheme::SmiddJern), ("Smidd jern", "Smidd jern"));
+        assert_eq!(named(OverlayTheme::Rund), ("Rund", "Rund"));
         assert_eq!(named(OverlayTheme::System), ("System", "System"));
         assert_eq!(named(OverlayTheme::Usynlig), ("Usynlig", "Usynleg"));
         assert_eq!(
@@ -376,6 +384,7 @@ mod tests {
         for (theme, name) in [
             (OverlayTheme::Runepinne, "runepinne"),
             (OverlayTheme::SmiddJern, "smidd-jern"),
+            (OverlayTheme::Rund, "rund"),
             (OverlayTheme::System, "system"),
             (OverlayTheme::Usynlig, "usynlig"),
         ] {
@@ -395,7 +404,8 @@ mod tests {
     #[test]
     fn the_old_theme_names_are_read_and_the_next_save_writes_the_new_ones() {
         for (old, theme, new) in [
-            ("kjedelig", OverlayTheme::System, "system"),
+            // Kjedelig named the capsule that is Rund now, not each system's own look (D-87).
+            ("kjedelig", OverlayTheme::Rund, "rund"),
             ("gjennomsiktig", OverlayTheme::Usynlig, "usynlig"),
             ("usynleg", OverlayTheme::Usynlig, "usynlig"),
         ] {

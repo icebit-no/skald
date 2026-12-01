@@ -7,9 +7,11 @@
 //! cargo run -p skald-overlay --example states -- --nynorsk
 //! ```
 //!
-//! `--theme runepinne|smidd-jern|system` shows one theme only, `--still` shows reduced motion,
+//! `--theme runepinne|smidd-jern|rund|system` shows one theme only, `--still` shows reduced motion,
 //! `--hold-key right-command|right-control` the hint for that key, and `--nynorsk` the words in nynorsk.
-//! The frame rate is printed while the pill shows. Ctrl-C ends it.
+//! On Linux, System takes Omarchy's current theme from `~/.local/state/omarchy/current` as the app does,
+//! and follows a change of theme while it runs; give `HOME` another folder to try another theme. The frame
+//! rate is printed while the pill shows. Ctrl-C ends it.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -17,6 +19,8 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::{ActivationPolicy, App, AsyncApp, QuitMode};
 use skald_core::config::{HoldKey, Language, OverlayTheme};
+use skald_core::omarchy::{self, Watch};
+use skald_core::paths::Env;
 use skald_overlay::{Motion, Overlay};
 
 const LONG_TEXT: &str = "Kan du sende meg notatene fra møtet i går, så ser jeg på dem før lunsj.";
@@ -36,6 +40,7 @@ fn main() {
             None => vec![
                 OverlayTheme::Runepinne,
                 OverlayTheme::SmiddJern,
+                OverlayTheme::Rund,
                 OverlayTheme::System,
             ],
         };
@@ -59,6 +64,7 @@ fn main() {
         if nynorsk {
             overlay.borrow_mut().set_language(Language::Nynorsk, cx);
         }
+        follow_omarchy(&overlay, cx);
         cx.spawn(async move |cx| {
             loop {
                 for theme in &themes {
@@ -70,6 +76,37 @@ fn main() {
         })
         .detach();
     });
+}
+
+/// Hands the overlay Omarchy's current theme, and the theme again each time it changes, as the app does.
+fn follow_omarchy(overlay: &Rc<RefCell<Overlay>>, cx: &mut App) {
+    let Some(mut watch) = omarchy::current_dir(&Env::from_process())
+        .filter(|_| cfg!(target_os = "linux"))
+        .map(Watch::new)
+    else {
+        return;
+    };
+    let desktop = watch.theme().copied();
+    println!(
+        "Omarchy: {}",
+        if desktop.is_some() {
+            "a theme"
+        } else {
+            "no palette"
+        }
+    );
+    overlay.borrow_mut().set_desktop_theme(desktop, cx);
+    let overlay = Rc::clone(overlay);
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            if let Some(desktop) = watch.changed() {
+                println!("Omarchy: the theme changed");
+                cx.update(|cx| overlay.borrow_mut().set_desktop_theme(desktop, cx));
+            }
+        }
+    })
+    .detach();
 }
 
 async fn show_every_state(overlay: &Rc<RefCell<Overlay>>, cx: &mut AsyncApp) {

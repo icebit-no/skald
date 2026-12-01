@@ -3,7 +3,8 @@
 //! The window is a PopUp: on macOS a non-activating panel above other windows, so it never takes focus.
 //! It opens when the pill appears and closes once it has faded out, on the active screen each time. It
 //! lets clicks through and draws at the display's rate while it shows, focused or not. While Usynlig is
-//! chosen the pill shows nothing and the window never opens.
+//! chosen the pill shows nothing and the window never opens. System follows the desktop's theme it is
+//! handed, Omarchy's current theme, from its next frame (D-87).
 
 use std::time::{Duration, Instant};
 
@@ -13,6 +14,7 @@ use gpui_kit::{
     WindowHandle, WindowKind, WindowOptions, canvas, div, point, px, size,
 };
 use skald_core::config::{HoldKey, Language, OverlayTheme};
+use skald_core::omarchy;
 
 use crate::assets;
 use crate::draw::{self, Behind, HeldKey};
@@ -20,7 +22,7 @@ use crate::geometry::{ABOVE_BOTTOM, H, SHADOW_ROOM, W};
 use crate::native::{self, PillFrame};
 use crate::paint::Painter;
 use crate::pill::{Motion, Pill};
-use crate::theme::{Style, Theme};
+use crate::theme::{Choice, Desktop, Style, Theme};
 
 /// The pill near the bottom of the active screen.
 pub struct Overlay {
@@ -30,8 +32,10 @@ pub struct Overlay {
 
 struct State {
     pill: Pill,
-    /// The theme the pill is drawn in; `None` while Usynlig is chosen, when it shows nothing.
-    theme: Option<Theme>,
+    /// The theme chosen; `None` while Usynlig is chosen, when the pill shows nothing.
+    choice: Option<Choice>,
+    /// Omarchy's current theme, whose look System takes.
+    desktop: Option<omarchy::Theme>,
     key: HeldKey,
     /// The written standard of the pill's words (D-66).
     language: Language,
@@ -46,6 +50,12 @@ impl State {
     fn now(&self) -> Duration {
         self.clock.elapsed()
     }
+
+    /// The theme the pill is drawn in now, with the window manager's rounding as last asked.
+    fn theme(&self) -> Option<Theme> {
+        let desktop = self.desktop.map(Desktop::of);
+        self.choice.map(|choice| choice.drawn(desktop))
+    }
 }
 
 impl Overlay {
@@ -54,7 +64,8 @@ impl Overlay {
         assets::load_fonts(cx);
         let state = cx.new(|_| State {
             pill: Pill::default(),
-            theme: Theme::of(theme),
+            choice: Choice::of(theme),
+            desktop: None,
             key: HeldKey::of(&HoldKey::default()),
             language: Language::default(),
             motion_override: None,
@@ -71,14 +82,32 @@ impl Overlay {
     /// The theme to draw in. Usynlig takes the pill away at once and closes its window; another theme
     /// shows from the next take on.
     pub fn set_theme(&mut self, theme: &OverlayTheme, cx: &mut App) {
-        let theme = Theme::of(theme);
-        self.state.update(cx, |state, cx| {
-            state.theme = theme;
-            if theme.is_none() {
+        let choice = Choice::of(theme);
+        let theme = self.state.update(cx, |state, cx| {
+            state.choice = choice;
+            if choice.is_none() {
                 state.pill.hide();
             }
             cx.notify();
+            state.theme()
         });
+        self.redress(theme, cx);
+    }
+
+    /// Omarchy's current theme, whose look System takes, or `None` off Omarchy and without a palette Skald
+    /// can read, where System draws as Rund (D-87). The window manager's rounding is asked again with it.
+    pub fn set_desktop_theme(&mut self, desktop: Option<omarchy::Theme>, cx: &mut App) {
+        native::reread_rounding();
+        let theme = self.state.update(cx, |state, cx| {
+            state.desktop = desktop;
+            cx.notify();
+            state.theme()
+        });
+        self.redress(theme, cx);
+    }
+
+    /// Gives an open window the background of the theme it now draws in, or closes it for Usynlig.
+    fn redress(&mut self, theme: Option<Theme>, cx: &mut App) {
         if let Some(handle) = self.window {
             let _ = handle.update(cx, |_, window, _| match theme {
                 Some(theme) => dress(window, theme),
@@ -188,7 +217,7 @@ impl Overlay {
     fn drive(&mut self, cx: &mut App, change: impl FnOnce(&mut Pill, Duration)) {
         let showing = self.state.update(cx, |state, cx| {
             // Usynlig: the pill stays hidden, so its window never opens.
-            if state.theme.is_none() {
+            if state.choice.is_none() {
                 return false;
             }
             let now = state.now();
@@ -207,6 +236,11 @@ impl Overlay {
         {
             return;
         }
+        // A theme set since the last take may have brought its own rounding.
+        let state = self.state.read(cx);
+        if state.choice == Some(Choice::System) && state.desktop.is_some() {
+            native::reread_rounding();
+        }
         let Some(theme) = self.state.update(cx, |state, _| {
             state.motion = state
                 .motion_override
@@ -215,7 +249,7 @@ impl Overlay {
                 } else {
                     Motion::Full
                 });
-            state.theme
+            state.theme()
         }) else {
             return;
         };
@@ -276,18 +310,22 @@ fn placement(cx: &App) -> (Option<DisplayId>, Bounds<Pixels>) {
 
 fn background(theme: Theme) -> WindowBackgroundAppearance {
     match theme {
-        Theme::System => WindowBackgroundAppearance::Blurred,
-        Theme::Runepinne | Theme::SmiddJern => WindowBackgroundAppearance::Transparent,
+        Theme::Rund => WindowBackgroundAppearance::Blurred,
+        // System's box on Omarchy is drawn a little see-through; Hyprland blurs what is behind it when
+        // the `skald` layer is given blur.
+        Theme::Runepinne | Theme::SmiddJern | Theme::Omarchy(_) => {
+            WindowBackgroundAppearance::Transparent
+        }
     }
 }
 
 /// The window's background for the theme: clear, or the system's material in the pill's shape.
 fn dress(window: &mut Window, theme: Theme) {
-    // The painted themes leave the window see-through around the pill; the System theme fills it with the
-    // system material, cut to the pill below.
-    native::no_window_frame(window, !matches!(theme, Theme::System));
+    // The painted themes leave the window see-through around the pill; Rund fills it with the system
+    // material, cut to the pill below.
+    native::no_window_frame(window, theme != Theme::Rund);
     window.set_background_appearance(background(theme));
-    if theme == Theme::System {
+    if theme == Theme::Rund {
         native::shape_material(
             window,
             PillFrame {
@@ -311,7 +349,7 @@ impl Render for PillView {
         let frame = self.state.update(cx, |state, _| {
             let now = state.now();
             state.pill.advance(now);
-            let theme = state.theme.filter(|_| !state.pill.is_hidden())?;
+            let theme = state.theme().filter(|_| !state.pill.is_hidden())?;
             state.frames += 1;
             Some((
                 state.pill.clone(),
@@ -334,7 +372,14 @@ impl Render for PillView {
             let origin = bounds.origin + point(px(SHADOW_ROOM), px(SHADOW_ROOM));
             let mut painter = Painter::new(window, cx, origin);
             let scene = pill.scene(now, motion);
-            draw::plate(&mut painter, &style, face.as_ref(), Behind::Material);
+            let message = draw::message_share(&scene);
+            draw::plate(
+                &mut painter,
+                &style,
+                face.as_ref(),
+                Behind::Material,
+                message,
+            );
             let runes = theme.carves_runes();
             draw::states(&mut painter, &scene, &style, runes, key, language);
         };

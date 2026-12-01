@@ -94,15 +94,31 @@ fn system_file(sound: Sound) -> Option<PathBuf> {
 }
 
 /// The freedesktop sound theme's short tick as a take arms, as macOS's Tink, and its chime of something done
-/// as the text is inserted, as Pop (D-47).
+/// as the text is inserted, as Pop (D-47). On Omarchy the text is inserted to the theme's short
+/// «dialog-information» tick instead: Omarchy has no sounds of its own, and «complete» lasts 1.1 s at nearly
+/// full scale, too long and too loud for every take (D-85).
 #[cfg(target_os = "linux")]
 fn system_file(sound: Sound) -> Option<PathBuf> {
+    linux_system_file(sound, omarchy())
+}
+
+#[cfg(target_os = "linux")]
+fn linux_system_file(sound: Sound, omarchy: bool) -> Option<PathBuf> {
     let theme = Path::new("/usr/share/sounds/freedesktop/stereo");
     match sound {
         Sound::Armed => Some(theme.join("audio-volume-change.oga")),
+        Sound::Inserted if omarchy => Some(theme.join("dialog-information.oga")),
         Sound::Inserted => Some(theme.join("complete.oga")),
         Sound::Nothing => None,
     }
+}
+
+/// Whether Skald runs on Omarchy: its session sets `OMARCHY_PATH` for every program it starts, and a start
+/// outside that session still finds Omarchy where its package puts it.
+#[cfg(target_os = "linux")]
+fn omarchy() -> bool {
+    std::env::var_os("OMARCHY_PATH").is_some_and(|path| !path.is_empty())
+        || Path::new("/usr/share/omarchy").is_dir()
 }
 
 /// The sounds Windows gives speech input in its Media folder: «Speech On» as listening starts and «Speech
@@ -368,14 +384,32 @@ pub(crate) mod tests {
                 file(Sound::Armed),
                 Path::new("/usr/share/sounds/freedesktop/stereo/audio-volume-change.oga")
             );
-            assert_eq!(
-                file(Sound::Inserted),
-                Path::new("/usr/share/sounds/freedesktop/stereo/complete.oga")
-            );
+            assert!(file(Sound::Inserted).starts_with("/usr/share/sounds/freedesktop/stereo"));
         } else if cfg!(windows) {
             assert!(file(Sound::Armed).ends_with("Media/Speech On.wav"));
             assert!(file(Sound::Inserted).ends_with("Media/Speech Off.wav"));
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn omarchy_inserts_to_a_short_tick_and_other_desktops_to_complete() {
+        let theme = Path::new("/usr/share/sounds/freedesktop/stereo");
+        for omarchy in [false, true] {
+            assert_eq!(
+                linux_system_file(Sound::Armed, omarchy),
+                Some(theme.join("audio-volume-change.oga"))
+            );
+            assert_eq!(linux_system_file(Sound::Nothing, omarchy), None);
+        }
+        assert_eq!(
+            linux_system_file(Sound::Inserted, true),
+            Some(theme.join("dialog-information.oga"))
+        );
+        assert_eq!(
+            linux_system_file(Sound::Inserted, false),
+            Some(theme.join("complete.oga"))
+        );
     }
 
     /// Every one of Skald's sounds is short, gentle and silent at both ends, as docs/design.md asks.

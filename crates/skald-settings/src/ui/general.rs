@@ -16,7 +16,8 @@ use super::controls::{
 use super::view::SettingsView;
 use crate::action::Change;
 use crate::general::{
-    Choices, Choosing, General, HoldKeyField, MicrophoneRow, ModelRow, keys_taken, press_a_key,
+    Choices, Choosing, ComputeLine, General, HoldKeyField, MicrophoneRow, ModelRow, keys_taken,
+    press_a_key,
 };
 use skald_ui::Palette;
 use skald_ui::look::{self, focus_ring};
@@ -218,7 +219,10 @@ impl SettingsView {
                 say.pick("Talemodell", "Talemodell"),
                 None,
                 p,
-                [list(p, models).into_any_element()],
+                [
+                    list(p, models).into_any_element(),
+                    compute_line(&general.compute, p),
+                ],
             ))
             .child(
                 div()
@@ -656,6 +660,30 @@ fn arrow_button(id: impl Into<ElementId>, label: &'static str, p: &Palette) -> B
 
 fn note(text: &str, p: &Palette) -> AnyElement {
     look::help(text.to_owned(), p).into_any_element()
+}
+
+/// The line under «Talemodell» that says what the model computes on (D-83): a small dot, gold while the
+/// graphics card is used and quiet otherwise, and the text beside it. Always shown, so the user can see at
+/// a glance whether the card or the processor does the work.
+fn compute_line(compute: &ComputeLine, p: &Palette) -> AnyElement {
+    let dot = div()
+        .flex_none()
+        .w(px(7.0))
+        .h(px(7.0))
+        .rounded(px(3.5))
+        .bg(if compute.on_gpu { p.gold } else { p.quiet });
+    div()
+        .flex()
+        .items_center()
+        .gap(px(7.0))
+        .child(dot)
+        .child(
+            div()
+                .text_size(px(SMALL_SIZE))
+                .text_color(p.text)
+                .child(compute.text.clone()),
+        )
+        .into_any_element()
 }
 
 /// Under a setting whose value a newer Skald wrote, or one this version no longer has, as the sound set

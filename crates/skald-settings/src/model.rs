@@ -28,7 +28,8 @@ pub struct SettingsModel {
     pub tokens: Option<TokenCounter>,
     /// Skald's version, shown in Om.
     pub version: String,
-    /// What the loaded model computes on, shown in Om; `None` until a model has loaded.
+    /// What the loaded model computes on, shown under Talemodell in Generelt (D-83); `None` until a model
+    /// has loaded.
     pub compute: Option<Compute>,
     /// The window waits for the key the user presses to choose the hold key.
     pub capturing_hold_key: bool,

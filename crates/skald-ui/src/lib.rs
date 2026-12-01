@@ -13,7 +13,7 @@ mod palette;
 use gpui_kit::base::input::InputEditorStyle;
 use gpui_kit::{App, Global, Window};
 
-pub use marks::{TabRune, tab_rune, wordmark};
+pub use marks::{TabRune, pin, tab_rune, wordmark};
 pub use palette::{Palette, with_alpha};
 
 /// The name Skald's windows give the system, the bundle identifier on macOS (D-34); a Wayland compositor

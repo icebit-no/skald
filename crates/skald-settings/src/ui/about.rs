@@ -56,7 +56,7 @@ impl SettingsView {
                 ),
                 section(
                     say.pick("Motoren", "Motoren"),
-                    tab.compute,
+                    None,
                     p,
                     [credits("engine", &tab.engine, say, p)],
                 ),

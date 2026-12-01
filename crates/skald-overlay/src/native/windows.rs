@@ -6,6 +6,11 @@
 use gpui_kit::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows_sys::Win32::Foundation::HWND;
+use windows_sys::Win32::Graphics::Dwm::{
+    DWMNCRP_DISABLED, DWMSBT_NONE, DWMWA_BORDER_COLOR, DWMWA_NCRENDERING_POLICY,
+    DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
+    DwmSetWindowAttribute,
+};
 use windows_sys::Win32::Graphics::Gdi::{
     CreateRoundRectRgn, MONITOR_DEFAULTTONEAREST, MonitorFromWindow, SetWindowRgn,
 };
@@ -39,6 +44,44 @@ pub(crate) fn let_clicks_through(window: &Window) {
         let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
         let through = (WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE) as isize;
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | through);
+    }
+}
+
+/// Takes the window's frame off, and for a see-through theme its system backdrop with it. Windows 11 gives
+/// every top-level window a hairline border and rounded corners, and where a theme leaves the window's
+/// rectangle whole — the painted themes, rather than the System theme that cuts the window down to the
+/// pill with `shape_material` — it also washes the rectangle with the Mica backdrop and lights a line
+/// along its top edge. The overlay's window is a see-through rectangle with the pill in the middle and
+/// room for its shadow all round, so each of these shows out around the pill. So the border is drawn in
+/// no colour and the corners kept square for every theme, and for a `see_through` theme the system
+/// backdrop is turned off, which takes the wash and the top line with it, and DWM's drawing of the
+/// non-client area is turned off as well (D-81). The attributes are reasserted whenever the window is
+/// dressed.
+pub(crate) fn no_window_frame(window: &Window, see_through: bool) {
+    let Some(hwnd) = hwnd(window) else {
+        return;
+    };
+    // DWM reads 0xFFFFFFFE as «no colour», so the border is not drawn.
+    set_attribute(hwnd, DWMWA_BORDER_COLOR, &0xFFFF_FFFEu32);
+    set_attribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &DWMWCP_DONOTROUND);
+    if see_through {
+        set_attribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, &DWMSBT_NONE);
+        set_attribute(hwnd, DWMWA_NCRENDERING_POLICY, &DWMNCRP_DISABLED);
+    }
+}
+
+/// Sets one DWM window attribute from a value, passing its address and length in bytes as the call wants.
+/// The window must be live, as it is here: its handle was just taken.
+fn set_attribute<T>(hwnd: HWND, attribute: i32, value: &T) {
+    // Safety: the handle is a live window's, and each attribute set here takes a value of this type and
+    // size; the call copies the value and keeps no pointer.
+    unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            attribute as u32,
+            (value as *const T).cast(),
+            size_of::<T>() as u32,
+        );
     }
 }
 

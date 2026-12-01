@@ -16,8 +16,9 @@ nynorsk form beside it in the code.
 - On Linux a Wayland desktop gives the keyboard to no program, so the desktop's own key binding holds the key:
   it runs `skald start` as right Ctrl goes down and `skald stop` as it comes up, or reports the key through the
   GlobalShortcuts portal. Skald then knows that key alone, so another key does not cancel the take, and a
-  release the desktop never reports ends the take at the cap. The binding lines are in
-  [packaging/linux](../packaging/linux/README.md).
+  release the desktop never reports ends the take at the cap. The portal knows Skald by its desktop entry,
+  `app.icebit.skald.desktop`; when it turns the shortcuts down, the terminal says why (D-89). The binding
+  lines are in [packaging/linux](../packaging/linux/README.md).
 - The microphone opens when the key goes down, so the words said before the take arms are kept. A press that
   does not arm, as in ⌘C, closes it again and throws its audio away.
 - So macOS shows its microphone indicator for a moment at each right-⌘ shortcut; that is accepted for the first words.
@@ -174,6 +175,12 @@ next when it disappears. When none of them is connected, it uses the system's de
 connected microphone. A microphone whose id has changed, as when it is plugged into another port, is
 recognised by its name. A microphone that disappears during a take ends the take with what was recorded; the
 next take uses the next one.
+
+On Linux the microphones are those PulseAudio's server lists, which PipeWire desktops run as
+pipewire-pulse: its sources, each by the name the desktop's sound settings show, and none of the monitors that
+record what an output plays. The server's default source is the system's default input, and a take records
+from the source chosen. Without such a server they are ALSA's devices. A microphone unplugged during a take
+is not noticed there yet: the server moves the take to its default source (D-88).
 
 The menu's «Mikrofon» submenu switches at once by pinning the chosen microphone ahead of the order; while it
 is unplugged the order applies, and «Bruk den første som er koblet til» removes the pin. `skald mic use` sets

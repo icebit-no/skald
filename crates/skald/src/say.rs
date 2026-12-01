@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use skald_audio::{CaptureError, TAKE_CAP};
 use skald_core::silence_gate::{HEARD_NOTHING, MIN_SPEECH, Reason};
-use skald_input::{HoldEvent, HoldKey, InsertError, Inserted, Seen};
+use skald_input::{HoldEvent, HoldKey, InsertError, Inserted, Seen, Shortcuts};
 use skald_models::Model;
 
 use crate::files::{ConfigError, LockError};
@@ -108,6 +108,8 @@ pub(crate) enum Line {
     Seen(Seen),
     /// What a hold meant for the take, as the listener reported it.
     Hold(HoldEvent),
+    /// What came of registering the shortcuts with the GlobalShortcuts portal, on Linux.
+    Shortcuts(Shortcuts),
     NoSocket(String),
     LoginItemNeedsApp,
     LoginItemUnsupported,
@@ -141,6 +143,7 @@ impl Line {
                 | Line::Listening
                 | Line::Seen(_)
                 | Line::Hold(_)
+                | Line::Shortcuts(Shortcuts::Registered { .. } | Shortcuts::NoPortal(_))
         )
     }
 }
@@ -311,6 +314,7 @@ impl fmt::Display for Line {
                 HoldEvent::HandsFreeStarted { .. } => "Håndfritt opptak starter.",
                 HoldEvent::HandsFreeStopped => "Håndfritt opptak stopper.",
             }),
+            Line::Shortcuts(shortcuts) => write_shortcuts(f, shortcuts),
             Line::NoSocket(reason) => write!(
                 f,
                 "Kommandolinjen når ikke denne Skald ({reason}); skald-kommandoer skriver rett i filene."
@@ -689,6 +693,46 @@ fn duration(duration: Duration) -> String {
     }
 }
 
+/// Whether the portal took the shortcuts. Turned down, it says why, what Skald needs for the portal to know it,
+/// and that the key bindings still hold the key.
+fn write_shortcuts(f: &mut fmt::Formatter<'_>, shortcuts: &Shortcuts) -> fmt::Result {
+    match shortcuts {
+        Shortcuts::Registered { named: true } => f.write_str(
+            "GlobalShortcuts-portalen har snarveiene app.icebit.skald:hold og \
+             app.icebit.skald:hands-free.",
+        ),
+        Shortcuts::Registered { named: false } => {
+            f.write_str("GlobalShortcuts-portalen har snarveiene :hold og :hands-free.")
+        }
+        Shortcuts::NoPortal(reason) => write!(
+            f,
+            "Skrivebordet har ingen GlobalShortcuts-portal ({reason}); tastebindingene holder tasten."
+        ),
+        Shortcuts::Refused {
+            reason,
+            unnamed,
+            desktop_entry,
+        } => {
+            write!(
+                f,
+                "GlobalShortcuts-portalen tok ikke imot snarveiene hold og hands-free: {reason}"
+            )?;
+            if let Some(unnamed) = unnamed {
+                write!(f, "\nDen godtok ikke navnet app.icebit.skald: {unnamed}")?;
+            }
+            if !desktop_entry {
+                f.write_str(
+                    "\nPortalen kjenner Skald bare gjennom app.icebit.skald.desktop; legg den i \
+                     ~/.local/share/applications og start Skald på nytt.",
+                )?;
+            }
+            f.write_str(
+                "\nTastebindingene med skald start, skald stop og skald toggle virker som før.",
+            )
+        }
+    }
+}
+
 fn write_seen(f: &mut fmt::Formatter<'_>, seen: &Seen) -> fmt::Result {
     let down = |down: bool| if down { "ned" } else { "opp" };
     match seen {
@@ -1054,6 +1098,49 @@ mod tests {
             .to_string(),
             "Systemet har ingen event tap fra Skald; lytting på tastaturet er ikke tillatt."
         );
+    }
+
+    #[test]
+    fn a_portal_that_turns_the_shortcuts_down_is_said_with_what_to_do() {
+        let refused = Line::Shortcuts(Shortcuts::Refused {
+            reason: "An app id is required".into(),
+            unnamed: Some(
+                "Could not register app ID: App info not found for 'app.icebit.skald'".into(),
+            ),
+            desktop_entry: false,
+        });
+        assert!(!refused.is_verbose());
+        assert_eq!(
+            refused.to_string(),
+            "GlobalShortcuts-portalen tok ikke imot snarveiene hold og hands-free: An app id is \
+             required\n\
+             Den godtok ikke navnet app.icebit.skald: Could not register app ID: App info not found \
+             for 'app.icebit.skald'\n\
+             Portalen kjenner Skald bare gjennom app.icebit.skald.desktop; legg den i \
+             ~/.local/share/applications og start Skald på nytt.\n\
+             Tastebindingene med skald start, skald stop og skald toggle virker som før."
+        );
+        let cancelled = Line::Shortcuts(Shortcuts::Refused {
+            reason: "Portal request was cancelled".into(),
+            unnamed: None,
+            desktop_entry: true,
+        });
+        assert_eq!(
+            cancelled.to_string(),
+            "GlobalShortcuts-portalen tok ikke imot snarveiene hold og hands-free: Portal request \
+             was cancelled\n\
+             Tastebindingene med skald start, skald stop og skald toggle virker som før."
+        );
+
+        // Registered, or no portal to register with, is shown with --verbose only.
+        let registered = Line::Shortcuts(Shortcuts::Registered { named: true });
+        assert!(registered.is_verbose());
+        assert_eq!(
+            registered.to_string(),
+            "GlobalShortcuts-portalen har snarveiene app.icebit.skald:hold og \
+             app.icebit.skald:hands-free."
+        );
+        assert!(Line::Shortcuts(Shortcuts::NoPortal("ingen D-Bus".into())).is_verbose());
     }
 
     #[test]

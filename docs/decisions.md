@@ -5,6 +5,80 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-89 — The GlobalShortcuts portal gets a connection of its own and the desktop entry, and a refusal is said
+
+2026-12-01, Claude, from testing Skald on Thomas's Omarchy (#40).
+
+On Omarchy 4.5, with Hyprland 0.56 and xdg-desktop-portal 1.22.1, `hyprctl globalshortcuts` listed no shortcut of
+Skald's, and the terminal said nothing about the portal, since every error on the way was dropped ([[#D-39]]).
+xdg-desktop-portal 1.21 and later keeps shortcuts per program and refuses a session to a program without an app ID
+(«An app id is required»). A program started outside a sandbox gives its ID through the portal's host registry
+(1.20 and later), which takes it only as a D-Bus connection's first call to the portal («Connection already
+associated with an application ID» after any other) and only for an ID with a desktop entry where GIO looks for
+them («App info not found for 'app.icebit.skald'»). Skald registered on ashpd's shared connection, which GPUI's
+Settings reads and the overlay's watch on reduced motion ([[#D-47]]) use from the start, and Thomas's Skald, built
+and installed to `~/.local/bin`, had no desktop entry.
+
+So the shortcuts get a D-Bus connection of their own, on which Skald gives its name before it asks anything else.
+The desktop entry stays the installer's: the Arch package and the tarball put it in `/usr/share/applications`
+([[#D-52]]), and the Linux README gives the line that installs it for a build of one's own; Skald does not write
+it itself. What came of the registration reaches the terminal through the listener. A portal that turns the
+shortcuts down is said always, in bokmål with the portal's reason, whether it took the name, the desktop entry
+when none is in the data folders, and that the key bindings still hold the key. Registered, or no portal to
+register with, is said with `--verbose` only, since the bindings are the way in there.
+
+In Hyprland's Lua configuration a `global` binding is a Lua function, and Hyprland sends its release only when the
+modifiers are those it was bound with, unlike a `global` line in its own language. The hold key is a modifier by
+the time it comes up, so its binding needs `ignore_mods = true` for the release to reach Skald; the README gives
+the lines. With `Super_R` sent with its modifier by a virtual keyboard, the press came without it and the release
+never did; with it both came, and a take armed and ended. Changed: [design.md](design.md#recording) (Recording),
+`packaging/linux/README.md`.
+
+## D-88 — On Linux the microphones come from PulseAudio's server, by the names the desktop gives them
+
+2026-12-01, Claude, from Thomas's run on Omarchy (#40).
+
+Under PipeWire the terminal named the microphone «Default ALSA Output (currently PipeWire Media Server)» at
+start and for every take, and the overlay's «lyttet på …», the menu's «Mikrofon» and «Mikrofoner» showed the
+same names. cpal's ALSA host lists every PCM in ALSA's hints: pipewire-alsa's `default`, whose one description
+(`99-pipewire-default.conf`) serves both directions and names an output, and beside it the null device, three
+rate converters, JACK, OSS, Speex, upmix and downmix, two `usbstream` outputs, and the sound card four times
+over (`sysdefault`, `front`, `hw`, `plughw`, all «HDA Intel PCH, CS8409/CS42L83 Analog», which open the card
+past PipeWire). On the iMac, with one microphone, that made 19. The order matches by name, so choosing the
+card chose whichever of its four came first, and no other entry was a microphone at all.
+
+So on Linux Skald asks PulseAudio's server for the microphones, which PipeWire desktops run as pipewire-pulse,
+through the pulseaudio crate (0.3.2, MIT, the protocol written in Rust; no libpulse). The microphones are the
+server's sources, each named by its description, the name the desktop's sound settings, `pactl` and `wpctl`
+show («Built-in Audio Analog Stereo» on the iMac), and the server's default source is the system's default
+input. A monitor, which records what an output plays, is left out. A take records from the chosen source by
+its index, at the source's own rate and channels as 32-bit floats in pieces of 20 ms, and Skald mixes to mono
+and resamples as on every system. The connection calls itself «Skald», so the desktop's mixer shows Skald with
+its icon and the take as «Opptak», and WirePlumber keeps one volume entry for it. A microphone's id is
+`pulseaudio:` and the source's name, as cpal writes its own. Where no server answers, as with ALSA alone or
+PipeWire without pipewire-pulse, the microphones come from ALSA through cpal as before.
+
+cpal 0.18.2 has a PulseAudio host of its own on the same crate, behind the feature `pulseaudio`, and it was
+tried first. A stream at its default buffer started two seconds after the press: the server sends a record
+stream two seconds at a time unless asked for less, and cpal's `play` returns only when the first piece has
+come. With a fixed buffer it still waited for the first piece, about 90 to 140 ms against 25 to 45 ms here, and
+would wait without end for a source that never sends. It asks the server for the latency after every piece,
+so closing a stream waits on an answer in flight, and the pulseaudio crate reads each message into a fresh
+megabyte, which in a debug build kept those answers back for seconds. And it names every program
+`cpal-pulseaudio-<pid>`: the mixer showed that for Skald, and WirePlumber kept a new volume entry at every
+start. Asking `pactl` or `wpctl` instead would mean a process every few seconds and a text format to read, and
+cpal's ALSA host could still not record from the source chosen: it opens only the PCMs it lists.
+
+The pulseaudio crate's connection thread sees that its connection was dropped only when the next message
+comes, so a connection made for each listing or take left a thread and a socket behind for about one listing
+in three and one take in eight. Skald keeps two connections while it runs instead, one for listing and one
+for takes, so a take's audio never holds a listing up.
+
+Not changed: a microphone unplugged during a take is not noticed on Linux. The server moves the take to its
+default source, as it did through pipewire-alsa's `default`, rather than ending it as design.md says. Changed:
+[design.md](design.md#microphones), [research.md](research.md#stack), `packaging/arch`, `packaging/linux`,
+`crates/skald-audio`.
+
 ## D-87 — System is each system's own look, on Omarchy a box in the theme; its old look is Rund
 
 2026-12-01, Thomas (the rename, System per system, the look on Omarchy from the sketch, #40); the lead for the
@@ -1278,7 +1352,8 @@ the key's real state, with `invalid`. They are no MCP tools, since an agent has 
 (the tray and the overlay, later in M5), `skald` there runs the loop in the terminal, as `--terminal` does,
 and text is not inserted: each take is kept in the history and printed. Changed:
 [design.md](design.md#recording) (Recording, Command line), [plan.md](plan.md) M5.
-Insertion on Linux: D-42. The screen on Linux: D-44. The tray on Linux: D-46. Bindings only: D-47.
+Insertion on Linux: D-42. The screen on Linux: D-44. The tray on Linux: D-46. Bindings only: D-47. The portal's
+connection and desktop entry: D-89.
 On macOS and Windows the commands start and stop a take, and they are MCP tools: D-78.
 
 ## D-38 — Right Ctrl, Ctrl+V and the clipboard on Windows; a window run as administrator is checked first

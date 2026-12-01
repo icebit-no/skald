@@ -39,7 +39,8 @@ pub(crate) struct FirstRunView {
     asked_for_accessibility: bool,
     /// Where the test take is inserted.
     field: Entity<InputState>,
-    styled_dark: Option<bool>,
+    /// The colours the field was last given.
+    styled: Option<Palette>,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
     _watching_permissions: Task<()>,
@@ -100,7 +101,7 @@ impl FirstRunView {
             permissions,
             asked_for_accessibility: false,
             field,
-            styled_dark: None,
+            styled: None,
             focus,
             _subscriptions: subscriptions,
             _watching_permissions: watching_permissions,
@@ -203,12 +204,13 @@ impl FirstRunView {
         })
     }
 
-    /// Gives the field the colours of the system's appearance, once each time it changes.
+    /// Gives the field the window's colours, once each time they change: with the system's appearance, or
+    /// with Omarchy's theme.
     fn style_field(&mut self, palette: &Palette, cx: &mut Context<Self>) {
-        if self.styled_dark == Some(palette.dark) {
+        if self.styled == Some(*palette) {
             return;
         }
-        self.styled_dark = Some(palette.dark);
+        self.styled = Some(*palette);
         let style = skald_ui::input_style(palette);
         self.field
             .update(cx, |field, _| field.set_editor_style(style));
@@ -659,7 +661,7 @@ impl FirstRunView {
 
 impl Render for FirstRunView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = Palette::of(window.appearance());
+        let p = Palette::for_window(window, cx);
         self.style_field(&p, cx);
         let content = match self.step {
             Step::Model => self.model_step(&p, cx),

@@ -210,13 +210,22 @@ impl<'a> Painter<'a> {
 
     /// Draws only what falls between `left` and `right` while `draw` runs.
     pub fn clip_across(&mut self, left: f32, right: f32, draw: impl FnOnce(&mut Painter<'_>)) {
-        if right <= left {
+        self.clip(left, -1000.0, right - left, 3000.0, draw);
+    }
+
+    /// Draws only what falls inside the rectangle while `draw` runs.
+    pub fn clip(
+        &mut self,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+        draw: impl FnOnce(&mut Painter<'_>),
+    ) {
+        if width <= 0.0 || height <= 0.0 {
             return;
         }
-        let area = bounds(
-            self.at(left, -1000.0),
-            size(self.len(right - left), self.len(3000.0)),
-        );
+        let area = bounds(self.at(x, y), size(self.len(width), self.len(height)));
         let mask = gpui_kit::ContentMask { bounds: area };
         // The window is borrowed by the mask's scope, so the painter is rebuilt inside it.
         let (origin, scale, alpha) = (self.origin, self.scale, self.alpha);

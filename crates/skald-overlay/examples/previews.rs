@@ -7,23 +7,27 @@
 //! ```
 //!
 //! `--width` draws the pills that wide instead of 140 pt; at 430 they are the overlay's own size.
-//! `--nynorsk` names the themes and carves the words in nynorsk. Close the window or press Ctrl-C to end
-//! it.
+//! `--nynorsk` names the themes and carves the words in nynorsk. On Linux, System shows Omarchy's current
+//! theme from `~/.local/state/omarchy/current`, as the settings window does. Close the window or press
+//! Ctrl-C to end it.
 
 use gpui_kit::{
     App, AppContext, Bounds, Context, FontWeight, IntoElement, ParentElement, Render, Styled,
     Window, WindowBounds, WindowOptions, div, point, px, rgb, size,
 };
 use skald_core::config::{Language, OverlayTheme};
+use skald_core::omarchy::{self, Watch};
+use skald_core::paths::Env;
 use skald_overlay::ThemePreview;
 
 /// The settings window's grounds and text in light and dark mode (skald-ui's palette).
 const LIGHT: (u32, u32) = (0xf3eee3, 0x12100d);
 const DARK: (u32, u32) = (0x12100d, 0xede4d0);
 
-const THEMES: [OverlayTheme; 4] = [
+const THEMES: [OverlayTheme; 5] = [
     OverlayTheme::Runepinne,
     OverlayTheme::SmiddJern,
+    OverlayTheme::Rund,
     OverlayTheme::System,
     OverlayTheme::Usynlig,
 ];
@@ -31,6 +35,7 @@ const THEMES: [OverlayTheme; 4] = [
 struct Previews {
     width: f32,
     language: Language,
+    desktop: Option<omarchy::Theme>,
 }
 
 impl Previews {
@@ -52,7 +57,8 @@ impl Previews {
                         ThemePreview::new(theme)
                             .width(px(self.width))
                             .dark(dark)
-                            .language(self.language),
+                            .language(self.language)
+                            .desktop(self.desktop),
                     )
                     .child(
                         div()
@@ -88,9 +94,12 @@ fn main() {
     } else {
         Language::Bokmal
     };
+    let desktop = omarchy::current_dir(&Env::from_process())
+        .filter(|_| cfg!(target_os = "linux"))
+        .and_then(|dir| Watch::new(dir).theme().copied());
     gpui_kit::application().run(move |cx: &mut App| {
         let window = size(
-            px(4.0 * (width + 32.0) + 40.0),
+            px(THEMES.len() as f32 * (width + 32.0) + 40.0),
             px(2.0 * (width * 0.135 + 82.0)),
         );
         let options = WindowOptions {
@@ -100,8 +109,14 @@ fn main() {
             })),
             ..WindowOptions::default()
         };
-        cx.open_window(options, |_, cx| cx.new(|_| Previews { width, language }))
-            .expect("the window opens");
+        cx.open_window(options, |_, cx| {
+            cx.new(|_| Previews {
+                width,
+                language,
+                desktop,
+            })
+        })
+        .expect("the window opens");
         cx.activate(true);
     });
 }

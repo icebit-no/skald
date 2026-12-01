@@ -1,13 +1,15 @@
 //! A still miniature of the pill in a theme, for the settings window's choice of theme (D-68). It is drawn
 //! by the overlay's own code, so what the settings window shows is what the overlay looks like, at the
 //! moment that tells the themes apart best: halfway through the carving, with runes cut behind the chisel
-//! and the bars still to come in front of it.
+//! and the bars still to come in front of it. System shows the desktop's look when it is handed Omarchy's
+//! theme, and Rund's otherwise (D-87).
 
 use std::time::Duration;
 
 use gpui_kit::{Canvas, IntoElement, Pixels, Styled, canvas, px};
 use skald_core::config::{HoldKey, Language, OverlayTheme};
 use skald_core::futhark::{Mark, transliterate};
+use skald_core::omarchy;
 
 use crate::assets;
 use crate::bars::{LIVE_BARS, LiveBar};
@@ -16,7 +18,7 @@ use crate::geometry::{H, W};
 use crate::overlay::is_dark;
 use crate::paint::Painter;
 use crate::pill::{Layer, Look, Scene};
-use crate::theme::{Style, Theme};
+use crate::theme::{Choice, Desktop, Style};
 
 /// The pill in a theme, `width` wide and in proportion; Usynlig draws nothing. The pill's shadow reaches
 /// about a twentieth of the width beyond the element, so leave that much room around it.
@@ -25,7 +27,8 @@ use crate::theme::{Style, Theme};
 /// div().child(ThemePreview::new(&OverlayTheme::SmiddJern).width(px(140.0)))
 /// ```
 pub struct ThemePreview {
-    theme: Option<Theme>,
+    choice: Option<Choice>,
+    desktop: Option<omarchy::Theme>,
     width: Pixels,
     dark: Option<bool>,
     language: Language,
@@ -56,7 +59,8 @@ const TAKE: [f32; LIVE_BARS] = [
 impl ThemePreview {
     pub fn new(theme: &OverlayTheme) -> Self {
         Self {
-            theme: Theme::of(theme),
+            choice: Choice::of(theme),
+            desktop: None,
             width: px(DEFAULT_WIDTH),
             dark: None,
             language: Language::default(),
@@ -75,7 +79,13 @@ impl ThemePreview {
         self
     }
 
-    /// Light or dark mode for System, the one theme that follows it; otherwise the window's appearance.
+    /// Omarchy's current theme, whose look System shows; without one System shows as Rund.
+    pub fn desktop(mut self, theme: Option<omarchy::Theme>) -> Self {
+        self.desktop = theme;
+        self
+    }
+
+    /// Light or dark mode for Rund, the one theme that follows it; otherwise the window's appearance.
     pub fn dark(mut self, dark: bool) -> Self {
         self.dark = Some(dark);
         self
@@ -92,7 +102,8 @@ impl IntoElement for ThemePreview {
 
     fn into_element(self) -> Self::Element {
         let Self {
-            theme,
+            choice,
+            desktop,
             width,
             dark,
             language,
@@ -100,9 +111,10 @@ impl IntoElement for ThemePreview {
         canvas(
             |_, _, _| (),
             move |bounds, (), window, cx| {
-                let Some(theme) = theme else {
+                let Some(choice) = choice else {
                     return;
                 };
+                let theme = choice.drawn(desktop.map(Desktop::of));
                 assets::load_fonts(cx);
                 let scale = bounds.size.width.as_f32() / W;
                 let face = assets::face(theme, scale * window.scale_factor(), cx);
@@ -110,7 +122,7 @@ impl IntoElement for ThemePreview {
                 let style = Style::of(theme, dark);
                 let take = Take::new(language);
                 let mut painter = Painter::scaled(window, cx, bounds.origin, scale);
-                draw::plate(&mut painter, &style, face.as_ref(), Behind::Window);
+                draw::plate(&mut painter, &style, face.as_ref(), Behind::Window, 0.0);
                 draw::states(
                     &mut painter,
                     &take.scene(),
@@ -179,14 +191,18 @@ mod tests {
 
     #[test]
     fn usynlig_draws_nothing_and_every_other_theme_its_pill() {
-        assert!(ThemePreview::new(&OverlayTheme::Usynlig).theme.is_none());
+        assert!(ThemePreview::new(&OverlayTheme::Usynlig).choice.is_none());
         assert_eq!(
-            ThemePreview::new(&OverlayTheme::System).theme,
-            Some(Theme::System)
+            ThemePreview::new(&OverlayTheme::System).choice,
+            Some(Choice::System)
         );
         assert_eq!(
-            ThemePreview::new(&OverlayTheme::Unknown("nordlys".into())).theme,
-            Some(Theme::Runepinne)
+            ThemePreview::new(&OverlayTheme::Rund).choice,
+            Some(Choice::Rund)
+        );
+        assert_eq!(
+            ThemePreview::new(&OverlayTheme::Unknown("nordlys".into())).choice,
+            Some(Choice::Runepinne)
         );
     }
 

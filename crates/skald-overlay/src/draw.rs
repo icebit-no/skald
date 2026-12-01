@@ -8,15 +8,15 @@ use std::time::Duration;
 use gpui_kit::{FontWeight, RenderImage, Rgba};
 use skald_core::config::{HoldKey, Language};
 
-use crate::bars::{LIVE_BARS, LiveBar};
+use crate::bars::{HIGHEST_BAR, LIVE_BARS, LOWEST_BAR, LiveBar};
 use crate::geometry::{
-    BAR_WIDTH, CARVED_PITCH, H, LIVE_PITCH, MIDDLE, RUNE_HEIGHT, RUNE_STROKE, RUNE_WIDTH, W,
+    CARVED_PITCH, H, LIVE_PITCH, MIDDLE, RUNE_HEIGHT, RUNE_STROKE, RUNE_WIDTH, W,
 };
 use crate::paint::{Painter, Type};
 use crate::pill::{Look, Scene};
 use crate::text;
 use crate::texture::MARGIN;
-use crate::theme::{Chisel, Ember, Ink, Plate, Style, color};
+use crate::theme::{Chisel, Ember, Ink, Plate, Style, Title, color};
 use skald_core::futhark::Mark;
 
 /// Where things stand along the pill for a style.
@@ -31,11 +31,12 @@ struct Layout {
 impl Layout {
     fn of(style: &Style) -> Self {
         let pad = style.pad;
+        let time = pad + style.time_at;
         Self {
             pad,
-            dot: pad + 4.5,
-            time: pad + 15.0,
-            bars: pad + 15.0 + 3.0 * style.digit + style.colon + 8.2,
+            dot: pad + style.dot_at,
+            time,
+            bars: time + 3.0 * style.digit + style.colon + style.head_gap,
             right: W - pad,
         }
     }
@@ -48,6 +49,11 @@ impl Layout {
     /// A carved slot's left edge.
     fn slot(&self, slot: usize) -> f32 {
         self.pad + slot as f32 * CARVED_PITCH
+    }
+
+    /// The left edge of a bar `width` wide standing in the middle of a carved slot.
+    fn slot_bar(&self, slot: usize, width: f32) -> f32 {
+        self.slot(slot) + (CARVED_PITCH - width) / 2.0
     }
 }
 
@@ -64,7 +70,26 @@ pub(crate) enum Behind {
     Window,
 }
 
-pub(crate) fn plate(painter: &mut Painter, style: &Style, face: Option<&Face>, behind: Behind) {
+/// How much of what the pill shows is a message, from 0 to 1, as one state gives way to the next: System's
+/// box draws a message's border and title in its quieter colours.
+pub(crate) fn message_share(scene: &Scene) -> f32 {
+    scene
+        .layers
+        .iter()
+        .filter(|layer| !matches!(layer.look, Look::Recording { .. } | Look::Carving { .. }))
+        .map(|layer| layer.alpha)
+        .sum::<f32>()
+        .clamp(0.0, 1.0)
+}
+
+/// The pill's ground: the plate, the glass or the box. `message` is how much of what it shows is a message.
+pub(crate) fn plate(
+    painter: &mut Painter,
+    style: &Style,
+    face: Option<&Face>,
+    behind: Behind,
+    message: f32,
+) {
     let whole = (0.0, 0.0, W, H);
     match style.plate {
         Plate::Oak | Plate::Iron => {
@@ -101,6 +126,92 @@ pub(crate) fn plate(painter: &mut Painter, style: &Style, face: Option<&Face>, b
             let around = (-0.5, -0.5, W + 1.0, H + 1.0);
             painter.framed(around, H / 2.0 + 0.5, color(0, 0.0), (1.0, edge));
         }
+        Plate::Box {
+            background,
+            border,
+            quiet_border,
+            radius,
+            title,
+        } => boxed(
+            painter,
+            style,
+            background,
+            mix(border, quiet_border, message),
+            radius,
+            title.map(|title| (title, mix(title.color, title.quiet_color, message))),
+        ),
+    }
+}
+
+/// The box's border, as the window manager draws a window's.
+const BOX_BORDER: f32 = 2.0;
+/// «skald» in the top border: its size, where it starts and the room on either side of it.
+const TITLE_SIZE: f32 = 9.0;
+const TITLE_AT: f32 = 12.5;
+const TITLE_ROOM: f32 = 4.0;
+
+/// System's box on Omarchy: its background, the border, and «skald» cut into the top border at the left.
+fn boxed(
+    painter: &mut Painter,
+    style: &Style,
+    background: Rgba,
+    border: Rgba,
+    radius: f32,
+    title: Option<(Title, Rgba)>,
+) {
+    let whole = (0.0, 0.0, W, H);
+    let Some((title, words)) = title else {
+        painter.framed(whole, radius, background, (BOX_BORDER, border));
+        return;
+    };
+    let look = Type {
+        family: style.family,
+        size: TITLE_SIZE,
+        weight: FontWeight::NORMAL,
+        figures: false,
+    };
+    let left = TITLE_AT;
+    let right = left + TITLE_ROOM + painter.measure(TITLE, look) + TITLE_ROOM;
+    painter.rounded(0.0, 0.0, W, H, radius, background);
+    // The border everywhere but where the title cuts the top of it.
+    let frame = |painter: &mut Painter<'_>| {
+        painter.framed(whole, radius, color(0, 0.0), (BOX_BORDER, border));
+    };
+    painter.clip(-1.0, -1.0, left + 1.0, H + 2.0, frame);
+    painter.clip(right, -1.0, W - right + 1.0, H + 2.0, frame);
+    painter.clip(left, BOX_BORDER, right - left, H, frame);
+    // The title stands on the box's own ground, centred on the border's line; above the box it brings that
+    // ground with it.
+    let middle = BOX_BORDER / 2.0;
+    let half = (TITLE_SIZE + 3.5) / 2.0;
+    painter.rect(
+        left,
+        middle - half,
+        right - left,
+        half - middle,
+        title.ground,
+    );
+    painter.text(
+        TITLE,
+        look,
+        left + TITLE_ROOM,
+        middle + TITLE_SIZE * 0.36,
+        words,
+    );
+}
+
+/// The app's name as System's box titles itself.
+const TITLE: &str = "skald";
+
+/// The colour `amount` of the way from `from` to `to`.
+fn mix(from: Rgba, to: Rgba, amount: f32) -> Rgba {
+    let amount = amount.clamp(0.0, 1.0);
+    let lerp = |a: f32, b: f32| a + (b - a) * amount;
+    Rgba {
+        r: lerp(from.r, to.r),
+        g: lerp(from.g, to.g),
+        b: lerp(from.b, to.b),
+        a: lerp(from.a, to.a),
     }
 }
 
@@ -370,6 +481,10 @@ fn head(
 
 fn ember(painter: &mut Painter, style: &Style, x: f32, y: f32, pulse: f32) {
     match &style.ember {
+        Ember::Square { red, .. } => {
+            let side = SQUARE_DOT;
+            painter.rect(x - side / 2.0, y - side / 2.0, side, side, *red);
+        }
         Ember::Flat { red } => {
             let mut halo = *red;
             halo.a *= 0.1 + 0.2 * pulse;
@@ -397,13 +512,17 @@ fn ember(painter: &mut Painter, style: &Style, x: f32, y: f32, pulse: f32) {
 }
 
 fn padlock(painter: &mut Painter, style: &Style, x: f32, y: f32) {
+    if let Ember::Square { lock, .. } = style.ember {
+        outlined_padlock(painter, lock, x, y);
+        return;
+    }
     let shackle: Vec<(f32, f32)> = [(x - 2.9, y - 0.6)]
         .into_iter()
         .chain(arc((x, y - 3.0), 2.9, PI, TAU, 10))
         .chain([(x + 2.9, y - 0.6)])
         .collect();
     let (body_radius, metal) = match &style.ember {
-        Ember::Flat { red } => (2.0, *red),
+        Ember::Flat { red } | Ember::Square { red, .. } => (2.0, *red),
         Ember::Glowing { burnt_ring } => {
             if burnt_ring.is_some() {
                 painter.circle(x, y + 0.6, 8.0, color(0x0c0602, 0.5));
@@ -419,6 +538,26 @@ fn padlock(painter: &mut Painter, style: &Style, x: f32, y: f32) {
     if matches!(style.ember, Ember::Glowing { .. }) {
         painter.circle(x, y + 2.5, 1.0, color(0x140a06, 0.8));
     }
+}
+
+/// The side of System's square dot on Omarchy.
+const SQUARE_DOT: f32 = 7.6;
+
+/// A padlock in outline, as System draws it on Omarchy: a square body and a round shackle, centred on `x`
+/// and `y`.
+fn outlined_padlock(painter: &mut Painter, lock: Rgba, x: f32, y: f32) {
+    let (width, height, stroke) = (11.1, 12.5, 1.4);
+    let (left, top) = (x - width / 2.0, y - height / 2.0);
+    let body = (left + 0.7, top + 5.55, width - 1.4, 6.25);
+    painter.framed(body, 0.0, color(0, 0.0), (stroke, lock));
+    let (inner, outer) = (left + 2.8, left + width - 2.8);
+    let centre = ((inner + outer) / 2.0, top + 3.5);
+    let shackle: Vec<(f32, f32)> = [(inner, body.1)]
+        .into_iter()
+        .chain(arc(centre, (outer - inner) / 2.0, PI, TAU, 12))
+        .chain([(outer, body.1)])
+        .collect();
+    painter.stroke(&[&shackle], stroke, (0.0, 0.0), lock);
 }
 
 /// Points along a circle from `start` to `end`, angles clockwise on screen from the right.
@@ -438,22 +577,47 @@ fn arc(
     })
 }
 
-fn bar(painter: &mut Painter, ink: &Ink, x: f32, height: f32) {
+fn bar(painter: &mut Painter, ink: &Ink, x: f32, height: f32, width: f32) {
     let y = MIDDLE - height / 2.0;
     match ink {
-        Ink::Flat(color) => painter.rounded(x, y, BAR_WIDTH, height, 1.5, *color),
+        Ink::Flat(color) => painter.rounded(x, y, width, height, 1.5, *color),
+        Ink::Block(color) => {
+            let height = block_height(height);
+            painter.rect(x, BLOCK_BASE - height, width, height, *color);
+        }
         Ink::Layered(layers) => {
             for layer in layers {
-                let width = BAR_WIDTH * layer.width_factor + layer.width_added;
+                let layer_width = width * layer.width_factor + layer.width_added;
                 painter.rect(
-                    x + (BAR_WIDTH - width) / 2.0 + layer.dx,
+                    x + (width - layer_width) / 2.0 + layer.dx,
                     y - layer.width_added / 2.0 + layer.dy,
-                    width,
+                    layer_width,
                     height + layer.width_added,
                     layer.color,
                 );
             }
         }
+    }
+}
+
+/// The line block bars stand on: the bottom of the highest bar centred on the pill.
+const BLOCK_BASE: f32 = MIDDLE + HIGHEST_BAR / 2.0;
+
+/// A bar's height as one of the eight block characters ▁▂▃▄▅▆▇█ would draw it: the highest bar is █, and each
+/// step down is an eighth of it.
+fn block_height(height: f32) -> f32 {
+    let step = HIGHEST_BAR / 8.0;
+    let share = ((height - LOWEST_BAR) / (HIGHEST_BAR - LOWEST_BAR)).clamp(0.0, 1.0);
+    step * (1.0 + (share * 7.0).round())
+}
+
+/// A bar in `ink` while it gives way to `to`, `amount` of the way, for a flat colour; other inks change at
+/// once.
+fn toward(ink: &Ink, to: &Ink, amount: f32) -> Ink {
+    match (ink, to) {
+        (Ink::Block(from), Ink::Block(to)) => Ink::Block(mix(*from, *to, amount)),
+        (Ink::Flat(from), Ink::Flat(to)) => Ink::Flat(mix(*from, *to, amount)),
+        _ => to.clone(),
     }
 }
 
@@ -478,7 +642,7 @@ fn bars_end(
 
 fn live_bars(painter: &mut Painter, style: &Style, layout: &Layout, bars: &[LiveBar], end: f32) {
     let left = layout.bars - 1.0;
-    let right = (layout.live_bar(0.0) + BAR_WIDTH + 1.0).min(end);
+    let right = (layout.live_bar(0.0) + style.bar_width + 1.0).min(end);
     painter.clip_across(left, right, |painter| {
         for live in bars {
             bar(
@@ -486,6 +650,7 @@ fn live_bars(painter: &mut Painter, style: &Style, layout: &Layout, bars: &[Live
                 &style.bar,
                 layout.live_bar(live.from_right),
                 live.height,
+                style.bar_width,
             );
         }
     });
@@ -501,21 +666,28 @@ struct Carving<'a> {
 
 /// The bars folding into the take, and behind the chisel the runes, or the bars it has passed.
 fn carve(painter: &mut Painter, style: &Style, layout: &Layout, carving: &Carving) {
-    let edge = layout.pad - 2.0 + carving.chisel * (LIVE_BARS as f32 * CARVED_PITCH + 2.0);
+    let mut edge = layout.pad - 2.0 + carving.chisel * (LIVE_BARS as f32 * CARVED_PITCH + 2.0);
+    if matches!(style.chisel, Chisel::Block(_)) {
+        // A block cursor steps from slot to slot, as a terminal's does, and stands on the next bar.
+        let slots = ((edge - layout.pad) / CARVED_PITCH).floor();
+        edge = layout.pad + slots.clamp(0.0, LIVE_BARS as f32) * CARVED_PITCH;
+    }
     let folded = |slot: usize| {
         let from = carving.from[slot];
         let height = lerp(from.height, carving.to[slot], carving.fold);
         let x = lerp(
             layout.live_bar(from.from_right),
-            layout.slot(slot) + 2.5,
+            layout.slot_bar(slot, style.bar_width),
             carving.fold,
         );
         (x, height)
     };
+    // The recording's bars take the colour of the bars still to carve as they fold.
+    let ahead = toward(&style.bar, &style.ahead, carving.fold);
     painter.clip_across(edge, W, |painter| {
         for slot in 0..carving.from.len().min(carving.to.len()) {
             let (x, height) = folded(slot);
-            bar(painter, &style.bar, x, height);
+            bar(painter, &ahead, x, height, style.bar_width);
         }
     });
     if carving.chisel <= 0.0 {
@@ -536,7 +708,7 @@ fn carve(painter: &mut Painter, style: &Style, layout: &Layout, carving: &Carvin
         None => {
             for slot in 0..carving.from.len().min(carving.to.len()) {
                 let (x, height) = folded(slot);
-                bar(painter, &style.passed, x, height);
+                bar(painter, &style.passed, x, height, style.bar_width);
             }
         }
     });
@@ -581,7 +753,7 @@ fn rune(painter: &mut Painter, style: &Style, mark: Mark, x: f32, y: f32) {
 
 fn inked(painter: &mut Painter, ink: &Ink, lines: &[&[(f32, f32)]], width: f32) {
     match ink {
-        Ink::Flat(color) => painter.stroke(lines, width, (0.0, 0.0), *color),
+        Ink::Flat(color) | Ink::Block(color) => painter.stroke(lines, width, (0.0, 0.0), *color),
         Ink::Layered(layers) => {
             for layer in layers {
                 let layer_width = width * layer.width_factor + layer.width_added;
@@ -607,6 +779,14 @@ fn chisel(painter: &mut Painter, style: &Style, x: f32) {
             painter.rect(x - 0.7, top, 1.4, height, color(0xfff0c6, 1.0));
         }
         Chisel::Line(line) => painter.rounded(x - 1.0, top, 2.0, height, 1.0, line),
+        // `x` is the slot's left edge; the cursor stands where its bar does.
+        Chisel::Block(cursor) => painter.rect(
+            x + (CARVED_PITCH - style.bar_width) / 2.0,
+            top,
+            style.bar_width,
+            height,
+            cursor,
+        ),
     }
 }
 
@@ -1051,7 +1231,7 @@ mod tests {
     fn the_recording_bars_end_where_the_carved_row_would_not_reach() {
         let style = crate::theme::Style::of(crate::theme::Theme::Runepinne, Default::default());
         let layout = Layout::of(&style);
-        let last_live = layout.live_bar(0.0) + BAR_WIDTH;
+        let last_live = layout.live_bar(0.0) + style.bar_width;
         assert!(
             last_live < layout.right - 40.0,
             "room is left for «slipp ⌘»"
@@ -1061,6 +1241,45 @@ mod tests {
             last_slot < layout.right - 50.0,
             "room is left for «rister …»"
         );
+    }
+
+    #[test]
+    fn systems_box_on_omarchy_leaves_room_for_the_hint_and_rister() {
+        let style = crate::theme::Style::of(
+            crate::theme::Theme::Omarchy(crate::theme::Desktop {
+                theme: crate::theme::tests::tokyo_night(),
+                rounding: 0,
+            }),
+            false,
+        );
+        let layout = Layout::of(&style);
+        // A monospace letter is 0.6 em.
+        let letters = |text: &str| text.chars().count() as f32 * style.size * 0.6;
+        let last_live = layout.live_bar(0.0) + style.bar_width;
+        assert!(
+            last_live + HINT_GAP <= layout.right - letters("slipp Super"),
+            "«slipp Super» stands clear of the bars"
+        );
+        let last_slot = layout.slot(LIVE_BARS) + 2.0;
+        assert!(
+            last_slot < layout.right - letters("rister …"),
+            "the cursor's last step stays clear of «rister …»"
+        );
+        assert!(
+            layout.time + 4.0 * style.digit < layout.bars,
+            "the time stands clear of the bars"
+        );
+    }
+
+    #[test]
+    fn a_block_bar_takes_one_of_eight_heights_and_the_highest_is_whole() {
+        assert_eq!(block_height(LOWEST_BAR), HIGHEST_BAR / 8.0);
+        assert_eq!(block_height(HIGHEST_BAR), HIGHEST_BAR);
+        assert_eq!(block_height(0.0), HIGHEST_BAR / 8.0);
+        let heights: std::collections::BTreeSet<u32> = (0..=200)
+            .map(|step| block_height(LOWEST_BAR + step as f32 * 0.105) as u32)
+            .collect();
+        assert_eq!(heights.len(), 8);
     }
 
     #[test]
@@ -1237,11 +1456,17 @@ mod tests {
         // SF Pro (204 pt of the 376 pt there is); 0.6 leaves a third more for a wider system font, such as
         // Segoe UI in System on Windows. The Viking themes draw in the Alegreya Sans Skald ships, where
         // the longest, nynorsk's «Administratorvindauge · ligg i Siste tekstar», takes 239 pt, 0.37 em a
-        // letter, so 0.5 is margin enough there.
+        // letter, so 0.5 is margin enough there. System on Omarchy sets them in a monospace font, which
+        // gives every letter 0.6 em.
+        let omarchy = crate::theme::Theme::Omarchy(crate::theme::Desktop {
+            theme: crate::theme::tests::tokyo_night(),
+            rounding: 0,
+        });
         for theme in [
             crate::theme::Theme::Runepinne,
             crate::theme::Theme::SmiddJern,
-            crate::theme::Theme::System,
+            crate::theme::Theme::Rund,
+            omarchy,
         ] {
             let style = crate::theme::Style::of(theme, false);
             let room = W - 2.0 * style.pad;

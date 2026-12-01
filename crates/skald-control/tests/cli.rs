@@ -172,7 +172,7 @@ fn a_change_that_changes_nothing_leaves_the_file_as_it_is() {
 #[test]
 fn a_theme_set_by_its_old_name_is_written_by_its_new_one() {
     let (_folder, paths) = folder();
-    for (old, new) in [("kjedelig", "system"), ("gjennomsiktig", "usynlig")] {
+    for (old, new) in [("kjedelig", "rund"), ("gjennomsiktig", "usynlig")] {
         let ran = skald(&paths, &["config", "set", "overlay_theme", old]);
         assert_eq!(ran.code, 0, "{old}: {ran:?}");
         let written = fs::read_to_string(paths.config_file()).unwrap();
@@ -328,7 +328,7 @@ fn help_lists_every_command_and_setting() {
         "  fix add <fra> <til>              Skriv <til> der modellen skriver <fra>",
         "  transcribe <fil.wav>             Skriv ut teksten i en lydfil, med rettingene brukt",
         "  bench <mappe> [valg]             Kjør et testsett gjennom konfigurasjonene og tell feilene",
-        "  overlay_theme      runepinne, smidd-jern, system eller usynlig",
+        "  overlay_theme      runepinne, smidd-jern, rund, system eller usynlig",
         "  sound_set          off, system, runepinne, smidd-jern eller tromme",
         "  history_size       0, 3, 5 eller 10",
         "  history clear                    Tøm historikken",

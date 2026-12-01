@@ -99,6 +99,18 @@ pub(crate) fn run(
             Start::FirstRun(first_run) => shell.borrow_mut().open_first_run(*first_run, cx),
         }
 
+        // System takes Omarchy's current theme, which the windows' watch reads and follows (D-87).
+        let desktop = skald_ui::omarchy_theme(cx);
+        shell.borrow_mut().overlay.set_desktop_theme(desktop, cx);
+        let following = Rc::clone(&shell);
+        skald_ui::observe_omarchy_theme(cx, move |desktop, cx| {
+            following
+                .borrow_mut()
+                .overlay
+                .set_desktop_theme(desktop, cx);
+        })
+        .detach();
+
         let on_events = Rc::clone(&shell);
         cx.spawn(async move |cx| {
             while let Ok(event) = events.recv().await {

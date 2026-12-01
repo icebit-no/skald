@@ -419,11 +419,13 @@ fn overlay_themes(current: &OverlayTheme, language: Language) -> Choices<Overlay
         known => known,
     };
     Choices {
-        // Usynlig first, as nothing drawn at all; then the default and the rest (D-69).
+        // Usynlig first, as nothing drawn at all; then the default and the rest (D-69), Rund before
+        // System, the look it was (D-87).
         options: [
             OverlayTheme::Usynlig,
             OverlayTheme::Runepinne,
             OverlayTheme::SmiddJern,
+            OverlayTheme::Rund,
             OverlayTheme::System,
         ]
         .into_iter()
@@ -816,6 +818,7 @@ mod tests {
                 ("Usynleg", false),
                 ("Runepinne (standard)", false),
                 ("Smidd jern", false),
+                ("Rund", false),
                 ("System", true),
             ],
             "Usynlig first, then the default (D-69), named in nynorsk as the text is (D-66)"
@@ -833,7 +836,13 @@ mod tests {
             .collect();
         assert_eq!(
             names,
-            ["Usynleg", "Runepinne (standard)", "Smidd jern", "System"],
+            [
+                "Usynleg",
+                "Runepinne (standard)",
+                "Smidd jern",
+                "Rund",
+                "System"
+            ],
             "D-66"
         );
     }

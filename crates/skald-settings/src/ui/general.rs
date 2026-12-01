@@ -1,5 +1,5 @@
 //! Generelt, drawn: two columns, then «Overleggets utseende» across the window as one tile per theme with
-//! the pill drawn in it, so the whole tab shows without scrolling (D-69, D-77).
+//! the pill drawn in it, three to a row, so the whole tab shows without scrolling (D-69, D-77, D-87).
 
 use std::rc::Rc;
 
@@ -7,6 +7,7 @@ use gpui_kit::base::{Button, RadioGroup};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, ElementId, FontWeight, SharedString, Window, div, px};
 use skald_core::config::{Language, OverlayTheme};
+use skald_core::omarchy;
 use skald_overlay::ThemePreview;
 
 use super::controls::{
@@ -44,8 +45,9 @@ fn themes_title(say: Language) -> &'static str {
     say.pick("Overleggets utseende", "Utsjånaden på overlegget")
 }
 
-/// How wide the pill is drawn in a theme's tile: wide enough to read its runes, two tiles to a row.
-const PREVIEW_WIDTH: f32 = 260.0;
+/// How wide the pill is drawn in a theme's tile: wide enough to read its runes, three tiles to a row
+/// (D-87).
+const PREVIEW_WIDTH: f32 = 200.0;
 
 impl SettingsView {
     pub(super) fn render_general(
@@ -256,8 +258,9 @@ impl SettingsView {
     }
 
     /// «Overleggets utseende»: a tile per theme with the pill drawn small and the theme's name under it,
-    /// two to a row; the chosen tile has a gold edge, and every name the same weight, so choosing moves
-    /// nothing. A radio group to the keyboard and to VoiceOver.
+    /// three to a row; the chosen tile has a gold edge, and every name the same weight, so choosing moves
+    /// nothing. A radio group to the keyboard and to VoiceOver. System's tile shows Omarchy's look on
+    /// Omarchy (D-87).
     fn theme_tiles(
         &self,
         themes: &Choices<OverlayTheme>,
@@ -275,10 +278,11 @@ impl SettingsView {
         });
         let pp = *p;
         let language = self.model.config.language;
+        let desktop = skald_ui::omarchy_theme(cx);
         RadioGroup::new(ID)
             .aria_label(themes_title(language))
             .grid()
-            .grid_cols(2)
+            .grid_cols(3)
             .gap(px(10.0))
             .children(themes.options.iter().enumerate().map(|(index, choice)| {
                 let selected = choice.selected;
@@ -305,7 +309,13 @@ impl SettingsView {
                     })
                     .cursor_pointer()
                     .focus_visible(move |style| style.shadow(focus_ring(&pp)))
-                    .child(theme_preview(&choice.value, PREVIEW_WIDTH, language, p))
+                    .child(theme_preview(
+                        &choice.value,
+                        PREVIEW_WIDTH,
+                        language,
+                        desktop,
+                        p,
+                    ))
                     .child(
                         div()
                             .text_color(p.text)
@@ -699,8 +709,15 @@ fn unknown_note(value: &str, say: Language, p: &Palette) -> AnyElement {
 }
 
 /// The pill as `theme` draws it, `width` wide, by the overlay's own code, carving the tagline in the
-/// interface's language (D-66). Usynlig draws nothing, so its tile shows an empty frame of the pill's size.
-fn theme_preview(theme: &OverlayTheme, width: f32, language: Language, p: &Palette) -> AnyElement {
+/// interface's language (D-66); System in Omarchy's theme where there is one (D-87). Usynlig draws
+/// nothing, so its tile shows an empty frame of the pill's size.
+fn theme_preview(
+    theme: &OverlayTheme,
+    width: f32,
+    language: Language,
+    desktop: Option<omarchy::Theme>,
+    p: &Palette,
+) -> AnyElement {
     if *theme == OverlayTheme::Usynlig {
         let height = ThemePreview::height_for(px(width));
         return div()
@@ -717,5 +734,6 @@ fn theme_preview(theme: &OverlayTheme, width: f32, language: Language, p: &Palet
         .width(px(width))
         .dark(p.dark)
         .language(language)
+        .desktop(desktop)
         .into_any_element()
 }

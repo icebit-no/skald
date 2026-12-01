@@ -68,14 +68,16 @@ with the value as stored: a string, true or false, or a number.
 |---|---|
 | `hold_key` | `right-command`, `right-control`, `right-shift`, `right-option`, `left-command`, `left-control`, `left-shift`, `left-option`, `fn`, `f1–f19` |
 | `language` | `bokmal`, `nynorsk` |
-| `overlay_theme` | `runepinne`, `smidd-jern`, `system`, `usynlig` |
+| `overlay_theme` | `runepinne`, `smidd-jern`, `rund`, `system`, `usynlig` |
 | `copy_to_clipboard` | `true`, `false` |
 | `start_at_login` | `true`, `false` |
 | `sound_set` | `off`, `system`, `runepinne`, `smidd-jern`, `tromme` |
 | `history_size` | `0`, `3`, `5`, `10` |
 
-`usynlig` shows no overlay at all; the sounds and the menu bar item's dots still tell the state. The old
-names `kjedelig` and `gjennomsiktig` are still taken, and read back as `system` and `usynlig`.
+`usynlig` shows no overlay at all; the sounds and the menu bar item's dots still tell the state. `system`
+looks like the system it runs on (on Omarchy the current theme's colours), and `rund` is a capsule in the
+system's material. The old names `kjedelig` and `gjennomsiktig` are still taken, and read back as `rund` and
+`usynlig`.
 `history_size` is how many of the latest texts Skald keeps; `0`, also taken as `ingen`, keeps none, and
 lowering it lets the oldest go at once. It reads back as a number.
 `true` and `false` are also taken as `ja` and `nei`, or `på` and `av`. A key may be written with hyphens.

@@ -79,6 +79,46 @@ default source, as it did through pipewire-alsa's `default`, rather than ending 
 [design.md](design.md#microphones), [research.md](research.md#stack), `packaging/arch`, `packaging/linux`,
 `crates/skald-audio`.
 
+## D-87 — System is each system's own look, on Omarchy a box in the theme; its old look is Rund
+
+2026-12-01, Thomas (the rename, System per system, the look on Omarchy from the sketch, #40); the lead for the
+accent in place of the gold; Claude for how the box is drawn and where Omarchy's colours fall short.
+
+Thomas tried Skald on Omarchy. The overlay's System theme was macOS's HUD capsule wherever it ran, so on
+Omarchy it looked like a Mac and not like the desktop around it ([[#D-86]] makes the windows take the theme's
+colours). He kept the capsule, renamed **Rund**, and made **System** each system's own look: on Omarchy the
+sketch round «System-overlayen per operativsystem», on Windows and macOS #98 and #99. Until those are built,
+System draws as Rund on macOS, on Windows and on Linux without an Omarchy theme Skald can read, so nobody's
+overlay changes there. Rund can be chosen on every system.
+
+The configuration writes `rund`, and `system` now means the new System. `kjedelig`, System's name before
+[[#D-68]], is read as `rund`, since the capsule is what it named; an older Skald reads `rund` as a theme it does
+not know and draws Runepinne, keeping the word as written ([[#D-19]]). The settings window gets a tile for Rund
+before System's, and the five tiles stand three to a row: two rows of three are 22 pt shorter than the two
+rows of two were, so Generelt keeps within the window's 792 pt on macOS, where [[#D-77]] measured it, and a
+third row of two would not; a pill 200 pt wide still shows its runes. On Linux the Hyprland lines under the
+hold key already make Generelt taller than that, with or without this. System's tile shows the look System has
+on this system.
+
+On Omarchy System is a box, as Hyprland draws a window: corners as Hyprland's `decoration:rounding`, asked over
+Hyprland's socket when the theme changes and as a take starts, since a theme can set its own; a 2 pt border in
+the theme's accent; the theme's background at 92 %, so Hyprland's blur for the `skald` layer shows behind it;
+and «skald» set into the top border at the left, as btop titles a panel, which still reads at 9 pt. The words
+are in the font fontconfig gives for `monospace` (asked once with `fc-match`, since GPUI takes a family's name
+and not fontconfig's aliases), as the bar and the terminals are. The level is block characters, square bars on
+one line in eight heights; the take is carved behind a block cursor that steps from bar to bar; a message's
+border goes muted. The overlay takes the theme from the windows' watch, so one watch serves both.
+
+System carves in the theme's accent, not the Viking gold. [[#D-68]] kept gold so the one colour in the pill
+that was not Skald's, macOS's blue accent, went away; on Omarchy the theme is the point, and gold on Tokyo
+Night's blue-grey would be the one colour that is not the desktop's. Rund keeps D-68's gold. The theme's
+colours are held to what a pill must show: the words 4.5:1 on the background (the theme's dark foreground, a
+comment grey at about 2.5:1 in most themes, is raised toward the foreground until it reads), and the border,
+the carved bars, the cursor, the dot and the padlock 3:1, tested for every theme Omarchy ships with a palette.
+Changed: `crates/skald-overlay` (theme, draw, overlay, preview, native), `crates/skald-core/src/config.rs`,
+`crates/skald-control`, `crates/skald-settings`, `crates/skald-ui/src/desktop.rs`, `crates/skald/src/shell.rs`,
+[design.md](design.md) (Overlay, Settings), [plan.md](plan.md), `packaging/`.
+
 ## D-86 — On Omarchy the settings and first-run windows take the current theme's colours
 
 2026-12-01, Thomas (the middle ground, after trying Skald on Omarchy, #40); Claude for how each role maps
@@ -670,6 +710,8 @@ most: the plate, the cut, the chisel and the gold. The take is a fixed sample an
 skalden skriver». System's material is the system's blur behind the overlay's own window and cannot be drawn
 inside another window, so the preview flattens it to one colour per appearance under the same tint, rim and
 edge. Usynlig has no pill to show. Changed: [design.md](design.md#overlay) (Overlay), [plan.md](plan.md) M2.
+
+System's look is called Rund, and System is each system's own, carving in its accent on Omarchy: D-87.
 
 ## D-67 — The vocabulary is called «Kenningar»
 

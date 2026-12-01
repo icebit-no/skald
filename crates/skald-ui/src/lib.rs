@@ -14,6 +14,7 @@ mod palette;
 use gpui_kit::base::input::InputEditorStyle;
 use gpui_kit::{App, Global, Window};
 
+pub use desktop::{observe_omarchy_theme, omarchy_theme};
 pub use marks::{TabRune, pin, tab_rune, wordmark};
 pub use palette::{Palette, with_alpha};
 

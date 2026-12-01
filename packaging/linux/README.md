@@ -191,8 +191,10 @@ Skald». Waybar needs its `tray` module, which Omarchy's bar has.
 
 The pill is a layer-shell surface named `skald`, at the bottom of the monitor with the focus. It takes no
 keyboard and lets every click through. It takes the desktop's wish for reduced motion from the Settings
-portal, where the desktop answers for it. The System theme asks for a blurred background, which Hyprland
-gives a layer surface only through a rule:
+portal, where the desktop answers for it. On Omarchy the System theme is a box in the current Omarchy
+theme, with Hyprland's rounding, that follows a change of theme while Skald runs. It is drawn a little
+see-through, and Rund asks for a blurred background; Hyprland blurs behind a layer surface only through a
+rule:
 
 ```ini
 layerrule = blur, skald

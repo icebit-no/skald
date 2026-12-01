@@ -146,6 +146,9 @@ Design: [Audio in](design.md#audio-in).
 - [ ] Overlay as a layer-shell surface, insertion with wtype, icon through StatusNotifierItem (Waybar):
       insertion built in #33, the overlay in #35, the icon in #36; ticked once Thomas has tried them on
       Omarchy.
+- [ ] On Omarchy the settings and first-run windows take the current theme's colours (D-86, #103), and the
+      overlay's System is a box in the theme, with its old look kept on every system as Rund (D-87); ticked
+      once Thomas has seen them on Omarchy.
 - [ ] Vulkan build; AUR package `skald-bin`. The Vulkan build is built in #41, the tarball and the package in
       #51; ticked once M6's release pipeline publishes them.
 

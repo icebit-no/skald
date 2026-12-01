@@ -32,6 +32,23 @@ pub(crate) fn window_kind(_bottom: f32) -> gpui_kit::WindowKind {
     gpui_kit::WindowKind::PopUp
 }
 
+/// The window manager's corner rounding, which System's desktop look takes: Hyprland's, on Linux. Elsewhere
+/// there is no desktop look yet (D-87), and corners are square.
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn rounding() -> u16 {
+    0
+}
+
+/// Asks the window manager for its rounding again; on Linux only.
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn reread_rounding() {}
+
+/// The family the system sets monospace text in: fontconfig's `monospace`, on Linux.
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn monospace_family() -> &'static str {
+    "monospace"
+}
+
 #[cfg(target_os = "linux")]
 mod linux;
 

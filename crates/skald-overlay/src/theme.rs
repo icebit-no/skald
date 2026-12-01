@@ -1,31 +1,78 @@
 //! How each theme draws the same states: its type, colours and the way it makes a mark (docs/design.md,
-//! Overlay; the drawings of round 2). Runepinne and Smidd jern look the same in light and dark mode;
-//! System follows the system's appearance, and carves in the Viking themes' gold (D-68).
+//! Overlay; the drawings of round 2). Runepinne and Smidd jern look the same in light and dark mode; Rund
+//! follows the system's appearance and carves in the Viking themes' gold (D-68). System is the system's own
+//! look (D-87): on Omarchy a box in the current theme's colours and the monospace font, carving in its accent;
+//! where Skald has no look of the system's own yet, it draws as Rund.
 
 use gpui_kit::{FontWeight, Rgba};
+use skald_core::color::Rgb;
 use skald_core::config::OverlayTheme;
+use skald_core::omarchy;
 
-use crate::geometry::{H, MIDDLE};
+use crate::bars::HIGHEST_BAR;
+use crate::geometry::{BAR_WIDTH, H, MIDDLE};
+use crate::native;
 
+/// The theme chosen under «Overleggets utseende».
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum Theme {
+pub(crate) enum Choice {
     #[default]
     Runepinne,
     SmiddJern,
+    Rund,
     System,
 }
 
-impl Theme {
+impl Choice {
     /// The theme the pill is drawn in, or `None` for Usynlig, which shows nothing. A theme this version
     /// does not know is drawn as the default.
-    pub fn of(theme: &OverlayTheme) -> Option<Theme> {
+    pub fn of(theme: &OverlayTheme) -> Option<Choice> {
         match theme {
-            OverlayTheme::Runepinne | OverlayTheme::Unknown(_) => Some(Theme::Runepinne),
-            OverlayTheme::SmiddJern => Some(Theme::SmiddJern),
-            OverlayTheme::System => Some(Theme::System),
+            OverlayTheme::Runepinne | OverlayTheme::Unknown(_) => Some(Choice::Runepinne),
+            OverlayTheme::SmiddJern => Some(Choice::SmiddJern),
+            OverlayTheme::Rund => Some(Choice::Rund),
+            OverlayTheme::System => Some(Choice::System),
             OverlayTheme::Usynlig => None,
         }
     }
+
+    /// How the choice draws: System takes the desktop's look where Skald knows it, and is Rund elsewhere.
+    pub fn drawn(self, desktop: Option<Desktop>) -> Theme {
+        match self {
+            Choice::Runepinne => Theme::Runepinne,
+            Choice::SmiddJern => Theme::SmiddJern,
+            Choice::Rund => Theme::Rund,
+            Choice::System => desktop.map_or(Theme::Rund, Theme::Omarchy),
+        }
+    }
+}
+
+/// The desktop whose look System takes: Omarchy's current theme, and the window manager's rounding.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Desktop {
+    pub theme: omarchy::Theme,
+    /// Hyprland's `decoration:rounding`, in points.
+    pub rounding: u16,
+}
+
+impl Desktop {
+    /// The theme with the rounding the window manager last gave.
+    pub fn of(theme: omarchy::Theme) -> Self {
+        Self {
+            theme,
+            rounding: native::rounding(),
+        }
+    }
+}
+
+/// A theme as it is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Theme {
+    Runepinne,
+    SmiddJern,
+    Rund,
+    /// System on Omarchy.
+    Omarchy(Desktop),
 }
 
 pub(crate) struct Style {
@@ -42,7 +89,15 @@ pub(crate) struct Style {
     pub text: Rgba,
     pub quiet_text: Rgba,
     pub text_shadow: Option<Rgba>,
+    /// From the pill's end to the middle of the dot, and to the time.
+    pub dot_at: f32,
+    pub time_at: f32,
+    /// Between the time and the recording bars.
+    pub head_gap: f32,
+    pub bar_width: f32,
     pub bar: Ink,
+    /// A bar the chisel has not reached yet, once the take is carved.
+    pub ahead: Ink,
     /// A bar the chisel has passed before the text has arrived: a fresh cut.
     pub passed: Ink,
     pub rune: Ink,
@@ -55,13 +110,18 @@ pub(crate) struct Style {
 }
 
 /// How a mark is laid down.
+#[derive(Clone)]
 pub(crate) enum Ink {
     /// In layers, lit from the top left: a cut with its wall, or gold beaten into iron.
     Layered(Vec<InkLayer>),
     /// One flat colour, the bar a rounded bar.
     Flat(Rgba),
+    /// One flat colour, the bar square and standing on a line, its height one of eight steps, as the block
+    /// characters ▁▂▃▄▅▆▇█ draw a level in a terminal.
+    Block(Rgba),
 }
 
+#[derive(Clone)]
 pub(crate) struct InkLayer {
     pub color: Rgba,
     pub width_factor: f32,
@@ -75,6 +135,8 @@ pub(crate) enum Ember {
     Glowing { burnt_ring: Option<Rgba> },
     /// A flat dot in the system's red.
     Flat { red: Rgba },
+    /// A small square in the theme's red, and a padlock drawn in outline in its accent.
+    Square { red: Rgba, lock: Rgba },
 }
 
 pub(crate) enum Chisel {
@@ -84,6 +146,9 @@ pub(crate) enum Chisel {
     Knife,
     /// A plain line in one colour.
     Line(Rgba),
+    /// A block cursor █ in one colour, filling a carved bar's slot and a little taller than the highest
+    /// bar.
+    Block(Rgba),
 }
 
 pub(crate) enum Plate {
@@ -98,6 +163,25 @@ pub(crate) enum Plate {
         edge: Rgba,
         rim: Rgba,
     },
+    /// A box with a border, as the window manager draws a window, and the app's name set into the top
+    /// border at the left, as a terminal program titles a panel. A message draws its border and title in the
+    /// quieter colours.
+    Box {
+        background: Rgba,
+        border: Rgba,
+        quiet_border: Rgba,
+        radius: f32,
+        title: Option<Title>,
+    },
+}
+
+/// «skald» in the box's top border.
+#[derive(Clone, Copy)]
+pub(crate) struct Title {
+    pub color: Rgba,
+    pub quiet_color: Rgba,
+    /// What stands behind the title where it cuts the border.
+    pub ground: Rgba,
 }
 
 pub(crate) fn color(rgb: u32, alpha: f32) -> Rgba {
@@ -119,12 +203,13 @@ const GOLD_ON_LIGHT: u32 = 0x8a6417;
 const SYSTEM_FONT: &str = ".SystemUIFont";
 
 impl Style {
-    /// The theme's style; `dark` is the system's appearance, which only System follows.
+    /// The theme's style; `dark` is the system's appearance, which only Rund follows.
     pub fn of(theme: Theme, dark: bool) -> Style {
         match theme {
             Theme::Runepinne => runepinne(),
             Theme::SmiddJern => smidd_jern(),
-            Theme::System => system(dark),
+            Theme::Rund => rund(dark),
+            Theme::Omarchy(desktop) => omarchy(&desktop),
         }
     }
 }
@@ -168,7 +253,12 @@ fn runepinne() -> Style {
         text: color(0xede4d0, 1.0),
         quiet_text: color(0xc4b697, 1.0),
         text_shadow: Some(color(0x000000, 0.6)),
+        dot_at: 4.5,
+        time_at: 15.0,
+        head_gap: 8.2,
+        bar_width: BAR_WIDTH,
         bar: cut(0xdcc08a),
+        ahead: cut(0xdcc08a),
         passed: cut(0xf6e1b4),
         rune: cut(0xf6e1b4),
         word_divider: color(0xf6e1b4, 1.0),
@@ -193,7 +283,12 @@ fn smidd_jern() -> Style {
         text: color(0xede4d0, 1.0),
         quiet_text: color(0xb5a98f, 1.0),
         text_shadow: Some(color(0x000000, 0.6)),
+        dot_at: 4.5,
+        time_at: 15.0,
+        head_gap: 8.2,
+        bar_width: BAR_WIDTH,
         bar: inlay(0xd3a349),
+        ahead: inlay(0xd3a349),
         passed: inlay(GOLD),
         rune: inlay(GOLD),
         word_divider: color(GOLD, 1.0),
@@ -204,10 +299,10 @@ fn smidd_jern() -> Style {
     }
 }
 
-/// macOS: a HUD capsule in the system's material, SF Pro 13 pt and the system's label colours. The chisel
-/// line and the bars it has passed are the Viking themes' gold, not the system's accent (D-68). Windows 11
-/// and Linux get their own looks in M4 and M5.
-fn system(dark: bool) -> Style {
+/// Rund: a HUD capsule in the system's material, the system's font at 13 pt and its label colours, drawn as
+/// macOS draws a HUD. The chisel line and the bars it has passed are the Viking themes' gold, not the
+/// system's accent (D-68). It was System's look until each system got its own (D-87).
+fn rund(dark: bool) -> Style {
     let (text, quiet_text, bar, gold, red, glass) = if dark {
         (
             color(0xffffff, 0.88),
@@ -248,7 +343,12 @@ fn system(dark: bool) -> Style {
         text,
         quiet_text,
         text_shadow: None,
+        dot_at: 4.5,
+        time_at: 15.0,
+        head_gap: 8.2,
+        bar_width: BAR_WIDTH,
         bar: Ink::Flat(bar),
+        ahead: Ink::Flat(bar),
         passed: Ink::Flat(gold),
         rune: Ink::Flat(gold),
         word_divider: gold,
@@ -259,53 +359,237 @@ fn system(dark: bool) -> Style {
     }
 }
 
+/// System on Omarchy (D-87): a box with Hyprland's rounding, a 2 pt border in the theme's accent and its
+/// background a little see-through, so Hyprland's blur for the `skald` layer shows behind it; the
+/// monospace font the bar and the terminals use; the level as block characters in the text's colour, carved
+/// in the accent behind a block cursor, with the bars still ahead in the theme's muted colour. The words
+/// take the theme's foreground, and the quiet ones its dark foreground made readable on the background.
+fn omarchy(desktop: &Desktop) -> Style {
+    let theme = &desktop.theme;
+    let ground = theme.background;
+    let rgba = |rgb: Rgb, alpha: f32| color(rgb.to_hex(), alpha);
+    let text = theme
+        .foreground
+        .with_contrast(&[ground], 4.5, theme.foreground);
+    let quiet = theme.dark_foreground.with_contrast(&[ground], 4.5, text);
+    // What has to be seen as a mark: the border, the carved bars, the cursor, the padlock and the dot.
+    let seen = |rgb: Rgb| rgba(rgb.with_contrast(&[ground], 3.0, text), 1.0);
+    let accent = seen(theme.accent);
+    let background = rgba(ground, if theme.dark() { 0.92 } else { 0.94 });
+    Style {
+        family: native::monospace_family(),
+        size: 12.5,
+        strong: FontWeight::NORMAL,
+        baseline: MIDDLE + 4.4,
+        // A monospace font gives every figure, and the colon, 0.6 em.
+        digit: 7.5,
+        colon: 7.5,
+        pad: 18.0,
+        text: rgba(text, 1.0),
+        quiet_text: rgba(quiet, 1.0),
+        text_shadow: None,
+        dot_at: 3.8,
+        time_at: 20.0,
+        head_gap: 12.5,
+        bar_width: 4.0,
+        bar: Ink::Block(rgba(text, 1.0)),
+        ahead: Ink::Block(rgba(theme.muted, 1.0)),
+        passed: Ink::Block(accent),
+        rune: Ink::Block(accent),
+        word_divider: accent,
+        ember: Ember::Square {
+            red: seen(theme.red),
+            lock: accent,
+        },
+        chisel: Chisel::Block(accent),
+        // The cursor stands on the bars' line and reaches a little above the highest bar.
+        chisel_span: (MIDDLE - HIGHEST_BAR / 2.0 - 2.0, MIDDLE + HIGHEST_BAR / 2.0),
+        plate: Plate::Box {
+            background,
+            border: accent,
+            quiet_border: rgba(theme.muted, 1.0),
+            radius: f32::from(desktop.rounding),
+            title: Some(Title {
+                color: accent,
+                quiet_color: rgba(quiet, 1.0),
+                ground: background,
+            }),
+        },
+    }
+}
+
 impl Theme {
-    /// System has no runes: the chisel line turns the bars it passes to gold.
+    /// Only the Viking themes carve runes; Rund and System turn the bars the chisel passes to their gold or
+    /// accent.
     pub fn carves_runes(self) -> bool {
-        self != Theme::System
+        matches!(self, Theme::Runepinne | Theme::SmiddJern)
     }
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
     fn the_configured_theme_is_drawn_and_an_unknown_one_as_the_default() {
-        assert_eq!(Theme::of(&OverlayTheme::Runepinne), Some(Theme::Runepinne));
-        assert_eq!(Theme::of(&OverlayTheme::SmiddJern), Some(Theme::SmiddJern));
-        assert_eq!(Theme::of(&OverlayTheme::System), Some(Theme::System));
         assert_eq!(
-            Theme::of(&OverlayTheme::Unknown("stein".into())),
-            Some(Theme::Runepinne)
+            Choice::of(&OverlayTheme::Runepinne),
+            Some(Choice::Runepinne)
         );
-        assert_eq!(Theme::of(&OverlayTheme::default()), Some(Theme::default()));
+        assert_eq!(
+            Choice::of(&OverlayTheme::SmiddJern),
+            Some(Choice::SmiddJern)
+        );
+        assert_eq!(Choice::of(&OverlayTheme::Rund), Some(Choice::Rund));
+        assert_eq!(Choice::of(&OverlayTheme::System), Some(Choice::System));
+        assert_eq!(
+            Choice::of(&OverlayTheme::Unknown("stein".into())),
+            Some(Choice::Runepinne)
+        );
+        assert_eq!(
+            Choice::of(&OverlayTheme::default()),
+            Some(Choice::default())
+        );
     }
 
     #[test]
     fn usynlig_is_drawn_in_no_theme() {
-        assert_eq!(Theme::of(&OverlayTheme::Usynlig), None);
+        assert_eq!(Choice::of(&OverlayTheme::Usynlig), None);
+    }
+
+    /// Omarchy's Tokyo Night, less its bright colours.
+    pub(crate) fn tokyo_night() -> omarchy::Theme {
+        omarchy::Theme::from_toml(
+            r##"mode = "dark"
+accent = "#7aa2f7"
+selection = "#292e42"
+muted = "#414868"
+background = "#1a1b26"
+dark_background = "#13141c"
+foreground = "#a9b1d6"
+dark_foreground = "#565f89"
+red = "#f7768e"
+green = "#9ece6a"
+"##,
+        )
+        .unwrap()
     }
 
     #[test]
-    fn system_carves_in_gold_in_light_and_dark_mode() {
+    fn system_takes_the_desktops_look_where_there_is_one_and_is_rund_elsewhere() {
+        let desktop = Desktop {
+            theme: tokyo_night(),
+            rounding: 6,
+        };
+        assert_eq!(Choice::System.drawn(None), Theme::Rund);
+        assert_eq!(Choice::System.drawn(Some(desktop)), Theme::Omarchy(desktop));
+        assert_eq!(Choice::Rund.drawn(Some(desktop)), Theme::Rund, "Rund stays");
+        assert_eq!(Choice::Runepinne.drawn(Some(desktop)), Theme::Runepinne);
+        assert!(!Theme::Rund.carves_runes() && !Theme::Omarchy(desktop).carves_runes());
+        assert!(Theme::Runepinne.carves_runes() && Theme::SmiddJern.carves_runes());
+    }
+
+    #[test]
+    fn system_on_omarchy_is_a_box_in_the_theme_carving_in_its_accent() {
+        let accent = color(0x7aa2f7, 1.0);
+        let style = Style::of(
+            Theme::Omarchy(Desktop {
+                theme: tokyo_night(),
+                rounding: 6,
+            }),
+            false,
+        );
+        let Plate::Box {
+            background,
+            border,
+            quiet_border,
+            radius,
+            title,
+        } = style.plate
+        else {
+            panic!("a box");
+        };
+        assert_eq!(radius, 6.0, "Hyprland's rounding");
+        assert_eq!(border, accent);
+        assert_eq!(
+            quiet_border,
+            color(0x414868, 1.0),
+            "a message's border is muted"
+        );
+        assert_eq!(background, color(0x1a1b26, 0.92));
+        assert!(title.is_some());
+        assert!(matches!(style.chisel, Chisel::Block(cursor) if cursor == accent));
+        assert!(matches!(style.passed, Ink::Block(passed) if passed == accent));
+        assert!(matches!(style.bar, Ink::Block(bar) if bar == color(0xa9b1d6, 1.0)));
+        assert!(matches!(style.ahead, Ink::Block(ahead) if ahead == color(0x414868, 1.0)));
+        assert!(matches!(style.ember, Ember::Square { red, lock }
+            if red == color(0xf7768e, 1.0) && lock == accent));
+        assert_eq!(style.text, color(0xa9b1d6, 1.0));
+        // The comment grey is 2.5:1 on the background; the quiet words take it up to 4.5:1.
+        assert_ne!(style.quiet_text, color(0x565f89, 1.0));
+        assert!(contrast(style.quiet_text, color(0x1a1b26, 1.0)) >= 4.49);
+    }
+
+    /// Every theme Omarchy ships with a palette, when this machine has Omarchy, and Tokyo Night.
+    fn omarchy_themes() -> Vec<(String, omarchy::Theme)> {
+        let mut themes = vec![("sample tokyo-night".to_owned(), tokyo_night())];
+        if let Ok(folders) = std::fs::read_dir("/usr/share/omarchy/themes") {
+            for folder in folders.flatten() {
+                let path = folder.path();
+                if let Ok(text) = std::fs::read_to_string(path.join("colors.toml")) {
+                    let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                    themes.push((name, omarchy::Theme::from_toml(&text).unwrap()));
+                }
+            }
+        }
+        themes
+    }
+
+    #[test]
+    fn every_omarchy_theme_draws_words_that_read_and_marks_that_are_seen() {
+        for (name, theme) in omarchy_themes() {
+            let style = Style::of(Theme::Omarchy(Desktop { theme, rounding: 0 }), false);
+            let ground = color(theme.background.to_hex(), 1.0);
+            for (role, words) in [("text", style.text), ("quiet", style.quiet_text)] {
+                let ratio = contrast(words, ground);
+                assert!(ratio >= 4.45, "{name}: {role} at {ratio:.2}:1");
+            }
+            let (Chisel::Block(cursor), Ink::Block(passed), Ember::Square { red, lock }) =
+                (style.chisel, style.passed, style.ember)
+            else {
+                panic!("{name}: System draws blocks on Omarchy");
+            };
+            for (role, mark) in [
+                ("cursor", cursor),
+                ("carved", passed),
+                ("dot", red),
+                ("lock", lock),
+            ] {
+                let ratio = contrast(mark, ground);
+                assert!(ratio >= 2.95, "{name}: {role} at {ratio:.2}:1");
+            }
+        }
+    }
+
+    #[test]
+    fn rund_carves_in_gold_in_light_and_dark_mode() {
         for (dark, gold) in [(true, GOLD), (false, GOLD_ON_LIGHT)] {
             let gold = color(gold, 1.0);
-            let style = Style::of(Theme::System, dark);
+            let style = Style::of(Theme::Rund, dark);
             assert!(matches!(style.chisel, Chisel::Line(line) if line == gold));
             assert!(matches!(style.passed, Ink::Flat(passed) if passed == gold));
         }
     }
 
     #[test]
-    fn systems_gold_stands_out_from_its_glass() {
+    fn runds_gold_stands_out_from_its_glass() {
         // WCAG's 3:1 for a mark that must be seen, against the glass as the preview flattens it.
         for dark in [true, false] {
-            let style = Style::of(Theme::System, dark);
+            let style = Style::of(Theme::Rund, dark);
             let (Chisel::Line(gold), Plate::Glass { material, tint, .. }) =
                 (style.chisel, style.plate)
             else {
-                panic!("System draws a line on glass");
+                panic!("Rund draws a line on glass");
             };
             let glass = over(tint, over(material, color(0x808080, 1.0)));
             let ratio = contrast(gold, glass);

@@ -16,7 +16,8 @@
 //! Large downloaded and NB-ASR Bokfink chosen while it is missing, so its row offers the download. `--terms`
 //! counts Kenningar as for a model given the words alone, as Bokfink is. `--size 0|3|5|10` keeps that many
 //! texts, and `--held` keeps none and holds one text that could not be inserted, as the app does until the
-//! next take. Agenter looks at this machine as the app does and installs the skill into the folder `skald
+//! next take. `--omarchy` shows, on Linux, the hold key's line for Omarchy's Lua configuration in place of
+//! Hyprland's own two (D-84). Agenter looks at this machine as the app does and installs the skill into the folder `skald
 //! skill install` uses, so give it another one to try the button:
 //! `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
 
@@ -32,8 +33,8 @@ use skald_core::state::State;
 use skald_core::vocabulary::Form;
 use skald_models::Status;
 use skald_settings::{
-    Action, Change, Compute, Microphones, ModelState, SettingsModel, SettingsWindow, Tab,
-    TokenCounter,
+    Action, Change, Compute, HyprlandConfig, Microphones, ModelState, SettingsModel,
+    SettingsWindow, Tab, TokenCounter,
 };
 
 const WHISPER: &str = "nb-whisper-large";
@@ -67,12 +68,16 @@ fn main() {
         .and_then(|at| arguments.get(at + 1))
         .and_then(|size| size.parse().ok());
     let held = arguments.iter().any(|argument| argument == "--held");
+    let omarchy = arguments.iter().any(|argument| argument == "--omarchy");
 
     let application = gpui_kit::application().with_quit_mode(QuitMode::LastWindowClosed);
     application.run(move |cx: &mut App| {
         let mut model = sample();
         if nynorsk {
             model.config.language = Language::Nynorsk;
+        }
+        if omarchy {
+            model.hyprland = HyprlandConfig::OmarchyLua;
         }
         if want_bokfink || ready {
             model
@@ -378,6 +383,7 @@ fn sample() -> SettingsModel {
         version: env!("CARGO_PKG_VERSION").to_owned(),
         compute: Some(Compute::Metal),
         capturing_hold_key: false,
+        hyprland: HyprlandConfig::Hyprlang,
     }
 }
 

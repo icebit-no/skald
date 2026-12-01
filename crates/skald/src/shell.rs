@@ -73,7 +73,7 @@ pub(crate) fn run(
                 cx,
             );
             RefCell::new(Shell {
-                screen: Screen::default(),
+                screen: Screen::at_start(),
                 overlay: Overlay::new(&Default::default(), cx),
                 tray: None,
                 settings,

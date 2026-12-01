@@ -162,8 +162,11 @@ is not running.
 
 On Linux the desktop's key bindings run these commands for the keys, as in Hyprland's
 `bindn = , Control_R, exec, skald start`, `bindrn = CTRL, Control_R, exec, skald stop` and
-`bind = CTRL SUPER, X, exec, skald toggle`. There `start` and `stop` press and release the key under its
-rules: the take arms once the key has been down for 200 ms, and it is `held`.
+`bind = CTRL SUPER, X, exec, skald toggle`, or, in Omarchy's Lua configuration (`~/.config/hypr/bindings.lua`),
+`o.bind_hold("Control_R", "Start Skald (push-to-talk)", "skald start", "Stop Skald (push-to-talk)", "skald stop",
+{ non_consuming = true })` and `o.rebind("SUPER + CTRL + X", "Toggle Skald (hands-free)", "skald toggle")`.
+There `start` and `stop` press and release the key under its rules: the take arms once the key has been down
+for 200 ms, and it is `held`.
 
 ## Errors
 

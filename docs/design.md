@@ -18,7 +18,9 @@ nynorsk form beside it in the code.
   GlobalShortcuts portal. Skald then knows that key alone, so another key does not cancel the take, and a
   release the desktop never reports ends the take at the cap. The portal knows Skald by its desktop entry,
   `app.icebit.skald.desktop`; when it turns the shortcuts down, the terminal says why (D-89). The binding
-  lines are in [packaging/linux](../packaging/linux/README.md).
+  lines, in Hyprland's own language and in Omarchy's Lua (D-84), are in
+  [packaging/linux](../packaging/linux/README.md), and a release installs them as `share/skald/hyprland.conf`
+  and `share/skald/hyprland.lua`.
 - The microphone opens when the key goes down, so the words said before the take arms are kept. A press that
   does not arm, as in ⌘C, closes it again and throws its audio away.
 - So macOS shows its microphone indicator for a moment at each right-⌘ shortcut; that is accepted for the first words.
@@ -353,8 +355,12 @@ Alt Gr on a PC: «Høyre ⌥ trengs til @, [ ], { } og | på norsk tastatur.», 
 tast, starter et opptak som avbrytes når tasten kommer.», and for fn, whose Globe key macOS also gives a task of
 its own: «🌐 gjør også det som står under Systeminnstillinger › Tastatur › «Trykk på 🌐-tasten for å». Sett den
 til «Gjør ingenting» hvis du bruker 🌐 til Skald.» On Linux the desktop's key binding holds the key, so
-the field shows the Hyprland lines that bind the key set (packaging/linux) in place of «Velg tast …». The overlay's
-hint, the menu and the first run's test name the key set: ⌘ drawn, any other in words.
+the field shows the Hyprland lines that bind the key set (packaging/linux) in place of «Velg tast …», in the
+language the desktop's configuration is written in (D-84): «Skrivebordet holder tasten. Med disse linjene i
+Hyprland-oppsettet holder du høyre Ctrl:» over `bindn` and `bindrn`, or, where Omarchy's Lua helpers are
+installed (`$OMARCHY_PATH/default/hypr/helpers.lua`), «Med dette i ~/.config/hypr/bindings.lua holder du
+høyre Ctrl:» over one `o.bind_hold`, broken over four lines to fit the field. The overlay's hint, the menu and
+the first run's test name the key set: ⌘ drawn, any other in words.
 
 ## First run
 
@@ -424,6 +430,13 @@ The skill goes into Claude Code's own skills, `~/.claude/skills/skald`, or the f
 Skald's files and leaves anything else in the folder alone. Agenter in the settings window installs it the same
 way (Settings). Each MCP tool is a command named as it is on the
 socket (`fix_add`, `mic_use`), takes the same arguments and answers with the same JSON as `--json`.
+
+`skald --help` says how Skald runs with no command and names the key set in the configuration, read as the
+commands read it, or the system's own when the file cannot be read or names a key Skald cannot listen for:
+«hold høyre Super, snakk, slipp». On Linux it also says where the Hyprland lines are for this skald: the
+settings window shows the hold key's, and all of them are in `share/skald` beside an installed skald
+(`/usr/share/skald` for `/usr/bin/skald`), or in the Linux README on GitHub for a skald that came without them
+(D-84).
 
 ## Audio in
 

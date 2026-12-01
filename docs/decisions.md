@@ -174,6 +174,51 @@ Thomas asked for the change on Omarchy only, so other Linux desktops keep «comp
 Omarchy by `OMARCHY_PATH`, which Omarchy's session sets for every program it starts, or by `/usr/share/omarchy`,
 where its package lives.
 
+## D-84 — Omarchy's Lua lines beside Hyprland's own; `skald --help` names the key set and where the lines are
+
+2026-12-01, Thomas, after trying Skald on Omarchy (#40); the fix to `skald --help` set by the lead's brief;
+Claude for the details.
+
+Omarchy 4.5 with Hyprland 0.56 configures Hyprland in Lua: `~/.config/hypr/hyprland.lua`, `bindings.lua` and the
+files beside them, with helpers Omarchy defines (`o.bind`, `o.rebind`, `o.bind_hold`, `o.window`), and no
+`bindings.conf`. The `bindn` and `bindrn` lines Skald gave ([[#D-39]]) have no place there. Thomas held right ⌘
+on his Mac keyboard on Omarchy with Omarchy's own push-to-talk helper, `o.bind_hold("Super_R", …, "skald
+start", …, "skald stop", { non_consuming = true })`, took Ctrl+Super+X with `o.rebind`, floated Skald's windows
+with `o.window` and blurred the overlay with `hl.layer_rule`, and decided that Skald gives these Lua lines for
+Omarchy wherever it gives Hyprland's own: the Linux README and the README, the release, and the settings
+window.
+
+`o.bind_hold` suits the hold key better than a press and a release binding: its release half is transparent,
+ignores the modifiers and runs only after its own press, so it names no modifier as `bindrn` must, and it still
+runs after another key was let go during the hold, where Hyprland skips a plain release binding.
+`non_consuming` lets the key through to the app in front, as the n in `bindn` does. The chord takes `o.rebind`,
+not `o.bind`, because an Omarchy migration keeps Ctrl+Super+X bound to Omarchy's own dictation for those who
+used it before, and a second binding would start both. The lines give `Control_R`, the default key, as the
+hyprlang lines do, though right Ctrl has not been tried with them on a real keyboard; the README says so, and
+what to try if its press starts nothing. The descriptions are in English, as Thomas wrote them and as
+Omarchy's keybinding menu, which shows them, is.
+
+The release carries the lines as `share/skald/hyprland.lua` beside `share/skald/hyprland.conf`, and a `dofile`
+at the end of `hyprland.lua` loads them. Under «Tasten du holder inne for å snakke» the settings window shows
+the `o.bind_hold` for the key set where Omarchy's Lua is found, broken over four lines to fit the field, and
+the two hyprlang lines elsewhere. Omarchy's Lua is found by the file that defines the helpers the line calls,
+`default/hypr/helpers.lua` in the folder `OMARCHY_PATH` names, or in Omarchy's default `/usr/share/omarchy`
+when the variable is unset or empty, as Omarchy's own `hyprland.lua` finds it. The variable alone would not do:
+an Omarchy from before its Lua configuration sets it too, and its configuration takes the hyprlang lines. The
+app looks once, at start, and hands the answer to the settings window, which still touches no file. A test
+holds both READMEs and the release's two files to the lines the window shows for right Ctrl.
+
+`skald --help` said «hold høyre Ctrl» on Linux and Windows and «hold høyre ⌘» on a Mac whatever key was set,
+and on Linux that the Hyprland lines are in `packaging/linux`, a folder of the repository an installed skald
+does not have. The help now names the key set in the configuration, read as the commands read it, from the
+folder `--dir` names when it comes before `--help`, or the system's own key when the file cannot be read or
+names a key Skald cannot listen for, on every system. On Linux it says that the settings window shows the hold
+key's lines and that all of them are in `share/skald` beside skald (`/usr/share/skald` for skald-bin), or in
+the Linux README on GitHub for a skald that came without them, as one built from the source. Its paragraph is
+wrapped to 80 columns, since a key's name changes its length. Changed: [design.md](design.md#recording)
+(Recording, Settings, Command line), [plan.md](plan.md) M5, packaging/linux/README.md, README.md,
+packaging/arch/README.md, packaging/skills/skald/commands.md.
+
 ## D-83 — Whether the model computes on the graphics card or the processor is shown under Talemodell
 
 2026-12-01, Thomas and Claude.
@@ -853,6 +898,7 @@ The configuration keeps the key's words, `right-command` and `right-control` as 
 (D-19). On Linux the desktop's key binding holds the key, so the field shows the Hyprland lines for the key set,
 and `skald config set hold_key` names it for the hint and the menu. Changed: [design.md](design.md#recording),
 [design.md](design.md#settings), packaging/linux/README.md, packaging/skills/skald/commands.md.
+On Omarchy the field shows the key's line in Omarchy's Lua: D-84.
 
 ## D-59 — A release waits for one approval, and its secrets are in an environment that only `v` tags reach
 
@@ -1165,6 +1211,7 @@ themselves `app.icebit.skald`, the bundle identifier on macOS (D-34), so a Hyprl
 them; the README gives the rule. Changed: [design.md](design.md#recording) (Recording).
 
 The accent colour is no longer read, and Kjedelig is called System: D-68.
+`skald --help` names the key set, and where the Hyprland lines are for an installed skald: D-84.
 
 ## D-46 — The tray on Linux is a StatusNotifierItem through ksni
 
@@ -1355,6 +1402,7 @@ and text is not inserted: each take is kept in the history and printed. Changed:
 Insertion on Linux: D-42. The screen on Linux: D-44. The tray on Linux: D-46. Bindings only: D-47. The portal's
 connection and desktop entry: D-89.
 On macOS and Windows the commands start and stop a take, and they are MCP tools: D-78.
+The lines in Omarchy's Lua configuration: D-84.
 
 ## D-38 — Right Ctrl, Ctrl+V and the clipboard on Windows; a window run as administrator is checked first
 

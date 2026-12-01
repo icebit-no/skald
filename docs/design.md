@@ -16,8 +16,9 @@ nynorsk form beside it in the code.
 - On Linux a Wayland desktop gives the keyboard to no program, so the desktop's own key binding holds the key:
   it runs `skald start` as right Ctrl goes down and `skald stop` as it comes up, or reports the key through the
   GlobalShortcuts portal. Skald then knows that key alone, so another key does not cancel the take, and a
-  release the desktop never reports ends the take at the cap. The binding lines are in
-  [packaging/linux](../packaging/linux/README.md).
+  release the desktop never reports ends the take at the cap. The portal knows Skald by its desktop entry,
+  `app.icebit.skald.desktop`; when it turns the shortcuts down, the terminal says why (D-89). The binding
+  lines are in [packaging/linux](../packaging/linux/README.md).
 - The microphone opens when the key goes down, so the words said before the take arms are kept. A press that
   does not arm, as in ⌘C, closes it again and throws its audio away.
 - So macOS shows its microphone indicator for a moment at each right-⌘ shortcut; that is accepted for the first words.

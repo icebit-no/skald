@@ -25,6 +25,27 @@ pub enum ListenerEvent {
     /// The key pressed to choose the hold key, after [`HoldListener::capture`](crate::HoldListener::capture);
     /// none when Esc gave up, or where the desktop holds the key and there is none to press.
     Captured(Option<HoldKey>),
+    /// What came of registering the hold key and the hands-free chord with the GlobalShortcuts portal, on
+    /// Linux; reported once, a moment after the first listener starts.
+    Shortcuts(Shortcuts),
+}
+
+/// What came of registering the shortcuts `hold` and `hands-free` with the GlobalShortcuts portal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Shortcuts {
+    /// The portal holds both, under Skald's name (`app.icebit.skald:hold`) when `named`, or under none
+    /// (`:hold`) where a portal older than xdg-desktop-portal 1.21 would not take the name and needs none.
+    Registered { named: bool },
+    /// The desktop has no GlobalShortcuts portal, and why; its key bindings are the way in.
+    NoPortal(String),
+    /// The portal is there but turned the shortcuts down, and why. `unnamed` is why it would not take
+    /// Skald's name, when it would not; `desktop_entry` is whether `app.icebit.skald.desktop`, which the
+    /// portal knows Skald by, is where it looks.
+    Refused {
+        reason: String,
+        unnamed: Option<String>,
+        desktop_entry: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

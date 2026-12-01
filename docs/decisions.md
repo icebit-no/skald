@@ -5,6 +5,44 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-86 — On Omarchy the settings and first-run windows take the current theme's colours
+
+2026-12-01, Thomas (the middle ground, after trying Skald on Omarchy, #40); Claude for how each role maps
+and the contrast it is held to.
+
+On Omarchy the user chooses a theme and the desktop follows it: the bar, the terminal, the editors and
+Omarchy's own apps. Skald's windows in soot and gold stood apart from all of it. Thomas weighed keeping
+Skald's look everywhere ([[#D-62]]), a separate look for Omarchy, and a middle ground: Linosnitt's type,
+rules, runes and controls as they are, in the colours of the current Omarchy theme. He chose the middle
+ground for the settings window and the first-run window. The overlay follows in a pull request of its own:
+its System theme is renamed Rund and kept, and a new System takes each system's own look, on Omarchy the
+theme's.
+
+Omarchy keeps the current theme's palette in `~/.local/state/omarchy/current/theme/colors.toml`; `omarchy
+theme set` replaces the folder and then writes `theme.generation` and `theme.name` beside it. skald-core
+reads the palette (`omarchy::Theme`), and a key the file lacks takes the nearest one it has, as in a theme
+older than the named keys, whose palette Omarchy writes from its Alacritty colours as `color0` to `color15`.
+The folder is under `$HOME/.local/state` whatever `XDG_STATE_HOME` says, since Omarchy's scripts write it
+there. skald-ui reads it as the first window is set up, then looks at the three files' times and lengths
+each second, as the loop looks at Skald's configuration, and redraws the windows when the palette has
+changed; a palette gone between the old folder's removal and the new one's arrival keeps the colours in
+use. The theme's `mode` makes the windows dark or light, not the system's appearance, since the theme is
+what the user chose to see. On macOS and Windows, on Linux without Omarchy, and when the file is missing or
+cannot be read, nothing changes: the identity's colours, following the system's mode. That is the case on
+Thomas's machine today: Omarchy 4.5 no longer ships Osaka Jade, and the theme left in use has its
+backgrounds and no palette.
+
+Each role takes the theme's colour for it where that colour holds the role's contrast, and is moved only as
+far as it must otherwise ([design.md](design.md#identity) has the table). Omarchy's themes are drawn for
+terminals and editors, where a comment grey at 2:1 is a choice; in Skald's windows that grey would be the
+help under every heading. Gold, Skald's buttons, chosen tabs and tiles, rune echo and focus, becomes the
+theme's accent, so the theme's one colour plays the part gold plays in Skald's own. Ochre, Skald's warning
+and the paint in the chosen tab's rune, takes the theme's orange, the nearest most themes have to red
+ochre, and what is done takes green. A test holds every theme Omarchy ships with a palette to the palette's
+rules, and three of them written into it, so CI checks them without Omarchy. Changed:
+`crates/skald-core/src/omarchy.rs`, `crates/skald-core/src/color.rs`, `crates/skald-ui/src/palette.rs`,
+`crates/skald-ui/src/desktop.rs`, [design.md](design.md) (Settings, First run, Identity).
+
 ## D-83 — Whether the model computes on the graphics card or the processor is shown under Talemodell
 
 2026-12-01, Thomas and Claude.
@@ -656,6 +694,8 @@ echoes), Runepinne (tabs cut in the overlay's oak stick) and Smidd jern (a rivet
 chose Linosnitt. It applies to the settings window and the first-run window on every system, in light and dark
 mode; the overlay keeps its own themes (D-24). Labels stay plain (CLAUDE.md). Changed:
 [design.md](design.md#settings).
+
+On Omarchy the two windows take the current theme's colours: D-86.
 
 ## D-61 — The hold key is any modifier alone, fn or a function key, chosen by pressing it
 

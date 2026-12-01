@@ -1,10 +1,11 @@
 //! What Skald's settings and first-run windows share: their look, Linosnitt (D-62), with the identity's
-//! colours in light and dark mode, the fonts, the wordmark and tab runes, and the controls; a text field's
-//! colours, gpui-kit set up once, the name the system knows the windows by, and bringing a window to the
-//! front.
+//! colours in light and dark mode, or the current theme's on Omarchy (D-86), the fonts, the wordmark and tab
+//! runes, and the controls; a text field's colours, gpui-kit set up once, the name the system knows the
+//! windows by, and bringing a window to the front.
 //!
 //! The overlay has themes of its own (D-24) and takes none of it.
 
+mod desktop;
 pub mod fonts;
 pub mod look;
 mod marks;
@@ -25,11 +26,13 @@ struct Initialized;
 impl Global for Initialized {}
 
 /// Sets gpui-kit up the first time a window asks: its text fields' keys for the whole app, and the
-/// system's reduced motion for its animations; and loads the windows' fonts. Later calls do nothing.
+/// system's reduced motion for its animations; loads the windows' fonts; and on Omarchy reads the current
+/// theme and follows it from then on. Later calls do nothing.
 pub fn init(cx: &mut App) {
     if !cx.has_global::<Initialized>() {
         gpui_kit::init(cx);
         fonts::load(cx);
+        desktop::watch(cx);
         cx.set_global(Initialized);
     }
 }

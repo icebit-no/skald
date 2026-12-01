@@ -50,6 +50,61 @@ default source, as it did through pipewire-alsa's `default`, rather than ending 
 [design.md](design.md#microphones), [research.md](research.md#stack), `packaging/arch`, `packaging/linux`,
 `crates/skald-audio`.
 
+## D-86 — On Omarchy the settings and first-run windows take the current theme's colours
+
+2026-12-01, Thomas (the middle ground, after trying Skald on Omarchy, #40); Claude for how each role maps
+and the contrast it is held to.
+
+On Omarchy the user chooses a theme and the desktop follows it: the bar, the terminal, the editors and
+Omarchy's own apps. Skald's windows in soot and gold stood apart from all of it. Thomas weighed keeping
+Skald's look everywhere ([[#D-62]]), a separate look for Omarchy, and a middle ground: Linosnitt's type,
+rules, runes and controls as they are, in the colours of the current Omarchy theme. He chose the middle
+ground for the settings window and the first-run window. The overlay follows in a pull request of its own:
+its System theme is renamed Rund and kept, and a new System takes each system's own look, on Omarchy the
+theme's.
+
+Omarchy keeps the current theme's palette in `~/.local/state/omarchy/current/theme/colors.toml`; `omarchy
+theme set` replaces the folder and then writes `theme.generation` and `theme.name` beside it. skald-core
+reads the palette (`omarchy::Theme`), and a key the file lacks takes the nearest one it has, as in a theme
+older than the named keys, whose palette Omarchy writes from its Alacritty colours as `color0` to `color15`.
+The folder is under `$HOME/.local/state` whatever `XDG_STATE_HOME` says, since Omarchy's scripts write it
+there. skald-ui reads it as the first window is set up, then looks at the three files' times and lengths
+each second, as the loop looks at Skald's configuration, and redraws the windows when the palette has
+changed; a palette gone between the old folder's removal and the new one's arrival keeps the colours in
+use. The theme's `mode` makes the windows dark or light, not the system's appearance, since the theme is
+what the user chose to see. On macOS and Windows, on Linux without Omarchy, and when the file is missing or
+cannot be read, nothing changes: the identity's colours, following the system's mode. That is the case on
+Thomas's machine today: Omarchy 4.5 no longer ships Osaka Jade, and the theme left in use has its
+backgrounds and no palette.
+
+Each role takes the theme's colour for it where that colour holds the role's contrast, and is moved only as
+far as it must otherwise ([design.md](design.md#identity) has the table). Omarchy's themes are drawn for
+terminals and editors, where a comment grey at 2:1 is a choice; in Skald's windows that grey would be the
+help under every heading. Gold, Skald's buttons, chosen tabs and tiles, rune echo and focus, becomes the
+theme's accent, so the theme's one colour plays the part gold plays in Skald's own. Ochre, Skald's warning
+and the paint in the chosen tab's rune, takes the theme's orange, the nearest most themes have to red
+ochre, and what is done takes green. A test holds every theme Omarchy ships with a palette to the palette's
+rules, and three of them written into it, so CI checks them without Omarchy. Changed:
+`crates/skald-core/src/omarchy.rs`, `crates/skald-core/src/color.rs`, `crates/skald-ui/src/palette.rs`,
+`crates/skald-ui/src/desktop.rs`, [design.md](design.md) (Settings, First run, Identity).
+
+## D-85 — On Omarchy, «Systemets» inserts the text to a short tick
+
+2026-12-01, Thomas (that the end sound must change, on Omarchy); Claude for the sound.
+
+Thomas tried Skald on Omarchy (#40) and found the system set's end sound irritating. On Linux «Systemets» plays the
+freedesktop sound theme ([[#D-47]]): «audio-volume-change» as a take arms, 0.07 s, and «complete» as its text
+is inserted, which lasts 1.09 s and peaks at −3 dB, nearly full scale. That is far past what Skald asks of its
+own sounds (the end under 400 ms, well below full scale, [[#D-64]]), and it plays after every take. Omarchy has
+no sounds of its own to use instead; the freedesktop theme is there only as libcanberra's dependency.
+
+So on Omarchy the text is inserted to the theme's «dialog-information», a tick of 0.06 s that peaks at −13.5 dB,
+and the take still arms to «audio-volume-change»: two short ticks of different timbre. Of the theme's sounds under
+400 ms it is the shortest and among the quietest; «message» (0.31 s) peaks at −5.9 dB and «bell» is sharper.
+Thomas asked for the change on Omarchy only, so other Linux desktops keep «complete». Skald knows it runs on
+Omarchy by `OMARCHY_PATH`, which Omarchy's session sets for every program it starts, or by `/usr/share/omarchy`,
+where its package lives.
+
 ## D-83 — Whether the model computes on the graphics card or the processor is shown under Talemodell
 
 2026-12-01, Thomas and Claude.
@@ -702,6 +757,8 @@ chose Linosnitt. It applies to the settings window and the first-run window on e
 mode; the overlay keeps its own themes (D-24). Labels stay plain (CLAUDE.md). Changed:
 [design.md](design.md#settings).
 
+On Omarchy the two windows take the current theme's colours: D-86.
+
 ## D-61 — The hold key is any modifier alone, fn or a function key, chosen by pressing it
 
 2026-11-28, Claude; Thomas's wish, the keys and the warnings set by the lead's brief.
@@ -935,7 +992,6 @@ can be tried on Windows without building it; it shares the Vulkan SDK's installa
 Signing through SignPath Foundation (D-14) waits for Thomas's application; `packaging/windows/README.md` lists
 what SignPath asks for. Changed: [plan.md](plan.md) M4.
 
-
 ## D-50 — On Linux transcribe.cpp's Vulkan backend is linked in
 
 2026-11-27, Claude.
@@ -954,7 +1010,6 @@ run): the first-run window's «Talemodell» step, the line printed as the model 
 glslc, and has no GPU, so its tests compute on the CPU. Evidence: in a container, the engine's tests and
 Skald with NB-Whisper loaded pass with lavapipe and with no Vulkan driver at all, and the binary links
 `libvulkan.so.1`. Changed: [design.md](design.md#first-run), [plan.md](plan.md) M5.
-
 
 ## D-49 — Skald runs its screen on Windows; the overlay lets clicks through as a layered window
 
@@ -1126,7 +1181,6 @@ version transcribe.cpp's own Windows build uses, checked by its SHA-256. The run
 there compute on the CPU module; the Vulkan path is tried on Thomas's RTX machine. Changed:
 [design.md](design.md#first-run), [research.md](research.md#stack).
 
-
 ## D-42 — On Wayland the clipboard goes through data-control in Skald itself, and Ctrl+V through wtype
 
 2026-11-27, Claude; data-control or wl-clipboard, and wtype, offered by the lead's brief for M5.
@@ -1153,7 +1207,6 @@ layout. A Wayland program cannot see which keys are down, so the paste is sent a
 clipboard; the hold key is up by then, since its release ended the take. The insertion is tried in CI on a
 headless sway, with wl-clipboard and wev to look at the clipboard and the window in front. Changed:
 [design.md](design.md#insertion).
-
 
 ## D-41 — Ctrl+Win+X on Windows; the overlay names an administrator window; no UI Access yet
 
@@ -1230,7 +1283,6 @@ and text is not inserted: each take is kept in the history and printed. Changed:
 [design.md](design.md#recording) (Recording, Command line), [plan.md](plan.md) M5.
 Insertion on Linux: D-42. The screen on Linux: D-44. The tray on Linux: D-46. Bindings only: D-47.
 On macOS and Windows the commands start and stop a take, and they are MCP tools: D-78.
-
 
 ## D-38 — Right Ctrl, Ctrl+V and the clipboard on Windows; a window run as administrator is checked first
 

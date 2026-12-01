@@ -49,7 +49,7 @@ at either end. They are synthesized by `scripts/sounds/sounds.py` and built into
 | Set | As a take arms | As its text is inserted | Hørte ingenting |
 |---|---|---|---|
 | Off, the switch turned off | Nothing | Nothing | Nothing |
-| Systemets (standard) | macOS's Tink; on Linux the freedesktop sound theme's «audio-volume-change»; on Windows «Speech On» from its Media folder | Pop; «complete»; «Speech Off» | Nothing |
+| Systemets (standard) | macOS's Tink; on Linux the freedesktop sound theme's «audio-volume-change»; on Windows «Speech On» from its Media folder | Pop; «complete», on Omarchy the short «dialog-information» (D-85); «Speech Off» | Nothing |
 | Runepinne | A knife's tap on dry oak | A soft wooden knock | A dull knock |
 | Smidd jern | A small, bright anvil ping | A lower clink | A clank damped by the hand |
 | Tromme | A soft tap near a frame drum's rim | A double tap | A tap with the hand on the skin |
@@ -263,7 +263,9 @@ opptaket starter og slutter» is a switch in a row like the other two; while it 
 choosing one, with the mouse or the keyboard, plays its start and then its end. Turned off, the sets are hidden
 and nothing plays; turned on, it brings back the set chosen before and plays it. Om opens with «Versjon 0.1.0»,
 the licence and the source link centred over the site's line in runes; the wordmark is in the band above. The
-window follows the system's light or dark mode and looks the same on every system.
+window follows the system's light or dark mode and looks the same on every system but one: on Omarchy it takes
+the current Omarchy theme's colours, dark or light as the theme is, and changes with the theme while it is
+open ([Identity](#identity)).
 
 In nynorsk (D-66) the window is «Innstillingar», its tabs Generelt, Kenningar, Historikk, Agentar and Om, and the
 settings «Tasten du held inne for å snakke», «Skriftspråk», «Mikrofonar», «Talemodell», «Spel av lyd når
@@ -322,11 +324,11 @@ without scrolling in the window as it opens. Nothing on it is a setting: an agen
 `skald` already.
 
 **Look: Linosnitt.** The settings window and the first-run window share the site's flat linocut print: the
-identity's colours, Eczar for headings with the heading echoed in Younger Futhark runes beside it, Alegreya Sans
-for text, carved rules between sections, and the runes ᚴ, ᛋ, ᚼ, ᛅ and ᚨ marking Generelt, Kenningar, Historikk,
-Agenter and Om. Controls stay plain controls with plain labels and visible focus; the Viking character comes
-from colour, type, rules and runes, never from renaming. The drawings are in the sketch round «Skald –
-innstillinger», direction A.
+identity's colours (on Omarchy the theme's), Eczar for headings with the heading echoed in Younger Futhark
+runes beside it, Alegreya Sans for text, carved rules between sections, and the runes ᚴ, ᛋ, ᚼ, ᛅ and ᚨ marking
+Generelt, Kenningar, Historikk, Agenter and Om. Controls stay plain controls with plain labels and visible
+focus; the Viking character comes from colour, type, rules and runes, never from renaming. The drawings are in
+the sketch round «Skald – innstillinger», direction A.
 
 «Tasten du holder inne for å snakke» shows the key set by name, «Høyre ⌘» or «F13», with «Velg tast …»: the
 field then shows «Trykk tasten du vil holde inne …», takes the next modifier pressed and let go alone or the
@@ -364,7 +366,9 @@ names the program to turn on, «Skald er startet fra Herdr Core, så macOS viser
 Tilgjengelighet og Mikrofon. Slå på Herdr Core der.», or «terminalprogrammet» when its name is not found.
 The test take is inserted into a field in the window, «Teksten settes inn her»; when it does not arrive there,
 the window shows «Skald hørte:» and the text. «Hopp over» leaves the test out and becomes
-«Ferdig» once a take was heard; both wait until the model is checked and the permissions are granted.
+«Ferdig» once a take was heard; both wait until the model is checked and the permissions are granted. The
+window has the settings window's look, and on Omarchy the current theme's colours as that window does
+([Identity](#identity)).
 
 On Windows and Linux the model computes on the GPU through Vulkan, on NVIDIA, AMD and Intel alike. A machine
 with no Vulkan driver runs it on the CPU, and the window's «Talemodell» step says so: «Fant ingen
@@ -442,6 +446,36 @@ skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the languag
 The settings and first-run windows follow the system into light mode, with bone and soot turned around. There
 a warning is `#bb3d2a`, a shade darker than ochre, so small text has 4.5:1 on the light ground; the chosen
 tab's rune keeps ochre.
+
+**On Omarchy** the two windows take the colours of the current Omarchy theme, its `colors.toml`, in place of
+the identity's, and the theme's `mode`, not the system's, makes them dark or light (D-86). Each role takes the
+theme's colour below where that colour holds the role's contrast, and is moved only as far as it must
+otherwise, toward the theme's foreground, or toward black or white when even that falls short: text, links,
+what is done and warnings 4.5:1 on the ground, the band and the fields, secondary text 6:1 or a step under
+the text where the text stands lower, the edges of controls, the focus ring and the rune echo 3:1, and the
+text on a gold fill 4.5:1 on it. A theme set while
+Skald runs shows in the open windows within a second. A key the theme lacks takes the nearest it has. Off
+Omarchy, and on a theme without a palette Skald can read, the windows keep the identity's colours.
+
+| Role | The Omarchy theme's colour |
+|---|---|
+| Ground | `background` |
+| The band, lists and boxes | Dark: halfway from `background` to `lighter_background`. Light: `dark_background` |
+| Fields, buttons, a meter's track | Dark: `lighter_background`. Light: `background`, 60 % of the way to white |
+| Text | `foreground` |
+| Secondary text | `dark_foreground` |
+| What cannot be chosen now, placeholders | Between the ground and the secondary text, at 4.5:1 |
+| Rules and the lines between rows | `selection` where it stands 1.25–2.2:1 on the ground; else a step from the ground toward the text, at 1.5:1 |
+| Edges of controls | `muted` |
+| Gold as a fill: buttons, what is chosen | `accent` |
+| Gold as a line or a dot, the focus ring, the rune echo | `accent` |
+| Text on gold | `background` or `foreground`, whichever reads better on `accent` |
+| Links | `accent` |
+| What is done | `green` |
+| Warnings | `orange` |
+| The paint in the chosen tab's rune | `orange`, as it is |
+| A switch's knob while it is off | Dark: the text. Light: the fields' colour |
+| Selected text in a field | `selection` where the text reads 4.5:1 on it; else `accent` at 35 % |
 
 Type: Eczar for display, Alegreya Sans for text, Noto Sans Runic for runes, IBM Plex Mono for code.
 

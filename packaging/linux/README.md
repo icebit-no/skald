@@ -22,7 +22,9 @@ driver's Vulkan (`vulkan-radeon`, `vulkan-intel` or NVIDIA's `nvidia-utils`). Wi
 computes on the CPU, several times slower, and Skald says so when the model loads. wtype sends the Ctrl+V that
 pastes the text; the clipboard needs no program of its own, only a compositor with the wlroots data-control
 protocol, as Hyprland has. The start and end sounds play with PipeWire's `pw-play`: Skald's own sets from the
-binary, and «Systemets» from the freedesktop sound theme (`sound-theme-freedesktop`), silent without it.
+binary, and «Systemets» from the freedesktop sound theme (`sound-theme-freedesktop`), silent without it. The
+microphones come from PipeWire through `pipewire-pulse`, by the names the desktop's sound settings show, and
+from ALSA without it (D-88).
 
 Skald is built for Wayland compositors. X11 is out of scope for now: it is not tried, and insertion needs
 Wayland's data-control protocol and virtual keyboard.

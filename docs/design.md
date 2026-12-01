@@ -49,7 +49,7 @@ at either end. They are synthesized by `scripts/sounds/sounds.py` and built into
 | Set | As a take arms | As its text is inserted | Hørte ingenting |
 |---|---|---|---|
 | Off, the switch turned off | Nothing | Nothing | Nothing |
-| Systemets (standard) | macOS's Tink; on Linux the freedesktop sound theme's «audio-volume-change»; on Windows «Speech On» from its Media folder | Pop; «complete»; «Speech Off» | Nothing |
+| Systemets (standard) | macOS's Tink; on Linux the freedesktop sound theme's «audio-volume-change»; on Windows «Speech On» from its Media folder | Pop; «complete», on Omarchy the short «dialog-information» (D-85); «Speech Off» | Nothing |
 | Runepinne | A knife's tap on dry oak | A soft wooden knock | A dull knock |
 | Smidd jern | A small, bright anvil ping | A lower clink | A clank damped by the hand |
 | Tromme | A soft tap near a frame drum's rim | A double tap | A tap with the hand on the skin |

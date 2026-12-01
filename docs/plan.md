@@ -140,12 +140,13 @@ Design: [Audio in](design.md#audio-in).
 
 ## M5 Linux (Omarchy and Hyprland)
 
-- [ ] Hold-to-talk through the GlobalShortcuts portal, or Hyprland `bind`/`bindr` calling `skald start` and
-      `skald stop`: built in #31, with the lines for Omarchy's Lua configuration (D-84); ticked once Thomas
-      has held the key on Omarchy.
-- [ ] Overlay as a layer-shell surface, insertion with wtype, icon through StatusNotifierItem (Waybar):
-      insertion built in #33, the overlay in #35, the icon in #36; ticked once Thomas has tried them on
-      Omarchy.
+- [x] Hold-to-talk through the GlobalShortcuts portal, or Hyprland `bind`/`bindr` calling `skald start` and
+      `skald stop`: built in #31, with the lines for Omarchy's Lua configuration (D-84); Thomas held right ⌘
+      (`Super_R`, `o.bind_hold`) on Omarchy 4.5 on 2026-12-01 (#40). The portal's registration is fixed in #104
+      (D-89).
+- [x] Overlay as a layer-shell surface, insertion with wtype, icon through StatusNotifierItem (Waybar):
+      insertion built in #33, the overlay in #35, the icon in #36; Thomas tried them on Omarchy 4.5 on
+      2026-12-01 (#40), where the icon sits in the Omarchy shell's tray rather than Waybar's.
 - [ ] On Omarchy the settings and first-run windows take the current theme's colours (D-86, #103), and the
       overlay's System is a box in the theme, with its old look kept on every system as Rund (D-87); ticked
       once Thomas has seen them on Omarchy.

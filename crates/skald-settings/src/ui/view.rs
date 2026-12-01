@@ -34,7 +34,8 @@ pub(crate) struct SettingsView {
     pub(super) tab: Tab,
     on_action: OnAction,
     focus: FocusHandle,
-    styled_dark: Option<bool>,
+    /// The colours the fields were last given.
+    styled: Option<Palette>,
     /// The written standard the window's title, the fields' placeholders and the messages are in, so they
     /// change at once with Skriftspråk (D-66).
     worded_in: Option<Language>,
@@ -115,7 +116,7 @@ impl SettingsView {
             tab,
             on_action,
             focus,
-            styled_dark: None,
+            styled: None,
             worded_in: None,
             sentence,
             new_word,
@@ -390,12 +391,13 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// Gives every field the colours of the system's appearance, once each time it changes.
+    /// Gives every field the window's colours, once each time they change: with the system's appearance,
+    /// or with Omarchy's theme.
     fn style_inputs(&mut self, palette: &Palette, cx: &mut Context<Self>) {
-        if self.styled_dark == Some(palette.dark) {
+        if self.styled == Some(*palette) {
             return;
         }
-        self.styled_dark = Some(palette.dark);
+        self.styled = Some(*palette);
         let style = skald_ui::input_style(palette);
         for input in [
             &self.sentence,
@@ -469,7 +471,7 @@ impl Focusable for SettingsView {
 
 impl Render for SettingsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let palette = Palette::of(window.appearance());
+        let palette = Palette::for_window(window, cx);
         self.style_inputs(&palette, cx);
         self.word_in(window, cx);
         let content: AnyElement = match self.tab {

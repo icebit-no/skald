@@ -248,7 +248,7 @@ under the same licence text share one copy of it; the copyright lines, which dif
 crate, stand with each crate, or its authors where its licence text names none.
 
 ----------------------------------------------------------------------------------------------------
-MIT License: 464 crates
+MIT License: 465 crates
 ----------------------------------------------------------------------------------------------------
 
   addr2line 0.27.1 [macOS, Linux], offered under Apache-2.0 OR MIT
@@ -792,6 +792,8 @@ MIT License: 464 crates
       Copyright (c) 2014 Huon Wilson
   proc-macro2 1.0.107 [Linux], offered under MIT OR Apache-2.0
       by David Tolnay, Alex Crichton
+  pulseaudio 0.3.2 [Linux]
+      Copyright 2023 Colin Marc <hi@colinmarc.com>
   qoi 0.4.1, offered under MIT/Apache-2.0
       Copyright (c) 2022 Ivan Smirnov
   quick-error 2.0.1, offered under MIT/Apache-2.0

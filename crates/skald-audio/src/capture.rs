@@ -67,7 +67,14 @@ impl From<cpal::Error> for CaptureError {
 }
 
 /// The microphones connected now. Listing them opens none.
+///
+/// On Linux they come from PulseAudio, or PipeWire through pipewire-pulse, when it answers, named as the
+/// desktop names them, and else from ALSA (D-88).
 pub fn connected_microphones() -> Result<Connected, CaptureError> {
+    #[cfg(target_os = "linux")]
+    if let Some(connected) = crate::pulse::connected_microphones() {
+        return connected;
+    }
     let host = cpal::default_host();
     let microphones = host
         .input_devices()?
@@ -97,7 +104,7 @@ fn microphone(device: &cpal::Device) -> Result<Microphone, cpal::Error> {
 pub struct Take {
     // Declared before the worker, so that a dropped take closes the stream before the worker's
     // last drain.
-    stream: cpal::Stream,
+    stream: Stream,
     worker: Worker,
     events: Receiver<TakeEvent>,
     lost: Arc<AtomicBool>,
@@ -108,6 +115,16 @@ impl Take {
     /// Opens the microphone and starts recording. On macOS the first take may make the system ask
     /// the user for access to the microphone.
     pub fn start(microphone: &Microphone) -> Result<Self, CaptureError> {
+        #[cfg(target_os = "linux")]
+        if crate::pulse::source_name(&microphone.id).is_some() {
+            let source = crate::pulse::Opened::find(&microphone.id)?;
+            return Self::begin(microphone, source.sample_rate(), |ring, shared| {
+                source
+                    .record(ring, shared.capped.clone())
+                    .map(Stream::Pulse)
+            });
+        }
+
         let host = cpal::default_host();
         let device = DeviceId::from_str(microphone.id.as_str())
             .ok()
@@ -115,32 +132,43 @@ impl Take {
             .ok_or(CaptureError::NotConnected)?;
         let supported = device.default_input_config()?;
         let config = supported.config();
+        let channels = usize::from(config.channels);
+        Self::begin(microphone, config.sample_rate, |ring, shared| {
+            let stream = match supported.sample_format() {
+                SampleFormat::F32 => build::<f32>(&device, config, channels, ring, shared),
+                SampleFormat::F64 => build::<f64>(&device, config, channels, ring, shared),
+                SampleFormat::I8 => build::<i8>(&device, config, channels, ring, shared),
+                SampleFormat::I16 => build::<i16>(&device, config, channels, ring, shared),
+                SampleFormat::I24 => build::<cpal::I24>(&device, config, channels, ring, shared),
+                SampleFormat::I32 => build::<i32>(&device, config, channels, ring, shared),
+                SampleFormat::I64 => build::<i64>(&device, config, channels, ring, shared),
+                SampleFormat::U8 => build::<u8>(&device, config, channels, ring, shared),
+                SampleFormat::U16 => build::<u16>(&device, config, channels, ring, shared),
+                SampleFormat::U24 => build::<cpal::U24>(&device, config, channels, ring, shared),
+                SampleFormat::U32 => build::<u32>(&device, config, channels, ring, shared),
+                SampleFormat::U64 => build::<u64>(&device, config, channels, ring, shared),
+                other => return Err(CaptureError::UnsupportedFormat(other.to_string())),
+            }?;
+            Ok(Stream::Cpal(stream))
+        })
+    }
 
-        let processor = Processor::new(config.sample_rate, TAKE_CAP_SAMPLES)
+    /// Sets up the take's audio path for a device whose audio arrives at `sample_rate`, then has
+    /// `open` start the device's stream into the ring.
+    fn begin(
+        microphone: &Microphone,
+        sample_rate: u32,
+        open: impl FnOnce(Producer<f32>, &Shared) -> Result<Stream, CaptureError>,
+    ) -> Result<Self, CaptureError> {
+        let processor = Processor::new(sample_rate, TAKE_CAP_SAMPLES)
             .map_err(|e| CaptureError::UnsupportedFormat(e.to_string()))?;
-        let ring_len = (config.sample_rate as f64 * RING.as_secs_f64()) as usize;
+        let ring_len = (sample_rate as f64 * RING.as_secs_f64()) as usize;
         let (producer, consumer) = RingBuffer::new(ring_len);
         let shared = Shared {
             capped: Arc::new(AtomicBool::new(false)),
             lost: Arc::new(AtomicBool::new(false)),
         };
-
-        let channels = usize::from(config.channels);
-        let stream = match supported.sample_format() {
-            SampleFormat::F32 => build::<f32>(&device, config, channels, producer, &shared),
-            SampleFormat::F64 => build::<f64>(&device, config, channels, producer, &shared),
-            SampleFormat::I8 => build::<i8>(&device, config, channels, producer, &shared),
-            SampleFormat::I16 => build::<i16>(&device, config, channels, producer, &shared),
-            SampleFormat::I24 => build::<cpal::I24>(&device, config, channels, producer, &shared),
-            SampleFormat::I32 => build::<i32>(&device, config, channels, producer, &shared),
-            SampleFormat::I64 => build::<i64>(&device, config, channels, producer, &shared),
-            SampleFormat::U8 => build::<u8>(&device, config, channels, producer, &shared),
-            SampleFormat::U16 => build::<u16>(&device, config, channels, producer, &shared),
-            SampleFormat::U24 => build::<cpal::U24>(&device, config, channels, producer, &shared),
-            SampleFormat::U32 => build::<u32>(&device, config, channels, producer, &shared),
-            SampleFormat::U64 => build::<u64>(&device, config, channels, producer, &shared),
-            other => return Err(CaptureError::UnsupportedFormat(other.to_string())),
-        }?;
+        let stream = open(producer, &shared)?;
 
         let (sender, events) = mpsc::channel();
         let worker = Worker::spawn(consumer, processor, sender, &shared)?;
@@ -174,7 +202,8 @@ impl Take {
             microphone,
         } = self;
         // Closing the stream first means the callback has written its last audio to the ring
-        // before the worker's final drain.
+        // before the worker's final drain. A PulseAudio stream closes once the server has read the
+        // word; audio it sends meanwhile came after the stop and goes with the ring.
         drop(stream);
         let processed = worker.finish();
         let ending = if processed.capped {
@@ -190,6 +219,26 @@ impl Take {
             ending,
             microphone,
         }
+    }
+}
+
+/// The device's side of a take.
+enum Stream {
+    Cpal(cpal::Stream),
+    /// A PulseAudio source's stream, which runs from the moment it is made and is held only to be
+    /// dropped.
+    #[cfg(target_os = "linux")]
+    Pulse(#[allow(dead_code)] crate::pulse::Stream),
+}
+
+impl Stream {
+    fn play(&self) -> Result<(), CaptureError> {
+        match self {
+            Self::Cpal(stream) => stream.play()?,
+            #[cfg(target_os = "linux")]
+            Self::Pulse(_) => {}
+        }
+        Ok(())
     }
 }
 

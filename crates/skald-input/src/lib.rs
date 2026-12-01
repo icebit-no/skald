@@ -47,7 +47,7 @@ pub use linux::insert::Inserter;
 pub use linux::listener::{HoldListener, remote};
 #[cfg(any(target_os = "macos", windows))]
 pub use listener::{HoldListener, remote};
-pub use listening::{ListenerEvent, PressRefused, RemoteAnswer, Seen, Tap, Unavailable};
+pub use listening::{ListenerEvent, PressRefused, RemoteAnswer, Seen, Shortcuts, Tap, Unavailable};
 #[cfg(target_os = "macos")]
 pub use macos::access::{
     accessibility_granted, open_accessibility_settings, request_accessibility,

@@ -44,6 +44,6 @@ Lua, `/usr/share/skald/hyprland.lua`, the Linux README, and the licence with THI
 
 The dependencies are what the binary links (glibc, libgcc, libstdc++, alsa-lib, libxcb, libxkbcommon,
 libxkbcommon-x11, vulkan-icd-loader) or opens as it runs (wayland), the programs it runs (wtype for the paste,
-PipeWire's pw-play for the sounds), and hicolor-icon-theme for the icons. A Vulkan driver, pipewire-alsa, the freedesktop sound theme and Hyprland's portal are
-optional: without them Skald computes on the processor, reaches the microphone through ALSA directly, plays
+PipeWire's pw-play for the sounds), and hicolor-icon-theme for the icons. A Vulkan driver, pipewire-pulse, the freedesktop sound theme and Hyprland's portal are
+optional: without them Skald computes on the processor, takes the microphones from ALSA by ALSA's names, plays
 none of the system's sounds and takes the keys from the bindings alone.

@@ -27,7 +27,7 @@ depends=(
 )
 optdepends=(
   'vulkan-driver: the speech model on the GPU rather than the processor'
-  'pipewire-alsa: the microphone through PipeWire'
+  'pipewire-pulse: the microphones through PipeWire, by the names the desktop gives them'
   'sound-theme-freedesktop: the system sounds as a take starts and its text is inserted'
   'xdg-desktop-portal-hyprland: the keys through the GlobalShortcuts portal'
 )

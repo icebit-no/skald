@@ -11,6 +11,12 @@ cpal = "=0.18.2"
 rtrb = "=0.4.1"
 rubato = "=5.1.0"
 
+# PulseAudio's protocol, which PipeWire speaks through pipewire-pulse: the microphones by the names the desktop
+# gives them, and a take from the one chosen (D-88).
+[target.'cfg(target_os = "linux")'.dependencies]
+futures-executor = "=0.3.34"
+pulseaudio = "=0.3.2"
+
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.5"
 objc2-core-audio = { version = "=0.3.2", default-features = false, features = ["std", "AudioHardware"] }

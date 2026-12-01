@@ -7,6 +7,8 @@ pub mod filter;
 mod level;
 mod microphone;
 mod platform;
+#[cfg(target_os = "linux")]
+mod pulse;
 mod resample;
 mod take;
 mod watch;

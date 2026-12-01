@@ -9,7 +9,7 @@ use skald_core::config::{HoldKey, Language, OverlayTheme, SoundSet};
 use skald_models::{Availability, MODELS, Status};
 
 use crate::action::{Action, Change};
-use crate::model::{Compute, ModelState, SettingsModel};
+use crate::model::{Compute, HyprlandConfig, ModelState, SettingsModel};
 use crate::words;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -52,9 +52,13 @@ pub struct HoldKeyField {
 pub enum Choosing {
     /// The user presses the key in the field; `waiting` while the field waits for it.
     Pressed { waiting: bool },
-    /// The desktop's key binding holds the key, as on Linux: the two lines that bind the key set, or none
-    /// for a key the desktop cannot bind that way.
-    Bound(Option<[String; 2]>),
+    /// The desktop's key binding holds the key, as on Linux: the lines that bind the key set in the
+    /// language the desktop's configuration is written in, or none for a key the desktop cannot bind that
+    /// way.
+    Bound {
+        config: HyprlandConfig,
+        lines: Option<Vec<String>>,
+    },
 }
 
 /// What the field shows while it waits for the key.
@@ -76,14 +80,17 @@ pub fn keys_taken(say: Language) -> &'static str {
 }
 
 impl HoldKeyField {
-    fn of(key: &HoldKey, waiting: bool, say: Language) -> Self {
+    fn of(key: &HoldKey, waiting: bool, say: Language, hyprland: HyprlandConfig) -> Self {
         Self {
             label: key.label_in(say),
             name: key.name_in(say),
             warning: key.warning_in(say),
             unknown: (!key.is_known()).then(|| String::from(key.clone())),
             choosing: if cfg!(target_os = "linux") {
-                Choosing::Bound(hyprland_binding(key))
+                Choosing::Bound {
+                    config: hyprland,
+                    lines: binding(key, hyprland),
+                }
             } else {
                 Choosing::Pressed { waiting }
             },
@@ -94,16 +101,15 @@ impl HoldKeyField {
     pub fn button(&self) -> Option<Action> {
         match self.choosing {
             Choosing::Pressed { waiting } => Some(Action::CaptureHoldKey(!waiting)),
-            Choosing::Bound(_) => None,
+            Choosing::Bound { .. } => None,
         }
     }
 }
 
-/// The Hyprland lines that hold `key` for Skald: `skald start` as it goes down, `skald stop` as it comes up.
-/// A modifier coming up still carries its own kind, so the release line names it. Alt Gr and fn are left
-/// out: a Norwegian layout makes Alt Gr a level shift, and fn never reaches the desktop.
-pub fn hyprland_binding(key: &HoldKey) -> Option<[String; 2]> {
-    let (name, kind) = match key {
+/// The key as Hyprland names it, and the modifier it carries as it comes up. Alt Gr and fn are left out: a
+/// Norwegian layout makes Alt Gr a level shift, and fn never reaches the desktop.
+fn hyprland_key(key: &HoldKey) -> Option<(String, &'static str)> {
+    Some(match key {
         HoldKey::RightControl => ("Control_R".to_owned(), "CTRL"),
         HoldKey::LeftControl => ("Control_L".to_owned(), "CTRL"),
         HoldKey::RightShift => ("Shift_R".to_owned(), "SHIFT"),
@@ -113,12 +119,89 @@ pub fn hyprland_binding(key: &HoldKey) -> Option<[String; 2]> {
         HoldKey::LeftCommand => ("Super_L".to_owned(), "SUPER"),
         HoldKey::Function(number) => (format!("F{number}"), ""),
         HoldKey::RightOption | HoldKey::Fn | HoldKey::Unknown(_) => return None,
-    };
+    })
+}
+
+/// The Hyprland lines that hold `key` for Skald: `skald start` as it goes down, `skald stop` as it comes up.
+/// A modifier coming up still carries its own kind, so the release line names it.
+pub fn hyprland_binding(key: &HoldKey) -> Option<[String; 2]> {
+    let (name, kind) = hyprland_key(key)?;
     Some([
         format!("bindn = , {name}, exec, skald start"),
         format!("bindrn = {kind}, {name}, exec, skald stop"),
     ])
 }
+
+/// The same in Omarchy's Lua configuration (D-84): one call of Omarchy's `o.bind_hold`, which runs
+/// `skald start` as the key goes down and `skald stop` as it comes up, broken after the key and after each
+/// half so it reads in the field. The helper's release half ignores the modifiers, so it names no kind, and
+/// `non_consuming` lets the key through to the app in front, as the n in `bindn` does. Trimmed and joined
+/// with spaces, the lines are the one line packaging/linux gives.
+pub fn omarchy_binding(key: &HoldKey) -> Option<[String; 4]> {
+    let (name, _) = hyprland_key(key)?;
+    Some([
+        format!("o.bind_hold(\"{name}\","),
+        "  \"Start Skald (push-to-talk)\", \"skald start\",".to_owned(),
+        "  \"Stop Skald (push-to-talk)\", \"skald stop\",".to_owned(),
+        "  { non_consuming = true })".to_owned(),
+    ])
+}
+
+/// The lines that hold `key` in the language the desktop's Hyprland configuration is written in.
+pub fn binding(key: &HoldKey, config: HyprlandConfig) -> Option<Vec<String>> {
+    match config {
+        HyprlandConfig::Hyprlang => hyprland_binding(key).map(Vec::from),
+        HyprlandConfig::OmarchyLua => omarchy_binding(key).map(Vec::from),
+    }
+}
+
+/// What the field says over the lines that bind the key: that the desktop holds it, where the lines go, and
+/// the key they hold, «høyre Ctrl».
+pub fn binding_intro(config: HyprlandConfig, name: &str, say: Language) -> String {
+    match config {
+        HyprlandConfig::Hyprlang => say.pick(
+            format!(
+                "Skrivebordet holder tasten. Med disse linjene i Hyprland-oppsettet holder du {name}:"
+            ),
+            format!(
+                "Skrivebordet held tasten. Med desse linjene i Hyprland-oppsettet held du {name}:"
+            ),
+        ),
+        HyprlandConfig::OmarchyLua => say.pick(
+            format!("Skrivebordet holder tasten. Med dette i {OMARCHY_BINDINGS} holder du {name}:"),
+            format!("Skrivebordet held tasten. Med dette i {OMARCHY_BINDINGS} held du {name}:"),
+        ),
+    }
+}
+
+/// What the field says in place of the lines for a key Hyprland cannot bind, as Alt Gr.
+pub fn not_bindable(name: &str, say: Language) -> String {
+    say.pick(
+        format!("Hyprland kan ikke binde {name} slik. Velg en annen tast."),
+        format!("Hyprland kan ikkje binde {name} slik. Vel ein annan tast."),
+    )
+}
+
+/// Under the lines: the key Skald names is set apart from the desktop's binding.
+pub fn binding_note(config: HyprlandConfig, say: Language) -> &'static str {
+    match config {
+        HyprlandConfig::Hyprlang => say.pick(
+            "Tasten Skald viser, velger du med «skald config set hold_key», med samme tast som i \
+             linjene.",
+            "Tasten Skald viser, vel du med «skald config set hold_key», med same tast som i \
+             linjene.",
+        ),
+        HyprlandConfig::OmarchyLua => say.pick(
+            "Tasten Skald viser, velger du med «skald config set hold_key», med samme tast som i \
+             bindings.lua.",
+            "Tasten Skald viser, vel du med «skald config set hold_key», med same tast som i \
+             bindings.lua.",
+        ),
+    }
+}
+
+/// The file Omarchy keeps the user's own key bindings in.
+const OMARCHY_BINDINGS: &str = "~/.config/hypr/bindings.lua";
 
 /// One setting's options, of which one is chosen.
 #[derive(Debug, Clone, PartialEq)]
@@ -286,7 +369,12 @@ impl General {
         let config = &model.config;
         let say = config.language;
         Self {
-            hold_key: HoldKeyField::of(&config.hold_key, model.capturing_hold_key, say),
+            hold_key: HoldKeyField::of(
+                &config.hold_key,
+                model.capturing_hold_key,
+                say,
+                model.hyprland,
+            ),
             language: Choices {
                 options: [(Language::Bokmal, "Bokmål"), (Language::Nynorsk, "Nynorsk")]
                     .into_iter()
@@ -1026,9 +1114,22 @@ mod tests {
         if cfg!(target_os = "linux") {
             assert!(matches!(
                 general.hold_key.choosing,
-                Choosing::Bound(Some(_))
+                Choosing::Bound {
+                    config: HyprlandConfig::Hyprlang,
+                    lines: Some(_),
+                }
             ));
             assert_eq!(general.hold_key.button(), None);
+            let mut omarchy = model(|config| config.hold_key = HoldKey::RightCommand);
+            omarchy.hyprland = HyprlandConfig::OmarchyLua;
+            assert_eq!(
+                General::of(&omarchy).hold_key.choosing,
+                Choosing::Bound {
+                    config: HyprlandConfig::OmarchyLua,
+                    lines: binding(&HoldKey::RightCommand, HyprlandConfig::OmarchyLua),
+                },
+                "on Omarchy the field shows o.bind_hold for the key set"
+            );
             return;
         }
         assert_eq!(
@@ -1076,6 +1177,120 @@ mod tests {
         );
         assert_eq!(hyprland_binding(&HoldKey::RightOption), None);
         assert_eq!(hyprland_binding(&HoldKey::Fn), None);
+    }
+
+    /// The `o.bind_hold` for `key` as one line, the way packaging/linux gives it.
+    fn omarchy_line(key: &HoldKey) -> Option<String> {
+        let lines = omarchy_binding(key)?;
+        Some(
+            lines
+                .iter()
+                .map(|line| line.trim())
+                .collect::<Vec<_>>()
+                .join(" "),
+        )
+    }
+
+    #[test]
+    fn omarchy_binds_every_key_hyprland_can_with_one_bind_hold() {
+        // The line Thomas holds right ⌘ with on Omarchy (#40), Super_R on Linux.
+        assert_eq!(
+            omarchy_line(&HoldKey::RightCommand).as_deref(),
+            Some(
+                "o.bind_hold(\"Super_R\", \"Start Skald (push-to-talk)\", \"skald start\", \
+                 \"Stop Skald (push-to-talk)\", \"skald stop\", { non_consuming = true })"
+            )
+        );
+        let keys = [
+            (HoldKey::RightControl, "Control_R"),
+            (HoldKey::LeftControl, "Control_L"),
+            (HoldKey::RightShift, "Shift_R"),
+            (HoldKey::LeftShift, "Shift_L"),
+            (HoldKey::LeftOption, "Alt_L"),
+            (HoldKey::RightCommand, "Super_R"),
+            (HoldKey::LeftCommand, "Super_L"),
+            (HoldKey::Function(1), "F1"),
+            (HoldKey::Function(13), "F13"),
+            (HoldKey::Function(19), "F19"),
+        ];
+        for (key, name) in keys {
+            let lines = omarchy_binding(&key).unwrap();
+            assert_eq!(lines[0], format!("o.bind_hold(\"{name}\","), "{key:?}");
+            assert_eq!(
+                lines[1..],
+                [
+                    "  \"Start Skald (push-to-talk)\", \"skald start\",",
+                    "  \"Stop Skald (push-to-talk)\", \"skald stop\",",
+                    "  { non_consuming = true })",
+                ],
+                "{key:?}"
+            );
+            assert_eq!(
+                binding(&key, HyprlandConfig::OmarchyLua),
+                Some(Vec::from(lines)),
+                "{key:?}"
+            );
+            assert_eq!(
+                binding(&key, HyprlandConfig::Hyprlang),
+                hyprland_binding(&key).map(Vec::from),
+                "{key:?}"
+            );
+            // Lua's own long-line form: four lines short enough for the field.
+            assert!(
+                omarchy_binding(&key)
+                    .unwrap()
+                    .iter()
+                    .all(|line| line.chars().count() <= 48),
+                "{key:?}"
+            );
+        }
+        for key in [
+            HoldKey::RightOption,
+            HoldKey::Fn,
+            HoldKey::Unknown("right-hyper".into()),
+        ] {
+            assert_eq!(omarchy_binding(&key), None, "{key:?}");
+            assert_eq!(binding(&key, HyprlandConfig::OmarchyLua), None, "{key:?}");
+        }
+    }
+
+    #[test]
+    fn the_shipped_files_hold_the_lines_the_field_shows_for_right_ctrl() {
+        let conf = include_str!("../../../packaging/linux/hyprland.conf");
+        let lua = include_str!("../../../packaging/linux/hyprland.lua");
+        let readmes = [
+            include_str!("../../../packaging/linux/README.md"),
+            include_str!("../../../README.md"),
+        ];
+        let holds = |text: &str, line: &str| text.lines().any(|shipped| shipped == line);
+        for line in hyprland_binding(&HoldKey::RightControl).unwrap() {
+            assert!(holds(conf, &line), "{line}");
+            assert!(readmes.iter().all(|readme| holds(readme, &line)), "{line}");
+        }
+        let line = omarchy_line(&HoldKey::RightControl).unwrap();
+        assert!(holds(lua, &line), "{line}");
+        assert!(readmes.iter().all(|readme| holds(readme, &line)), "{line}");
+    }
+
+    #[test]
+    fn the_field_says_where_the_lines_go() {
+        let say = |config, language| binding_intro(config, "høyre Super", language);
+        assert_eq!(
+            say(HyprlandConfig::Hyprlang, Language::Bokmal),
+            "Skrivebordet holder tasten. Med disse linjene i Hyprland-oppsettet holder du høyre Super:"
+        );
+        assert_eq!(
+            say(HyprlandConfig::OmarchyLua, Language::Bokmal),
+            "Skrivebordet holder tasten. Med dette i ~/.config/hypr/bindings.lua holder du høyre Super:"
+        );
+        assert_eq!(
+            binding_intro(HyprlandConfig::OmarchyLua, "høgre Super", Language::Nynorsk),
+            "Skrivebordet held tasten. Med dette i ~/.config/hypr/bindings.lua held du høgre Super:"
+        );
+        assert!(
+            binding_note(HyprlandConfig::OmarchyLua, Language::Bokmal).ends_with("bindings.lua.")
+        );
+        assert!(binding_note(HyprlandConfig::Hyprlang, Language::Bokmal).ends_with("linjene."));
     }
 
     #[test]
@@ -1360,6 +1575,12 @@ mod tests {
             keys_taken(say).to_owned(),
         ];
         texts.extend(general.hold_key.warning.clone());
+        let name = &general.hold_key.name;
+        for config in [HyprlandConfig::Hyprlang, HyprlandConfig::OmarchyLua] {
+            texts.push(binding_intro(config, name, say));
+            texts.push(binding_note(config, say).to_owned());
+        }
+        texts.push(not_bindable(name, say));
         texts.extend(general.language.options.iter().map(|c| c.label.to_string()));
         texts.extend(
             general

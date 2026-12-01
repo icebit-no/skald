@@ -33,6 +33,21 @@ pub struct SettingsModel {
     pub compute: Option<Compute>,
     /// The window waits for the key the user presses to choose the hold key.
     pub capturing_hold_key: bool,
+    /// The language Hyprland's configuration is written in on this desktop, which decides the lines the
+    /// hold key's field shows on Linux (D-84). The app reads it once at start.
+    pub hyprland: HyprlandConfig,
+}
+
+/// The language a Linux desktop's Hyprland configuration is written in, and so the lines that bind the hold
+/// key (D-84).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum HyprlandConfig {
+    /// Hyprland's own configuration language: `bindn` and `bindrn` lines in its configuration.
+    #[default]
+    Hyprlang,
+    /// Omarchy's configuration in Lua, with the helpers Omarchy defines: an `o.bind_hold` line in
+    /// `~/.config/hypr/bindings.lua`.
+    OmarchyLua,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

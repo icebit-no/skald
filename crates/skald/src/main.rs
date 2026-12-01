@@ -53,8 +53,15 @@ fn main() -> ExitCode {
         windows::console::attach_to_parent();
     }
     let result = match invocation {
-        Ok(Invocation::Help) => {
-            println!("{}", cli::HELP);
+        Ok(Invocation::Help { dir }) => {
+            #[cfg(target_os = "linux")]
+            let lines = linux::hyprland::installed_lines();
+            #[cfg(not(target_os = "linux"))]
+            let lines: Option<std::path::PathBuf> = None;
+            println!(
+                "{}",
+                cli::help(&hold_key_named(dir.as_deref()), lines.as_deref())
+            );
             Ok(())
         }
         Ok(Invocation::Version) => {
@@ -83,6 +90,17 @@ fn main() -> ExitCode {
             ExitCode::from(exit.code())
         }
     }
+}
+
+/// The key `skald --help` names: the one the configuration sets, read as the commands read it, or the
+/// system's own, which Skald listens for in its place, when the file cannot be read or names a key this
+/// Skald cannot listen for.
+fn hold_key_named(dir: Option<&std::path::Path>) -> String {
+    files::paths(dir)
+        .ok()
+        .and_then(|paths| files::read_config(&paths.config_file()).ok())
+        .and_then(|config| keys::listened(&config.hold_key).ok())
+        .map_or_else(|| skald_core::config::HoldKey::default().name(), keys::name)
 }
 
 /// Runs skald-bench, with the built-in Silero VAD put in the models folder first, where it reads it unless

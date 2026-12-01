@@ -3,7 +3,7 @@
 //! with the folder `--dir` names, and `skald bench …` goes to skald-bench.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Options {
@@ -20,7 +20,10 @@ pub(crate) struct Options {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Invocation {
     Dictate(Options),
-    Help,
+    /// With the folder `--dir` named before it, whose configuration sets the key the help names.
+    Help {
+        dir: Option<PathBuf>,
+    },
     Version,
     /// The command and everything after it, and the options before it this binary does not take, such as
     /// `--json`.
@@ -58,7 +61,7 @@ pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Invocati
             "--vad" => options.vad = Some(path("--vad")?),
             "-v" | "--verbose" => options.verbose = true,
             "--terminal" => options.terminal = true,
-            "-h" | "--help" => return Ok(Invocation::Help),
+            "-h" | "--help" => return Ok(Invocation::Help { dir: options.dir }),
             "-V" | "--version" => return Ok(Invocation::Version),
             flag if flag.starts_with('-') => theirs.push(arg),
             "bench" => {
@@ -85,55 +88,94 @@ pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Invocati
     }
 }
 
-// What `skald` with no command does, with this system's key, chord and place for the item: a literal, as
-// the help is put together from literals.
+/// The width the help is wrapped to.
+const WIDTH: usize = 80;
+
+/// What `skald --help` says. `key` names the key held to talk, as the configuration sets it, «høyre Super»;
+/// `lines` is the folder the Hyprland lines were installed in beside skald, on Linux, when they were.
+pub(crate) fn help(key: &str, lines: Option<&Path>) -> String {
+    format!(
+        "Skald: norsk tale til tekst, rett på maskinen.\n\nBruk: skald [valg]\n\n{}\n{OPTIONS}",
+        wrap(&how_it_runs(key, lines), WIDTH)
+    )
+}
+
+/// What `skald` with no command does, with this system's place for the item, the key set and this system's
+/// chord.
 #[cfg(target_os = "macos")]
-macro_rules! how_it_runs {
-    () => {
-        "Uten kommando starter skald, med ᚨ i menylinjen: hold høyre ⌘, snakk, slipp, og
-teksten settes inn der markøren er. ⌃⌘X starter og stopper et håndfritt opptak.
-Avslutt Skald fra menyen, eller med Ctrl-C i terminalen.
-"
-    };
+fn how_it_runs(key: &str, _lines: Option<&Path>) -> String {
+    format!(
+        "Uten kommando starter skald, med ᚨ i menylinjen: hold {key}, snakk, slipp, og teksten settes inn \
+         der markøren er. ⌃⌘X starter og stopper et håndfritt opptak. Avslutt Skald fra menyen, eller med \
+         Ctrl-C i terminalen."
+    )
 }
+
+/// On Linux the desktop holds the keys, so the help says where the lines that bind them are: the settings
+/// window shows the hold key's, and all of them are in the folder installed beside skald, or in the README
+/// on GitHub for a skald that came without them. The address ends the paragraph with no full stop after it,
+/// which a terminal would take into the link.
 #[cfg(target_os = "linux")]
-macro_rules! how_it_runs {
-    () => {
-        "Uten kommando starter skald, med ᚨ i panelet: hold høyre Ctrl, snakk, slipp, og
-teksten settes inn der markøren er. Ctrl+Super+X starter og stopper et håndfritt
-opptak. Skrivebordet holder tastene og kaller skald start, skald stop og skald
-toggle; Hyprland-linjene står i packaging/linux. Avslutt Skald fra menyen, eller
-med Ctrl-C i terminalen.
-"
+fn how_it_runs(key: &str, lines: Option<&Path>) -> String {
+    let all = match lines {
+        Some(folder) => format!(
+            "i {}: hyprland.conf for Hyprland og hyprland.lua for Omarchy.",
+            folder.display()
+        ),
+        None => format!("på {LINUX_README}"),
     };
+    format!(
+        "Uten kommando starter skald, med ᚨ i panelet: hold {key}, snakk, slipp, og teksten settes inn der \
+         markøren er. Ctrl+Super+X starter og stopper et håndfritt opptak. Avslutt Skald fra menyen, eller \
+         med Ctrl-C i terminalen. Skrivebordet holder tastene og kaller skald start, skald stop og skald \
+         toggle. Innstillingsvinduet viser Hyprland-linjene for tasten under «Tasten du holder inne for å \
+         snakke»; alle linjene står {all}"
+    )
 }
+
+/// The Linux README, with every line for Hyprland, where a skald without them installed beside it finds them.
+#[cfg(target_os = "linux")]
+const LINUX_README: &str = "https://github.com/icebit-no/skald/blob/main/packaging/linux/README.md";
+
 #[cfg(windows)]
-macro_rules! how_it_runs {
-    () => {
-        "Uten kommando starter skald, med ᚨ i systemstatusfeltet: hold høyre Ctrl, snakk,
-slipp, og teksten settes inn der markøren er. Ctrl+Win+X starter og stopper et
-håndfritt opptak. Avslutt Skald fra menyen; med --terminal, med Ctrl-C.
-"
-    };
+fn how_it_runs(key: &str, _lines: Option<&Path>) -> String {
+    format!(
+        "Uten kommando starter skald, med ᚨ i systemstatusfeltet: hold {key}, snakk, slipp, og teksten \
+         settes inn der markøren er. Ctrl+Win+X starter og stopper et håndfritt opptak. Avslutt Skald fra \
+         menyen; med --terminal, med Ctrl-C."
+    )
 }
+
 #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-macro_rules! how_it_runs {
-    () => {
-        "Uten kommando starter skald: hold høyre Ctrl, snakk, slipp, og teksten settes inn
-der markøren er. Avslutt Skald med Ctrl-C i terminalen.
-"
-    };
+fn how_it_runs(key: &str, _lines: Option<&Path>) -> String {
+    format!(
+        "Uten kommando starter skald: hold {key}, snakk, slipp, og teksten settes inn der markøren er. \
+         Avslutt Skald med Ctrl-C i terminalen."
+    )
 }
 
-pub(crate) const HELP: &str = concat!(
-    "\
-Skald: norsk tale til tekst, rett på maskinen.
+/// The words of `text` on lines no wider than `width`, a word longer than that on a line of its own.
+fn wrap(text: &str, width: usize) -> String {
+    let mut wrapped = String::new();
+    let mut line = 0;
+    for word in text.split_whitespace() {
+        let length = word.chars().count();
+        if line > 0 && line + 1 + length > width {
+            wrapped.push('\n');
+            line = 0;
+        }
+        if line > 0 {
+            wrapped.push(' ');
+            line += 1;
+        }
+        wrapped.push_str(word);
+        line += length;
+    }
+    wrapped.push('\n');
+    wrapped
+}
 
-Bruk: skald [valg]
-
-",
-    how_it_runs!(),
-    "
+const OPTIONS: &str = "\
 Valg:
   --terminal       ta imot diktering i terminalen, uten overlegg og meny
   --dir <mappe>    hold innstillinger, historikk og modeller i denne ene mappen
@@ -144,8 +186,7 @@ Valg:
   -V, --version    vis versjonen
 
 Kommandoene for opptak, Kenningar, rettinger, innstillinger og historikk: skald help
-Testsett gjennom konfigurasjonene: skald bench --help"
-);
+Testsett gjennom konfigurasjonene: skald bench --help";
 
 #[cfg(test)]
 mod tests {
@@ -191,8 +232,15 @@ mod tests {
 
     #[test]
     fn help_and_version_win_over_the_rest() {
-        assert_eq!(parse(&["-v", "--help"]), Ok(Invocation::Help));
-        assert_eq!(parse(&["-h"]), Ok(Invocation::Help));
+        assert_eq!(parse(&["-v", "--help"]), Ok(Invocation::Help { dir: None }));
+        assert_eq!(parse(&["-h"]), Ok(Invocation::Help { dir: None }));
+        assert_eq!(
+            parse(&["--dir", "/tmp/s", "--help", "last"]),
+            Ok(Invocation::Help {
+                dir: Some(PathBuf::from("/tmp/s"))
+            }),
+            "the folder whose configuration names the key"
+        );
         assert_eq!(parse(&["--version"]), Ok(Invocation::Version));
         assert_eq!(parse(&["-V"]), Ok(Invocation::Version));
     }
@@ -260,6 +308,66 @@ mod tests {
                 Err("Valgene til skald bench står etter «bench».".into())
             );
         }
+    }
+
+    #[test]
+    fn the_help_names_the_key_set() {
+        let super_key = help("høyre Super", None);
+        assert!(super_key.contains("hold høyre Super, snakk"), "{super_key}");
+        assert!(!super_key.contains("høyre Ctrl"), "{super_key}");
+        assert!(
+            super_key.starts_with("Skald: norsk tale til tekst"),
+            "{super_key}"
+        );
+        assert!(super_key.ends_with("skald bench --help"), "{super_key}");
+        let f13 = help("F13", None);
+        assert!(f13.contains("hold F13, snakk"), "{f13}");
+    }
+
+    #[test]
+    fn what_skald_does_with_no_command_is_wrapped_to_the_terminal() {
+        let folder = Path::new("/usr/share/skald");
+        for key in ["høyre ⌘", "venstre Windows-tast", "F13"] {
+            for lines in [None, Some(folder)] {
+                let paragraph = wrap(&how_it_runs(key, lines), WIDTH);
+                assert!(help(key, lines).contains(&paragraph));
+                for line in paragraph.lines() {
+                    assert!(
+                        line.chars().count() <= WIDTH || !line.contains(' '),
+                        "{line}"
+                    );
+                }
+            }
+        }
+        assert_eq!(wrap("en to tre", 6), "en to\ntre\n");
+        assert_eq!(wrap("en https://a.b/c d", 5), "en\nhttps://a.b/c\nd\n");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn on_linux_the_help_says_where_the_lines_are_for_an_installed_skald() {
+        let installed = help("høyre Ctrl", Some(Path::new("/usr/share/skald")));
+        let one_line = installed.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            one_line.contains("«Tasten du holder inne for å snakke»"),
+            "{installed}"
+        );
+        assert!(
+            one_line.contains(
+                "i /usr/share/skald: hyprland.conf for Hyprland og hyprland.lua for Omarchy."
+            ),
+            "{installed}"
+        );
+        assert!(!one_line.contains("packaging/linux"), "{installed}");
+
+        let built = wrap(&how_it_runs("høyre Ctrl", None), WIDTH);
+        assert!(
+            built.ends_with(
+                "\nhttps://github.com/icebit-no/skald/blob/main/packaging/linux/README.md\n"
+            ),
+            "the address alone, with nothing after it: {built}"
+        );
+        assert!(!built.contains("/usr/share/skald"), "{built}");
     }
 
     #[test]

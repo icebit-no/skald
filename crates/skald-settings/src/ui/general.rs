@@ -16,8 +16,8 @@ use super::controls::{
 use super::view::SettingsView;
 use crate::action::Change;
 use crate::general::{
-    Choices, Choosing, ComputeLine, General, HoldKeyField, MicrophoneRow, ModelRow, keys_taken,
-    press_a_key,
+    Choices, Choosing, ComputeLine, General, HoldKeyField, MicrophoneRow, ModelRow, binding_intro,
+    binding_note, keys_taken, not_bindable, press_a_key,
 };
 use skald_ui::Palette;
 use skald_ui::look::{self, focus_ring};
@@ -371,23 +371,11 @@ impl SettingsView {
         if waiting {
             elements.push(note(keys_taken(say), p));
         }
-        if let Choosing::Bound(binding) = &field.choosing {
+        if let Choosing::Bound { config, lines } = &field.choosing {
             let name = &field.name;
-            match binding {
+            match lines {
                 Some(lines) => {
-                    elements.push(note(
-                        &say.pick(
-                            format!(
-                                "Skrivebordet holder tasten. Med disse linjene i Hyprland-oppsettet \
-                                 holder du {name}:"
-                            ),
-                            format!(
-                                "Skrivebordet held tasten. Med desse linjene i Hyprland-oppsettet held \
-                                 du {name}:"
-                            ),
-                        ),
-                        p,
-                    ));
+                    elements.push(note(&binding_intro(*config, name, say), p));
                     elements.push(
                         div()
                             .flex()
@@ -404,23 +392,9 @@ impl SettingsView {
                             .into_any_element(),
                     );
                 }
-                None => elements.push(note(
-                    &say.pick(
-                        format!("Hyprland kan ikke binde {name} slik. Velg en annen tast."),
-                        format!("Hyprland kan ikkje binde {name} slik. Vel ein annan tast."),
-                    ),
-                    p,
-                )),
+                None => elements.push(note(&not_bindable(name, say), p)),
             }
-            elements.push(note(
-                say.pick(
-                    "Tasten Skald viser, velger du med skald config set hold_key, med samme tast som i \
-                     linjene.",
-                    "Tasten Skald viser, vel du med skald config set hold_key, med same tast som i \
-                     linjene.",
-                ),
-                p,
-            ));
+            elements.push(note(binding_note(*config, say), p));
         }
         if let Some(warning) = &field.warning {
             elements.push(controls::message(warning.clone(), p).into_any_element());

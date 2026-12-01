@@ -12,7 +12,7 @@ use skald_core::config::{HoldKey, Language, OverlayTheme};
 use skald_core::state::State;
 use skald_firstrun::{MicrophoneProblem, TestDictation, TestFailure};
 use skald_models::MODELS;
-use skald_settings::{Change, ModelState, SettingsModel, TokenCounter};
+use skald_settings::{Change, HyprlandConfig, ModelState, SettingsModel, TokenCounter};
 use skald_tray::{Action as TrayAction, Activity, Microphone, TrayModel};
 
 use crate::events::{Ending, Event, MicrophoneList};
@@ -66,6 +66,9 @@ pub(crate) struct Screen {
     carving: usize,
     /// The settings window waits for the key the user presses to choose the hold key.
     capturing_hold_key: bool,
+    /// The language Hyprland's configuration is written in, for the hold key's lines in the settings
+    /// window on Linux (D-84).
+    hyprland: HyprlandConfig,
 }
 
 impl Default for Screen {
@@ -81,11 +84,22 @@ impl Default for Screen {
             recording: false,
             carving: 0,
             capturing_hold_key: false,
+            hyprland: HyprlandConfig::default(),
         }
     }
 }
 
 impl Screen {
+    /// The screen as the app starts, with what of the desktop it shows read once: on Linux, the language
+    /// Hyprland's configuration is written in.
+    pub(crate) fn at_start() -> Self {
+        Self {
+            #[cfg(target_os = "linux")]
+            hyprland: crate::linux::hyprland::config(),
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn theme(&self) -> &OverlayTheme {
         &self.config.overlay_theme
     }
@@ -264,6 +278,7 @@ impl Screen {
                 skald_engine::Compute::Cpu => skald_settings::Compute::Cpu,
             }),
             capturing_hold_key: self.capturing_hold_key,
+            hyprland: self.hyprland,
         }
     }
 

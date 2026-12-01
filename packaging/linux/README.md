@@ -42,7 +42,8 @@ gives the `curl` line when it is missing.
 «Start Skald ved innlogging» (`skald config set start_at_login true`) writes an autostart entry,
 `~/.config/autostart/skald.desktop`, which desktops that follow the autostart specification start at login,
 as Hyprland does when uwsm runs it. A compositor that ignores autostart entries starts Skald from its own
-configuration instead; for Hyprland that is `exec-once = skald` (on Omarchy, `~/.config/hypr/autostart.conf`).
+configuration instead; for Hyprland that is `exec-once = skald`, and in Omarchy's Lua configuration
+`o.launch_on_start("skald")` in `~/.config/hypr/autostart.lua`, as Omarchy's template there shows.
 
 Hyprland tiles the first-run and settings windows like any other. To float them, add a rule for Skald's
 windows, which name themselves `app.icebit.skald`:
@@ -51,11 +52,26 @@ windows, which name themselves `app.icebit.skald`:
 windowrule = float, class:^(app\.icebit\.skald)$
 ```
 
+In Omarchy's Lua configuration ([below](#omarchys-configuration-in-lua)) the rule goes in
+`~/.config/hypr/hyprland.lua`:
+
+```lua
+o.window("^(app\\.icebit\\.skald)$", { float = true })
+```
+
 ## The key
 
 A Wayland desktop gives the keyboard to no program, so Hyprland holds the key for Skald. Skald never reads
-the keyboard itself (`/dev/input`) and needs no `input` group (D-47). Add these lines to Hyprland's
-configuration (on Omarchy, `~/.config/hypr/bindings.conf`):
+the keyboard itself (`/dev/input`) and needs no `input` group (D-47). Hyprland's configuration is written in
+its own language, or on Omarchy 4.5 with Hyprland 0.56 in Lua, with Omarchy's helpers; the lines for each
+follow. The settings window's «Tasten du holder inne for å snakke» shows the lines for the key set in the
+language it finds: Omarchy's Lua where Omarchy's helpers are installed,
+`$OMARCHY_PATH/default/hypr/helpers.lua`, and Hyprland's own language anywhere else (D-84).
+
+### Hyprland's own configuration
+
+Add these lines to Hyprland's configuration, `~/.config/hypr/hyprland.conf` (on an Omarchy from before its Lua
+configuration, `~/.config/hypr/bindings.conf`):
 
 ```ini
 # Hold right Ctrl to talk to Skald. The n lets right Ctrl through, so right Ctrl+C still copies.
@@ -65,13 +81,44 @@ bindrn = CTRL, Control_R, exec, skald stop
 bind = CTRL SUPER, X, exec, skald toggle
 ```
 
-Another key works the same way: the settings window's «Tasten du holder inne for å snakke» shows the two
-lines for the key set, such as `Shift_R` with `SHIFT`, `Super_L` with `SUPER` or `F13` with nothing before the
-comma, and `skald config set hold_key right-shift` makes the hint and the menu name it (D-61).
+Another key works the same way: the settings window shows the two lines for the key set, such as `Shift_R`
+with `SHIFT`, `Super_L` with `SUPER` or `F13` with nothing before the comma, and `skald config set hold_key
+right-shift` makes the hint and the menu name it (D-61).
 
 The release line names CTRL because Hyprland matches the release of a modifier with that modifier still in
 its mask. If the press does not start a take, add the press line once more with `CTRL` before the comma; a
 press or a release that arrives twice counts once.
+
+### Omarchy's configuration in Lua
+
+Omarchy 4.5 configures Hyprland 0.56 in Lua, in `~/.config/hypr/hyprland.lua`, `bindings.lua` and the files
+beside them, with helpers of its own. Add these lines to the end of `~/.config/hypr/bindings.lua`:
+
+```lua
+-- Hold right Ctrl to talk to Skald: the press starts a take and the release stops it. non_consuming lets
+-- right Ctrl through, so right Ctrl+C still copies.
+o.bind_hold("Control_R", "Start Skald (push-to-talk)", "skald start", "Stop Skald (push-to-talk)", "skald stop", { non_consuming = true })
+-- Ctrl+Super+X starts and stops a hands-free take, and reaches no other app.
+o.rebind("SUPER + CTRL + X", "Toggle Skald (hands-free)", "skald toggle")
+```
+
+`o.bind_hold` binds the press to `skald start` and the release to `skald stop`. Its release half ignores the
+modifiers and is transparent, so it runs with the key's own modifier still down, and after another key was
+let go during the hold, where a plain release binding is skipped; it runs only after its own press, and
+passes the key on. `o.rebind` takes the chord from Omarchy's own dictation: an Omarchy migration keeps
+Ctrl+Super+X bound to it for those who used it before, and a plain `o.bind` would leave the chord to both.
+
+Another key goes in place of `Control_R` and needs nothing else, since the release names no modifier: right
+⌘ on a Mac keyboard is `Super_R` (`skald config set hold_key right-command`), and `Shift_R` or `F13` work the
+same way. The settings window shows the line for the key set. The lines are tried with `Super_R` on a Mac
+keyboard (#40); right Ctrl, the default, is not yet tried with them on a real keyboard. If its press does not
+start a take, try `ignore_mods = true` among the options, as Omarchy's own dictation key on right Alt has it.
+`hyprctl reload` and then `hyprctl configerrors` say whether Hyprland took the lines.
+
+`/usr/share/skald/hyprland.lua` holds these lines with the window rule above and the layer rule below; a line
+`dofile("/usr/share/skald/hyprland.lua")` at the end of `~/.config/hypr/hyprland.lua` loads them all.
+
+### Either way
 
 A take arms once the key has been down for 200 ms and ends when it comes up, as on macOS. Skald knows only
 the key the binding reports, so another key pressed with right Ctrl does not cancel the take: a shortcut held
@@ -96,8 +143,9 @@ bind = CTRL SUPER, X, global, app.icebit.skald:hands-free
 ```
 
 Hyprland then sends the press and the release through the portal, and no `skald` process starts at each
-press. KDE Plasma and GNOME have the portal too and ask for the key in their own settings; whether they report
-the release has not been tried.
+press. These are lines in Hyprland's own language; the same in Omarchy's Lua has not been tried. KDE Plasma
+and GNOME have the portal too and ask for the key in their own settings; whether they report the release has
+not been tried.
 
 ## The menu
 
@@ -117,11 +165,17 @@ layerrule = blur, skald
 layerrule = ignorezero, skald
 ```
 
+In Omarchy's Lua configuration, in `~/.config/hypr/hyprland.lua`:
+
+```lua
+hl.layer_rule({ match = { namespace = "^skald$" }, blur = true, ignore_alpha = 0 })
+```
+
 ## The release tarball
 
 `packaging/linux/tarball.sh` packs `target/dist/skald-VERSION-linux-ARCH.tar.gz`, with its SHA-256 beside it,
 for the release (D-52): the release `skald`, the desktop entry `app.icebit.skald.desktop` and the icons in
-`hicolor`, these Hyprland lines as `share/skald/hyprland.conf`, this README, the licence and
-THIRD-PARTY-NOTICES, laid out as under `/usr`. The same checkout packs to the same bytes. Arch's
-package is made from it ([packaging/arch](../arch/README.md)); the release workflow attaches the tarball to the
-GitHub release and pushes the package to the AUR ([RELEASING.md](../RELEASING.md)).
+`hicolor`, these Hyprland lines as `share/skald/hyprland.conf` and Omarchy's as `share/skald/hyprland.lua`,
+this README, the licence and THIRD-PARTY-NOTICES, laid out as under `/usr`. The same checkout packs to the
+same bytes. Arch's package is made from it ([packaging/arch](../arch/README.md)); the release workflow
+attaches the tarball to the GitHub release and pushes the package to the AUR ([RELEASING.md](../RELEASING.md)).

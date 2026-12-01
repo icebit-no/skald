@@ -66,9 +66,25 @@ target/release/skald
 
 Other distributions need the same libraries; the Debian and Ubuntu names are in
 [linux.yml](.github/workflows/linux.yml). The model computes on the GPU through its Vulkan driver, or on the
-CPU without one. Wayland gives the keyboard to no program, so Skald hears the key
-through the desktop's key bindings: add the lines in [packaging/linux](packaging/linux/README.md), which also
-says how to start Skald at login. Hold right Ctrl to talk.
+CPU without one. Wayland gives the keyboard to no program, so Skald hears the key through the desktop's key
+bindings. In Hyprland's configuration:
+
+```ini
+bindn = , Control_R, exec, skald start
+bindrn = CTRL, Control_R, exec, skald stop
+bind = CTRL SUPER, X, exec, skald toggle
+```
+
+On Omarchy, which configures Hyprland in Lua, at the end of `~/.config/hypr/bindings.lua`:
+
+```lua
+o.bind_hold("Control_R", "Start Skald (push-to-talk)", "skald start", "Stop Skald (push-to-talk)", "skald stop", { non_consuming = true })
+o.rebind("SUPER + CTRL + X", "Toggle Skald (hands-free)", "skald toggle")
+```
+
+Hold right Ctrl to talk, and Ctrl+Super+X starts and stops a hands-free take. The settings window shows the
+lines for another key. [packaging/linux](packaging/linux/README.md) says what the lines do, gives the rules
+that float Skald's windows and blur the overlay, and says how to start Skald at login.
 
 ## Command line
 

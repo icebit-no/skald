@@ -1,7 +1,8 @@
 #!/bin/sh
 # Packs Skald's Linux release tarball from this checkout: the release `skald`, which is also the command line
-# (D-25), its desktop entry and icons, the Hyprland lines, the README, the licence and THIRD-PARTY-NOTICES. The
-# tree inside is laid out as under /usr, so a package installs it as it is (packaging/arch).
+# (D-25), its desktop entry and icons, the Hyprland lines in Hyprland's own language and in Omarchy's Lua
+# (D-84), the README, the licence and THIRD-PARTY-NOTICES. The tree inside is laid out as under /usr, so a
+# package installs it as it is (packaging/arch).
 #
 #   packaging/linux/tarball.sh           builds skald in release mode first
 #   packaging/linux/tarball.sh BINARY    packs BINARY, built for this checkout's version
@@ -47,6 +48,7 @@ for size in 16 32 64 128 256 512; do
         "$stage/usr/share/icons/hicolor/${size}x${size}/apps/app.icebit.skald.png"
 done
 install -Dm644 packaging/linux/hyprland.conf "$stage/usr/share/skald/hyprland.conf"
+install -Dm644 packaging/linux/hyprland.lua "$stage/usr/share/skald/hyprland.lua"
 install -Dm644 packaging/linux/README.md "$stage/usr/share/doc/skald/README.md"
 install -Dm644 LICENSE "$stage/usr/share/licenses/skald/LICENSE"
 install -Dm644 THIRD-PARTY-NOTICES "$stage/usr/share/licenses/skald/THIRD-PARTY-NOTICES"

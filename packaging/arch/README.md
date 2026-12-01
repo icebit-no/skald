@@ -38,8 +38,9 @@ removes it again. Then it writes the `PKGBUILD` and `.SRCINFO` that go to the AU
 ## What the package holds and needs
 
 The tarball's tree is installed under `/usr` as it is: `skald`, its desktop entry and icons (the name
-`app.icebit.skald`), the Hyprland lines in `/usr/share/skald/hyprland.conf`, the Linux README, and the licence
-with THIRD-PARTY-NOTICES under `/usr/share/licenses/skald-bin/`.
+`app.icebit.skald`), the Hyprland lines in `/usr/share/skald/hyprland.conf` and, for Omarchy's configuration in
+Lua, `/usr/share/skald/hyprland.lua`, the Linux README, and the licence with THIRD-PARTY-NOTICES under
+`/usr/share/licenses/skald-bin/`.
 
 The dependencies are what the binary links (glibc, libgcc, libstdc++, alsa-lib, libxcb, libxkbcommon,
 libxkbcommon-x11, vulkan-icd-loader) or opens as it runs (wayland), the programs it runs (wtype for the paste,

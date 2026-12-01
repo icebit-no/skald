@@ -162,6 +162,12 @@ connected microphone. A microphone whose id has changed, as when it is plugged i
 recognised by its name. A microphone that disappears during a take ends the take with what was recorded; the
 next take uses the next one.
 
+On Linux the microphones are those PulseAudio's server lists, which PipeWire desktops run as
+pipewire-pulse: its sources, each by the name the desktop's sound settings show, and none of the monitors that
+record what an output plays. The server's default source is the system's default input, and a take records
+from the source chosen. Without such a server they are ALSA's devices. A microphone unplugged during a take
+is not noticed there yet: the server moves the take to its default source (D-88).
+
 The menu's «Mikrofon» submenu switches at once by pinning the chosen microphone ahead of the order; while it
 is unplugged the order applies, and «Bruk den første som er koblet til» removes the pin. `skald mic use` sets
 the same pin, and `skald mic use --first` removes it. Bluetooth headsets drop to call quality while their microphone is open, so the help text

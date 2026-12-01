@@ -243,11 +243,11 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 
 | Tab | Holds |
 |---|---|
-| Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open), each with its size; the sounds, on or off, with their set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, System) |
+| Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open), each with its size, and a line that says what the loaded model computes on; the sounds, on or off, with their set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, System) |
 | Kenningar | The sentence, the words with the token meter, the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Historikk | «Tekster Skald tar vare på» (Ingen, 3, 5, 10) and «Tøm historikken»; the latest texts, «Kopier», correct a word |
 | Agenter | What `skald`, the skill and the MCP server let the user and an AI agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; `skald mcp`, with Claude Code's line as an example; each command with «Kopier» |
-| Om | Version, models and engine with their licences, where a model's file comes from when that is not its model card's repository, what the model computes on, source link |
+| Om | Version, models and engine with their licences, where a model's file comes from when that is not its model card's repository, source link |
 
 The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Talemodell», «Spill
 av lyd når opptaket starter og slutter», «Kopier også teksten til utklippstavlen», «Start Skald ved innlogging»
@@ -256,17 +256,16 @@ opptaket starter og slutter» is a switch in a row like the other two; while it 
 «Runepinne», «Smidd jern» and «Tromme» ([Sounds](#sounds)) stand under it as radio buttons side by side, and
 choosing one, with the mouse or the keyboard, plays its start and then its end. Turned off, the sets are hidden
 and nothing plays; turned on, it brings back the set chosen before and plays it. Om opens with «Versjon 0.1.0»,
-the licence and the source link centred over the site's line in runes; the wordmark is in the band above. It
-says under «Motoren» what the loaded model computes on: «Talemodellen regner på skjermkortet med Metal», «… med
-Vulkan» or «Talemodellen regner på prosessoren». The window follows the system's light or dark mode and looks
-the same on every system.
+the licence and the source link centred over the site's line in runes; the wordmark is in the band above. The
+window follows the system's light or dark mode and looks the same on every system.
 
 In nynorsk (D-66) the window is «Innstillingar», its tabs Generelt, Kenningar, Historikk, Agentar and Om, and the
 settings «Tasten du held inne for å snakke», «Skriftspråk», «Mikrofonar», «Talemodell», «Spel av lyd når
 opptaket startar og sluttar», «Kopier også teksten til utklippstavla», «Start Skald ved innlogging» and
 «Utsjånaden på overlegget»; Kenningar holds «Setninga», «Ord og namn» and «Rettingar», the system's sound set is
-«Frå systemet», the themes are Usynleg, Runepinne, Smidd jern and System, and Om says «Talemodellen reknar på
-…». Choosing Skriftspråk turns the whole window at once, its title and the empty fields' words with it.
+«Frå systemet», the themes are Usynleg, Runepinne, Smidd jern and System, and the line under «Talemodell» reads «Reknar på
+skjermkortet med Metal», «… med Vulkan», «Reknar på prosessoren» or «Talemodellen er ikkje lasta enno».
+Choosing Skriftspråk turns the whole window at once, its title and the empty fields' words with it.
 
 Generelt shows whole without scrolling in the window as it opens, in light and dark mode, with five microphones
 listed and the sounds on: two columns, the hold key, Skriftspråk and the microphones on the left and the
@@ -292,6 +291,13 @@ says «Laster ned 0,43 av 0,85 GB · brukes når den er klar» meanwhile, and Sk
 and the file switch the same way. A model that will not load leaves the one before in use, and the setting goes
 back to it. In nynorsk the row says «Blir lasta inn …», «Må lastast ned først» and «… · blir brukt når han er
 klar».
+
+Under the list, one line with a small dot says what the loaded model computes on, as information the user
+cannot set (D-83): «Regner på skjermkortet med Metal» on a Mac, «… med Vulkan» on Windows and Linux with a
+driver for it, or «Regner på prosessoren» without one. The dot is gold while the card is used and quiet
+otherwise. Before a model has loaded it reads «Talemodellen er ikke lastet ennå» with a quiet dot, so the user
+sees at a glance whether the graphics card or the processor does the work — which the terminal and the first-run
+window say too (First run).
 
 Agenter opens with what `skald`, the skill and the MCP tools let the user and an AI agent do, naming no agent,
 then three sections, each command on one line in a box with «Kopier», cut in the middle on screen when it is too

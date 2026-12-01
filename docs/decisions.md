@@ -5,6 +5,27 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-83 — Whether the model computes on the graphics card or the processor is shown under Talemodell
+
+2026-12-01, Thomas and Claude.
+
+Skald already knew what the loaded model computes on ([[#D-50]], the Vulkan build), and it tells the user when
+it matters most: the first-run window and the terminal say so when the model loads, and fall back to the
+processor without a Vulkan driver. But once Skald is running there was no standing answer; [design.md](design.md)
+had placed one in Om under «Motoren», and the field (`SettingsModel::compute`) was carried there but never drawn.
+Thomas asked, while planning the Omarchy test ([[#D-7]], #40), for it to be visible and explicit at all times,
+as information and not a choice: a user on an AMD iMac wants to confirm the card is doing the work and not the
+processor.
+
+So the line moves to Generelt, under «Talemodell», where the user looks at the model anyway. One line with a
+small dot sits beneath the model list: «Regner på skjermkortet med Metal», «… med Vulkan» or «Regner på
+prosessoren», and «Talemodellen er ikke lastet ennå» before a model has loaded. The dot is gold while the card
+is used and quiet otherwise, so the state reads at a glance. It is shown always and cannot be set, and Om no
+longer carries it. The wording follows the terminal's and the first-run window's, so the three agree. The data
+is built in `general.rs` as `ComputeLine`, tested without a screen like the rest of the tab. Changed:
+`crates/skald-settings/src/general.rs`, `crates/skald-settings/src/ui/general.rs`,
+`crates/skald-settings/src/model.rs`, `docs/design.md`.
+
 ## D-81 — The overlay window carries no DWM frame or backdrop on Windows's painted themes
 
 2026-11-30, Claude, from testing Skald on Thomas's Windows PC with its RTX GPU (#57).

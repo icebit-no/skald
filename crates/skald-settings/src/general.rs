@@ -9,7 +9,7 @@ use skald_core::config::{HoldKey, Language, OverlayTheme, SoundSet};
 use skald_models::{Availability, MODELS, Status};
 
 use crate::action::{Action, Change};
-use crate::model::{ModelState, SettingsModel};
+use crate::model::{Compute, ModelState, SettingsModel};
 use crate::words;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -21,6 +21,8 @@ pub struct General {
     /// A microphone is pinned, so «Bruk den første som er koblet til» has something to undo.
     pub pinned: bool,
     pub models: Vec<ModelRow>,
+    /// What the loaded talemodell computes on, shown under Talemodell as information only (D-83).
+    pub compute: ComputeLine,
     /// «Spill av lyd når opptaket starter og slutter» (D-77).
     pub sounds: bool,
     /// The sets to play, shown while the sounds are on. Off is the switch, not a set.
@@ -228,6 +230,57 @@ impl ModelButton {
     }
 }
 
+/// The line under «Talemodell» that says what the loaded model computes on: the graphics card, through
+/// Metal on a Mac or Vulkan on Windows and Linux, or the processor without a driver for it (D-83). It is
+/// information the user never sets; `on_gpu` lets the line be marked when the card is used, and is false
+/// before a model has loaded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComputeLine {
+    pub text: String,
+    pub on_gpu: bool,
+}
+
+impl ComputeLine {
+    pub fn of(model: &SettingsModel) -> Self {
+        let say = model.config.language;
+        match model.compute {
+            Some(Compute::Metal) => Self {
+                text: say
+                    .pick(
+                        "Regner på skjermkortet med Metal",
+                        "Reknar på skjermkortet med Metal",
+                    )
+                    .to_owned(),
+                on_gpu: true,
+            },
+            Some(Compute::Vulkan) => Self {
+                text: say
+                    .pick(
+                        "Regner på skjermkortet med Vulkan",
+                        "Reknar på skjermkortet med Vulkan",
+                    )
+                    .to_owned(),
+                on_gpu: true,
+            },
+            Some(Compute::Cpu) => Self {
+                text: say
+                    .pick("Regner på prosessoren", "Reknar på prosessoren")
+                    .to_owned(),
+                on_gpu: false,
+            },
+            None => Self {
+                text: say
+                    .pick(
+                        "Talemodellen er ikke lastet ennå",
+                        "Talemodellen er ikkje lasta enno",
+                    )
+                    .to_owned(),
+                on_gpu: false,
+            },
+        }
+    }
+}
+
 impl General {
     pub fn of(model: &SettingsModel) -> Self {
         let config = &model.config;
@@ -248,6 +301,7 @@ impl General {
             microphones: microphones(model),
             pinned: config.pinned_microphone.is_some(),
             models: models(model),
+            compute: ComputeLine::of(model),
             sounds: config.sounds_on(),
             sound_set: sound_sets(config, say),
             overlay_theme: overlay_themes(&config.overlay_theme, config.language),
@@ -663,6 +717,57 @@ mod tests {
             config,
             ..SettingsModel::default()
         }
+    }
+
+    #[test]
+    fn the_compute_line_names_the_card_or_the_processor() {
+        let line = |compute| {
+            ComputeLine::of(&SettingsModel {
+                compute,
+                ..SettingsModel::default()
+            })
+        };
+        assert_eq!(
+            line(Some(Compute::Vulkan)),
+            ComputeLine {
+                text: "Regner på skjermkortet med Vulkan".to_owned(),
+                on_gpu: true,
+            }
+        );
+        let metal = line(Some(Compute::Metal));
+        assert!(metal.on_gpu && metal.text.contains("Metal"), "{metal:?}");
+        assert_eq!(
+            line(Some(Compute::Cpu)),
+            ComputeLine {
+                text: "Regner på prosessoren".to_owned(),
+                on_gpu: false,
+            }
+        );
+        let none = line(None);
+        assert!(
+            !none.on_gpu,
+            "no model has loaded, so the card is not in use"
+        );
+        assert!(none.text.contains("ikke lastet"), "{none:?}");
+    }
+
+    #[test]
+    fn the_compute_line_follows_the_skriftsprak() {
+        use skald_core::config::Language;
+        let line = ComputeLine::of(&model(|config| {
+            config.language = Language::Nynorsk;
+        }));
+        // No model has loaded in a default model, so the nynorsk «not loaded» text shows.
+        assert_eq!(line.text, "Talemodellen er ikkje lasta enno");
+        let cpu = ComputeLine::of(&SettingsModel {
+            config: Config {
+                language: Language::Nynorsk,
+                ..Config::default()
+            },
+            compute: Some(Compute::Cpu),
+            ..SettingsModel::default()
+        });
+        assert_eq!(cpu.text, "Reknar på prosessoren");
     }
 
     fn with_microphones(order: &[&str], connected: &[&str], pinned: Option<&str>) -> SettingsModel {

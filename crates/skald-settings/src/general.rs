@@ -760,12 +760,8 @@ mod tests {
         // No model has loaded in a default model, so the nynorsk «not loaded» text shows.
         assert_eq!(line.text, "Talemodellen er ikkje lasta enno");
         let cpu = ComputeLine::of(&SettingsModel {
-            config: Config {
-                language: Language::Nynorsk,
-                ..Config::default()
-            },
             compute: Some(Compute::Cpu),
-            ..SettingsModel::default()
+            ..model(|config| config.language = Language::Nynorsk)
         });
         assert_eq!(cpu.text, "Reknar på prosessoren");
     }

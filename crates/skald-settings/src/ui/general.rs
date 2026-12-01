@@ -466,19 +466,40 @@ impl SettingsView {
         };
         let up = arrow("microphone-up", "↑", microphone.can_move_up, true);
         let down = arrow("microphone-down", "↓", microphone.can_move_down, false);
-        let pin = (!microphone.pinned).then(|| {
+        // The pin: filled when this microphone is the one used ahead of the order, an outline when not.
+        // Clicking it sets the pin, or lifts it where it is already set.
+        let pinned = microphone.pinned;
+        let pin = {
+            let pp = *p;
             let on_click = self.on_click(cx, move |view, _, cx| {
-                let change = General::of(&view.model).pin_microphone(index);
+                let general = General::of(&view.model);
+                let change = if pinned {
+                    general.unpin_microphone()
+                } else {
+                    general.pin_microphone(index)
+                };
                 view.change(change, cx);
             });
-            button(
-                ("microphone-pin", index),
-                say.pick("Bruk denne", "Bruk denne"),
-                Kind::Quiet,
-                p,
-            )
-            .on_click(move |event, window, cx| on_click(event, window, cx))
-        });
+            Button::new(("microphone-pin", index))
+                .w(px(24.0))
+                .h(px(26.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(3.0))
+                .cursor_pointer()
+                .accessibility_label(if pinned {
+                    say.pick("Løsne festet", "Løys festet")
+                } else {
+                    say.pick("Fest denne mikrofonen", "Fest denne mikrofonen")
+                })
+                .focus_visible(move |style| style.shadow(focus_ring(&pp)))
+                .child(skald_ui::pin(
+                    pinned,
+                    if pinned { p.gold_edge } else { p.quiet },
+                ))
+                .on_click(move |event, window, cx| on_click(event, window, cx))
+        };
         let remove = microphone.can_remove.then(|| {
             let on_click = self.on_click(cx, move |view, _, cx| {
                 let change = General::of(&view.model).remove_microphone(index);
@@ -495,30 +516,29 @@ impl SettingsView {
         row()
             .child(
                 div()
+                    .flex_none()
+                    .w(px(16.0))
+                    .text_size(px(SMALL_SIZE))
+                    .text_color(p.quiet)
+                    .child(format!("{}.", index + 1)),
+            )
+            .child(
+                div()
                     .flex_1()
                     .min_w(px(0.0))
                     .flex()
                     .flex_col()
                     .child(
                         div()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.0))
-                            .child(
-                                div()
-                                    .text_color(if microphone.connected {
-                                        p.text
-                                    } else {
-                                        p.faint
-                                    })
-                                    .when(microphone.in_use, |name| {
-                                        name.font_weight(FontWeight::BOLD)
-                                    })
-                                    .child(microphone.name.clone()),
-                            )
-                            .when(microphone.pinned, |name| {
-                                name.child(tag(say.pick("Festet", "Festa"), p))
-                            }),
+                            .min_w(px(0.0))
+                            .truncate()
+                            .text_color(if microphone.connected {
+                                p.text
+                            } else {
+                                p.faint
+                            })
+                            .when(microphone.in_use, |name| name.font_weight(FontWeight::BOLD))
+                            .child(microphone.name.clone()),
                     )
                     .child(
                         div()
@@ -527,7 +547,7 @@ impl SettingsView {
                             .child(microphone.details(say)),
                     ),
             )
-            .children(pin)
+            .child(pin)
             .children(remove)
             .child(up)
             .child(down)

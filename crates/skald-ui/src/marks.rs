@@ -83,6 +83,75 @@ pub fn tab_rune(rune: TabRune, color: Hsla) -> impl IntoElement {
     .h(px(RUNE_BOX.1))
 }
 
+/// The drawing-pin box: a small glyph, 13 × 16 pt, drawn in a unit box with y running down.
+const PIN_BOX: (f32, f32) = (13.0, 16.0);
+const PIN_STROKE: f32 = 1.5;
+
+/// A drawing pin, as straight strokes in the windows' style: a cap over a needle, the cap filled when the
+/// pin is `set` and an outline when it is not. It marks the microphone Skald uses ahead of the order
+/// (docs/design.md, Settings, Microphones).
+pub fn pin(set: bool, color: Hsla) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            let (w, h) = PIN_BOX;
+            let at =
+                |x: f32, y: f32| point(bounds.origin.x + px(x * w), bounds.origin.y + px(y * h));
+            // An umbrella cap over a needle, in a unit box with y down.
+            let cap = [
+                (0.5, 0.05),
+                (0.84, 0.27),
+                (0.63, 0.48),
+                (0.37, 0.48),
+                (0.16, 0.27),
+            ];
+            let needle = [(0.5, 0.48), (0.5, 0.95)];
+
+            // The needle is always a stroke.
+            let options = StrokeOptions::default()
+                .with_line_width(PIN_STROKE)
+                .with_miter_limit(6.0);
+            let mut line =
+                PathBuilder::stroke(px(PIN_STROKE)).with_style(PathStyle::Stroke(options));
+            line.move_to(at(needle[0].0, needle[0].1));
+            line.line_to(at(needle[1].0, needle[1].1));
+            if let Ok(line) = line.build() {
+                window.paint_path(line, color);
+            }
+
+            if set {
+                // A filled cap: a closed polygon.
+                let mut path = PathBuilder::fill();
+                path.move_to(at(cap[0].0, cap[0].1));
+                for &(x, y) in &cap[1..] {
+                    path.line_to(at(x, y));
+                }
+                path.close();
+                if let Ok(path) = path.build() {
+                    window.paint_path(path, color);
+                }
+            } else {
+                // An outlined cap: a closed polyline, its first point repeated to close it.
+                let options = StrokeOptions::default()
+                    .with_line_width(PIN_STROKE)
+                    .with_miter_limit(6.0);
+                let mut path =
+                    PathBuilder::stroke(px(PIN_STROKE)).with_style(PathStyle::Stroke(options));
+                path.move_to(at(cap[0].0, cap[0].1));
+                for &(x, y) in cap[1..].iter().chain(std::iter::once(&cap[0])) {
+                    path.line_to(at(x, y));
+                }
+                if let Ok(path) = path.build() {
+                    window.paint_path(path, color);
+                }
+            }
+        },
+    )
+    .flex_none()
+    .w(px(PIN_BOX.0))
+    .h(px(PIN_BOX.1))
+}
+
 /// One stroke of the wordmark in its 364 × 100 box: a polyline, square at both ends or butt at both.
 struct Part {
     x: f32,

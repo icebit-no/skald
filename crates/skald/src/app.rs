@@ -569,6 +569,7 @@ impl Running<'_> {
                 }
             }
             ListenerEvent::Seen(seen) => self.out.say(Line::Seen(seen)),
+            ListenerEvent::Shortcuts(shortcuts) => self.out.say(Line::Shortcuts(shortcuts)),
             ListenerEvent::Captured(key) => {
                 self.out
                     .show(Event::HoldKeyCaptured(key.map(keys::configured)));
@@ -799,6 +800,10 @@ impl Keys {
             }
             Some(ListenerEvent::Seen(seen)) => {
                 out.say(Line::Seen(seen));
+                Ok(())
+            }
+            Some(ListenerEvent::Shortcuts(shortcuts)) => {
+                out.say(Line::Shortcuts(shortcuts));
                 Ok(())
             }
             Some(

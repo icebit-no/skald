@@ -21,7 +21,7 @@ use std::time::Instant;
 
 use crate::hold::{HoldEvent, HoldMachine, KeySample, Remote};
 use crate::hotkey::HoldKey;
-use crate::listening::{ListenerEvent, PressRefused, RemoteAnswer};
+use crate::listening::{ListenerEvent, PressRefused, RemoteAnswer, Shortcuts};
 
 /// The running listener, which [`press_hold_key`] reaches from the socket's thread. The key is the
 /// session's, and one Skald takes dictation at a time, so there is at most one listener to reach.
@@ -41,6 +41,7 @@ enum Command {
     HandsFreeChord { remote: Option<Asked> },
     HandsFreeEnded,
     Capture,
+    Shortcuts(Shortcuts),
 }
 
 /// A remote press, told what it did; the event it makes carries its tag, when it has one.
@@ -67,12 +68,16 @@ impl HoldListener {
         thread::Builder::new()
             .name("skald-hold-key".into())
             .spawn(move || Driver::new(events_tx, commands_rx).run())?;
-        super::portal::start();
         let id = NEXT_LISTENER.fetch_add(1, Ordering::Relaxed);
         *listening() = Some(Listening {
             listener: id,
             commands: commands.clone(),
         });
+        // After the listener is reachable, so the registration's outcome finds it. The tests leave the
+        // desktop's portal alone.
+        if !cfg!(test) {
+            super::portal::start();
+        }
         Ok(Self {
             events,
             commands,
@@ -138,6 +143,12 @@ pub fn remote(press: Remote, tag: Option<u64>) -> Result<RemoteAnswer, PressRefu
     })?;
     // A thread that stops before it answers drops the press, and the answer with it.
     answered.recv().map_err(|_| PressRefused::NotListening)
+}
+
+/// Tells the running listener what came of registering the shortcuts with the GlobalShortcuts portal.
+pub(super) fn report_shortcuts(shortcuts: Shortcuts) {
+    // With no listener running there is no one to tell.
+    let _ = send(Command::Shortcuts(shortcuts));
 }
 
 fn send(command: Command) -> Result<(), PressRefused> {
@@ -213,6 +224,7 @@ impl Driver {
             }
             Command::HandsFreeEnded => self.machine.hands_free_ended(),
             Command::Capture => self.send(ListenerEvent::Captured(None)),
+            Command::Shortcuts(shortcuts) => self.send(ListenerEvent::Shortcuts(shortcuts)),
         }
     }
 

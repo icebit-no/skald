@@ -68,6 +68,7 @@ mod listen {
                 ListenerEvent::Ready => println!("{at}  listening"),
                 ListenerEvent::Seen(seen) => println!("{at}  seen: {seen:?}"),
                 ListenerEvent::Captured(key) => println!("{at}  captured: {key:?}"),
+                ListenerEvent::Shortcuts(shortcuts) => println!("{at}  shortcuts: {shortcuts:?}"),
                 ListenerEvent::Remote { event, tag } => println!("{at}  remote {tag}: {event:?}"),
                 ListenerEvent::Unavailable(reason) => {
                     println!("{at}  not listening: {reason}");

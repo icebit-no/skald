@@ -87,19 +87,52 @@ the next Ctrl+Super+X or at the cap.
 
 ### Through the GlobalShortcuts portal
 
-Skald also registers the shortcuts `hold` and `hands-free` with the GlobalShortcuts portal when it starts. On
-Hyprland, with xdg-desktop-portal-hyprland, `hyprctl globalshortcuts` lists them as `app.icebit.skald:hold`
-and `app.icebit.skald:hands-free` (or `:hold` and `:hands-free`, where the portal keeps no names for programs
-started outside a sandbox), and these lines bind them in place of the three above:
+Skald also registers the shortcuts `hold` and `hands-free` with the GlobalShortcuts portal when it starts.
+xdg-desktop-portal 1.21 and later keeps shortcuts per program and knows a program started outside a sandbox
+only by its desktop entry, so it needs `app.icebit.skald.desktop` in `~/.local/share/applications` or
+`/usr/share/applications` (D-89). The Arch package and the release tarball put it there; with a build of your
+own, install it once:
+
+```sh
+install -Dm644 packaging/linux/app.icebit.skald.desktop ~/.local/share/applications/app.icebit.skald.desktop
+```
+
+Without it the portal turns the shortcuts down, and Skald says so in the terminal as it starts, with the
+portal's reason; `skald -v` also says when they are registered. On Hyprland, with
+xdg-desktop-portal-hyprland, `hyprctl globalshortcuts` then lists them as `app.icebit.skald:hold` and
+`app.icebit.skald:hands-free` (or `:hold` and `:hands-free` with a portal older than 1.21, which takes them
+without a name). The portal keeps listing them after Skald quits, so the line from `skald -v` is the one that
+tells whether this Skald has them. These lines bind them in place of the three above:
 
 ```ini
 bindn = , Control_R, global, app.icebit.skald:hold
 bind = CTRL SUPER, X, global, app.icebit.skald:hands-free
 ```
 
+In Omarchy's Lua configuration they go in place of the `o.bind_hold` and `o.rebind` lines, at the end of
+`~/.config/hypr/bindings.lua`:
+
+```lua
+-- Hold right Ctrl to talk to Skald, through the portal. ignore_mods keeps the release, which comes with
+-- right Ctrl's own CTRL down; non_consuming lets right Ctrl through, so right Ctrl+C still copies.
+o.bind("Control_R", "Skald (push-to-talk)", hl.dsp.global("app.icebit.skald:hold"), { non_consuming = true, ignore_mods = true })
+-- Ctrl+Super+X starts and stops a hands-free take, and reaches no other app.
+o.rebind("SUPER + CTRL + X", "Toggle Skald (hands-free)", hl.dsp.global("app.icebit.skald:hands-free"))
+```
+
+Another key goes in place of `Control_R`, as `Super_R` for right ⌘ on a Mac keyboard. Outside Omarchy,
+`hl.bind` takes the same key, dispatcher and options, and `hl.unbind` frees a chord before it is bound again.
+
 Hyprland then sends the press and the release through the portal, and no `skald` process starts at each
-press. KDE Plasma and GNOME have the portal too and ask for the key in their own settings; whether they report
-the release has not been tried.
+press. A `global` line in Hyprland's own language sends the release whatever modifiers are down by then. A
+Lua binding sends it only when the modifiers are those it was bound with, and right Ctrl, or right ⌘, is a
+modifier of its own by the time it comes up, so without `ignore_mods` the press starts a take that no release
+ends, until the next press of the key or the cap. With it the release comes however the modifiers changed
+meanwhile. The Lua lines are tried with `Super_R` on Omarchy 4.5, Hyprland 0.56.2 and xdg-desktop-portal
+1.22.1, by a virtual keyboard sending the key and its modifier as a real one does (#40): a hold, a tap, a hold
+with Shift joining, and the chord twice. A hold on a real keyboard, and the lines in Hyprland's own language
+on 0.56, are not tried. KDE Plasma and GNOME have the portal too and ask for the key in their own settings;
+whether they report the release has not been tried.
 
 ## The menu
 

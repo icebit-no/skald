@@ -146,7 +146,8 @@ pub(crate) enum Chisel {
     Knife,
     /// A plain line in one colour.
     Line(Rgba),
-    /// A block cursor █ in one colour, as tall as the highest bar.
+    /// A block cursor █ in one colour, filling a carved bar's slot and a little taller than the highest
+    /// bar.
     Block(Rgba),
 }
 
@@ -401,7 +402,8 @@ fn omarchy(desktop: &Desktop) -> Style {
             lock: accent,
         },
         chisel: Chisel::Block(accent),
-        chisel_span: (MIDDLE - HIGHEST_BAR / 2.0, MIDDLE + HIGHEST_BAR / 2.0),
+        // The cursor stands on the bars' line and reaches a little above the highest bar.
+        chisel_span: (MIDDLE - HIGHEST_BAR / 2.0 - 2.0, MIDDLE + HIGHEST_BAR / 2.0),
         plate: Plate::Box {
             background,
             border: accent,

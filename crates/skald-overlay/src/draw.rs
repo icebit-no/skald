@@ -779,14 +779,9 @@ fn chisel(painter: &mut Painter, style: &Style, x: f32) {
             painter.rect(x - 0.7, top, 1.4, height, color(0xfff0c6, 1.0));
         }
         Chisel::Line(line) => painter.rounded(x - 1.0, top, 2.0, height, 1.0, line),
-        // `x` is the slot's left edge; the cursor stands where its bar does.
-        Chisel::Block(cursor) => painter.rect(
-            x + (CARVED_PITCH - style.bar_width) / 2.0,
-            top,
-            style.bar_width,
-            height,
-            cursor,
-        ),
+        // `x` is the slot's left edge; the cursor fills the slot, as a terminal's fills its cell, so it
+        // stands out from the bars beside it.
+        Chisel::Block(cursor) => painter.rect(x + 0.5, top, CARVED_PITCH - 1.0, height, cursor),
     }
 }
 

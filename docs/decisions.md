@@ -20,9 +20,11 @@ overlay changes there. Rund can be chosen on every system.
 The configuration writes `rund`, and `system` now means the new System. `kjedelig`, System's name before
 [[#D-68]], is read as `rund`, since the capsule is what it named; an older Skald reads `rund` as a theme it does
 not know and draws Runepinne, keeping the word as written ([[#D-19]]). The settings window gets a tile for Rund
-before System's, and the five tiles stand three to a row: two rows of three hold Generelt in the window's
-792 pt ([[#D-77]]), where a third row of two would not, and a pill 200 pt wide still shows its runes. System's
-tile shows the look System has on this system.
+before System's, and the five tiles stand three to a row: two rows of three are 22 pt shorter than the two
+rows of two were, so Generelt keeps within the window's 792 pt on macOS, where [[#D-77]] measured it, and a
+third row of two would not; a pill 200 pt wide still shows its runes. On Linux the Hyprland lines under the
+hold key already make Generelt taller than that, with or without this. System's tile shows the look System has
+on this system.
 
 On Omarchy System is a box, as Hyprland draws a window: corners as Hyprland's `decoration:rounding`, asked over
 Hyprland's socket when the theme changes and as a take starts, since a theme can set its own; a 2 pt border in

@@ -231,5 +231,5 @@ Design: [Site](design.md#site).
   (2026-12-02), and `v0.1.0-rc.2`, with #99 and #107 in it, is released. `v0.1.0-rc.3` adds D-97 and D-98.
   Left: trying `v0.1.0-rc.3` (approved 2026-12-02), and then `v0.1.0`; an AUR account, once the AUR opens
   registration again, or another Arch channel (Omarchy's own repository is the candidate).
-- Captures of System on Windows 11 and on Omarchy for the site's system picture, in place of the drawings after
-  D-92 and D-87 (the site's README, The three systems).
+- A capture of System on Omarchy for the site's system picture, in place of the drawing after D-87 (the site's
+  README, The three systems). Windows 11's was recorded on the RTX PC on 2026-12-02 (icebit-no/skald-site#18).

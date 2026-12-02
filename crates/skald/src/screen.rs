@@ -863,6 +863,10 @@ mod tests {
             states.get("nordlyd"),
             Some(&ModelState::OnDisk(Status::Missing))
         );
+        assert_eq!(
+            states.get("nb-whisper-large-q5"),
+            Some(&ModelState::OnDisk(Status::Missing))
+        );
         downloading.insert("nb-whisper-large".to_owned(), 1_000);
         assert_eq!(
             model_states(&scratch.0, &downloading).get("nb-whisper-large"),

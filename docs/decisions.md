@@ -5,6 +5,57 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-97 — NB-Whisper Large Q5, NbAiLab's own Q5_0 file, is a choice beside the F16 file, which stays the default
+
+2026-12-02, Thomas (offer NbAiLab's Q5_0 file as a choice, keep the F16 file as the default, download nothing
+again for those who have it, ship it before 0.1.0; the name, the row and no beta mark, from Claude's proposal);
+Claude (how), from the lead's brief and the measurements in
+[research/nb-whisper-quant.md](research/nb-whisper-quant.md).
+
+**What.** «Modell» lists «NB-Whisper Large Q5» under NB-Whisper Large: the same model in NbAiLab's own
+`ggml-model-q5_0.bin`. On the nynorsk set it made as many word errors as the F16 `ggml-model.bin` (242 against
+243 of 1 893 words, 12.8 % each), from a third of the download (1.08 GB against 3.10 GB), in under half the memory
+(a peak footprint of 1.72 GB against 3.84 GB on an M4 Pro). It is not better: it changed 38 of the 180 texts, 11
+for the better and 12 for the worse, and on the USB microphone 1 better and 5 worse (p = 0.22). So the default
+stays the file it was measured against, and nothing changes for a user who keeps it. The F16 file keeps the id
+`nb-whisper-large`, and Q5_0 has a new one, `nb-whisper-large-q5`: a configuration that names the default still
+means the F16 file, and a user who has it downloads nothing and can switch. It is not marked beta, since it is
+NbAiLab's own release of the default model, offered on its card, neither a preview nor a conversion. Its row reads
+«1,1 GB · under halve minnet», the same in nynorsk: the size says the download, and the memory is what sets it
+apart from the row above. Thomas chose this name, this row and no beta mark over the alternative of «1,1 GB ·
+samme modell, mindre fil», which claims nothing measured.
+
+**The file.** `ggml-model-q5_0.bin` in
+[NbAiLab/nb-whisper-large](https://huggingface.co/NbAiLab/nb-whisper-large) at the revision Skald already pins,
+`8c6249fdeeb4dcd05e5735a4c39640607eb6e4ac`: 1 081 140 203 bytes, SHA-256
+`feb5951ae694a62cfeb81fb501f6cfa8cc50d96bcddb1e4e8215f7006bac23a2`, made by NbAiLab with whisper.cpp 1.5.1's
+`quantize`, the file nb-whisper-quant.md measured. Skald hosts nothing; it fetches the file from NbAiLab as it does
+the F16 file. The credit and the card are the F16 file's. The file is in the card's repository, so Om names no
+file for it, as for the F16 file (D-74), and the first run's line names that repository with the file's own hash.
+`THIRD-PARTY-NOTICES` says, under NB-Whisper Large, that Skald offers this file and where it downloads it from.
+
+**In the app.** Everything D-74 built holds for it: choosing it when downloaded switches at once, choosing it when
+missing offers «Last ned og bruk», `skald model use` and MCP's `model_use` switch to it once it is downloaded, and
+the first run asks for it when it is chosen and missing. The engine needed nothing new. The file is in whisper.cpp's
+legacy ggml format, as the F16 file is, and transcribe.cpp's loader reads it. Kenningar goes as the sentence and the
+words, as for the F16 file, with the same tokenizer.
+
+Evidence: the tests in `crates/skald-models/src/registry.rs`, `crates/skald-settings/src/speech_model.rs` and
+`about.rs`, `crates/skald-firstrun/src/model.rs`, and `crates/skald/src/app.rs`, `control.rs`, `models.rs` and
+`screen.rs`. The Whisper tests in `crates/skald-engine/tests/model.rs` pass with the Q5_0 file as
+`SKALD_TEST_WHISPER`: the engine check's text, prompt tokens counted as 67 and 213 as with the F16 file, a prompt
+over the budget losing its front, takes without speech heard as nothing, takes with speech inserted, the silence
+cut, and the long take with a full ordskatt (14.2 % and 9.8 % word errors, against 15.0 % and 9.8 % for the F16
+file). `skald bench` on the engine check's eight vocabulary takes, with its ordskatt as the sentence: Q5_0 wrote
+«pull-requesten», «secret», «branchen», «merget» and «commiten» where the F16 file did, 22 word errors of 67
+against 21; without the sentence, 28 against 30. On an M4 Pro the file was downloaded through the pinned URL with
+Skald's downloader and checked. A Skald in a scratch folder, with its hold key on F13, started on Q5_0 (loaded in
+292 ms), switched to the F16 file through `skald model use` (1.3 s) and back through MCP's `model_use` (279 ms),
+transcribed a take with each; its resident memory was 3.6 GB with the F16 file and 1.2 to 1.7 GB with Q5_0. Changed:
+[design.md](design.md) (Settings, First run, Site), [research.md](research.md),
+[research/nb-whisper-quant.md](research/nb-whisper-quant.md), [plan.md](plan.md) M3, `THIRD-PARTY-NOTICES`,
+`README.md`, packaging/skills/skald and the bug report template.
+
 ## D-96 — The site is served by Cloudflare Pages, deployed from GitHub Actions
 
 2026-12-02, Thomas (Cloudflare Pages, not svalbard and not GitHub Pages); Claude (the setup).

@@ -1,5 +1,5 @@
-//! Talemodell's «Modell»: NB-Whisper Large, NB-ASR Bokfink and Nordlyd 1.7B, each with its size and what of it
-//! is downloaded, and the badge that says whether the graphics card or the processor does the work
+//! Talemodell's «Modell»: NB-Whisper Large in two files, NB-ASR Bokfink and Nordlyd 1.7B, each with its size
+//! and what of it is downloaded, and the badge that says whether the graphics card or the processor does the work
 //! (docs/design.md, Settings; D-83, D-91).
 
 use skald_core::config::Language;
@@ -231,6 +231,9 @@ fn rows(model: &SettingsModel) -> Vec<ModelRow> {
 /// What sets a model apart from the others in the list, after its size and whether it is here.
 fn fact(id: &str, say: Language) -> Option<&'static str> {
     match id {
+        // The same word errors as the default's file on the nynorsk set, with a peak footprint of 1.72 GB
+        // against 3.84 GB (docs/research/nb-whisper-quant.md, D-97); its size says the rest.
+        "nb-whisper-large-q5" => Some(say.pick("under halve minnet", "under halve minnet")),
         // Four to five times faster than NB-Whisper Large in M3's measurements (D-73).
         "nb-asr-bokfink" => Some(say.pick("raskest", "raskast")),
         // 12.2 % word errors at about 1 m, against 22.2 % for NB-Whisper Large and 19.0 % for Bokfink
@@ -448,17 +451,25 @@ mod tests {
         let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
         assert_eq!(
             names,
-            ["NB-Whisper Large", "NB-ASR Bokfink", "Nordlyd 1.7B"]
+            [
+                "NB-Whisper Large",
+                "NB-Whisper Large Q5",
+                "NB-ASR Bokfink",
+                "Nordlyd 1.7B"
+            ]
         );
         assert_eq!(rows[0].status, "3,1 GB");
         assert_eq!(rows[0].button, Some(ModelButton::Download));
         assert!(rows[0].selected && !rows[0].ready);
-        assert!(rows[1].beta && rows[1].selectable && !rows[1].greyed);
-        assert_eq!(rows[1].status, "0,85 GB · raskest");
+        assert!(!rows[1].beta && rows[1].selectable && !rows[1].greyed);
+        assert_eq!(rows[1].status, "1,1 GB · under halve minnet");
         assert_eq!(rows[1].button, Some(ModelButton::Download));
         assert!(rows[2].beta && rows[2].selectable && !rows[2].greyed);
-        assert_eq!(rows[2].status, "2,2 GB · best på avstand");
+        assert_eq!(rows[2].status, "0,85 GB · raskest");
         assert_eq!(rows[2].button, Some(ModelButton::Download));
+        assert!(rows[3].beta && rows[3].selectable && !rows[3].greyed);
+        assert_eq!(rows[3].status, "2,2 GB · best på avstand");
+        assert_eq!(rows[3].button, Some(ModelButton::Download));
 
         settings.models.insert(
             "nb-whisper-large".into(),
@@ -502,18 +513,26 @@ mod tests {
         let row = &status(&settings)[0];
         assert_eq!(row.status, "3,1 GB · lastet ned");
         assert!(row.ready && row.button.is_none());
+        settings.models.insert(
+            "nb-whisper-large-q5".into(),
+            ModelState::OnDisk(Status::Ready),
+        );
+        assert_eq!(
+            status(&settings)[1].status,
+            "1,1 GB · lastet ned · under halve minnet"
+        );
         settings
             .models
             .insert("nb-asr-bokfink".into(), ModelState::OnDisk(Status::Ready));
         assert_eq!(
-            status(&settings)[1].status,
+            status(&settings)[2].status,
             "0,85 GB · lastet ned · raskest"
         );
         settings
             .models
             .insert("nordlyd".into(), ModelState::OnDisk(Status::Ready));
         assert_eq!(
-            status(&settings)[2].status,
+            status(&settings)[3].status,
             "2,2 GB · lastet ned · best på avstand"
         );
     }
@@ -533,14 +552,27 @@ mod tests {
             models.choose(0),
             Some(Action::Change(Change::Model("nb-whisper-large".into())))
         );
-        assert_eq!(models.choose(1), None, "chosen already");
-        assert_eq!(models.choose(2), Some(Action::WantModel("nordlyd".into())));
+        assert_eq!(
+            models.choose(1),
+            Some(Action::WantModel("nb-whisper-large-q5".into()))
+        );
+        assert_eq!(models.choose(2), None, "chosen already");
+        assert_eq!(models.choose(3), Some(Action::WantModel("nordlyd".into())));
         settings
             .models
             .insert("nordlyd".into(), ModelState::OnDisk(Status::Ready));
+        settings.models.insert(
+            "nb-whisper-large-q5".into(),
+            ModelState::OnDisk(Status::Ready),
+        );
+        let models = SpeechModels::of(&settings);
         assert_eq!(
-            SpeechModels::of(&settings).choose(2),
+            models.choose(3),
             Some(Action::Change(Change::Model("nordlyd".into())))
+        );
+        assert_eq!(
+            models.choose(1),
+            Some(Action::Change(Change::Model("nb-whisper-large-q5".into())))
         );
 
         settings.config.model = "nb-whisper-large".into();
@@ -558,7 +590,7 @@ mod tests {
             .models
             .insert("nb-whisper-large".into(), ModelState::OnDisk(Status::Ready));
         settings.wanted_model = Some("nb-asr-bokfink".into());
-        let bokfink = |settings: &SettingsModel| SpeechModels::of(settings).rows[1].clone();
+        let bokfink = |settings: &SettingsModel| SpeechModels::of(settings).rows[2].clone();
 
         let row = bokfink(&settings);
         assert_eq!(row.status, "Må lastes ned først · 0,85 GB");
@@ -615,11 +647,11 @@ mod tests {
             .insert("nb-asr-bokfink".into(), ModelState::OnDisk(Status::Ready));
         settings.loading_model = Some("nb-asr-bokfink".into());
         let rows = SpeechModels::of(&settings).rows;
-        assert!(rows[1].selected);
-        assert_eq!(rows[1].status, "Lastes inn …");
+        assert!(rows[2].selected);
+        assert_eq!(rows[2].status, "Lastes inn …");
         settings.loading_model = None;
         assert_eq!(
-            SpeechModels::of(&settings).rows[1].status,
+            SpeechModels::of(&settings).rows[2].status,
             "0,85 GB · lastet ned · raskest"
         );
     }

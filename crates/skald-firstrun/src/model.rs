@@ -330,7 +330,15 @@ mod tests {
             "Filen lastes ned fra huggingface.co/icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf og \
              kontrolleres mot SHA-256 0df54b4b…ffcdb4 før den tas i bruk."
         );
-        for card in [bokfink, nordlyd, whisper()] {
+        let q5 = ModelCard::of(skald_models::find("nb-whisper-large-q5").unwrap()).unwrap();
+        assert_eq!(q5.name, "NB-Whisper Large Q5");
+        assert_eq!(q5.size, 1_081_140_203);
+        assert_eq!(
+            q5.origin_in(Language::Bokmal),
+            "Filen lastes ned fra huggingface.co/NbAiLab/nb-whisper-large og kontrolleres mot SHA-256 \
+             feb5951a…ac23a2 før den tas i bruk."
+        );
+        for card in [bokfink, nordlyd, q5, whisper()] {
             skald_core::nynorsk_check::assert_nynorsk(&card.origin_in(Language::Nynorsk));
             skald_core::nynorsk_check::assert_nynorsk(card.credit_in(Language::Nynorsk));
         }

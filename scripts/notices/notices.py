@@ -568,7 +568,10 @@ MODELS = (
         "support of NB AI-Lab under the direction of Svein Arne Brygfjeld. Trained further from OpenAI's "
         "Whisper large-v3.",
         "Skald's default model. On first run Skald downloads the National Library's own ggml-model.bin from this "
-        "repository, at a pinned revision whose SHA-256 it checks.",
+        "repository, at a pinned revision whose SHA-256 it checks. Offered beside it in Skald's model choice as "
+        "NB-Whisper Large Q5: when the user asks for it, Skald downloads the National Library's own "
+        "ggml-model-q5_0.bin, the same model quantized to Q5_0, from the same repository at the same revision, "
+        "and checks its SHA-256.",
     ),
     Model(
         "NB-ASR Bokfink (beta)",

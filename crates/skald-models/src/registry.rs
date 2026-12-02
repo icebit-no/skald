@@ -112,6 +112,28 @@ pub static MODELS: &[Model] = &[
         card: "https://huggingface.co/NbAiLab/nb-whisper-large",
     },
     Model {
+        id: "nb-whisper-large-q5",
+        name: "NB-Whisper Large Q5",
+        beta: false,
+        // NbAiLab's own Q5_0 file of the same model, in the same repository at the same revision
+        // (docs/research/nb-whisper-quant.md, D-97). The size and SHA-256 are the repository's LFS record for
+        // the file, and match the file nb-whisper-quant.md measured.
+        availability: Availability::Download(ModelFile {
+            name: Cow::Borrowed("ggml-model-q5_0.bin"),
+            url: Cow::Borrowed(
+                "https://huggingface.co/NbAiLab/nb-whisper-large/resolve/8c6249fdeeb4dcd05e5735a4c39640607eb6e4ac/ggml-model-q5_0.bin",
+            ),
+            sha256: Cow::Borrowed(
+                "feb5951ae694a62cfeb81fb501f6cfa8cc50d96bcddb1e4e8215f7006bac23a2",
+            ),
+            size: 1_081_140_203,
+        }),
+        licence: "Apache-2.0",
+        credit: "Laget av Nasjonalbiblioteket, videretrent fra Whisper large-v3 fra OpenAI.",
+        credit_nynorsk: "Laga av Nasjonalbiblioteket, trena vidare frå Whisper large-v3 frå OpenAI.",
+        card: "https://huggingface.co/NbAiLab/nb-whisper-large",
+    },
+    Model {
         id: "nb-asr-bokfink",
         name: "NB-ASR Bokfink",
         beta: true,
@@ -238,19 +260,48 @@ mod tests {
     }
 
     #[test]
-    fn the_default_is_the_one_model_not_a_beta() {
+    fn only_nb_whisper_large_s_two_files_are_not_betas() {
         let offered: Vec<&str> = MODELS
             .iter()
             .filter(|model| !model.beta)
             .map(|model| model.id)
             .collect();
-        assert_eq!(offered, [skald_core::config::DEFAULT_MODEL]);
+        assert_eq!(
+            offered,
+            [skald_core::config::DEFAULT_MODEL, "nb-whisper-large-q5"]
+        );
     }
 
     #[test]
     fn nb_whisper_comes_from_the_repository_of_its_card() {
-        let whisper = find("nb-whisper-large").unwrap();
-        assert_eq!(whisper.file().unwrap().home(), whisper.card);
+        for id in ["nb-whisper-large", "nb-whisper-large-q5"] {
+            let whisper = find(id).unwrap();
+            assert_eq!(whisper.file().unwrap().home(), whisper.card, "{id}");
+        }
+    }
+
+    #[test]
+    fn nb_whisper_q5_is_nbailab_s_own_file_beside_the_default() {
+        let (whisper, q5) = (
+            find("nb-whisper-large").unwrap(),
+            find("nb-whisper-large-q5").unwrap(),
+        );
+        let file = q5.file().unwrap();
+        assert_eq!(file.name, "ggml-model-q5_0.bin");
+        assert_eq!(file.size, 1_081_140_203);
+        assert_eq!(
+            file.sha256, "feb5951ae694a62cfeb81fb501f6cfa8cc50d96bcddb1e4e8215f7006bac23a2",
+            "the file docs/research/nb-whisper-quant.md measured"
+        );
+        assert_eq!(
+            file.url.rsplit_once('/').unwrap().0,
+            whisper.file().unwrap().url.rsplit_once('/').unwrap().0,
+            "the same repository at the same revision"
+        );
+        assert_eq!(
+            (q5.card, q5.credit, q5.credit_nynorsk),
+            (whisper.card, whisper.credit, whisper.credit_nynorsk)
+        );
     }
 
     #[test]
@@ -294,6 +345,10 @@ mod tests {
         assert_eq!(
             whisper.path(models).unwrap(),
             Path::new("/models/nb-whisper-large/ggml-model.bin")
+        );
+        assert_eq!(
+            find("nb-whisper-large-q5").unwrap().path(models).unwrap(),
+            Path::new("/models/nb-whisper-large-q5/ggml-model-q5_0.bin")
         );
         assert_eq!(
             find("nordlyd").unwrap().path(models).unwrap(),

@@ -56,6 +56,7 @@ body:
       description: The model chosen under Talemodell in the settings window, or the one `skald model list` marks as in use.
       options:
         - NB-Whisper Large
+        - NB-Whisper Large Q5
         - NB-ASR Bokfink (beta)
         - Nordlyd 1.7B (beta)
         - Not sure

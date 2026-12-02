@@ -57,3 +57,4 @@ herdr-app do tab.rename '{"id":"<tab>","name":"skald-<slug>"}'
 - No force-push and no rebase by workers. A branch that falls behind merges `origin/main`.
 - The Mac is shared with Thomas and other projects: a worker runs the tests its change touches and leaves the
   full suite to CI.
+

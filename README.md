@@ -9,6 +9,10 @@ the cursor is, in bokmål or nynorsk. For macOS, Windows and Linux. Free and ope
 
 **[skald.icebit.app](https://skald.icebit.app)** shows Skald at work and has the download.
 
+<p align="center">
+  <img src="docs/media/take-nn.webp" width="496" alt="A take in Skald's Runepinne theme: the pill shows the recording with its time and sound, then carves runes while it transcribes, and the sentence appears in the text field above it">
+</p>
+
 ## How it works
 
 1. Hold right ⌘ on a Mac, or right Ctrl on Windows and Linux.
@@ -68,14 +72,18 @@ deira framover.
 
 Skald er laga 100% med AI (Claude Code). Talemodellane er utvikla av Nasjonalbiblioteket AI Lab.
 
-Skald er gratis og blir verande gratis. Men eg seier aldri nei til ein kopp kaffi 😉☕️
+Skald er gratis og blir verande gratis. Men eg seier aldri nei til [ein kopp kaffi](https://buymeacoffee.com/thomastvedt) 😉☕️
 
 Thomas Seljen Tvedt, 2. desember 2026
 
 ## Status
 
-Built and tried on macOS, Omarchy and Windows 11. On Windows a few points are still to be seen, listed in
-[#57](https://github.com/icebit-no/skald/issues/57). [docs/plan.md](docs/plan.md) has the details.
+Pre-release: 0.1.0, the first release, follows the pre-releases on the
+[releases page](https://github.com/icebit-no/skald/releases). Thomas has dictated with Skald on macOS every day
+since 28 November 2026, and it is tried on Omarchy 4.5 and on Windows 11 with an NVIDIA RTX GPU, where a few points
+are still to be seen ([#57](https://github.com/icebit-no/skald/issues/57)). From the release after 0.1.0, Skald
+updates itself where no package manager installed it ([D-99](docs/decisions.md)). [docs/plan.md](docs/plan.md)
+has the details.
 
 ## Build from source
 

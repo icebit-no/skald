@@ -287,7 +287,15 @@ impl Step {
         let (installed, new, old) = self.places(target);
         match self.kind {
             Kind::Replace if there(&new) => {
-                if there(&installed) && !there(&old) {
+                if there(&installed) {
+                    // Set aside already, yet still installed: renaming the new file in would lose the old one.
+                    if there(&old) {
+                        return Err(Error::Disk(format!(
+                            "{} is in the way of {}",
+                            old.display(),
+                            installed.display()
+                        )));
+                    }
                     rename(&installed, &old)?;
                 }
                 rename(&new, &installed)
@@ -594,24 +602,31 @@ mod tests {
         let (target, staged) = windows(&scratch);
         let steps = plan(&target).unwrap();
         write_record(&target, &steps).unwrap();
+        // Cut short after the stale module and the README went aside, and the new README came in.
         steps[0].forward(&target).unwrap();
         steps[1].forward(&target).unwrap();
-        // The staged program is gone, and something stands where the old one would go.
-        let program = Path::new("skald.exe");
-        fs::remove_file(target.staged().join(program)).unwrap();
-        fs::create_dir_all(target.staged().join(program)).unwrap();
-        write(&target.staged().join(program).join("in the way"), "");
-        fs::create_dir_all(target.old().join(program).join("in the way")).unwrap();
+        // Something stands where the old program must go, so the program's step fails.
+        let program = steps.last().unwrap();
+        assert_eq!(program.file, Path::new("skald.exe"));
+        fs::create_dir_all(target.old().join("skald.exe").join("in the way")).unwrap();
         assert!(swap(&target, &staged).is_err());
-        for file in ["ggml.dll", "ggml-cpu-haswell.dll", "README.txt"] {
+        for file in [
+            "ggml.dll",
+            "ggml-cpu-haswell.dll",
+            "README.txt",
+            "skald.exe",
+        ] {
             assert_eq!(
                 read(&target.installed.join(file)),
                 format!("{file} 0.1.1"),
                 "{file}"
             );
         }
-        assert_eq!(read(&target.installed.join("skald.exe")), "skald.exe 0.1.1");
         assert!(!target.installed.join("ggml-cpu-zen4.dll").exists());
+        assert_eq!(
+            read(&target.staged().join("README.txt")),
+            "README.txt 0.1.2"
+        );
         assert!(!target.record().exists(), "undone whole");
     }
 

@@ -185,6 +185,12 @@ Design: [Site](design.md#site).
       once and its secrets kept in the environment `release-keys` (D-59), tried by its dry run; ticked once
       Thomas has done the steps in `packaging/RELEASING.md` (the tap and the bucket, the mail forwarding, the AUR
       account, the keys and the secrets) and the first tag is released.
+- [x] Release check (D-98): while «Se etter nye versjoner» is on, Skald asks GitHub for its newest release 30
+      seconds after it starts and then once a day, compares it with this build by semver, and tells of a newer
+      one in Om (the package manager's command, or the release's page) with a gold dot on Om's tab and an entry
+      in the menu. It never downloads or installs anything, and `skald config` sets the switch.
+- [ ] Self-update for installs no package manager made, after 0.1.0: Velopack (Rust crate; macOS, Windows,
+      Linux) or Sparkle and WinSparkle, researched first (Thomas, 2026-12-02).
 - [x] `icebit-no/skald-site`: Astro on Cloudflare Pages, deployed from the site's repository by GitHub Actions
       (D-96). skald.icebit.app answers from Pages since 2026-12-02, with the same pages and headers as
       skald-site.pages.dev. On a 404 Cloudflare adds its bot-detection script, which the content security policy

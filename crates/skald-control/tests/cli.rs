@@ -251,7 +251,8 @@ fn errors_say_what_is_wrong_in_bokmål() {
             1,
             "not_found",
             "Kjenner ingen innstilling som heter «farge». Innstillingene er: hold_key, language, \
-             overlay_theme, copy_to_clipboard, start_at_login, sound_set, history_size.",
+             overlay_theme, copy_to_clipboard, start_at_login, sound_set, history_size, \
+             check_for_new_versions.",
         ),
         (
             &["config", "set", "history_size", "7"],
@@ -328,9 +329,10 @@ fn help_lists_every_command_and_setting() {
         "  fix add <fra> <til>              Skriv <til> der modellen skriver <fra>",
         "  transcribe <fil.wav>             Skriv ut teksten i en lydfil, med rettingene brukt",
         "  bench <mappe> [valg]             Kjør et testsett gjennom konfigurasjonene og tell feilene",
-        "  overlay_theme      runepinne, smidd-jern, rund, system eller usynlig",
-        "  sound_set          off, system, runepinne, smidd-jern eller tromme",
-        "  history_size       0, 3, 5 eller 10",
+        "  overlay_theme           runepinne, smidd-jern, rund, system eller usynlig",
+        "  sound_set               off, system, runepinne, smidd-jern eller tromme",
+        "  history_size            0, 3, 5 eller 10",
+        "  check_for_new_versions  true eller false",
         "  history clear                    Tøm historikken",
     ] {
         assert!(
@@ -392,7 +394,8 @@ fn a_person_reads_plain_bokmål() {
     assert_eq!(
         ran.out,
         "hold_key = right-command\nlanguage = bokmal\noverlay_theme = runepinne\n\
-         copy_to_clipboard = false\nstart_at_login = false\nsound_set = system\nhistory_size = 5\n"
+         copy_to_clipboard = false\nstart_at_login = false\nsound_set = system\nhistory_size = 5\n\
+         check_for_new_versions = true\n"
     );
     let ran = skald(&paths, &["last"]);
     assert_eq!(ran.out, "Vi merget pull-requesten.\n");

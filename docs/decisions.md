@@ -5,6 +5,72 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-98 — Skald asks GitHub for a newer release once a day and tells of it in Om; self-update comes after 0.1.0
+
+2026-12-02, Thomas (0.1.0 gets a release check and a notice; self-update later); Claude (how), from the lead's
+brief.
+
+**Why.** Homebrew and Scoop update the Skald they installed, but someone who downloaded the zip or the tarball for
+0.1.0 would never hear of 0.1.1. A check and a notice close that gap. Real self-updating means replacing a
+signed and notarized app bundle, a portable Windows folder and the Linux files in place, each with its signature
+checked and a way back when it fails. That is a project of its own, to be researched first (Velopack, or Sparkle
+and WinSparkle), and 0.1.0 does not wait for it. So Skald never downloads or installs a release itself.
+CLAUDE.md already counts the check among the network's two uses.
+
+**What is checked.** `GET https://api.github.com/repos/icebit-no/skald/releases/latest`, which leaves out drafts
+and pre-releases. Skald reads three fields of the answer: the tag, the draft flag and the pre-release flag. It
+refuses a draft, a pre-release, or a tag that names a pre-release, and compares the tag with this build by
+semver's precedence. So a pre-release build hears of the release of its own number (0.1.0-rc.2 hears of 0.1.0),
+and a build of the same version or newer never hears of one. The comparison is written out in the new crate
+`skald-release`. It takes about a hundred lines, so the `semver` crate is not added. The link to the release's page
+is built from the version read, `https://github.com/icebit-no/skald/releases/tag/v<version>`, so it points into
+Skald's repository whatever the answer held.
+
+**What is sent.** `User-Agent: Skald/<version>`, which GitHub requires, and two headers its documentation asks
+every client for: `Accept: application/vnd.github+json` and `X-GitHub-Api-Version: 2022-11-28`. The version
+header also pins the answer's format. The HTTP client adds `Host`, and nothing else is sent: no identifier, no
+setting, no cookie. GitHub sees the request and the IP address it comes from. The client is the model
+download's, ureq over rustls with the system's certificate verifier and ring. `skald-release` uses only packages
+already in `Cargo.lock` (ureq, rustls, serde, serde_json), so no dependency is added and `THIRD-PARTY-NOTICES`
+does not change.
+
+**When.** The first check comes 30 seconds after the app starts, so it never delays the start. After that, one
+check a day while the app runs, counted by the wall clock: a GPUI timer stands still while the machine sleeps, so
+a timer looks at the clock every 15 minutes, and a machine that slept through the day checks when it wakes. A
+failed check is one line in the terminal and nothing in the windows. The next check also waits a day, so a
+machine that is offline logs one line a day. Only the app with its menu bar item checks; `--terminal` has nowhere
+to show the notice, and the commands never ask.
+
+**What is shown.** A release newer than this build puts a line under «Versjon X» in Om, after a gold dot. Where
+Skald can tell which package manager installed it, the line names that manager, and the command stands in a box
+with «Kopier»: Homebrew's cask (`brew upgrade --cask skald`), Scoop (`scoop update skald`) or winget (`winget
+upgrade --id Icebit.Skald`). Elsewhere the line links the release's page. Om's tab carries a gold dot, and the
+menu gets «Versjon Y er ute …», which opens Om. The menu bar item itself gets no dot, since its gold dot means
+transcribing. Nothing pops up and nothing sounds, and a take is never interrupted. The terminal prints «Skald Y
+er ute: <page>» once per release found.
+
+**How Skald tells how it was installed.** Homebrew's cask puts Skald.app in the Applications folder, where the
+zip unpacked by hand would also put it, so the cask is told by its Caskroom (`/opt/homebrew/Caskroom/skald`, or
+`/usr/local` on an Intel Mac). Scoop is told by `scoop\apps\skald` in the program's path. winget installs the zip
+portable into `WinGet\Packages\Icebit.Skald_…`, so it can be told by its folder too. On Linux every install
+gets the page: the tarball and skald-bin both lie in `/usr/bin`, and the command that updates an AUR package
+differs by helper.
+
+**The switch.** «Se etter nye versjoner» («Sjå etter nye versjonar»), on by default, is `check_for_new_versions`
+in the configuration, and `skald config set check_for_new_versions` and MCP's `config_set` set it too. It
+stands at the foot of Om, under «Nye versjoner», beside the version it is about. It is not in Generelt, which
+must show whole without scrolling and has a few points to spare (D-77, D-94). Under the switch, Om says in the
+quiet colour of help that GitHub sees the request and the IP address and that nothing else is sent. Turned off,
+Skald makes no request for it, and the line, the dots and the menu's entry go at once. Turned on, Skald checks
+at once when a day has passed since the last check.
+
+Changed: [design.md](design.md) (Menu, Settings, Command line), [plan.md](plan.md) M6, the README, and the skill
+in `packaging/skills/skald`. Evidence: the tests in `crates/skald-release` (the comparison, pre-releases
+included; reading GitHub's answer; how Skald was installed; the schedule and the switch; the request's headers),
+`crates/skald-core/src/config.rs`, `crates/skald-control/src/commands.rs` and its tests,
+`crates/skald-settings/src/about.rs`, `crates/skald-tray/src/menu.rs` and `crates/skald/src/screen.rs`. No test
+touches the network.
+
 ## D-97 — NB-Whisper Large Q5, NbAiLab's own Q5_0 file, is a choice beside the F16 file, which stays the default
 
 2026-12-02, Thomas (offer NbAiLab's Q5_0 file as a choice, keep the F16 file as the default, download nothing

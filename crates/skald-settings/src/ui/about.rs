@@ -1,13 +1,18 @@
-//! Om, drawn: the version with the licence and the source, centred over the site's line in runes as a
-//! colophon, and the credits in two columns. The wordmark stands in the band above, so the tab has none.
+//! Om, drawn: the version with a newer release under it while one is known, the licence and the source,
+//! centred over the site's line in runes as a colophon, the credits in two columns, and «Se etter nye
+//! versjoner» under them. The wordmark stands in the band above, so the tab has none.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, FontWeight, div, px, relative};
 
-use super::controls::{SMALL_SIZE, link, list, section, tag};
+use super::controls::{SMALL_SIZE, link, list, section, switch_row, tag};
 use super::general::tab_column;
 use super::view::SettingsView;
-use crate::about::{AboutTab, Credit, SOURCE, file_label, licence};
+use crate::about::{
+    AboutTab, Credit, NewVersion, SOURCE, Update, check_label, file_label, licence,
+    new_versions_heading, new_versions_help,
+};
+use crate::agents::Command;
 use skald_core::config::Language;
 use skald_ui::Palette;
 use skald_ui::look::{self, TITLE_SIZE};
@@ -19,9 +24,21 @@ fn tagline(say: Language) -> &'static str {
 }
 
 impl SettingsView {
-    pub(super) fn render_about(&mut self, p: &Palette, _: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_about(&mut self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let tab = AboutTab::of(&self.model);
         let say = self.model.config.language;
+        let notice = tab
+            .new_version
+            .as_ref()
+            .map(|new_version| self.new_version(new_version, p, cx));
+        let toggle = tab.toggle_check();
+        let check = switch_row(
+            "check-for-new-versions",
+            check_label(say),
+            tab.check_for_new_versions,
+            p,
+            self.on_click(cx, move |view, _, cx| view.change(Some(toggle.clone()), cx)),
+        );
         let colophon = div()
             .flex()
             .flex_col()
@@ -35,6 +52,7 @@ impl SettingsView {
                     .line_height(relative(1.2))
                     .child(tab.version.clone()),
             )
+            .children(notice)
             .child(
                 div()
                     .text_size(px(13.5))
@@ -61,8 +79,69 @@ impl SettingsView {
                     [credits("engine", &tab.engine, say, p)],
                 ),
             ))
+            .child(section(
+                new_versions_heading(say),
+                Some(new_versions_help(say)),
+                p,
+                [check.into_any_element()],
+            ))
             .into_any_element()
     }
+
+    /// Under the version: a gold dot, as on the tab, with the line that names the release, then the package
+    /// manager's command with «Kopier», or the release's page (D-98).
+    fn new_version(
+        &self,
+        new_version: &NewVersion,
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let update = match &new_version.update {
+            Update::Command(command) => div()
+                .w(px(360.0))
+                .max_w_full()
+                .child(self.command_box(Command::Update, (*command).into(), p, cx))
+                .into_any_element(),
+            Update::Page(page) => div()
+                .flex()
+                .max_w_full()
+                .child(link("release-page", page.clone(), 13.5, p))
+                .into_any_element(),
+        };
+        div()
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(px(6.0))
+            .pt(px(4.0))
+            .pb(px(8.0))
+            .max_w_full()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(7.0))
+                    .child(new_version_dot(p))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(p.text)
+                            .child(new_version.line.clone()),
+                    ),
+            )
+            .child(update)
+            .into_any_element()
+    }
+}
+
+/// The gold dot that marks a newer release, on Om's tab and before its line in Om.
+pub(super) fn new_version_dot(p: &Palette) -> AnyElement {
+    div()
+        .flex_none()
+        .size(px(7.0))
+        .rounded_full()
+        .bg(p.gold_edge)
+        .into_any_element()
 }
 
 fn credits(id: &'static str, credits: &[Credit], say: Language, p: &Palette) -> AnyElement {

@@ -47,6 +47,8 @@ pub enum Change {
     OverlayTheme(OverlayTheme),
     CopyToClipboard(bool),
     StartAtLogin(bool),
+    /// «Se etter nye versjoner» in Om (D-98).
+    CheckForNewVersions(bool),
     /// «Lyd når opptaket starter og slutter» (D-64).
     SoundSet(SoundSet),
     /// How many of the latest texts are kept (D-79).
@@ -87,6 +89,7 @@ impl Change {
             Self::OverlayTheme(theme) => config.overlay_theme = theme.clone(),
             Self::CopyToClipboard(on) => config.copy_to_clipboard = *on,
             Self::StartAtLogin(on) => config.start_at_login = *on,
+            Self::CheckForNewVersions(on) => config.check_for_new_versions = *on,
             Self::SoundSet(set) => config.set_sound_set(set.clone()),
             Self::HistorySize(size) => config.history_size = *size,
             Self::Sentence(sentence) => config.vocabulary.sentence = sentence.trim().to_owned(),

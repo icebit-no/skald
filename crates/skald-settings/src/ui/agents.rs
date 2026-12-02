@@ -67,8 +67,8 @@ impl SettingsView {
     }
 
     /// A command on one line in its box, with «Kopier», which says «Kopiert» once it has put the whole
-    /// command on the clipboard.
-    fn command_box(
+    /// command on the clipboard. Om shows its update command in one too.
+    pub(super) fn command_box(
         &self,
         which: Command,
         command: SharedString,

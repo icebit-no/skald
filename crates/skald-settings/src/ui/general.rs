@@ -1,12 +1,16 @@
 //! Generelt, drawn: two columns, the hold key, Skriftspråk and the three switches on the left and the
 //! microphones on the right, then «Overleggets utseende» across the window as one tile per theme with the
 //! pill drawn in it, three to a row, so the whole tab shows without scrolling (D-69, D-77, D-87, D-91).
+//! Where the desktop holds the key, its lines fold behind «Vis linjene»; a tab taller than the window, as
+//! with many microphones, scrolls (D-94).
 
 use std::rc::Rc;
 
 use gpui_kit::base::{Button, RadioGroup};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, ElementId, FontWeight, SharedString, Window, div, px};
+use gpui_kit::{
+    AnyElement, ClipboardItem, Context, Div, ElementId, FontWeight, SharedString, Window, div, px,
+};
 use skald_core::config::{Language, OverlayTheme};
 use skald_core::omarchy;
 use skald_overlay::ThemePreview;
@@ -19,7 +23,7 @@ use super::view::SettingsView;
 use crate::action::Change;
 use crate::general::{
     Choices, Choosing, General, HoldKeyField, MicrophoneRow, binding_intro, binding_note,
-    keys_taken, not_bindable, press_a_key,
+    keys_taken, not_bindable, press_a_key, show_lines,
 };
 use skald_ui::Palette;
 use skald_ui::look::{self, focus_ring};
@@ -310,7 +314,8 @@ impl SettingsView {
     }
 
     /// The key set in a box, with «Velg tast …» to press another in its place, or on Linux the lines that
-    /// bind it; then what to know about it.
+    /// bind it, folded behind «Vis linjene» with «Kopier» beside them once shown (D-94); then what to know
+    /// about it.
     fn hold_key_field(
         &self,
         field: &HoldKeyField,
@@ -371,21 +376,24 @@ impl SettingsView {
             match lines {
                 Some(lines) => {
                     elements.push(note(&binding_intro(*config, name, say), p));
-                    elements.push(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .px(px(9.0))
-                            .py(px(6.0))
-                            .rounded(px(4.0))
-                            .bg(p.raised)
-                            .border_1()
-                            .border_color(p.edge)
-                            .text_size(px(SMALL_SIZE))
-                            .text_color(p.text)
-                            .children(lines.iter().cloned())
-                            .into_any_element(),
-                    );
+                    elements.push(self.binding_buttons(field, p, cx));
+                    if self.showing_binding {
+                        elements.push(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .px(px(9.0))
+                                .py(px(6.0))
+                                .rounded(px(4.0))
+                                .bg(p.raised)
+                                .border_1()
+                                .border_color(p.edge)
+                                .text_size(px(SMALL_SIZE))
+                                .text_color(p.text)
+                                .children(lines.iter().cloned())
+                                .into_any_element(),
+                        );
+                    }
                 }
                 None => elements.push(note(&not_bindable(name, say), p)),
             }
@@ -411,6 +419,53 @@ impl SettingsView {
             ));
         }
         elements
+    }
+
+    /// «Vis linjene», which unfolds the lines that bind the key under it and then says «Skjul linjene»,
+    /// and beside it while they show, «Kopier», which puts them on the clipboard as they go into the
+    /// configuration and then says «Kopiert». The button stays where it is, so the lines open under the
+    /// pointer that asked for them.
+    fn binding_buttons(
+        &self,
+        field: &HoldKeyField,
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let say = self.model.config.language;
+        let showing = self.showing_binding;
+        let on_toggle = self.on_click(cx, |view, _, cx| {
+            view.showing_binding = !view.showing_binding;
+            view.copied_binding = false;
+            cx.notify();
+        });
+        let copy = field.binding_text().filter(|_| showing).map(|text| {
+            let on_copy = self.on_click(cx, move |view, _, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                view.copied_binding = true;
+                cx.notify();
+            });
+            button(
+                "copy-binding",
+                if self.copied_binding {
+                    say.pick("Kopiert", "Kopiert")
+                } else {
+                    say.pick("Kopier", "Kopier")
+                },
+                Kind::Secondary,
+                p,
+            )
+            .on_click(move |event, window, cx| on_copy(event, window, cx))
+        });
+        div()
+            .flex()
+            .flex_wrap()
+            .gap(px(8.0))
+            .child(
+                button("show-binding", show_lines(showing, say), Kind::Secondary, p)
+                    .on_click(move |event, window, cx| on_toggle(event, window, cx)),
+            )
+            .children(copy)
+            .into_any_element()
     }
 
     fn microphone_row(

@@ -3,10 +3,11 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui_kit::base::input::{InputEvent, InputState};
+use gpui_kit::base::{Scrollbar, ScrollbarMode};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Context, Entity, FocusHandle, Focusable, Render, SharedString,
-    Subscription, Window, div, px,
+    AnyElement, App, ClickEvent, Context, Entity, FocusHandle, Focusable, Render, ScrollHandle,
+    SharedString, Subscription, Window, div, point, px,
 };
 
 use super::controls::OnClick;
@@ -39,6 +40,14 @@ pub(crate) struct SettingsView {
     /// The written standard the window's title, the fields' placeholders and the messages are in, so they
     /// change at once with Skriftspråk (D-66).
     worded_in: Option<Language>,
+    /// How far the tab is scrolled, for the scroll bar that shows when it is taller than the window (D-94).
+    scroll: ScrollHandle,
+
+    /// The lines that bind the hold key are unfolded under its field, where the desktop holds the key
+    /// (D-94).
+    pub(super) showing_binding: bool,
+    /// «Kopier» beside those lines has put them on the clipboard, so it says so.
+    pub(super) copied_binding: bool,
 
     pub(super) sentence: Entity<InputState>,
     pub(super) new_word: Entity<InputState>,
@@ -118,6 +127,9 @@ impl SettingsView {
             focus,
             styled: None,
             worded_in: None,
+            scroll: ScrollHandle::new(),
+            showing_binding: false,
+            copied_binding: false,
             sentence,
             new_word,
             correction_from,
@@ -147,6 +159,10 @@ impl SettingsView {
     }
 
     fn choose(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        // Each tab opens at its top, not where the one before was scrolled to.
+        if tab != self.tab {
+            self.scroll.set_offset(point(px(0.0), px(0.0)));
+        }
         self.tab = tab;
         self.asking_to_clear = false;
         if tab == Tab::Agents {
@@ -487,17 +503,44 @@ impl Render for SettingsView {
             .on_action(|_: &CloseWindow, window, _| window.remove_window())
             .child(self.tab_bar(&palette, cx))
             .child(
+                // A tab taller than the window scrolls, with a scroll bar at its right edge that shows
+                // only then; a tab that fits shows none and looks as it did (D-94). The bar lies over the
+                // scroll area rather than in it, where it would lengthen what scrolls.
                 div()
-                    .id("tab-content")
+                    .relative()
                     .flex_1()
                     .min_h(px(0.0))
-                    .overflow_y_scroll()
+                    .overflow_hidden()
                     .child(
                         div()
-                            .px(px(look::GUTTER))
-                            .pt(px(14.0))
-                            .pb(px(look::GUTTER))
-                            .child(content),
+                            .id("tab-content")
+                            .size_full()
+                            .overflow_y_scroll()
+                            .track_scroll(&self.scroll)
+                            .child(
+                                div()
+                                    .px(px(look::GUTTER))
+                                    .pt(px(14.0))
+                                    .pb(px(look::GUTTER))
+                                    .child(content),
+                            ),
+                    )
+                    .child(
+                        div().absolute().inset_0().child(
+                            Scrollbar::vertical(&self.scroll)
+                                .mode(ScrollbarMode::Always)
+                                .viewport_from_layout()
+                                .styles(|styles| {
+                                    styles
+                                        .thumb(|thumb| thumb.bg(palette.edge).radius(px(3.0)))
+                                        .thumb_hover(|thumb| {
+                                            thumb.bg(palette.quiet).radius(px(4.0))
+                                        })
+                                        .thumb_active(|thumb| {
+                                            thumb.bg(palette.quiet).radius(px(4.0))
+                                        })
+                                }),
+                        ),
                     ),
             )
     }

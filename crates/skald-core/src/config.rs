@@ -52,6 +52,10 @@ pub struct Config {
     /// «Se etter nye versjoner»: ask GitHub once a day whether a newer release is out, and say so in Om and
     /// the menu (D-98). Off, Skald makes no request for it.
     pub check_for_new_versions: bool,
+    /// «Oppdater Skald automatisk»: where Skald can replace itself, download a newer release the check finds
+    /// and install it when Skald restarts, quits or is idle (D-99). Off, or with the check off, Skald
+    /// downloads nothing and only says that the release is out.
+    pub update_automatically: bool,
     /// The key the sounds had before `sound_set`: written from it, true unless the set is off, so an older
     /// Skald honours off, and read only from a file without `sound_set` (D-64). Set with
     /// [`Config::set_sound_set`].
@@ -89,6 +93,7 @@ impl Default for Config {
             copy_to_clipboard: false,
             start_at_login: false,
             check_for_new_versions: true,
+            update_automatically: true,
             sounds: true,
             sound_set: Some(SoundSet::default()),
             last_sound_set: None,
@@ -514,6 +519,7 @@ mod tests {
             copy_to_clipboard: true,
             start_at_login: true,
             check_for_new_versions: false,
+            update_automatically: false,
             ..Config::default()
         };
         config.set_sound_set(SoundSet::SmiddJern);
@@ -546,6 +552,7 @@ mod tests {
             r#"model = "nb-whisper-large""#,
             "copy_to_clipboard = false",
             "check_for_new_versions = true",
+            "update_automatically = true",
             "[vocabulary]",
             r#"sentence = "Vi merget pull-requesten.""#,
             "[[corrections]]",
@@ -582,6 +589,10 @@ mod tests {
         assert!(
             config.check_for_new_versions,
             "a file older than the key checks, as a new one does"
+        );
+        assert!(
+            config.update_automatically,
+            "a file older than the key updates itself, as a new one does"
         );
         assert_eq!(config.vocabulary.sentence, "");
         assert_eq!(config.vocabulary.words, ["PostgreSQL"]);

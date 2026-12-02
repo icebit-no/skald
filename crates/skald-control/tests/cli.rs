@@ -252,7 +252,7 @@ fn errors_say_what_is_wrong_in_bokmål() {
             "not_found",
             "Kjenner ingen innstilling som heter «farge». Innstillingene er: hold_key, language, \
              overlay_theme, copy_to_clipboard, start_at_login, sound_set, history_size, \
-             check_for_new_versions.",
+             check_for_new_versions, update_automatically.",
         ),
         (
             &["config", "set", "history_size", "7"],
@@ -333,6 +333,7 @@ fn help_lists_every_command_and_setting() {
         "  sound_set               off, system, runepinne, smidd-jern eller tromme",
         "  history_size            0, 3, 5 eller 10",
         "  check_for_new_versions  true eller false",
+        "  update_automatically    true eller false",
         "  history clear                    Tøm historikken",
     ] {
         assert!(
@@ -395,7 +396,7 @@ fn a_person_reads_plain_bokmål() {
         ran.out,
         "hold_key = right-command\nlanguage = bokmal\noverlay_theme = runepinne\n\
          copy_to_clipboard = false\nstart_at_login = false\nsound_set = system\nhistory_size = 5\n\
-         check_for_new_versions = true\n"
+         check_for_new_versions = true\nupdate_automatically = true\n"
     );
     let ran = skald(&paths, &["last"]);
     assert_eq!(ran.out, "Vi merget pull-requesten.\n");

@@ -98,6 +98,16 @@ pub fn parse(answer: &str) -> Result<Release, Error> {
     Ok(Release { version })
 }
 
+/// TLS through rustls with ring, the certificates checked by the system's own verifier, as for a model's
+/// download, so a certificate the user's system trusts or revokes counts the same here.
+pub(crate) fn tls() -> TlsConfig {
+    TlsConfig::builder()
+        .provider(TlsProvider::Rustls)
+        .root_certs(RootCerts::PlatformVerifier)
+        .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        .build()
+}
+
 /// Asks GitHub for the newest release. Made once per check; it keeps nothing between checks.
 #[derive(Debug)]
 pub struct Checker {
@@ -106,17 +116,11 @@ pub struct Checker {
 }
 
 impl Checker {
-    /// `version` is this build's, sent as `User-Agent: Skald/<version>`, which GitHub requires. Certificates
-    /// are checked by the system's own verifier, as for a model's download, and a proxy set in the
-    /// environment is used. No cookies are kept or sent.
+    /// `version` is this build's, sent as `User-Agent: Skald/<version>`, which GitHub requires. A proxy set
+    /// in the environment is used. No cookies are kept or sent.
     pub fn new(version: &str) -> Self {
-        let tls = TlsConfig::builder()
-            .provider(TlsProvider::Rustls)
-            .root_certs(RootCerts::PlatformVerifier)
-            .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .build();
         let agent = Agent::config_builder()
-            .tls_config(tls)
+            .tls_config(tls())
             .https_only(true)
             .http_status_as_error(false)
             .timeout_global(Some(TIMEOUT))

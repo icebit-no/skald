@@ -8,7 +8,8 @@ that undoes one adds an entry of its own, and the earlier entry gets one line na
 ## D-97 — NB-Whisper Large Q5, NbAiLab's own Q5_0 file, is a choice beside the F16 file, which stays the default
 
 2026-12-02, Thomas (offer NbAiLab's Q5_0 file as a choice, keep the F16 file as the default, download nothing
-again for those who have it, ship it before 0.1.0); Claude (how), from the lead's brief and the measurements in
+again for those who have it, ship it before 0.1.0; the name, the row and no beta mark, from Claude's proposal);
+Claude (how), from the lead's brief and the measurements in
 [research/nb-whisper-quant.md](research/nb-whisper-quant.md).
 
 **What.** «Modell» lists «NB-Whisper Large Q5» under NB-Whisper Large: the same model in NbAiLab's own
@@ -21,7 +22,8 @@ stays the file it was measured against, and nothing changes for a user who keeps
 means the F16 file, and a user who has it downloads nothing and can switch. It is not marked beta, since it is
 NbAiLab's own release of the default model, offered on its card, neither a preview nor a conversion. Its row reads
 «1,1 GB · under halve minnet», the same in nynorsk: the size says the download, and the memory is what sets it
-apart from the row above. The name and the words are a proposal that Thomas settles in the pull request.
+apart from the row above. Thomas chose this name, this row and no beta mark over the alternative of «1,1 GB ·
+samme modell, mindre fil», which claims nothing measured.
 
 **The file.** `ggml-model-q5_0.bin` in
 [NbAiLab/nb-whisper-large](https://huggingface.co/NbAiLab/nb-whisper-large) at the revision Skald already pins,

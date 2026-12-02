@@ -1,0 +1,80 @@
+name: Bug report
+description: Something in Skald does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You may write in Norwegian or English. A security problem goes privately instead, as [SECURITY.md](https://github.com/icebit-no/skald/blob/main/SECURITY.md) says.
+  - type: input
+    id: version
+    attributes:
+      label: Skald version
+      description: What `skald --version` prints, or the version at the top of Om in the settings window. For a build from source, the commit (`git rev-parse --short HEAD`).
+      placeholder: skald 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How Skald was installed
+      options:
+        - Built from source
+        - Homebrew
+        - Scoop
+        - AUR (skald-bin)
+        - Zip or tarball from the releases page
+        - Other
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: system-version
+    attributes:
+      label: System version
+      description: The system's version, and on Linux the distribution and the desktop or compositor with its version.
+      placeholder: macOS 26.1, Windows 11 24H2, Omarchy 3.1 with Hyprland 0.52
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: Chip or graphics card
+      description: The Mac's chip, or the graphics card and its driver on Windows and Linux. Om in the settings window says whether the model computes on Metal, Vulkan or the processor.
+      placeholder: Apple M4 Pro, NVIDIA RTX 4070 with driver 566.36, AMD Radeon 780M with Mesa 25.2
+  - type: dropdown
+    id: model
+    attributes:
+      label: Model
+      description: The model chosen under Talemodell in the settings window, or the one `skald model list` marks as in use.
+      options:
+        - NB-Whisper Large
+        - NB-ASR Bokfink (beta)
+        - Not sure
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What you did and what Skald did. Steps that make it happen again help most.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Lines from skald -v
+      description: |
+        For a problem with a take, the key, the microphone or the model: quit Skald, start it from a terminal with `skald -v` (from source, `cargo run --release -- -v`), make the problem happen again, and paste what it prints. The lines include the text you dictated, so take out anything you do not want to share.
+      render: text

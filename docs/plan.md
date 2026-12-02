@@ -154,9 +154,9 @@ left is ticked in #57.
 - [x] Paste with Ctrl+V, the clipboard put back as it was: seen on the RTX PC (#57), with formatted text, an
       image, a file, Win+V's history and a password manager.
 - [ ] The overlay as a topmost window that takes no focus; a window running as administrator cannot receive the
-      paste, and Skald says so; start at login. The pill is drawn on the RTX PC (#43, D-81); left for #57: the
-      focus stays and a click reaches the window under the pill, two monitors, «Animation effects» off, the
-      administrator window, and start at login.
+      paste, and Skald says so; start at login. The pill is drawn on the RTX PC (#43, D-81), and Skald started at
+      login after a restart there (2026-12-02); left for #57: the focus stays and a click reaches the window
+      under the pill, two monitors, «Animation effects» off, and the administrator window.
 - [ ] Zip and manifest in `icebit-no/scoop-bucket`, a winget manifest, signing through SignPath Foundation.
       The zip and the manifests' templates are in `packaging/windows/` (D-51) and `winget validate` passes
       (#57); the bucket gets its first manifest with `v0.1.0`, and signing waits for Thomas's application to
@@ -229,14 +229,7 @@ Design: [Site](design.md#site).
 - The first release: the tap and the bucket repositories, forwarding for `skald@icebit.no`, the five Apple
   secrets, the tap's and the bucket's keys in `release-keys` and the pre-release `v0.1.0-rc.1` are done
   (2026-12-02), and `v0.1.0-rc.2`, with #99 and #107 in it, is released. `v0.1.0-rc.3` adds D-97 and D-98.
-  Left: approving `v0.1.0-rc.3`, trying it, and then `v0.1.0`; an AUR account, once the AUR opens
+  Left: trying `v0.1.0-rc.3` (approved 2026-12-02), and then `v0.1.0`; an AUR account, once the AUR opens
   registration again, or another Arch channel (Omarchy's own repository is the candidate).
-- Captures of System on Windows 11 and on Omarchy for the site's system picture, in place of the drawings after
-  D-92 and D-87 (the site's README, The three systems).
-- The hero of the site: concept A, «Skalden i stamnen», is on skald.icebit.app in nynorsk and bokmål; Thomas
-  says whether it needs more polish.
-- A new Developer ID Application certificate from Apple's G2 authority before 2027-02-01, when the certificate
-  that signs Skald expires with Apple's original Developer ID authority: made in the Apple Developer account,
-  stored in 1Password, and set as the two certificate secrets in `release-keys` (packaging/RELEASING.md). Releases
-  already signed keep working; a release after that date cannot be signed without it. `release.yml` warns 30 days
-  ahead.
+- A capture of System on Omarchy for the site's system picture, in place of the drawing after D-87 (the site's
+  README, The three systems). Windows 11's was recorded on the RTX PC on 2026-12-02 (icebit-no/skald-site#18).

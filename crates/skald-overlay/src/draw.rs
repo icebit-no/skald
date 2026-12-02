@@ -63,7 +63,8 @@ pub(crate) struct Face {
 }
 
 /// What is behind the pill: the overlay's window, which gives Rund the system's material and System on
-/// Windows its acrylic, or another window, where that material is flattened to one colour.
+/// Windows its acrylic and on macOS its Liquid Glass, or another window, where that material is flattened
+/// to one colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Behind {
     Material,
@@ -154,6 +155,24 @@ pub(crate) fn plate(
                 painter.rounded(0.0, 0.0, W, H, ACRYLIC_RADIUS, tint);
             }
             painter.framed(whole, ACRYLIC_RADIUS, color(0, 0.0), (1.0, stroke));
+        }
+        // Behind the overlay AppKit's glass is the whole plate, rim and all; elsewhere it is drawn
+        // flattened, its rim lit from above.
+        Plate::LiquidGlass {
+            material,
+            edge,
+            rim,
+            shadow,
+        } => {
+            if behind == Behind::Window {
+                painter.shadows(whole, H / 2.0, &[(22.0, 8.0, shadow)]);
+                painter.rounded(0.0, 0.0, W, H, H / 2.0, material);
+                painter.framed(whole, H / 2.0, color(0, 0.0), (1.0, edge));
+                painter.clip(-1.0, -1.0, W + 2.0, H / 2.0 + 1.0, |painter| {
+                    let inside = (0.5, 0.5, W - 1.0, H - 1.0);
+                    painter.framed(inside, H / 2.0 - 0.5, color(0, 0.0), (1.0, rim));
+                });
+            }
         }
     }
 }
@@ -518,6 +537,7 @@ fn ember(painter: &mut Painter, style: &Style, x: f32, y: f32, pulse: f32) {
             painter.rect(x - side / 2.0, y - side / 2.0, side, side, *red);
         }
         Ember::Fluent { red, .. } => painter.circle(x, y, 5.0, *red),
+        Ember::Mac { red, .. } => painter.circle(x, y, 4.5, *red),
         Ember::Flat { red } => {
             let mut halo = *red;
             halo.a *= 0.1 + 0.2 * pulse;
@@ -548,7 +568,7 @@ fn padlock(painter: &mut Painter, style: &Style, x: f32, y: f32) {
     match style.ember {
         Ember::Square { lock, .. } => return outlined_padlock(painter, lock, x, y),
         Ember::Fluent { lock, .. } => return fluent_padlock(painter, lock, x, y),
-        Ember::Flat { .. } | Ember::Glowing { .. } => {}
+        Ember::Flat { .. } | Ember::Mac { .. } | Ember::Glowing { .. } => {}
     }
     let shackle: Vec<(f32, f32)> = [(x - 2.9, y - 0.6)]
         .into_iter()
@@ -557,6 +577,7 @@ fn padlock(painter: &mut Painter, style: &Style, x: f32, y: f32) {
         .collect();
     let (body_radius, metal) = match &style.ember {
         Ember::Flat { red } | Ember::Square { red, .. } | Ember::Fluent { red, .. } => (2.0, *red),
+        Ember::Mac { lock, .. } => (2.0, *lock),
         Ember::Glowing { burnt_ring } => {
             if burnt_ring.is_some() {
                 painter.circle(x, y + 0.6, 8.0, color(0x0c0602, 0.5));
@@ -685,8 +706,8 @@ fn bars_end(
     key: HeldKey,
     say: Language,
 ) -> f32 {
-    if style.keycaps.is_some() {
-        return keycap_hint_left(painter, style, layout, hands_free, key, say) - HINT_GAP;
+    if let Some(caps) = style.keycaps {
+        return keycap_hint_left(painter, style, layout, caps, hands_free, key, say) - HINT_GAP;
     }
     if keys_drawn(hands_free, key) {
         return f32::INFINITY;
@@ -879,32 +900,45 @@ fn hint(
     });
 }
 
-/// One piece of a hint whose keys are key caps: a quiet word, or a key in its cap.
+/// One piece of a hint whose keys are key caps: a quiet word, a key named in its cap, or keys drawn in a
+/// cap as macOS draws them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Piece {
     Word(&'static str),
     Key(&'static str),
+    Drawn(Drawn),
 }
 
-/// «slipp [Ctrl]», or for a hands-free take «[Ctrl] [Win] [X] stopper».
+/// Keys drawn in one cap: ⌘, or the chord ⌃⌘X that stops a hands-free take on macOS.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Drawn {
+    Command,
+    StopChord,
+}
+
+/// «slipp [Ctrl]», or for a hands-free take «[Ctrl] [Win] [X] stopper»; on macOS «slipp [⌘]» and
+/// «[⌃⌘X] stopper», the keys drawn.
 fn keycap_pieces(hands_free: bool, key: HeldKey, say: Language) -> Vec<Piece> {
-    if hands_free {
-        HANDS_FREE_KEYS
+    match (hands_free, keys_drawn(hands_free, key)) {
+        (true, true) => vec![Piece::Drawn(Drawn::StopChord), Piece::Word(stops(say))],
+        (true, false) => HANDS_FREE_KEYS
             .split('+')
             .map(Piece::Key)
             .chain([Piece::Word(stops(say))])
-            .collect()
-    } else {
-        vec![Piece::Word(let_go(say)), Piece::Key(key.word())]
+            .collect(),
+        (false, true) => vec![Piece::Word(let_go(say)), Piece::Drawn(Drawn::Command)],
+        (false, false) => vec![Piece::Word(let_go(say)), Piece::Key(key.word())],
     }
 }
 
-/// From a key's name to its cap's side, and the cap's height.
-const KEYCAP_PAD: f32 = 6.0;
-const KEYCAP_HEIGHT: f32 = 21.0;
 /// Between two caps, and between a cap and a word.
 const KEYCAP_GAP: f32 = 4.0;
 const KEYCAP_WORD_GAP: f32 = 6.0;
+
+/// The room a drawn ⌘ and ⌃ take, and between the keys of the chord.
+const COMMAND_SLOT: f32 = 11.2;
+const CONTROL_SLOT: f32 = 7.0;
+const CHORD_GAP: f32 = 2.0;
 
 /// The type of a key's name in its cap, a point smaller than the theme's.
 fn keycap_type(style: &Style) -> Type {
@@ -914,20 +948,41 @@ fn keycap_type(style: &Style) -> Type {
     }
 }
 
+/// How wide drawn keys are, from the left of the first to the right of the last.
+fn drawn_width(painter: &mut Painter, style: &Style, drawn: Drawn) -> f32 {
+    match drawn {
+        Drawn::Command => COMMAND_SLOT,
+        Drawn::StopChord => {
+            CONTROL_SLOT
+                + CHORD_GAP
+                + COMMAND_SLOT
+                + CHORD_GAP
+                + painter.measure("X", keycap_type(style))
+        }
+    }
+}
+
 /// Each piece with its width, and the room between it and the one before.
-fn keycap_layout(painter: &mut Painter, style: &Style, pieces: &[Piece]) -> Vec<(Piece, f32, f32)> {
+fn keycap_layout(
+    painter: &mut Painter,
+    style: &Style,
+    caps: Keycap,
+    pieces: &[Piece],
+) -> Vec<(Piece, f32, f32)> {
     let mut before: Option<Piece> = None;
     pieces
         .iter()
         .map(|&piece| {
             let width = match piece {
                 Piece::Word(word) => painter.measure(word, look(style, FontWeight::NORMAL)),
-                Piece::Key(name) => painter.measure(name, keycap_type(style)) + 2.0 * KEYCAP_PAD,
+                Piece::Key(name) => painter.measure(name, keycap_type(style)) + 2.0 * caps.pad,
+                Piece::Drawn(drawn) => drawn_width(painter, style, drawn) + 2.0 * caps.pad,
             };
             let gap = match (before, piece) {
                 (None, _) => 0.0,
-                (Some(Piece::Key(_)), Piece::Key(_)) => KEYCAP_GAP,
-                _ => KEYCAP_WORD_GAP,
+                (Some(Piece::Word(_)), _) | (_, Piece::Word(_)) => KEYCAP_WORD_GAP,
+                // Two caps side by side.
+                _ => KEYCAP_GAP,
             };
             before = Some(piece);
             (piece, width, gap)
@@ -939,12 +994,13 @@ fn keycap_hint_left(
     painter: &mut Painter,
     style: &Style,
     layout: &Layout,
+    caps: Keycap,
     hands_free: bool,
     key: HeldKey,
     say: Language,
 ) -> f32 {
     let pieces = keycap_pieces(hands_free, key, say);
-    let width: f32 = keycap_layout(painter, style, &pieces)
+    let width: f32 = keycap_layout(painter, style, caps, &pieces)
         .iter()
         .map(|(_, width, gap)| width + gap)
         .sum();
@@ -960,9 +1016,9 @@ fn keycap_hint(
     key: HeldKey,
     say: Language,
 ) {
-    let mut x = keycap_hint_left(painter, style, layout, hands_free, key, say);
+    let mut x = keycap_hint_left(painter, style, layout, caps, hands_free, key, say);
     let pieces = keycap_pieces(hands_free, key, say);
-    for (piece, width, gap) in keycap_layout(painter, style, &pieces) {
+    for (piece, width, gap) in keycap_layout(painter, style, caps, &pieces) {
         x += gap;
         match piece {
             Piece::Word(word) => {
@@ -975,34 +1031,59 @@ fn keycap_hint(
                     FontWeight::NORMAL,
                 );
             }
-            Piece::Key(name) => keycap(painter, style, caps, name, x, width),
+            Piece::Key(_) | Piece::Drawn(_) => keycap(painter, style, caps, piece, x, width),
         }
         x += width;
     }
 }
 
-/// A key in its cap, `width` wide from `x`: the face with a 1 pt edge, 2 pt at the bottom, as Windows
-/// draws a key in its shortcut hints.
-fn keycap(painter: &mut Painter, style: &Style, caps: Keycap, name: &str, x: f32, width: f32) {
-    let (top, height, radius) = (MIDDLE - KEYCAP_HEIGHT / 2.0, KEYCAP_HEIGHT, 4.0);
-    painter.framed((x, top, width, height), radius, caps.face, (1.0, caps.edge));
-    painter.rect(
-        x + radius,
-        top + height - 2.0,
-        width - 2.0 * radius,
-        1.0,
-        caps.edge,
-    );
+/// A key in its cap, `width` wide from `x`: the face, with a 1 pt edge, 2 pt at the bottom, as Windows
+/// draws a key in its shortcut hints, or filled only, as macOS draws one.
+fn keycap(painter: &mut Painter, style: &Style, caps: Keycap, piece: Piece, x: f32, width: f32) {
+    let (height, radius) = (caps.height, caps.radius);
+    let top = MIDDLE - height / 2.0;
+    // The middle of the cap's face, above the thicker edge at the bottom where there is one.
+    let centre = match caps.edge {
+        Some(edge) => {
+            painter.framed((x, top, width, height), radius, caps.face, (1.0, edge));
+            painter.rect(
+                x + radius,
+                top + height - 2.0,
+                width - 2.0 * radius,
+                1.0,
+                edge,
+            );
+            top + 1.0 + (height - 3.0) / 2.0
+        }
+        None => {
+            painter.rounded(x, top, width, height, radius, caps.face);
+            MIDDLE
+        }
+    };
     let look = keycap_type(style);
-    let centre = top + 1.0 + (height - 3.0) / 2.0;
-    let name_width = painter.measure(name, look);
-    painter.text(
-        name,
-        look,
-        x + (width - name_width) / 2.0,
-        centre + look.size * 0.36,
-        caps.text,
-    );
+    let baseline = centre + look.size * 0.36;
+    match piece {
+        Piece::Key(name) => {
+            let name_width = painter.measure(name, look);
+            painter.text(
+                name,
+                look,
+                x + (width - name_width) / 2.0,
+                baseline,
+                caps.text,
+            );
+        }
+        Piece::Drawn(Drawn::Command) => command_key(painter, style, x + width / 2.0),
+        Piece::Drawn(Drawn::StopChord) => {
+            let mut x = x + caps.pad;
+            control_key(painter, style, x + CONTROL_SLOT / 2.0);
+            x += CONTROL_SLOT + CHORD_GAP;
+            command_key(painter, style, x + COMMAND_SLOT / 2.0);
+            x += COMMAND_SLOT + CHORD_GAP;
+            painter.text("X", look, x, baseline, caps.text);
+        }
+        Piece::Word(_) => {}
+    }
 }
 
 /// The info icon before a message: a circle in outline with an «i» in it, 18 pt across.
@@ -1479,12 +1560,13 @@ mod tests {
             false,
         );
         let layout = Layout::of(&style);
+        let caps = style.keycaps.expect("key caps");
         // Segoe UI's letters take at most 0.6 em; «slipp» and a cap with «Ctrl» in it.
         let letters = |text: &str, size: f32| text.chars().count() as f32 * size * 0.6;
         let hint = letters("slipp", style.size)
             + KEYCAP_WORD_GAP
             + letters("Ctrl", style.size - 1.0)
-            + 2.0 * KEYCAP_PAD;
+            + 2.0 * caps.pad;
         let last_live = layout.live_bar(0.0) + style.bar_width;
         assert!(
             last_live + HINT_GAP <= layout.right - hint,
@@ -1496,7 +1578,41 @@ mod tests {
             layout.time + 3.0 * style.digit + style.colon < layout.bars,
             "the time stands clear of the bars"
         );
-        const { assert!(KEYCAP_HEIGHT < H - 20.0, "the cap sits inside the pill") };
+        assert!(caps.height < H - 20.0, "the cap sits inside the pill");
+    }
+
+    #[test]
+    fn systems_glass_on_macos_leaves_room_for_the_key_caps_and_rister() {
+        let style = crate::theme::Style::of(
+            crate::theme::Theme::MacOs(crate::theme::Accent::MACOS_BLUE),
+            true,
+        );
+        let layout = Layout::of(&style);
+        let caps = style.keycaps.expect("key caps");
+        assert!(caps.edge.is_none(), "macOS's caps are only filled");
+        // SF Pro's letters take at most 0.46 em in these words (Core Text); 0.5 leaves room to spare.
+        let letters = |text: &str, size: f32| text.chars().count() as f32 * size * 0.5;
+        let last_live = layout.live_bar(0.0) + style.bar_width;
+        // «slipp [⌘]», and the hands-free «[⌃⌘X] stopper».
+        let let_go = letters("slipp", style.size) + KEYCAP_WORD_GAP + COMMAND_SLOT + 2.0 * caps.pad;
+        let chord = CONTROL_SLOT
+            + CHORD_GAP
+            + COMMAND_SLOT
+            + CHORD_GAP
+            + letters("X", style.size - 1.0)
+            + 2.0 * caps.pad;
+        assert!(
+            last_live + HINT_GAP <= layout.right - let_go,
+            "«slipp [⌘]» stands clear of the bars"
+        );
+        // The hands-free hint is wider; the newest bars give way to it, and it stays clear of the time.
+        let stops = chord + KEYCAP_WORD_GAP + letters("stopper", style.size);
+        assert!(layout.bars + HINT_GAP <= layout.right - stops);
+        let last_slot = layout.slot(LIVE_BARS) + 2.0;
+        assert!(last_slot < layout.right - letters("rister …", style.size));
+        assert!(caps.height < H - 20.0, "the cap sits inside the pill");
+        // The ⌘ drawn reaches 6 pt either side of its middle; the cap holds it with room to spare.
+        assert!(COMMAND_SLOT + 2.0 * caps.pad >= 12.0 + 2.0 * 3.0);
     }
 
     #[test]
@@ -1505,16 +1621,34 @@ mod tests {
             keycap_pieces(false, HeldKey::Named("Ctrl"), Language::Bokmal),
             vec![Piece::Word("slipp"), Piece::Key("Ctrl")]
         );
-        let chord: Vec<Piece> = HANDS_FREE_KEYS
-            .split('+')
-            .map(Piece::Key)
-            .chain([Piece::Word("stoppar")])
-            .collect();
+        assert_eq!(
+            keycap_pieces(false, HeldKey::Command, Language::Bokmal),
+            vec![Piece::Word("slipp"), Piece::Drawn(Drawn::Command)],
+            "⌘ is drawn in its cap"
+        );
+        let chord: Vec<Piece> = if cfg!(target_os = "macos") {
+            vec![Piece::Drawn(Drawn::StopChord), Piece::Word("stoppar")]
+        } else {
+            HANDS_FREE_KEYS
+                .split('+')
+                .map(Piece::Key)
+                .chain([Piece::Word("stoppar")])
+                .collect()
+        };
         assert_eq!(
             keycap_pieces(true, HeldKey::Named("Ctrl"), Language::Nynorsk),
             chord
         );
-        assert_eq!(chord.len(), 4, "three keys and the word");
+        let expected = if cfg!(target_os = "macos") {
+            "one cap with ⌃⌘X and the word"
+        } else {
+            "three keys and the word"
+        };
+        assert_eq!(
+            chord.len(),
+            if cfg!(target_os = "macos") { 2 } else { 4 },
+            "{expected}"
+        );
     }
 
     #[test]
@@ -1714,6 +1848,7 @@ mod tests {
             crate::theme::Theme::Rund,
             omarchy,
             crate::theme::Theme::Windows(crate::theme::Accent::default()),
+            crate::theme::Theme::MacOs(crate::theme::Accent::MACOS_BLUE),
         ] {
             let style = crate::theme::Style::of(theme, false);
             let icon = style

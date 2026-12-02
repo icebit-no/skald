@@ -20,6 +20,10 @@ updates:
       # instead, and the safe crate moves with it.
       - dependency-name: transcribe-cpp
       - dependency-name: transcribe-cpp-sys
+      # GPUI at the pinned gpui-kit revision needs ashpd 0.13, and skald-input and skald-overlay take the version
+      # GPUI has; 0.14 would put a second ashpd in the tree. Drop this when gpui-kit moves.
+      - dependency-name: ashpd
+        versions: [">=0.14"]
 
   - package-ecosystem: github-actions
     directory: /

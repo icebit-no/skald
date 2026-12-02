@@ -15,7 +15,8 @@ or compromised release has time to be pulled first, and the minor and patch upda
 pull request. Cargo covers the workspace from its root. transcribe-cpp and transcribe-cpp-sys are left out: Skald
 builds the sys crate from its patched copy (D-23), and a version bump alone would build the crates.io crate
 without the patches while the build still succeeds. A new transcribe.cpp release goes through
-`third_party/vendor-transcribe-cpp-sys.sh`.
+`third_party/vendor-transcribe-cpp-sys.sh`. ashpd is held below 0.14, since GPUI at the pinned gpui-kit revision
+needs 0.13 and Skald takes the version GPUI has; the hold goes when gpui-kit moves (the lead).
 
 **Required checks.** `check (macOS)`, `check (Linux)`, `check (Windows)` and `notices`. A required check whose
 workflow never starts holds a pull request for good, so rust, linux, windows and notices start on every pull

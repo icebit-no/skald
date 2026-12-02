@@ -19,15 +19,16 @@ person. Sign it on a line of its own with your name, place and date:
 
 Thomas Seljen Tvedt, <place>, <date>
 
-The same note is meant for the site (skald.icebit.app), where another worker is making room for it.
+The same note goes on the site, skald.icebit.app, in nynorsk and bokmål: `note` in src/i18n/ui.ts in
+icebit-no/skald-site. The site leaves the section out while it is empty.
 -->
 
 ## Status
 
-Built, not yet released. There is nothing to download, so Skald runs from source for now. Before a release,
-Thomas's tests of daily use are open on macOS ([#22](https://github.com/icebit-no/skald/issues/22)) and on
-Omarchy ([#40](https://github.com/icebit-no/skald/issues/40)), Windows waits for a test on a machine with an
-NVIDIA GPU, and the macOS app for Apple's notarization. [docs/plan.md](docs/plan.md) has the details.
+Built and tried on macOS and Omarchy; 0.1.0, the first release, follows its pre-releases on the
+[releases page](https://github.com/icebit-no/skald/releases). Windows waits for a test on a machine with an
+NVIDIA GPU ([#57](https://github.com/icebit-no/skald/issues/57)). [docs/plan.md](docs/plan.md) has the
+details.
 
 ## Build and run
 

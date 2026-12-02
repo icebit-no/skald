@@ -176,14 +176,20 @@ Design: [Site](design.md#site).
       once and its secrets kept in the environment `release-keys` (D-59), tried by its dry run; ticked once
       Thomas has done the steps in `packaging/RELEASING.md` (the tap and the bucket, the mail forwarding, the AUR
       account, the keys and the secrets) and the first tag is released.
-- [ ] `icebit-no/skald-site`: Astro, an nginx image, app-sync and Caddy on svalbard, at skald.icebit.app.
-- [ ] Entry in the icebit.app rack.
+- [ ] `icebit-no/skald-site`: Astro on Cloudflare Pages, deployed from the site's repository by GitHub Actions
+      (D-96). Live at skald-site.pages.dev since 2026-12-02; ticked once skald.icebit.app answers from Pages.
 
 ## Waiting on Thomas
 
 - The first release: the tap and the bucket repositories, forwarding for `skald@icebit.no`, the five Apple
   secrets, the tap's and the bucket's keys in `release-keys` and the pre-release `v0.1.0-rc.1` are done
-  (2026-12-02). Left: approving `v0.1.0-rc.2` and then `v0.1.0`, which wait for #99 and #107 (Thomas,
-  2026-12-02); an AUR account, once the AUR opens registration again, or another Arch channel (Omarchy's own
-  repository is the candidate).
+  (2026-12-02), and `v0.1.0-rc.2`, with #99 and #107 in it, is tagged. Left: approving `v0.1.0-rc.2`, trying
+  it, and then `v0.1.0`; an AUR account, once the AUR opens registration again, or another Arch channel
+  (Omarchy's own repository is the candidate).
+- The site's address: skald.icebit.app as a custom domain of the Pages project `skald-site`, and a check that
+  Cloudflare's e-mail obfuscation and Rocket Loader leave the pages alone (the site's README, Deploy).
+- The note «Frå Thomas», in his own words, for the README and the site (`note` in the site's
+  `src/i18n/ui.ts`, nynorsk and bokmål); the site leaves the section out while it is empty.
+- Clips of System on Windows 11 and on Omarchy for the site, which shows a system's card once its files are in
+  the site's `src/media/` (the site's README, Skald at work).
 - The hero of the site: concept A, «Skalden i stamnen», is chosen; it needs final polish and a bokmål version.

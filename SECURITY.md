@@ -28,9 +28,11 @@ Skald runs on your own machine, with your rights, and keeps what you say there. 
   a folder with mode 0700 on macOS and Linux, and on Windows a named pipe that only your own account may open
   and that refuses remote clients. Anyone else reaching the app through it is in scope. `skald mcp` serves the
   same commands over standard input and output, to the program that started it.
-- **The network**, which Skald uses for two things only: downloading a model from Hugging Face over HTTPS, at a
-  pinned revision, checked against a SHA-256 built into the program before it is used; and checking for a new
-  release, which the app does not do yet. A way to make Skald load another file than the pinned one, or send
+- **The network**, which Skald uses for these things only: downloading a model from Hugging Face over HTTPS, at a
+  pinned revision, checked against a SHA-256 built into the program before it is used; asking GitHub once a day
+  for the newest release (D-98); and, from the release after 0.1.0, downloading that release where Skald updates
+  itself, checked against an Ed25519 signature and, on a Mac, the Developer ID before it is used (D-99). A way to
+  make Skald load another file than the pinned or signed one, install an update that is not Skald's own, or send
   anything anywhere else, is in scope.
 - **The release files and packages**: the archives on the releases page with their `SHA256SUMS`, the Homebrew
   cask, the Scoop manifest and the AUR package `skald-bin`, all made by

@@ -5,6 +5,23 @@ inserted where the cursor is, in bokmål or nynorsk. Skald transcribes on your o
 of the National Library of Norway (Nasjonalbiblioteket), and nothing you say leaves it. It is written in Rust on
 GPUI and runs the models with transcribe.cpp.
 
+<!--
+A personal note from Thomas goes here. Write it yourself, then delete this comment.
+
+Heading: ## Why I made Skald (or ## A note from Thomas)
+
+It says why you made Skald; that every line of the code, the site and the texts was made with AI, with you
+deciding what Skald should be; and that it is open source.
+
+Format: first person, in English as the rest of the README. Plain prose in two to four short paragraphs: no
+bullet lists, no bold, no marketing words. Your own words, as you would say them, so it reads as written by a
+person. Sign it on a line of its own with your name, place and date:
+
+Thomas Seljen Tvedt, <place>, <date>
+
+The same note is meant for the site (skald.icebit.app), where another worker is making room for it.
+-->
+
 ## Status
 
 Built, not yet released. There is nothing to download, so Skald runs from source for now. Before a release,

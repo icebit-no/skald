@@ -5,6 +5,40 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-91 — System on Windows is a Windows 11 flyout in acrylic, carving in the accent colour
+
+2026-12-02, Thomas (the look, from the sketch «System på Windows 11», #98; carving in the system's accent and
+not the gold); Claude for how the acrylic is drawn, from trying it on Thomas's Windows PC with its RTX GPU.
+
+[[#D-87]] made System each system's own look and left Windows drawing it as Rund. On Windows it is now a
+flyout as Windows 11 draws one: acrylic, 8 px corners, a hairline stroke, Segoe UI Variable Text, Fluent's
+text colours, its critical red for the dot, the hint's keys as key caps and an info icon before a message.
+System carves in the system's accent colour, its lighter shade on a dark plate and its darker on a light one
+(Light 2 and Dark 1 of `AccentPalette`, what `UISettings` hands out), as it carves in the theme's accent on
+Omarchy, and not in the Viking gold [[#D-68]] kept; an accent that would not be seen on the plate, such as a
+pale yellow, is moved toward the text until it stands 3:1. Rund keeps the gold. `system` in an existing
+configuration means the new look, as [[#D-87]] settled.
+
+The issue asked first whether the system's own backdrop could come back without the frame [[#D-81]] took off.
+It cannot on GPUI's pop-up: with `DWMWA_SYSTEMBACKDROP_TYPE` = `DWMSBT_TRANSIENTWINDOW`, the frame extended
+into the client area and the window sent `WM_NCACTIVATE`, layered or not, DWM drew only a flat white in light
+mode and black in dark, never the acrylic. What does work is the acrylic GPUI already asks for with
+`ACCENT_ENABLE_ACRYLICBLURBEHIND` on a window that is the pill's own size: it still fills the window's
+rectangle, which [[#D-90]] found it could not be cut from, but that rectangle is now the plate, and
+`DWMWA_WINDOW_CORNER_PREFERENCE` = `DWMWCP_ROUND` rounds it to Windows' 8 px. GPUI's blur takes no tint, so
+the pill paints the acrylic's tint and its stroke over it; DWM's border is drawn in no colour, since its
+colour has no alpha.
+
+The window holds no room around the pill, so the pill draws no shadow, and Windows gives a pop-up none: a
+shadow would need `CS_DROPSHADOW` on GPUI's one window class, which every Skald window shares. The settings
+window's tile, which stands on another window, draws the flyout's shadow. The acrylic is the window's, so
+GPUI's opacity cannot fade it; the whole window fades with the pill instead, through the layered style
+`let_clicks_through` already gives it (`SetLayeredWindowAttributes` with `LWA_ALPHA`), which works with
+GPUI's DirectComposition drawing. A theme whose window is another size closes the window, and the pill opens
+again in its own. The accent colour is read from the registry at most once a second, so a pill on screen and
+the tile follow a change; the mode comes from GPUI, which follows the app mode. Changed:
+[design.md](design.md#overlay) (Overlay), [plan.md](plan.md#m4-windows), `crates/skald-overlay`.
+
 ## D-90 — Rund draws a flat material capsule on Windows, not a blurred backdrop
 
 2026-12-01, Claude, from testing Skald on Thomas's Windows PC with its RTX GPU (#57).
@@ -30,7 +64,7 @@ edge. So `SHADOW_ROOM` is now 32 pt, the same as that gap: the window reaches th
 fades out within it instead of being clipped. The pill does not move, as it stays anchored to `ABOVE_BOTTOM`.
 Changed: `crates/skald-overlay/src/overlay.rs`, `crates/skald-overlay/src/native/windows.rs`,
 `crates/skald-overlay/src/draw.rs`, `crates/skald-overlay/src/native.rs`,
-`crates/skald-overlay/src/geometry.rs`.
+`crates/skald-overlay/src/geometry.rs`. System on Windows no longer draws as Rund: [[#D-91]].
 
 ## D-89 — The GlobalShortcuts portal gets a connection of its own and the desktop entry, and a refusal is said
 
@@ -144,7 +178,8 @@ comment grey at about 2.5:1 in most themes, is raised toward the foreground unti
 the carved bars, the cursor, the dot and the padlock 3:1, tested for every theme Omarchy ships with a palette.
 Changed: `crates/skald-overlay` (theme, draw, overlay, preview, native), `crates/skald-core/src/config.rs`,
 `crates/skald-control`, `crates/skald-settings`, `crates/skald-ui/src/desktop.rs`, `crates/skald/src/shell.rs`,
-[design.md](design.md) (Overlay, Settings), [plan.md](plan.md), `packaging/`.
+[design.md](design.md) (Overlay, Settings), [plan.md](plan.md), `packaging/`. Windows got its own look:
+[[#D-91]].
 
 ## D-86 — On Omarchy the settings and first-run windows take the current theme's colours
 

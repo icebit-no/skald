@@ -4,7 +4,8 @@
 //! It opens when the pill appears and closes once it has faded out, on the active screen each time. It
 //! lets clicks through and draws at the display's rate while it shows, focused or not. While Usynlig is
 //! chosen the pill shows nothing and the window never opens. System follows the desktop's theme it is
-//! handed, Omarchy's current theme, from its next frame (D-87).
+//! handed, Omarchy's current theme, from its next frame (D-87). On Windows System's window is the pill
+//! itself, in Windows' acrylic with rounded corners, and the whole window fades (D-91).
 
 use std::time::{Duration, Instant};
 
@@ -28,6 +29,8 @@ use crate::theme::{Choice, Desktop, Style, Theme};
 pub struct Overlay {
     state: Entity<State>,
     window: Option<WindowHandle<PillView>>,
+    /// The room the open window holds around the pill for its shadow.
+    window_room: f32,
 }
 
 struct State {
@@ -76,6 +79,7 @@ impl Overlay {
         Self {
             state,
             window: None,
+            window_room: SHADOW_ROOM,
         }
     }
 
@@ -95,7 +99,8 @@ impl Overlay {
     }
 
     /// Omarchy's current theme, whose look System takes, or `None` off Omarchy and without a palette Skald
-    /// can read, where System draws as Rund (D-87). The window manager's rounding is asked again with it.
+    /// can read, where System draws as Rund (D-87), or on Windows in Windows' own look (D-91). The window
+    /// manager's rounding is asked again with it.
     pub fn set_desktop_theme(&mut self, desktop: Option<omarchy::Theme>, cx: &mut App) {
         native::reread_rounding();
         let theme = self.state.update(cx, |state, cx| {
@@ -106,9 +111,11 @@ impl Overlay {
         self.redress(theme, cx);
     }
 
-    /// Gives an open window the background of the theme it now draws in, or closes it for Usynlig.
+    /// Gives an open window the background of the theme it now draws in, or closes it for Usynlig, or for a
+    /// theme whose window is another size: the pill opens again in it with the next thing that happens.
     fn redress(&mut self, theme: Option<Theme>, cx: &mut App) {
         if let Some(handle) = self.window {
+            let theme = theme.filter(|&theme| room(theme) == self.window_room);
             let _ = handle.update(cx, |_, window, _| match theme {
                 Some(theme) => dress(window, theme),
                 None => window.remove_window(),
@@ -253,8 +260,9 @@ impl Overlay {
         }) else {
             return;
         };
-        let (display_id, bounds) = placement(cx);
-        let kind = native::window_kind(ABOVE_BOTTOM - SHADOW_ROOM);
+        let window_room = room(theme);
+        let (display_id, bounds) = placement(cx, window_room);
+        let kind = native::window_kind(ABOVE_BOTTOM - window_room);
         // A layer surface goes where the compositor puts it.
         let display_id = display_id.filter(|_| kind == WindowKind::PopUp);
         let options = WindowOptions {
@@ -276,18 +284,35 @@ impl Overlay {
         let opened = cx.open_window(options, move |window, cx| {
             native::let_clicks_through(window);
             dress(window, theme);
-            cx.new(|_| PillView { state })
+            cx.new(|_| PillView {
+                state,
+                room: window_room,
+                window_opacity: None,
+            })
         });
         match opened {
-            Ok(handle) => self.window = Some(handle),
+            Ok(handle) => {
+                self.window = Some(handle);
+                self.window_room = window_room;
+            }
             Err(error) => eprintln!("skald-overlay: the overlay window did not open: {error}"),
         }
     }
 }
 
-/// Where the window goes: centred near the bottom of the active screen's usable area.
-fn placement(cx: &App) -> (Option<DisplayId>, Bounds<Pixels>) {
-    let window = size(px(W + 2.0 * SHADOW_ROOM), px(H + 2.0 * SHADOW_ROOM));
+/// The room the theme's window holds around the pill for the pill's shadow. System on Windows has none:
+/// its window is the pill, since the acrylic fills the whole window (D-91).
+fn room(theme: Theme) -> f32 {
+    match theme {
+        Theme::Windows(_) => 0.0,
+        _ => SHADOW_ROOM,
+    }
+}
+
+/// Where the window goes: centred near the bottom of the active screen's usable area, `room` around the
+/// pill.
+fn placement(cx: &App, room: f32) -> (Option<DisplayId>, Bounds<Pixels>) {
+    let window = size(px(W + 2.0 * room), px(H + 2.0 * room));
     let display = native::active_display()
         .and_then(|id| cx.find_display(DisplayId::new(id)))
         .or_else(|| cx.primary_display());
@@ -297,7 +322,7 @@ fn placement(cx: &App) -> (Option<DisplayId>, Bounds<Pixels>) {
     let usable = display.visible_bounds();
     let origin = point(
         usable.origin.x + (usable.size.width - window.width) / 2.0,
-        usable.origin.y + usable.size.height - px(ABOVE_BOTTOM + H + SHADOW_ROOM),
+        usable.origin.y + usable.size.height - px(ABOVE_BOTTOM + H + room),
     );
     (
         Some(display.id()),
@@ -317,6 +342,9 @@ fn background(theme: Theme) -> WindowBackgroundAppearance {
         Theme::Rund => WindowBackgroundAppearance::Transparent,
         #[cfg(not(windows))]
         Theme::Rund => WindowBackgroundAppearance::Blurred,
+        // System on Windows: the window is the pill, so the acrylic filling its rectangle is the plate,
+        // and DWM rounds it to the window's corners (D-91).
+        Theme::Windows(_) => WindowBackgroundAppearance::Blurred,
         // System's box on Omarchy is drawn a little see-through; Hyprland blurs what is behind it when
         // the `skald` layer is given blur.
         Theme::Runepinne | Theme::SmiddJern | Theme::Omarchy(_) => {
@@ -327,9 +355,14 @@ fn background(theme: Theme) -> WindowBackgroundAppearance {
 
 /// The window's background for the theme: clear, or the system's material in the pill's shape.
 fn dress(window: &mut Window, theme: Theme) {
-    // On Windows every theme draws on a see-through window — the painted ones, Omarchy, and now Rund too,
-    // which draws a flat material capsule rather than blurring behind it (D-90). On macOS and Linux this is
-    // ignored; only there does Rund keep a blurred backdrop that fills the window.
+    if let Theme::Windows(_) = theme {
+        native::acrylic_frame(window);
+        window.set_background_appearance(background(theme));
+        return;
+    }
+    // On Windows every other theme draws on a see-through window — the painted ones, Omarchy, and Rund
+    // too, which draws a flat material capsule rather than blurring behind it (D-90). On macOS and Linux
+    // this is ignored; only there does Rund keep a blurred backdrop that fills the window.
     #[cfg(windows)]
     let see_through = true;
     #[cfg(not(windows))]
@@ -352,6 +385,11 @@ fn dress(window: &mut Window, theme: Theme) {
 
 struct PillView {
     state: Entity<State>,
+    /// The room the window holds around the pill.
+    room: f32,
+    /// The opacity last given the whole window, for System on Windows, which fades the window rather than
+    /// what GPUI draws in it.
+    window_opacity: Option<f32>,
 }
 
 impl Render for PillView {
@@ -378,18 +416,30 @@ impl Render for PillView {
         window.request_animation_frame();
         let face = assets::face(theme, scale, cx);
         let style = Style::of(theme, is_dark(window.appearance()));
-        let opacity = pill.scene(now, motion).opacity;
+        let mut opacity = pill.scene(now, motion).opacity;
+        let acrylic = matches!(theme, Theme::Windows(_));
+        if acrylic {
+            // The acrylic is the window's, so the whole window fades and what is drawn in it does not.
+            if self.window_opacity != Some(opacity) {
+                native::set_window_opacity(window, opacity);
+                self.window_opacity = Some(opacity);
+            }
+            opacity = 1.0;
+        }
+        let room = self.room;
         let paint = move |bounds: Bounds<Pixels>, (), window: &mut Window, cx: &mut App| {
-            let origin = bounds.origin + point(px(SHADOW_ROOM), px(SHADOW_ROOM));
+            let origin = bounds.origin + point(px(room), px(room));
             let mut painter = Painter::new(window, cx, origin);
             let scene = pill.scene(now, motion);
             let message = draw::message_share(&scene);
             // On Windows Rund draws its material as a flat capsule, since the window carries no blurred
-            // backdrop there (D-90); elsewhere the window's own material stands behind it.
-            #[cfg(windows)]
-            let behind = Behind::Window;
-            #[cfg(not(windows))]
-            let behind = Behind::Material;
+            // backdrop there (D-90); elsewhere, and for System's acrylic on Windows (D-91), the window's
+            // own material stands behind it.
+            let behind = if cfg!(windows) && !acrylic {
+                Behind::Window
+            } else {
+                Behind::Material
+            };
             draw::plate(&mut painter, &style, face.as_ref(), behind, message);
             let runes = theme.carves_runes();
             draw::states(&mut painter, &scene, &style, runes, key, language);

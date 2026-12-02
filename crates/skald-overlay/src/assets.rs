@@ -43,7 +43,7 @@ pub(crate) fn face(theme: Theme, scale: f32, cx: &mut App) -> Option<Face> {
     let face = match theme {
         Theme::Runepinne => texture::Face::Oak,
         Theme::SmiddJern => texture::Face::Iron,
-        Theme::Rund | Theme::Omarchy(_) => return None,
+        Theme::Rund | Theme::Omarchy(_) | Theme::Windows(_) => return None,
     };
     let key = (face, (scale * 100.0).round() as u32);
     let image = cx

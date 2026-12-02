@@ -1,7 +1,7 @@
 //! What GPUI leaves to the platform: letting clicks through the window, finding the active screen,
 //! reading whether the user asked for reduced motion, and giving the system's material the pill's shape,
-//! and on Wayland making the window a layer-shell surface. macOS, Windows and
-//! Linux each have theirs; elsewhere these do nothing.
+//! on Wayland making the window a layer-shell surface, and on Windows the acrylic, the accent colour and
+//! the font of System's look there. macOS, Windows and Linux each have theirs; elsewhere these do nothing.
 
 /// The pill's rectangle inside its window, in points from the window's top left, and its corner radius.
 #[derive(Clone, Copy, Debug)]
@@ -50,6 +50,27 @@ pub(crate) fn reread_rounding() {}
 pub(crate) fn monospace_family() -> &'static str {
     "monospace"
 }
+
+/// The system's accent colour, which System carves in on Windows (D-91). Elsewhere System has no Windows
+/// look, and this is Windows' own blue.
+#[cfg(not(windows))]
+pub(crate) fn accent() -> crate::theme::Accent {
+    crate::theme::Accent::default()
+}
+
+/// The family System on Windows sets its words in: Segoe UI Variable Text, or Segoe UI where it is missing.
+#[cfg(not(windows))]
+pub(crate) fn system_family() -> &'static str {
+    "Segoe UI"
+}
+
+/// Gives the window Windows' acrylic in its rounded corners; on Windows only (D-91).
+#[cfg(not(windows))]
+pub(crate) fn acrylic_frame(_: &gpui_kit::Window) {}
+
+/// Fades the whole window, the acrylic with it; on Windows only (D-91).
+#[cfg(not(windows))]
+pub(crate) fn set_window_opacity(_: &gpui_kit::Window, _opacity: f32) {}
 
 #[cfg(target_os = "linux")]
 mod linux;

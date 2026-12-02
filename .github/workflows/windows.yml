@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
     paths-ignore: ['**.md', 'docs/**']
+  # Every pull request, so the check below always reports; it is skipped when only Markdown and docs/ change.
   pull_request:
-    paths-ignore: ['**.md', 'docs/**']
 
 permissions:
   contents: read
@@ -15,7 +15,17 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
+  changes:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/changes.yml
+
   windows:
+    # The required check's name; the release dry run has a job called windows of its own.
+    name: check (Windows)
+    needs: changes
+    # Runs unless the changes job found only Markdown and docs/. On a push to main that job is skipped, as the
+    # push's paths have decided already; if it fails, this runs rather than passing as a skipped check.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     # GitHub's own runner, as for macOS. Formatting is checked in the macOS job alone; it does not depend on
     # the system. transcribe.cpp builds here with MSVC and the runner's CMake, its CPU and Vulkan backends as
     # modules loaded at run time; the runner has no GPU, so the tests compute on the CPU.

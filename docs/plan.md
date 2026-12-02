@@ -154,9 +154,9 @@ left is ticked in #57.
 - [x] Paste with Ctrl+V, the clipboard put back as it was: seen on the RTX PC (#57), with formatted text, an
       image, a file, Win+V's history and a password manager.
 - [ ] The overlay as a topmost window that takes no focus; a window running as administrator cannot receive the
-      paste, and Skald says so; start at login. The pill is drawn on the RTX PC (#43, D-81); left for #57: the
-      focus stays and a click reaches the window under the pill, two monitors, «Animation effects» off, the
-      administrator window, and start at login.
+      paste, and Skald says so; start at login. The pill is drawn on the RTX PC (#43, D-81), and Skald started at
+      login after a restart there (2026-12-02); left for #57: the focus stays and a click reaches the window
+      under the pill, two monitors, «Animation effects» off, and the administrator window.
 - [ ] Zip and manifest in `icebit-no/scoop-bucket`, a winget manifest, signing through SignPath Foundation.
       The zip and the manifests' templates are in `packaging/windows/` (D-51) and `winget validate` passes
       (#57); the bucket gets its first manifest with `v0.1.0`, and signing waits for Thomas's application to

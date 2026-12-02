@@ -5,6 +5,45 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-94 — Generelt scrolls when it does not fit; on Linux the hold key's lines fold behind «Vis linjene»
+
+2026-12-02, the lead for Thomas (scrolling on every system, the lines folded behind a plain button, the window's
+size kept, #107); Claude («Kopier» beside the lines, the scroll bar's look, «Gøym linjene» in nynorsk, how the
+example shows the Linux page).
+
+On Linux, Generelt ran past the window (#107). The hold key's field showed the Hyprland lines that hold the key,
+two `bindn` and `bindrn` lines or Omarchy's `o.bind_hold` over four (D-84), and with four microphones listed the
+second row of theme tiles fell below the 792 pt window. A machine with many microphones runs past it on any
+system. The tab area already scrolled with a wheel or a trackpad, but showed nothing that said so, and the tiles
+looked cut off.
+
+Three ways were open: a scrolling page, the lines folded behind a button, or a taller window on Linux. The lead
+chose the first two together and kept the window as it is: 792 pt already fills what a 13-inch MacBook Air
+leaves (D-77), and a taller window would only move the limit.
+
+**Generelt scrolls** when it is taller than the window, on every system. gpui-kit's headless scroll bar lies over
+the tab's right edge, thin and in the colour of a control's edge, and shows only while the tab is taller than the
+window. While the tab fits there is none, and nothing else moves: on macOS in dark mode, with the example's four
+microphones, Generelt and the other tabs are drawn pixel for pixel as before. The scroll area is the window's, so
+every tab scrolls this way when it does not fit, and a tab opens at its top rather than where the one before was
+scrolled to. The bar lies beside the scroll area, not inside it, where it would add a window's height to what
+scrolls.
+
+**The lines fold.** On Linux «Vis linjene» stands under the sentence that says where the lines go, and the lines
+are folded when the window opens, so Generelt fits: folded, eight microphones fit. Shown, the button says «Skjul
+linjene» and stays where it was, so the lines open under the pointer that asked for them, and «Kopier» stands
+beside it. GPUI's text cannot be selected, so the lines had no way onto the clipboard before; «Kopier» puts them
+there as they go into the configuration, Omarchy's as four lines that Lua reads as the one line packaging/linux
+gives, and then says «Kopiert», as Agenter's buttons do. Shown, Hyprland's two lines still fit with four
+microphones; Omarchy's four make the tab scroll. In nynorsk the buttons say «Vis linjene», «Gøym linjene» and
+«Kopier»: «gøyme» is the plainer nynorsk word for hiding.
+
+`SettingsModel` gains `desktop_holds_key`, which the app sets on Linux, in place of the field asking
+`cfg!(target_os = "linux")` itself. So the tests check the Linux field on every system, and the settings example
+draws it on a Mac with `--linux`, for right Ctrl as on Linux; `--microphones <n>` lists more microphones.
+Changed: [design.md](design.md#settings) (Settings), `crates/skald-settings/src/`,
+`crates/skald-settings/examples/settings.rs`, `crates/skald/src/screen.rs`, packaging/linux/README.md.
+
 ## D-92 — System on Windows is a Windows 11 flyout in acrylic, carving in the accent colour
 
 2026-12-02, Thomas (the look, from the sketch «System på Windows 11», #98; carving in the system's accent and
@@ -284,7 +323,7 @@ where its package lives.
 ## D-84 — Omarchy's Lua lines beside Hyprland's own; `skald --help` names the key set and where the lines are
 
 2026-12-01, Thomas, after trying Skald on Omarchy (#40); the fix to `skald --help` set by the lead's brief;
-Claude for the details.
+Claude for the details. D-94 folds the lines in the settings window behind «Vis linjene».
 
 Omarchy 4.5 with Hyprland 0.56 configures Hyprland in Lua: `~/.config/hypr/hyprland.lua`, `bindings.lua` and the
 files beside them, with helpers Omarchy defines (`o.bind`, `o.rebind`, `o.bind_hold`, `o.window`), and no
@@ -758,7 +797,8 @@ already does all of it through `skald`, so the configuration is unchanged. Chang
 2026-11-29, Thomas (Lur out, the radio button playing in place of «Spill av», tiles for the themes in their
 order, no scrolling); Claude (the layout and the window's height, `lur` read by D-19, the arrow keys, a newer
 preview taking over). D-77 opens the window 792 pt tall, takes the bold off the chosen tile's name and makes
-the sounds a switch with the sets under it.
+the sounds a switch with the sets under it. D-94 lets Generelt scroll when it is taller than the window all the
+same.
 
 Thomas tried Skald and asked for four things in Generelt. **Lur** is gone from the sets: its files, its voice
 in `scripts/sounds/sounds.py`, the value `lur` and the help that lists it. A file that still says `lur` is read

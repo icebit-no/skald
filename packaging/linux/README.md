@@ -68,7 +68,8 @@ the keyboard itself (`/dev/input`) and needs no `input` group (D-47). Hyprland's
 its own language, or on Omarchy 4.5 with Hyprland 0.56 in Lua, with Omarchy's helpers; the lines for each
 follow. The settings window's «Tasten du holder inne for å snakke» shows the lines for the key set in the
 language it finds: Omarchy's Lua where Omarchy's helpers are installed,
-`$OMARCHY_PATH/default/hypr/helpers.lua`, and Hyprland's own language anywhere else (D-84).
+`$OMARCHY_PATH/default/hypr/helpers.lua`, and Hyprland's own language anywhere else (D-84). They are folded
+behind «Vis linjene», and «Kopier» beside them puts them on the clipboard (D-94).
 
 ### Hyprland's own configuration
 

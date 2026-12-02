@@ -295,10 +295,7 @@ pub(crate) fn change_for(action: &TrayAction) -> Option<Change> {
         TrayAction::PinMicrophone(name) => Some(Change::PinMicrophone(Some(name.clone()))),
         TrayAction::UnpinMicrophone => Some(Change::PinMicrophone(None)),
         TrayAction::SetLanguage(language) => Some(Change::Language(*language)),
-        TrayAction::CopyText(_)
-        | TrayAction::OpenVocabulary
-        | TrayAction::OpenSettings
-        | TrayAction::Quit => None,
+        TrayAction::CopyText(_) | TrayAction::OpenSettings | TrayAction::Quit => None,
     }
 }
 
@@ -776,7 +773,6 @@ mod tests {
         );
         for action in [
             TrayAction::CopyText("Hei.".into()),
-            TrayAction::OpenVocabulary,
             TrayAction::OpenSettings,
             TrayAction::Quit,
         ] {

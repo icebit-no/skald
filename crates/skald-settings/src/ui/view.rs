@@ -476,9 +476,9 @@ impl Render for SettingsView {
         self.word_in(window, cx);
         let content: AnyElement = match self.tab {
             Tab::General => self.render_general(&palette, window, cx),
-            Tab::Vocabulary => self.render_vocabulary(&palette, window, cx),
-            Tab::History => self.render_history(&palette, window, cx),
+            Tab::SpeechModel => self.render_speech_model(&palette, window, cx),
             Tab::Agents => self.render_agents(&palette, cx),
+            Tab::History => self.render_history(&palette, window, cx),
             Tab::About => self.render_about(&palette, cx),
         };
         look::window(&palette)

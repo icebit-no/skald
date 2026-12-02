@@ -56,7 +56,7 @@ impl SettingsView {
                 ),
                 section(
                     say.pick("Motoren", "Motoren"),
-                    None,
+                    tab.compute.as_deref(),
                     p,
                     [credits("engine", &tab.engine, say, p)],
                 ),

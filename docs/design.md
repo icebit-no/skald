@@ -597,8 +597,8 @@ skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the languag
    quotes word errors per 100 words for NB-Whisper Large and for OpenAI's Whisper large-v3 from the National
    Library's paper, and names no dictation that was not measured the same way; «Mac, Windows og Linux». Under
    them, one picture split in three shows the theme System on macOS, on Windows 11 and on Omarchy, and a line
-   says that Skald can look like the system or like one of the themes it comes with. The macOS and Windows 11
-   pills are Skald's own, clips; the Omarchy pill is drawn after D-87 until there is a capture from it.
+   says that Skald can look like the system or like one of the themes it comes with. All three pills are
+   Skald's own, clips recorded on each system.
 4. The models: what NB-Whisper is, word errors per 100 words on FLEURS for each model with links, Bokfink and
    Nordlyd without a bar until they are measured the same way. The model Skald uses by default is marked
    «Standard», and Bokfink and Nordlyd «Beta», as the settings window marks them.

@@ -15,9 +15,9 @@ use skald_ui::{Palette, with_alpha};
 /// The line the tab opens with: what it is for, and that an AI agent can do it too, which Agenter sets up.
 fn intro(say: Language) -> &'static str {
     say.pick(
-        "Velg talemodellen, og form den etter deg. Du kan også be en AI-agent om å gjøre tilpasninger. Se \
+        "Velg talemodellen, og form den etter deg. Du kan også be en KI-agent om å gjøre tilpasninger. Se \
          Agenter.",
-        "Vel talemodellen, og form han etter deg. Du kan òg be ein AI-agent om å gjere tilpassingar. Sjå \
+        "Vel talemodellen, og form han etter deg. Du kan òg be ein KI-agent om å gjere tilpassingar. Sjå \
          Agentar.",
     )
 }
@@ -172,5 +172,13 @@ mod tests {
     fn the_intro_has_its_nynorsk_form() {
         skald_core::nynorsk_check::assert_nynorsk(intro(Language::Nynorsk));
         assert_ne!(intro(Language::Bokmal), intro(Language::Nynorsk));
+    }
+
+    #[test]
+    fn the_intro_names_a_ki_agent() {
+        for say in [Language::Bokmal, Language::Nynorsk] {
+            assert!(intro(say).contains("KI-agent"), "{}", intro(say));
+            assert!(!intro(say).contains("AI"), "{}", intro(say));
+        }
     }
 }

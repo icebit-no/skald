@@ -273,7 +273,7 @@ MIT License: 465 crates
       by Jonas Schievink, oyvindln
   aes 0.8.4 [Linux], offered under MIT OR Apache-2.0
       Copyright (c) 2018 Artyom Pavlov
-  ahash 0.8.14 [Linux], offered under MIT OR Apache-2.0
+  ahash 0.8.15 [Linux], offered under MIT OR Apache-2.0
       Copyright (c) 2018 Tom Kaitchuck
   aho-corasick 1.1.5, offered under Unlicense OR MIT
       Copyright (c) 2015 Andrew Gallant
@@ -293,7 +293,7 @@ MIT License: 465 crates
       Copyright (c) 2017 arc-swap developers
   array-init 2.1.0, offered under MIT OR Apache-2.0
       Copyright (c) 2017-2020 The array-init developers
-  arrayvec 0.7.8, offered under MIT OR Apache-2.0
+  arrayvec 0.7.9, offered under MIT OR Apache-2.0
       Copyright (c) Ulrik Sverdrup "bluss" 2015-2023
   as-raw-xcb-connection 1.0.1 [Linux], offered under MIT OR Apache-2.0
       Copyright 2019 as-raw-xcb-connection Contributers
@@ -785,7 +785,7 @@ MIT License: 465 crates
   pico-args 0.5.0
       Copyright (c) 2019 Yevhenii Reizner
   pin-project 1.2.0, offered under Apache-2.0 OR MIT
-  pin-project-lite 0.2.18, offered under Apache-2.0 OR MIT
+  pin-project-lite 0.2.19, offered under Apache-2.0 OR MIT
   piper 0.2.5, offered under MIT OR Apache-2.0
       by Stjepan Glavina, John Nunley
   png 0.17.16, offered under MIT OR Apache-2.0
@@ -1017,11 +1017,11 @@ MIT License: 465 crates
       Copyright (c) 2019 Tokio Contributors
   tracing-core 0.1.36
       Copyright (c) 2019 Tokio Contributors
-  transcribe-cpp 0.5.1
+  transcribe-cpp 0.5.2
       Copyright (c) 2026 The transcribe.cpp authors
-  transcribe-cpp-sys 0.5.1
+  transcribe-cpp-sys 0.5.2
       Copyright (c) 2026 The transcribe.cpp authors
-  transcribe-cpp-types 0.5.1
+  transcribe-cpp-types 0.5.2
       Copyright (c) 2026 The transcribe.cpp authors
   transpose 0.2.3, offered under MIT OR Apache-2.0
       Copyright (c) 2022 The transpose Developers
@@ -1236,7 +1236,7 @@ MIT License: 465 crates
       Copyright (c) 2018-2026 The RustCrypto Project Developers
   zmij 1.0.23
       by David Tolnay
-  zune-core 0.5.3, offered under MIT OR Apache-2.0 OR Zlib
+  zune-core 0.5.4, offered under MIT OR Apache-2.0 OR Zlib
       Copyright (c) zune-image developers
   zune-jpeg 0.5.15, offered under MIT OR Apache-2.0 OR Zlib
       Copyright (c) zune-image developers

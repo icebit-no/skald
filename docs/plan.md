@@ -130,6 +130,11 @@ Design: [Audio in](design.md#audio-in).
 - [x] Nordlyd 1.7B in the model choice beside Bokfink, marked beta: Q8_0 from `icebit-app` on Hugging Face,
       hosted by Skald as Bokfink's is, with what D-74 and D-75 built for Bokfink (switching, Kenningar's words
       as terms, the silence gate, control tags, long takes); NB-Whisper Large stays the default (D-95).
+- [x] NB-Whisper Large quantized (Q8_0 and the Q5 types, about 1.1 GB, as Kviskr ships it) measured on the nynorsk
+      set against the F16 file Skald downloads: word errors, borrowed words, speed, memory, silence (Thomas,
+      2026-12-02): [nb-whisper-quant.md](research/nb-whisper-quant.md). NbAiLab's own `ggml-model-q5_0.bin`
+      (1.08 GB, at Skald's pinned revision) makes as many word errors as F16 (12.8 %, 242 against 243), writes 18
+      of the 33 borrowed words against 16, and holds the silence gate, in a process of 1.7 GB against 3.8 GB.
 
 ## M4 Windows
 

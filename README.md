@@ -119,7 +119,8 @@ offers them as MCP tools. All of them are in [docs/design.md](docs/design.md#com
 Skald's speech models are made by the National Library of Norway: NB-Whisper Large, the default, by its NoSTram
 project, NB-ASR Bokfink by its NB-ASR project, and Nordlyd 1.7B, the December 2026 preview, by its Nordlyd
 project. They are published under the Apache License 2.0; Skald downloads NB-Whisper from the National Library's
-own repository on Hugging Face, and Bokfink and Nordlyd as GGUFs converted from the National Library's weights,
+own repository on Hugging Face, as its `ggml-model.bin` or, as NB-Whisper Large Q5, its smaller
+`ggml-model-q5_0.bin`, and Bokfink and Nordlyd as GGUFs converted from the National Library's weights,
 from `icebit-app/nb-asr-bokfink02-gguf` and `icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf`; it carries none
 of them in its program.
 Skald transcribes with transcribe.cpp by handy-computer and ggml, finds speech with Silero VAD by the Silero

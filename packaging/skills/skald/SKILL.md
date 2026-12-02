@@ -7,7 +7,8 @@ description: Fixes words that Skald, the user's Norwegian push-to-talk dictation
 
 Skald turns speech into text on the user's own machine: they hold a key, speak Norwegian and let go, and
 the text is «satt inn» where the cursor is. It transcribes with speech models made by the National Library
-of Norway (Nasjonalbiblioteket): NB-Whisper Large by default, and NB-ASR Bokfink and Nordlyd 1.7B as betas.
+of Norway (Nasjonalbiblioteket): NB-Whisper Large by default, the same model in a smaller file as NB-Whisper
+Large Q5, and NB-ASR Bokfink and Nordlyd 1.7B as betas.
 Nothing leaves the machine, and nothing this skill does sends anything anywhere.
 
 The model mostly hears right. Where it does not, Skald has two remedies, and this skill applies them:

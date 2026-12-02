@@ -149,6 +149,7 @@ mod tests {
             files,
             [
                 ("NB-Whisper Large", None),
+                ("NB-Whisper Large Q5", None),
                 (
                     "NB-ASR Bokfink",
                     Some("https://huggingface.co/icebit-app/nb-asr-bokfink02-gguf")

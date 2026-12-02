@@ -337,3 +337,7 @@ silence phrase, and F16 itself writes words like these for a syllable; the phras
   NB-Whisper Large, and under what name?
 - **Users who already have F16.** Should Skald keep using the 3.1 GB file they have downloaded, or offer to switch
   and free the space?
+
+Answered on 2026-12-02 (D-97): the F16 file stays the default, and NbAiLab's `ggml-model-q5_0.bin` is a choice
+beside it as «NB-Whisper Large Q5», downloaded from NbAiLab as the F16 file is. Users who have the F16 file keep it
+and can switch themselves.

@@ -173,8 +173,13 @@ mod tests {
     }
 
     #[test]
-    fn each_beta_sits_in_its_folder_and_an_unknown_model_needs_one_given() {
+    fn each_other_model_sits_in_its_folder_and_an_unknown_model_needs_one_given() {
         let paths = Paths::in_one_folder(Path::new("/skald"));
+        let q5 = ModelFiles::locate(&paths, "nb-whisper-large-q5", None, None).unwrap();
+        assert_eq!(
+            q5.model,
+            Path::new("/skald/models/nb-whisper-large-q5/ggml-model-q5_0.bin")
+        );
         let bokfink = ModelFiles::locate(&paths, "nb-asr-bokfink", None, None).unwrap();
         assert_eq!(
             bokfink.model,

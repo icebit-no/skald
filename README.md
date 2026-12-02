@@ -11,23 +11,23 @@ that request and your IP address, and nothing else is sent. «Se etter nye versj
 set check_for_new_versions false`, turns the check off. Skald never downloads or installs a new version by
 itself.
 
-<!--
-A personal note from Thomas goes here. Write it yourself, then delete this comment.
+## Frå Thomas
 
-Heading: ## Why I made Skald (or ## A note from Thomas)
+Skald vart til for å løyse mitt eige behov, å tolke nynorsk tale med diverse innslag av utviklar-engelsk til tekst så
+riktig som mogleg. På tvers av alle plattformane eg er på i dag (macOS, Windows, Linux), med minst mogleg oppsett og
+knot, og 100% lokalt.
 
-It says why you made Skald; that every line of the code, the site and the texts was made with AI, with you
-deciding what Skald should be; and that it is open source.
+I starten testa eg ut forskjellige applikasjonar, plugins og diverse. Der er fleire gode alternativ, men mange er
+knotete å sette opp, fungerer berre på ein plattform, eller klarer ikkje å forstå mi personlege blanding av nynorsk og
+utviklar-engelsk. Undervegs så oppdaga eg talemodellane til Nasjonalbiblioteket, og dei gav gode resultat til mitt
+bruk. Nasjonalbiblioteket AI Lab jobbar aktivt med desse modellane, og det vert spennande å følge med på arbeidet
+deira framover.
 
-Format: first person, in English as the rest of the README. Plain prose in two to four short paragraphs: no
-bullet lists, no bold, no marketing words. Your own words, as you would say them, so it reads as written by a
-person. Sign it on a line of its own with your name, place and date:
+Skald er laga 100% med AI (Claude Code). Talemodellane er utvikla av Nasjonalbiblioteket AI Lab.
 
-Thomas Seljen Tvedt, <place>, <date>
+Skald er gratis og blir verande gratis. Men eg seier aldri nei til ein kopp kaffi 😉☕️
 
-The same note goes on the site, skald.icebit.app, in nynorsk and bokmål: `note` in src/i18n/ui.ts in
-icebit-no/skald-site. The site leaves the section out while it is empty.
--->
+Thomas Seljen Tvedt, 2. desember 2026
 
 ## Status
 

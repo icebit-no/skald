@@ -541,22 +541,32 @@ cuts the silence before and after the speech with a margin of one second. Beam s
 
 skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the language switch in the corner.
 
-1. Hero: the longship concept, wordmark, «Du snakkar. Skalden skriv.», the line «Hald inne ein tast, snakk
-   norsk, slepp. Teksten står der markøren er. Talemodellar frå Nasjonalbiblioteket, rett på maskina di.
-   Gratis og open kjeldekode.», and the download button for the visitor's system: while Skald has only
-   pre-releases it says the first version is coming and leads to the install commands; once a release is out it
-   is that release's file for the system.
-2. Three points: «Kan norsk», «Held tett», «Lærer orda dine».
-3. «Slik verkar det»: a take from holding the key to the text being inserted, the overlay's themes, the theme
-   System on each system it has a look of its own on, and the settings window: clips of Skald's own overlay and
-   settings window, each a still where reduced motion is asked for.
-4. The models: what NB-Whisper is, word errors per 100 words on FLEURS for each model with links, NB-Whisper
-   Large Q5, Bokfink and Nordlyd without a bar until they are measured the same way.
+1. Hero: the longship concept, the wordmark, a line that says plainly what Skald is, «Norsk diktering som køyrer
+   på di eiga maskin», the tagline «Du snakkar. Skalden skriv.» as the heading, the line «Hald inne ein tast,
+   snakk, slepp. Teksten står der markøren er. Gratis og open kjeldekode.», and the download button for the
+   visitor's system: while Skald has only pre-releases it says the first version is coming and leads to the
+   install commands; once a release is out it is that release's file for the system.
+2. «Slik verkar det»: one take from holding the key to the text being inserted, drawn on the page and running
+   on its own, with its four steps under it: «Hald inne tasten», «Snakk», «Slepp», «Teksten står der». The key
+   is the visitor's system's. Four stills where reduced motion is asked for.
+3. Three points: «Alt blir på maskina»; «God på norsk», which links to the National Library's AI lab and
+   quotes word errors per 100 words for NB-Whisper Large and for OpenAI's Whisper large-v3 from the National
+   Library's paper, and names no dictation that was not measured the same way; «Mac, Windows og Linux». Under
+   them, one picture split in three shows the theme System on macOS, on Windows 11 and on Omarchy, and a line
+   says that Skald can look like the system or like one of the themes it comes with. The macOS pill is Skald's
+   own, a clip; the Windows 11 and Omarchy pills are drawn after D-92 and D-87 until there is a capture from
+   each system.
+4. The models: what NB-Whisper is, word errors per 100 words on FLEURS for each model with links, Bokfink and
+   Nordlyd without a bar until they are measured the same way. The model Skald uses by default is marked
+   «Standard», and Bokfink and Nordlyd «Beta», as the settings window marks them.
 5. For AI agents: the command line and `skald skill install`.
-6. «Frå Thomas»: Thomas's own note, why he made Skald, that all of it was made with AI and is open source,
-   signed with his name, a place and a date; not shown until it is written.
+6. «Frå Thomas»: Thomas's own note, in his nynorsk on both pages, signed with his name and the date, with a
+   rock-carving figure beside it and a plain link to his page on Buy Me a Coffee. The README carries the same
+   note.
 7. Install commands (Homebrew, Scoop, winget, AUR), with the release's files once one is out; a package that is
    not there yet is marked «kjem seinare». Then «Sagaen», the changelog, from the releases.
+
+The site's texts do not call Skald's pill «overlegget»: they name Skald, or the theme.
 
 ## Identity
 

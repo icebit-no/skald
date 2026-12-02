@@ -418,9 +418,10 @@ A release newer than this build puts a line under «Versjon 0.1.0», after a gol
 Oppdater med Homebrew:» and the command in a box with «Kopier», as Agenter's are, where Skald can tell which
 package manager installed it: Homebrew's cask by its Caskroom, with `brew upgrade --cask skald`; Scoop by its
 folder, with `scoop update skald`; winget by its folder, with `winget upgrade --id Icebit.Skald`. Elsewhere,
-the zip or the tarball unpacked by hand, skald-bin or a build from the source, it says «Versjon 0.1.1 er ute.
-Last ned fra GitHub:» and links the release's page. Om's tab carries a gold dot after its name while the
-release is known, and VoiceOver reads the tab «Om · ny versjon»; the menu has its entry ([Menu](#menu)).
+the disk image, the zip or the tarball installed by hand, skald-bin or a build from the source, it says «Versjon
+0.1.1 er ute. Last ned fra GitHub:» and links the release's page. Om's tab carries a gold dot after its name
+while the release is known, and VoiceOver reads the tab «Om · ny versjon»; the menu has its entry
+([Menu](#menu)).
 Nothing pops up: no window, no notification, no sound, and a take is never interrupted.
 
 «Se etter nye versjoner» is a switch at the foot of Om, under «Nye versjoner», with «Én gang om dagen spør Skald
@@ -439,7 +440,8 @@ check_for_new_versions` sets it too ([Command line](#command-line)). Only the ap
 - the user can write where it lies;
 - on a Mac, it runs from `Skald.app`.
 
-That is the zip or the tarball unpacked by hand. Elsewhere Om shows the notice above, and Skald never asks for a
+That is Skald.app dragged from the disk image, the zip or the tarball unpacked by hand; a Skald started from the
+mounted image lies on a read-only volume. Elsewhere Om shows the notice above, and Skald never asks for a
 password. «Oppdater Skald automatisk» («Oppdater Skald automatisk» in nynorsk too) is a switch under «Se etter
 nye versjoner», on by default and shown only where Skald can update itself. It is greyed while the check is off,
 since then nothing is found. Under it, in the quiet colour of help: «Skald laster ned nye versjoner fra GitHub,
@@ -589,7 +591,8 @@ skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the languag
    på di eiga maskin», the tagline «Du snakkar. Skalden skriv.» as the heading, the line «Hald inne ein tast,
    snakk, slepp. Teksten står der markøren er. Gratis og open kjeldekode.», and the download button for the
    visitor's system: while Skald has only pre-releases it says the first version is coming and leads to the
-   install commands; once a release is out it is that release's file for the system.
+   install commands; once a release is out it is that release's file for the system, on a Mac the disk image
+   where the release has one (D-101).
 2. «Slik verkar det»: one take from holding the key to the text being inserted, drawn on the page and running
    on its own, with its four steps under it: «Hald inne tasten», «Snakk», «Slepp», «Teksten står der». The key
    is the visitor's system's. Four stills where reduced motion is asked for.
@@ -607,8 +610,8 @@ skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the languag
 6. «Om Skald»: Thomas's own note, in his nynorsk on both pages, signed «Helsing Thomas» without a date, with a
    rock-carving figure beside it and a plain link to his page on Buy Me a Coffee. The README carries the same
    note.
-7. Install commands (Homebrew, Scoop, winget, AUR), with the release's files once one is out; a package that is
-   not there yet is marked «kjem seinare». Then «Sagaen», the changelog, from the releases, with no line under its
+7. Install commands (Homebrew, Scoop, winget, AUR), with the release's files once one is out, the disk image
+   first for macOS where the release has one; a package that is not there yet is marked «kjem seinare». Then «Sagaen», the changelog, from the releases, with no line under its
    heading.
 
 The site's texts do not call Skald's pill «overlegget»: they name Skald, or the theme. The site's own words say

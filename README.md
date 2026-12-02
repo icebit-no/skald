@@ -34,12 +34,12 @@ the cursor is, in bokmål or nynorsk. For macOS, Windows and Linux. Free and ope
 ## Install
 
 0.1.0 is the first release. Until it is out, its pre-releases are on the
-[releases page](https://github.com/icebit-no/skald/releases), as a zip for macOS and Windows and a tarball for
-Linux.
+[releases page](https://github.com/icebit-no/skald/releases): for macOS a disk image (from `v0.1.0-rc.4`) and a
+zip, for Windows a zip, and for Linux a tarball.
 
 | System | From 0.1.0 |
 |---|---|
-| macOS, Apple Silicon | `brew install --cask icebit-no/tap/skald`, or the zip from the releases page |
+| macOS, Apple Silicon | `Skald-X.Y.Z.dmg` from the releases page: open it and drag Skald onto Applications. Or `brew install --cask icebit-no/tap/skald`, or the zip |
 | Windows | `scoop bucket add icebit https://github.com/icebit-no/scoop-bucket`, then `scoop install icebit/skald`, or the zip; winget comes later |
 | Linux | The tarball from the releases page; the AUR package `skald-bin` comes later |
 
@@ -53,10 +53,10 @@ whether a newer release is out, which Om in the settings window then tells you, 
 downloading that release where Skald updates itself. GitHub sees those requests and your IP address, and nothing
 else is sent. «Se etter nye versjoner» in Om, or `skald config set check_for_new_versions false`, turns the
 check off. Up to 0.1.0 Skald never downloads or installs a new version by itself. From the release after it, a
-Skald you installed from the zip or the tarball downloads the new release, checks its signature, and installs it
-when Skald quits, restarts or is idle, never during a dictation; «Oppdater Skald automatisk», or `skald config set
-update_automatically false`, turns that off. Homebrew, Scoop, winget and the AUR package leave updating to the
-package manager, and Skald only tells you of the release.
+Skald you installed from the disk image, the zip or the tarball downloads the new release, checks its signature,
+and installs it when Skald quits, restarts or is idle, never during a dictation; «Oppdater Skald automatisk», or
+`skald config set update_automatically false`, turns that off. Homebrew, Scoop, winget and the AUR package leave
+updating to the package manager, and Skald only tells you of the release.
 
 ## Om Skald
 

@@ -5,6 +5,34 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-101 — Skald for macOS also ships as a DMG, the site's download for the Mac; the zip stays
+
+2026-12-02, Thomas (a DMG from `v0.1.0-rc.4`, the site's Mac download, the zip kept); Claude (what the image holds,
+how it is signed, and the plain window).
+
+**Why a DMG.** A Mac user expects to open a disk image and drag the app onto Applications. A zip leaves Skald.app
+in Downloads, and an app started there before it is moved runs from a read-only copy macOS makes (App
+Translocation), where it cannot update itself (D-99). The image's window shows Skald.app beside a link to
+`/Applications`, so the first thing the user does is put it where it belongs.
+
+**Why the zip stays.** The Homebrew cask installs from the zip, and the updater (D-99) downloads the zip and
+unpacks it with `ditto`, with no volume to mount. Both keep working for every release already out, rc.1 to rc.3
+included, which have no image.
+
+**What the image holds.** `Skald-X.Y.Z.dmg`, made by `packaging/macos/dmg.sh` with `hdiutil`, which comes with
+macOS: a compressed, read-only HFS+ volume named Skald with the same stapled Skald.app as the zip and a link to
+`/Applications`, nothing else. The window is plain, with no background picture and no stored layout: those need
+Finder scripted on the runner or a tool such as create-dmg, and the two icons are clear without them. The image
+is signed with the Developer ID, notarized and stapled itself, after the bundle in it is, so Gatekeeper opens it
+without a network and without a warning. It is published beside the zip and listed in `SHA256SUMS`. The dry run
+makes the image and signs it with its throwaway identity, as it signs the bundle; nothing is notarized there.
+
+A Skald dragged from the image to Applications updates itself as one unpacked from the zip does. One started
+from the mounted image lies on a read-only volume, so it shows the notice of a new version instead (D-98).
+
+Changed: [design.md](design.md), [plan.md](plan.md), [README.md](../README.md),
+[packaging/RELEASING.md](../packaging/RELEASING.md).
+
 ## D-100 — Dependabot proposes updates monthly; main takes a pull request whose checks pass
 
 2026-12-02, Thomas (every crate and action up to date before rc.4, Dependabot for Cargo and GitHub Actions, main

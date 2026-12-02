@@ -858,9 +858,9 @@ mod tests {
             states.get("nb-whisper-large"),
             Some(&ModelState::OnDisk(Status::Missing))
         );
-        assert!(
-            !states.contains_key("nordlyd"),
-            "a model with nothing to download is left to the window"
+        assert_eq!(
+            states.get("nordlyd"),
+            Some(&ModelState::OnDisk(Status::Missing))
         );
         downloading.insert("nb-whisper-large".to_owned(), 1_000);
         assert_eq!(

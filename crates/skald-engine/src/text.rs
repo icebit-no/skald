@@ -2,8 +2,9 @@
 
 /// The text without the control tags a Qwen3-ASR model may write, which transcribe.cpp leaves in its text
 /// for this family. Bokfink's vocabulary names its controls `<inaudible>`, `<laughter>`, `<applause>`,
-/// `<cough>` and the like, and Qwen's `<non_speech>`, `<asr_text>` and `<|im_end|>`; NbAiLab's own script
-/// drops them as it decodes. Every tag of those two shapes goes: `<` and `>` around lower-case letters,
+/// `<cough>` and the like, Nordlyd's adds `<notranslate>`, `<nopunct>` and markers such as `<lang_no>`, and
+/// Qwen's are `<non_speech>`, `<asr_text>` and `<|im_end|>`; NbAiLab's own script drops all but the
+/// markers as it decodes. Every tag of those two shapes goes: `<` and `>` around lower-case letters,
 /// digits and underscores, after an optional `/`, or `<|` and `|>` around anything but brackets and bars.
 /// The spaces around a tag become one space between two words and none before punctuation, so
 /// «Han sa <laughter> nei <inaudible>.» reads «Han sa nei.». Nothing else in the text changes.
@@ -83,6 +84,30 @@ mod tests {
                 "{tag}"
             );
         }
+    }
+
+    /// Nordlyd's tokenizer adds `<notranslate>`, `<nopunct>` and language markers to Bokfink's tags; the
+    /// markers are not special tokens, so NbAiLab's own decoding keeps them in the text
+    /// (docs/research/nordlyd.md).
+    #[test]
+    fn nordlyds_language_markers_and_modes_never_reach_the_text() {
+        for tag in [
+            "<lang_no>",
+            "<lang_nn>",
+            "<lang_en>",
+            "<notranslate>",
+            "<nopunct>",
+        ] {
+            assert_eq!(
+                without_control_tags(&format!("Det var {tag} fint.")),
+                "Det var fint.",
+                "{tag}"
+            );
+        }
+        assert_eq!(
+            without_control_tags("<lang_no> Eg har merga pull-requesten. <lang_en> Thanks."),
+            "Eg har merga pull-requesten. Thanks."
+        );
     }
 
     #[test]

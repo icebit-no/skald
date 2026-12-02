@@ -57,6 +57,7 @@ body:
       options:
         - NB-Whisper Large
         - NB-ASR Bokfink (beta)
+        - Nordlyd 1.7B (beta)
         - Not sure
   - type: textarea
     id: happened

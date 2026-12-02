@@ -321,6 +321,10 @@ stopped both of those.
 
 ## Questions for Thomas
 
+Answered on 2026-12-02 (D-95): Nordlyd 1.7B is offered as a beta beside Bokfink, its Q8_0 GGUF hosted by Skald in
+[icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf](https://huggingface.co/icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf)
+without asking NbAiLab first, and NB-Whisper Large stays the default.
+
 - **Offer Nordlyd 1.7B as a beta choice?** And should it replace Bokfink in the list, or join it?
 - **Hosting.** Ask NbAiLab (ai-lab@nb.no) before hosting the Q8_0 GGUF of a gated preview, wait for an open or
   stable release, or host it now with the licence and attribution above?

@@ -5,6 +5,61 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-95 — Nordlyd 1.7B is a beta beside Bokfink, as a Q8_0 GGUF Skald hosts; NB-Whisper Large stays the default
+
+2026-12-02, Thomas (offer it now, beside Bokfink, hosted by Skald without asking NbAiLab first); Claude (how),
+from the lead's brief and the measurements in [research/nordlyd.md](research/nordlyd.md).
+
+**What.** Nordlyd Qwen 1.7B, the National Library's December 2026 preview, joins «Modell» as «Nordlyd 1.7B»
+marked beta, beside NB-ASR Bokfink rather than in its place: it made the fewest word errors on the nynorsk set
+(8.8 % as Q8_0, against 12.8 % for NB-Whisper Large and 10.8 % for Bokfink) and far fewer at about 1 m (12.2 %
+against 22.2 % and 19.0 %), while Bokfink stays the choice where 2 GB or twice the time per take matters.
+NB-Whisper Large stays the default: it writes English stems with Norwegian endings best, and Nordlyd is a
+preview. The 0.6B is not offered; it made more errors than Bokfink on 46 takes and fewer on 27. NbAiLab was not
+asked first: the licence is plain Apache 2.0, and the card's advice against public-facing applications on the
+preview is, in its own words, advisory and does not restrict it. The greyed «Nordlyd» row that pointed at the
+November 0.6B preview is gone; the id stays `nordlyd`, since no configuration could have chosen it. A model whose
+maker has not opened it would still be listed greyed; none is now.
+
+**The file.** `nordlyd-asr-qwen17b-dec26preview-Q8_0.gguf` in
+[icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf](https://huggingface.co/icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf),
+pinned at commit `b8f155b7722c212677903207dfa5d0f035a7f769`: 2 185 030 880 bytes, SHA-256
+`0df54b4b0b27108316e71a55c28b5f594997dbccfb72698e5d8d5228ffffcdb4`, the file research/nordlyd.md measured as
+`nordlyd-1.7b-dec26-Q8_0.gguf`, converted from NbAiLab's weights at revision
+`14bf91870be4e6439c727a57246f351ee313d1e9`. The repository is laid out as Bokfink's: a card that credits the
+National Library in the words NbAiLab's card asks for («Nordlyd Qwen 1.7B — December 2026 preview, National
+Library of Norway», with the repository and revision), links NbAiLab's gated repository and how the file was
+converted and checked, and repeats the card's caveats on the preview; the licence text; the Q8_0 file and the
+BF16 file it was quantized from, in four commits. Hugging Face answers the pinned URL with that commit, size and
+hash. The credit in Om and the first run is the National Library's and names the preview, the card stays
+NbAiLab's, and Om says where the file comes from as it does for Bokfink. `THIRD-PARTY-NOTICES` says how the file
+was made, that it is not the National Library's release, and what the National Library calls it.
+
+**In the app.** Everything D-74 built for Bokfink holds for Nordlyd: choosing a downloaded model switches to it,
+one that is not offers «Last ned og bruk», `skald model use` and MCP's `model_use` switch to a downloaded one,
+and the first run asks for it when it is chosen and missing. Its row reads «2,2 GB · best på avstand»: the
+distance is where its lead is plain, while overall the margin over Bokfink is smaller (46 takes better, 29
+worse) and on borrowed English words NB-Whisper is ahead, so the row claims only the distance. The engine needed
+nothing new, as research/nordlyd.md found: the family comes from the GGUF, the language prefixes are Bokfink's,
+Kenningar goes as terms (D-75), the language markers it may write (`<lang_no>`) are control tags like
+Bokfink's, and the whole take runs in one call. In silence it writes nothing for digital silence or noise and
+«Ja.» or «Takk.» for room tone in nynorsk, both known phrases already; the gate stopped all 40 silent takes
+before the model. Like Bokfink it copies a listed word in the form it is listed, so design.md and the skill say
+to give these models a word in the form it is said.
+
+Evidence: the tests in `crates/skald-models/src/registry.rs`, `crates/skald-settings/src/speech_model.rs` and
+`about.rs`, `crates/skald-firstrun/src/model.rs`, `crates/skald/src/app.rs`, `control.rs`, `models.rs` and
+`screen.rs`, `crates/skald-engine/src/text.rs`, and the Nordlyd tests in `crates/skald-engine/tests/model.rs`
+(the language prefixes, the words as terms, digital silence, each passing with the Q8_0 file). On an M4 Pro the
+file was downloaded through the pinned URL with Skald's downloader and checked. A Skald in a scratch folder
+switched among all three models through `skald model use`, MCP's `model_use` and the file, each way, and
+transcribed test-set takes with each: Nordlyd loaded in 107 to 408 ms, the process held 565 MB with it against
+3.6 GB with NB-Whisper, a take of 93 s came back whole, the ten takes without speech heard nothing, and with
+«merga» and «pull-requesten» in Kenningar it wrote usb-03 as said. `skald bench` on twelve takes gave the same
+twelve texts as the measured file did in research/nordlyd.md. Changed: [design.md](design.md) (Silence, Vocabulary and corrections, Settings, First run,
+Site), [research.md](research.md), [plan.md](plan.md) M3 and Waiting on Thomas, `THIRD-PARTY-NOTICES`,
+`README.md`, packaging/skills/skald and the bug report template.
+
 ## D-92 — System on Windows is a Windows 11 flyout in acrylic, carving in the accent colour
 
 2026-12-02, Thomas (the look, from the sketch «System på Windows 11», #98; carving in the system's accent and

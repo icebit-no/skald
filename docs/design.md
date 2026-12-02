@@ -72,7 +72,7 @@ same in every theme that shows them. The settings window has no themes.
 | Runepinne (standard) | A rune stick of dark oak: the level bars are knife notches, and the runes are cut with a knife behind the chisel |
 | Smidd jern | A hammered iron plate with domed rivets; the gold edge is two Urnes-style serpents biting each other's tails |
 | Rund | A capsule in the system's material and type, as macOS draws a HUD panel, light or dark as the system is. No ornament and no runes: the chisel line crosses the bars in the Viking themes' gold, a darker gold on a light panel. It can be chosen on every system |
-| System | Looks like the system it runs on. On Omarchy, a box in the current Omarchy theme (below). Where Skald has no look of the system's own yet, on macOS, on Windows and on Linux without an Omarchy theme it can read, System draws as Rund |
+| System | Looks like the system it runs on. On Omarchy, a box in the current Omarchy theme; on Windows, a Windows 11 flyout in acrylic (both below). Where Skald has no look of the system's own yet, on macOS and on Linux without an Omarchy theme it can read, System draws as Rund |
 | Usynlig | Shows nothing, and the overlay's window never opens. The sounds and the menu bar item's dots still tell the state |
 
 The configuration writes them `runepinne`, `smidd-jern`, `rund`, `system` and `usynlig`. Usynlig was called
@@ -90,13 +90,29 @@ the chisel has passed turn to the accent behind a block cursor █ that steps fr
 ahead are the theme's `muted`. Håndfritt has a padlock drawn in outline in the accent. A message's border and
 title are in the muted colour. The box follows a change of Omarchy theme while Skald runs.
 
+**System on Windows** looks like a Windows 11 flyout (D-92): Windows' acrylic, the blur behind it under a
+tint (40 40 40 at 78 % in dark mode, 243 243 243 at 82 % in light), with Windows' 8 px corners and a 1 px
+stroke inside the edge (white at 9 % in dark mode, black at 7 % in light). The overlay's window is the pill
+itself, so it has no shadow: Windows gives a pop-up none. The words are in Segoe UI Variable Text, Segoe UI
+where it is missing: the time at 15 pt, the rest at 13, in Fluent's primary and secondary text colours,
+light or dark as the app mode (`AppsUseLightTheme`) is. Opptak shows a round dot in Fluent's critical red
+(#FF99A4 dark, #C42B1C light) and bars 3 pt wide with rounded ends in the secondary text colour. The hint's
+keys are key caps, each with a 1 px edge and a 2 px bottom edge: «slipp [Ctrl]», and «[Ctrl] [Win] [X]
+stopper» in a hands-free take. Rister carves no runes: the chisel line, the bars it has passed and Håndfritt's
+padlock are the system's accent colour, its lighter shade (Light 2) on a dark plate and its darker (Dark 1)
+on a light one, moved toward the text only as far as it must be to be seen; the bars still ahead are in
+Fluent's disabled text colour. A message has an outlined info icon before it. The look follows a change of
+mode or accent colour while Skald runs. On Windows 10 the corners stay square.
+
 The colours named below are the two Viking themes'; Rund uses the system's label colours, and their gold where
-it carves, and System on Omarchy the theme's.
+it carves, and System on Omarchy the theme's, on Windows Fluent's and the accent colour.
 
 The settings window shows each theme as a still miniature of the pill, drawn by the overlay's own code at the
 moment that tells the themes apart: halfway through Rister, with runes cut behind the chisel and the bars still
 to come in front of it. Rund's material cannot be seen through another window, so there it is one flat
-colour of the panel; System's tile on Omarchy is the box in the current theme; Usynlig draws no pill.
+colour of the panel; System's tile on Omarchy is the box in the current theme, and on Windows the flyout
+with its acrylic flattened to one colour (Fluent's fallback, #2C2C2C dark and #F9F9F9 light) and its shadow;
+Usynlig draws no pill.
 
 | State | What it shows |
 |---|---|

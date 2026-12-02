@@ -127,7 +127,7 @@ mod sample {
             Action::UnpinMicrophone => model.pinned = None,
             Action::SetLanguage(language) => model.language = language,
             Action::CopyText(text) => println!("  the app copies {text:?}"),
-            Action::OpenVocabulary | Action::OpenSettings => println!("  the app opens settings"),
+            Action::OpenSettings => println!("  the app opens settings"),
             Action::Quit => return true,
         }
         let connected = |id: &String| model.microphones.iter().any(|m| &m.id == id && m.connected);

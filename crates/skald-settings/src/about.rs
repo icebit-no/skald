@@ -21,6 +21,9 @@ pub struct AboutTab {
     pub version: String,
     pub models: Vec<Credit>,
     pub engine: Vec<Credit>,
+    /// Under «Motoren»: what the loaded model computes on, naming Metal or Vulkan, which Talemodell's badge
+    /// leaves out; `None` before a model has loaded (D-91).
+    pub compute: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,6 +99,7 @@ impl AboutTab {
                 })
                 .collect(),
             engine: engine(say),
+            compute: crate::speech_model::engine_line(model),
         }
     }
 }

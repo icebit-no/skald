@@ -1,5 +1,6 @@
-//! Generelt, drawn: two columns, then «Overleggets utseende» across the window as one tile per theme with
-//! the pill drawn in it, three to a row, so the whole tab shows without scrolling (D-69, D-77, D-87).
+//! Generelt, drawn: two columns, the hold key, Skriftspråk and the three switches on the left and the
+//! microphones on the right, then «Overleggets utseende» across the window as one tile per theme with the
+//! pill drawn in it, three to a row, so the whole tab shows without scrolling (D-69, D-77, D-87, D-91).
 
 use std::rc::Rc;
 
@@ -12,13 +13,13 @@ use skald_overlay::ThemePreview;
 
 use super::controls::{
     self, Kind, OnChoose, SMALL_SIZE, button, disabled, list, radio_option, radio_row, row,
-    section, segmented, switch_row, tag,
+    section, segmented, switch_row,
 };
 use super::view::SettingsView;
 use crate::action::Change;
 use crate::general::{
-    Choices, Choosing, ComputeLine, General, HoldKeyField, MicrophoneRow, ModelRow, binding_intro,
-    binding_note, keys_taken, not_bindable, press_a_key,
+    Choices, Choosing, General, HoldKeyField, MicrophoneRow, binding_intro, binding_note,
+    keys_taken, not_bindable, press_a_key,
 };
 use skald_ui::Palette;
 use skald_ui::look::{self, focus_ring};
@@ -114,12 +115,6 @@ impl SettingsView {
                 disabled(button)
             }
         };
-        let models: Vec<AnyElement> = general
-            .models
-            .iter()
-            .enumerate()
-            .map(|(index, row)| self.model_row(index, row, p, cx))
-            .collect();
 
         let copy = !general.copy_to_clipboard;
         let login = !general.start_at_login;
@@ -194,38 +189,6 @@ impl SettingsView {
                 p,
                 [language.into_any_element()],
             ))
-            .child(section(
-                say.pick("Mikrofoner", "Mikrofonar"),
-                Some(microphone_help(say)),
-                p,
-                [
-                    if microphones.is_empty() {
-                        list(
-                            p,
-                            [row()
-                                .child(div().text_color(p.quiet).child(say.pick(
-                                    "Ingen mikrofon er koblet til.",
-                                    "Ingen mikrofon er kopla til.",
-                                )))
-                                .into_any_element()],
-                        )
-                    } else {
-                        list(p, microphones)
-                    }
-                    .into_any_element(),
-                    div().flex().pt(px(1.0)).child(unpin).into_any_element(),
-                ],
-            ));
-        let right = tab_column()
-            .child(section(
-                say.pick("Talemodell", "Talemodell"),
-                None,
-                p,
-                [
-                    list(p, models).into_any_element(),
-                    compute_line(&general.compute, p),
-                ],
-            ))
             .child(
                 div()
                     .flex()
@@ -234,6 +197,28 @@ impl SettingsView {
                     .border_color(p.line)
                     .children(switches),
             );
+        let right = tab_column().child(section(
+            say.pick("Mikrofoner", "Mikrofonar"),
+            Some(microphone_help(say)),
+            p,
+            [
+                if microphones.is_empty() {
+                    list(
+                        p,
+                        [row()
+                            .child(div().text_color(p.quiet).child(say.pick(
+                                "Ingen mikrofon er koblet til.",
+                                "Ingen mikrofon er kopla til.",
+                            )))
+                            .into_any_element()],
+                    )
+                } else {
+                    list(p, microphones)
+                }
+                .into_any_element(),
+                div().flex().pt(px(1.0)).child(unpin).into_any_element(),
+            ],
+        ));
         tab_column()
             .child(look::columns(left, right))
             .child(section(
@@ -541,86 +526,6 @@ impl SettingsView {
             .child(down)
             .into_any_element()
     }
-
-    fn model_row(
-        &self,
-        index: usize,
-        model: &ModelRow,
-        p: &Palette,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let colour = if model.greyed { p.faint } else { p.text };
-        let marker = look::radio(model.selected, model.selectable && !model.greyed, p);
-        let action = model.button.map(|kind| {
-            let id = model.id.clone();
-            let on_click = self.on_click(cx, move |view, _, cx| {
-                view.send(kind.action(&id), cx);
-            });
-            let style = if kind == crate::general::ModelButton::Stop {
-                Kind::Secondary
-            } else {
-                Kind::Primary
-            };
-            button(
-                ("model-action", index),
-                kind.label(self.model.config.language),
-                style,
-                p,
-            )
-            .on_click(move |event, window, cx| on_click(event, window, cx))
-        });
-        let choose = self.on_click(cx, move |view, _, cx| {
-            if let Some(action) = General::of(&view.model).choose_model(index) {
-                view.send(action, cx);
-            }
-        });
-        let progress = model
-            .progress
-            .map(|fill| look::meter(fill, p.gold_edge, p).mt(px(4.0)));
-        row()
-            .child(
-                div()
-                    .id(("model", index))
-                    .flex_1()
-                    .min_w(px(0.0))
-                    .flex()
-                    .items_center()
-                    .gap(px(10.0))
-                    .rounded(px(3.0))
-                    .when(model.selectable && !model.selected, |chooser| {
-                        let pp = *p;
-                        chooser
-                            .cursor_pointer()
-                            .focus_visible(move |style| style.shadow(focus_ring(&pp)))
-                            .on_click(move |event, window, cx| choose(event, window, cx))
-                    })
-                    .child(marker)
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(px(0.0))
-                            .flex()
-                            .flex_col()
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(6.0))
-                                    .child(div().text_color(colour).child(model.name.clone()))
-                                    .when(model.beta, |name| name.child(tag("beta", p))),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(SMALL_SIZE))
-                                    .text_color(p.quiet)
-                                    .child(model.status.clone()),
-                            )
-                            .children(progress),
-                    ),
-            )
-            .children(action)
-            .into_any_element()
-    }
 }
 
 /// A column's sections, one under the other.
@@ -644,30 +549,6 @@ fn arrow_button(id: impl Into<ElementId>, label: &'static str, p: &Palette) -> B
 
 fn note(text: &str, p: &Palette) -> AnyElement {
     look::help(text.to_owned(), p).into_any_element()
-}
-
-/// The line under «Talemodell» that says what the model computes on (D-83): a small dot, gold while the
-/// graphics card is used and quiet otherwise, and the text beside it. Always shown, so the user can see at
-/// a glance whether the card or the processor does the work.
-fn compute_line(compute: &ComputeLine, p: &Palette) -> AnyElement {
-    let dot = div()
-        .flex_none()
-        .w(px(7.0))
-        .h(px(7.0))
-        .rounded(px(3.5))
-        .bg(if compute.on_gpu { p.gold } else { p.quiet });
-    div()
-        .flex()
-        .items_center()
-        .gap(px(7.0))
-        .child(dot)
-        .child(
-            div()
-                .text_size(px(SMALL_SIZE))
-                .text_color(p.text)
-                .child(compute.text.clone()),
-        )
-        .into_any_element()
 }
 
 /// Under a setting whose value a newer Skald wrote, or one this version no longer has, as the sound set

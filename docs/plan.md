@@ -176,8 +176,10 @@ Design: [Site](design.md#site).
       once and its secrets kept in the environment `release-keys` (D-59), tried by its dry run; ticked once
       Thomas has done the steps in `packaging/RELEASING.md` (the tap and the bucket, the mail forwarding, the AUR
       account, the keys and the secrets) and the first tag is released.
-- [ ] `icebit-no/skald-site`: Astro on Cloudflare Pages, deployed from the site's repository by GitHub Actions
-      (D-96). Live at skald-site.pages.dev since 2026-12-02; ticked once skald.icebit.app answers from Pages.
+- [x] `icebit-no/skald-site`: Astro on Cloudflare Pages, deployed from the site's repository by GitHub Actions
+      (D-96). skald.icebit.app answers from Pages since 2026-12-02, with the same pages and headers as
+      skald-site.pages.dev. On a 404 Cloudflare adds its bot-detection script, which the content security policy
+      blocks, because Pages sends a 404 with `no-store` and without `no-transform`.
 - [ ] Skald in the National Library's list of solutions built on NB-Whisper,
       [leverandorer.md](https://github.com/NbAiLab/nostram/blob/main/leverandorer.md) in NbAiLab/nostram: one
       fairly neutral paragraph in bokmål, as the page asks, by a pull request or by e-mail to ai-lab@nb.no, as
@@ -190,8 +192,6 @@ Design: [Site](design.md#site).
   (2026-12-02), and `v0.1.0-rc.2`, with #99 and #107 in it, is tagged. Left: approving `v0.1.0-rc.2`, trying
   it, and then `v0.1.0`; an AUR account, once the AUR opens registration again, or another Arch channel
   (Omarchy's own repository is the candidate).
-- The site's address: skald.icebit.app as a custom domain of the Pages project `skald-site`, and a check that
-  Cloudflare's e-mail obfuscation and Rocket Loader leave the pages alone (the site's README, Deploy).
 - The note «Frå Thomas», in his own words, for the README and the site (`note` in the site's
   `src/i18n/ui.ts`, nynorsk and bokmål); the site leaves the section out while it is empty.
 - Clips of System on Windows 11 and on Omarchy for the site, which shows a system's card once its files are in

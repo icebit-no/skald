@@ -5,6 +5,7 @@ mod agents;
 mod controls;
 mod general;
 mod history;
+mod speech_model;
 mod view;
 mod vocabulary;
 
@@ -25,26 +26,26 @@ gpui_kit::actions!(skald_settings, [CloseWindow]);
 
 type OnAction = Rc<dyn Fn(Action, &mut App)>;
 
-/// The five tabs, in the order they stand.
+/// The five tabs, in the order they stand (D-91).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Tab {
     #[default]
     General,
-    /// Kenningar, which the menu's «Kenningar …» opens.
-    Vocabulary,
-    History,
+    /// Talemodell: the model chosen, then Kenningar and the corrections that fit it to the user (D-91).
+    SpeechModel,
     /// What `skald`, the skill and the MCP server let the user and an agent do, and how to set them up
     /// (D-70).
     Agents,
+    History,
     About,
 }
 
 impl Tab {
     pub const ALL: [Tab; 5] = [
         Tab::General,
-        Tab::Vocabulary,
-        Tab::History,
+        Tab::SpeechModel,
         Tab::Agents,
+        Tab::History,
         Tab::About,
     ];
 
@@ -52,9 +53,9 @@ impl Tab {
     pub fn label(self, say: Language) -> &'static str {
         match self {
             Tab::General => say.pick("Generelt", "Generelt"),
-            Tab::Vocabulary => say.pick("Kenningar", "Kenningar"),
-            Tab::History => say.pick("Historikk", "Historikk"),
+            Tab::SpeechModel => say.pick("Talemodell", "Talemodell"),
             Tab::Agents => say.pick("Agenter", "Agentar"),
+            Tab::History => say.pick("Historikk", "Historikk"),
             Tab::About => say.pick("Om", "Om"),
         }
     }
@@ -63,9 +64,9 @@ impl Tab {
     pub fn rune(self) -> TabRune {
         match self {
             Tab::General => TabRune::Kaun,
-            Tab::Vocabulary => TabRune::Sol,
-            Tab::History => TabRune::Hagall,
+            Tab::SpeechModel => TabRune::Sol,
             Tab::Agents => TabRune::Ar,
+            Tab::History => TabRune::Hagall,
             Tab::About => TabRune::Ansuz,
         }
     }
@@ -77,7 +78,7 @@ fn window_title(say: Language) -> &'static str {
 }
 
 /// The settings window, opened on demand and closed by the user. The app keeps one, shows it from the
-/// menu's «Innstillinger …» and «Kenningar …», hands it the model whenever the model changes, and receives
+/// menu's «Innstillinger …», hands it the model whenever the model changes, and receives
 /// an [`Action`] for each change the user makes.
 pub struct SettingsWindow {
     on_action: OnAction,
@@ -177,11 +178,11 @@ mod tests {
         let names = |say| Tab::ALL.map(|tab| tab.label(say));
         assert_eq!(
             names(Language::Bokmal),
-            ["Generelt", "Kenningar", "Historikk", "Agenter", "Om"]
+            ["Generelt", "Talemodell", "Agenter", "Historikk", "Om"]
         );
         assert_eq!(
             names(Language::Nynorsk),
-            ["Generelt", "Kenningar", "Historikk", "Agentar", "Om"]
+            ["Generelt", "Talemodell", "Agentar", "Historikk", "Om"]
         );
         assert_eq!(window_title(Language::Bokmal), "Innstillinger");
         assert_eq!(window_title(Language::Nynorsk), "Innstillingar");

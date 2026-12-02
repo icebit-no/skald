@@ -1,8 +1,9 @@
-//! Kenningar, drawn.
+//! Talemodell's lower half, drawn: Kenningar, the sentence and the words, beside the corrections and the
+//! text to try them on (D-91).
 
 use gpui_kit::base::Button;
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Focusable, FontWeight, Window, div, px};
+use gpui_kit::{AnyElement, Context, Div, Focusable, FontWeight, SharedString, Window, div, px};
 
 use super::controls::{Kind, SMALL_SIZE, button, field, list, message, row, section};
 use super::general::tab_column;
@@ -35,28 +36,29 @@ fn corrections_help(say: Language) -> &'static str {
     )
 }
 
-/// The line the tab opens with: what Kenningar is for, in plain words.
-fn intro(say: Language) -> &'static str {
-    say.pick(
-        "Her former du talemodellen etter deg: setningen og ordene lærer den navn og uttrykk du bruker, og \
-         rettingene bytter ord den hører riktig, men skriver feil.",
-        "Her formar du talemodellen etter deg: setninga og orda lærer modellen namn og uttrykk du brukar, \
-         og rettingane byter ord modellen høyrer rett, men skriv feil.",
-    )
-}
-
-/// Under the tab: the same can be asked of an AI agent, which the Agenter tab sets up.
-fn agent_note(say: Language) -> &'static str {
-    say.pick(
-        "Du kan også be en AI-agent om dette: «dette ordet ble feil, legg det til» eller «lag en retting \
-         fra X til Y». Se Agenter.",
-        "Du kan òg be ein AI-agent om dette: «dette ordet vart feil, legg det til» eller «lag ei retting \
-         frå X til Y». Sjå Agenter.",
-    )
+/// A part of Kenningar: its name in the text's type, a line of help, and what it holds.
+fn part(
+    title: &'static str,
+    help: &str,
+    p: &Palette,
+    content: impl IntoIterator<Item = AnyElement>,
+) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(6.0))
+        .child(
+            div()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(SharedString::from(title)),
+        )
+        .child(look::help(help.to_owned(), p).mt(px(-3.0)))
+        .children(content)
 }
 
 impl SettingsView {
-    pub(super) fn render_vocabulary(
+    /// Kenningar on the left, the corrections and the text to try them on on the right.
+    pub(super) fn vocabulary(
         &mut self,
         p: &Palette,
         window: &mut Window,
@@ -70,9 +72,9 @@ impl SettingsView {
             Self::set_value(&self.sentence, tab.sentence.clone(), window, cx);
         }
 
-        let sentence = section(
+        let sentence = part(
             say.pick("Setningen", "Setninga"),
-            Some(sentence_help(say)),
+            sentence_help(say),
             p,
             [field(&self.sentence, p, window, cx).into_any_element()]
                 .into_iter()
@@ -165,9 +167,9 @@ impl SettingsView {
                     ),
             )
             .children(tab.meter.warning(say).map(|warning| message(warning, p)));
-        let words_section = section(
+        let words_part = part(
             say.pick("Ord og navn", "Ord og namn"),
-            Some(words_help(say)),
+            words_help(say),
             p,
             [
                 div()
@@ -244,14 +246,20 @@ impl SettingsView {
                 })),
         );
 
-        tab_column()
-            .child(look::help(intro(say), p))
-            .child(look::columns(
-                tab_column().child(sentence).child(words_section),
-                tab_column().child(corrections_section).child(try_section),
-            ))
-            .child(look::help(agent_note(say), p))
-            .into_any_element()
+        let kenningar = section(
+            "Kenningar",
+            None,
+            p,
+            [look::stack(14.0)
+                .child(sentence)
+                .child(words_part)
+                .into_any_element()],
+        );
+        look::columns(
+            kenningar,
+            tab_column().child(corrections_section).child(try_section),
+        )
+        .into_any_element()
     }
 
     fn corrections(

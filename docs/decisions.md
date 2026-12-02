@@ -5,7 +5,7 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
-## D-91 — System on Windows is a Windows 11 flyout in acrylic, carving in the accent colour
+## D-92 — System on Windows is a Windows 11 flyout in acrylic, carving in the accent colour
 
 2026-12-02, Thomas (the look, from the sketch «System på Windows 11», #98; carving in the system's accent and
 not the gold); Claude for how the acrylic is drawn, from trying it on Thomas's Windows PC with its RTX GPU.
@@ -39,6 +39,51 @@ again in its own. The accent colour is read from the registry at most once a sec
 the tile follow a change; the mode comes from GPUI, which follows the app mode. Changed:
 [design.md](design.md#overlay) (Overlay), [plan.md](plan.md#m4-windows), `crates/skald-overlay`.
 
+## D-91 — Talemodell is a tab of its own, with Kenningar in it; the card's work is a badge, not a dot
+
+2026-12-02, Thomas (the tab order, moving the model out of Generelt, the tab's name, Generelt tidied, the card's
+work said as good news, «Kenningar …» out of the menu); Claude (the name kept for Kenningar, the badge's words and look, the columns of
+Generelt, Metal and Vulkan named in Om).
+
+Thomas uses Skald every day now, and the settings window read wrong in three places. Generelt held the model
+among the things a user sets once, while Kenningar, the tab that fits that model to the user, stood apart from
+it. Agenter, which a user sets up once, stood after Historikk, which they open often. And the line under the
+model, «Reknar på skjermkortet med Vulkan» with a gold dot ([[#D-83]]), sounded odd and technical: «Vulkan»
+means nothing to most users, and a small gold dot reads as a warning light, when using the graphics card is
+good news.
+
+So the tabs are now Generelt, Talemodell, Agenter, Historikk and Om, each rune following its tab. Talemodell
+holds the choice of model under «Modell», then Kenningar and the corrections: first you choose the model, then
+you fit it to your words. Thomas suggested the name; «Modell» alone could mean anything. «Kenningar» stays, as
+the heading over the sentence and the words, because `skald vocab`, the MCP tools, the terminal, the skill and the
+site all call the context that. The tab opens with one short line, «Velg talemodellen, og form den etter deg. Du
+kan også be en AI-agent om å gjøre tilpasninger. Se Agenter.», and nothing stands under it: the longer intro and
+the note at the bottom about asking an agent said the same twice. That line, and Agenter's opening text with it,
+are in the quiet colour of help, so the two tabs open alike.
+
+The menu loses «Kenningar …»: with Kenningar in Talemodell, «Innstillinger …» is enough to reach it, and the
+menu is shorter for it.
+
+What the model computes on is a badge at the end of «Modell»'s heading, where it is seen at a glance: «✓
+Akselerert av skjermkortet» with a tick in the colour of what is done, «Bruker prosessoren» quiet without one, and
+«Ikke lastet ennå» before a model has loaded. The tick, not the colour, makes it read as good news, so it holds in
+the Omarchy themes too. «Akselerert» is the word users know from «maskinvareakselerasjon» in browsers and from
+«GPU acceleration» in programs like Photoshop, and the badge reads the same in bokmål and nynorsk. It names no
+interface; Om names it under «Motoren» («Akselerert av skjermkortet gjennom Metal.»), for whoever wants to know. On
+Windows and Linux without a driver for the card, a line under the list says that a Vulkan driver makes it faster,
+as the terminal and the first-run window already do.
+
+With the model gone, Generelt's right column was nearly empty, so the columns are rearranged: the hold key,
+Skriftspråk and the three switches on the left, the microphones on the right, the theme tiles across as before.
+Both columns are now shorter than the old left one, so the window keeps its 792 pt ([[#D-77]]), which Generelt on
+Linux, with the Hyprland lines in the hold key's field, still uses.
+
+The model rows and the badge are built in `speech_model.rs` as `SpeechModels`, tested without a screen like the
+other tabs, and drawn in `ui/speech_model.rs`. Changed: `crates/skald-settings/src/speech_model.rs`,
+`crates/skald-settings/src/general.rs`, `crates/skald-settings/src/about.rs`, `crates/skald-settings/src/ui/`,
+`crates/skald-settings/examples/settings.rs`, `crates/skald-tray/src/`, `crates/skald/src/shell.rs`,
+`crates/skald/src/screen.rs`, `docs/design.md`, `packaging/skills/skald/commands.md`.
+
 ## D-90 — Rund draws a flat material capsule on Windows, not a blurred backdrop
 
 2026-12-01, Claude, from testing Skald on Thomas's Windows PC with its RTX GPU (#57).
@@ -64,7 +109,7 @@ edge. So `SHADOW_ROOM` is now 32 pt, the same as that gap: the window reaches th
 fades out within it instead of being clipped. The pill does not move, as it stays anchored to `ABOVE_BOTTOM`.
 Changed: `crates/skald-overlay/src/overlay.rs`, `crates/skald-overlay/src/native/windows.rs`,
 `crates/skald-overlay/src/draw.rs`, `crates/skald-overlay/src/native.rs`,
-`crates/skald-overlay/src/geometry.rs`. System on Windows no longer draws as Rund: [[#D-91]].
+`crates/skald-overlay/src/geometry.rs`. System on Windows no longer draws as Rund: [[#D-92]].
 
 ## D-89 — The GlobalShortcuts portal gets a connection of its own and the desktop entry, and a refusal is said
 
@@ -179,7 +224,7 @@ the carved bars, the cursor, the dot and the padlock 3:1, tested for every theme
 Changed: `crates/skald-overlay` (theme, draw, overlay, preview, native), `crates/skald-core/src/config.rs`,
 `crates/skald-control`, `crates/skald-settings`, `crates/skald-ui/src/desktop.rs`, `crates/skald/src/shell.rs`,
 [design.md](design.md) (Overlay, Settings), [plan.md](plan.md), `packaging/`. Windows got its own look:
-[[#D-91]].
+[[#D-92]].
 
 ## D-86 — On Omarchy the settings and first-run windows take the current theme's colours
 
@@ -283,7 +328,8 @@ packaging/arch/README.md, packaging/skills/skald/commands.md.
 
 ## D-83 — Whether the model computes on the graphics card or the processor is shown under Talemodell
 
-2026-12-01, Thomas and Claude.
+2026-12-01, Thomas and Claude. Changed by D-91: a badge on Talemodell's «Modell», with Metal and Vulkan named in
+Om.
 
 Skald already knew what the loaded model computes on ([[#D-50]], the Vulkan build), and it tells the user when
 it matters most: the first-run window and the terminal say so when the model loads, and fall back to the
@@ -466,7 +512,8 @@ insert into the same window. Changed: [design.md](design.md#recording) (Recordin
 
 2026-11-30, Thomas (the window's height, one weight for every option, the sounds as a switch that brings back
 its set, the models' sizes in gigabytes, Agenter not tied to Claude Code, Om without the wordmark); Claude (the height, how the file keeps the set, what the model line says, Claude Code's line kept as
-an example, Om's layout).
+an example, Om's layout). Changed by D-91: the model moves to Talemodell, and Generelt's columns are
+rearranged.
 
 **The height.** On Thomas's Mac the theme tiles at the bottom of Generelt were cut off. The settings example,
 with three microphones, needed 699 pt of the window's 704; his Mac had four input devices connected, and each
@@ -777,7 +824,8 @@ System's look is called Rund, and System is each system's own, carving in its ac
 
 ## D-67 — The vocabulary is called «Kenningar»
 
-2026-11-29, Thomas; the tab's rune and the wording around the name by Claude.
+2026-11-29, Thomas; the tab's rune and the wording around the name by Claude. Changed by D-91: the tab is
+Talemodell, Kenningar a heading in it, and the menu entry is gone.
 
 The sentence and the words and names sent to the model before each take are called «Kenningar», after the
 skalds' kennings, wherever a user or an agent reads it, in place of «Skaldens ord» (D-63): the settings tab, the

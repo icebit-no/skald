@@ -138,7 +138,7 @@ Design: [Audio in](design.md#audio-in).
       signing waits for Thomas's application to SignPath Foundation.
 - [ ] Tested on a real Windows machine with an NVIDIA RTX GPU.
 - [ ] The overlay's System looks like Windows 11: a flyout in acrylic with 8 px corners, Segoe UI Variable,
-      key caps in the hint, carving in the system's accent colour (D-91, #98). Built and seen in light mode
+      key caps in the hint, carving in the system's accent colour (D-92, #98). Built and seen in light mode
       on the RTX PC by Claude; ticked once Thomas has seen it in light and dark mode there.
 
 ## M5 Linux (Omarchy and Hyprland)

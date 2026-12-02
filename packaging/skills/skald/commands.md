@@ -109,7 +109,7 @@ The speech models are made by the National Library of Norway (Nasjonalbiblioteke
 | `nb-asr-bokfink` | NB-ASR Bokfink | Beta; four to five times faster. A GGUF converted from NbAiLab's weights, from `huggingface.co/icebit-app/nb-asr-bokfink02-gguf`, 850 MB |
 | `nordlyd` | Nordlyd | Listed, not offered until the National Library opens it |
 
-A model is downloaded in Skald's settings window (Generelt › Talemodell), not by `skald`.
+A model is downloaded in Skald's settings window (Talemodell › Modell), not by `skald`.
 
 **`skald model list`** · tool `model_list`.
 `{"running", "models": [{"id", "name", "beta", "downloaded", "active"}]}`; `active` is the model the

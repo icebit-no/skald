@@ -475,7 +475,6 @@ mod tests {
                 "Siste tekster",
                 "Skriftspråk",
                 "",
-                "Kenningar …",
                 "Innstillinger …",
                 "",
                 "Avslutt Skald",
@@ -485,9 +484,9 @@ mod tests {
         assert!(heading.isSectionHeader());
         let hint = menu.itemAtIndex(1).unwrap();
         assert!(!hint.isEnabled() && !hint.isSectionHeader());
-        let settings = menu.itemAtIndex(8).unwrap();
+        let settings = menu.itemAtIndex(7).unwrap();
         assert_eq!(settings.keyEquivalent().to_string(), ",");
-        let quit = menu.itemAtIndex(10).unwrap();
+        let quit = menu.itemAtIndex(9).unwrap();
         assert_eq!(quit.keyEquivalent().to_string(), "q");
 
         let microphones = submenu(&menu, "Mikrofon");

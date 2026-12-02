@@ -2,7 +2,7 @@
 //! by the overlay's own code, so what the settings window shows is what the overlay looks like, at the
 //! moment that tells the themes apart best: halfway through the carving, with runes cut behind the chisel
 //! and the bars still to come in front of it. System shows the desktop's look when it is handed Omarchy's
-//! theme (D-87), Windows' flyout with its acrylic flattened to one colour on Windows (D-91), and Rund's
+//! theme (D-87), Windows' flyout with its acrylic flattened to one colour on Windows (D-92), and Rund's
 //! otherwise.
 
 use std::time::Duration;

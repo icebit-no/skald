@@ -51,7 +51,7 @@ pub(crate) fn monospace_family() -> &'static str {
     "monospace"
 }
 
-/// The system's accent colour, which System carves in on Windows (D-91). Elsewhere System has no Windows
+/// The system's accent colour, which System carves in on Windows (D-92). Elsewhere System has no Windows
 /// look, and this is Windows' own blue.
 #[cfg(not(windows))]
 pub(crate) fn accent() -> crate::theme::Accent {
@@ -64,11 +64,11 @@ pub(crate) fn system_family() -> &'static str {
     "Segoe UI"
 }
 
-/// Gives the window Windows' acrylic in its rounded corners; on Windows only (D-91).
+/// Gives the window Windows' acrylic in its rounded corners; on Windows only (D-92).
 #[cfg(not(windows))]
 pub(crate) fn acrylic_frame(_: &gpui_kit::Window) {}
 
-/// Fades the whole window, the acrylic with it; on Windows only (D-91).
+/// Fades the whole window, the acrylic with it; on Windows only (D-92).
 #[cfg(not(windows))]
 pub(crate) fn set_window_opacity(_: &gpui_kit::Window, _opacity: f32) {}
 

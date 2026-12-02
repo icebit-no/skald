@@ -48,7 +48,7 @@ impl SettingsView {
 
         tab_column()
             .pt(px(2.0))
-            .child(div().line_height(relative(1.35)).child(intro(say)))
+            .child(look::help(intro(say), p))
             .child(section(PATH_HEADING, Some(path_help(say)), p, path))
             .child(section(SKILL_HEADING, Some(skill_help(say)), p, skill))
             .child(section(

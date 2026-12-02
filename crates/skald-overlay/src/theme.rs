@@ -2,7 +2,7 @@
 //! Overlay; the drawings of round 2). Runepinne and Smidd jern look the same in light and dark mode; Rund
 //! follows the system's appearance and carves in the Viking themes' gold (D-68). System is the system's own
 //! look (D-87): on Omarchy a box in the current theme's colours and the monospace font, carving in its accent;
-//! on Windows 11 a Fluent flyout in acrylic, carving in the system's accent colour (D-91); where Skald has no
+//! on Windows 11 a Fluent flyout in acrylic, carving in the system's accent colour (D-92); where Skald has no
 //! look of the system's own yet, it draws as Rund.
 
 use gpui_kit::{FontWeight, Rgba};
@@ -225,7 +225,7 @@ pub(crate) enum Plate {
         tint: Rgba,
         stroke: Rgba,
         /// The flyout's shadow, drawn only where the pill stands on another window: the overlay's window
-        /// is the pill's own size, and Windows gives a pop-up no shadow (D-91).
+        /// is the pill's own size, and Windows gives a pop-up no shadow (D-92).
         shadow: Rgba,
     },
 }
@@ -507,7 +507,7 @@ const ACRYLIC_TINT_LIGHT: Rgba = Rgba {
 const ACRYLIC_FALLBACK_DARK: u32 = 0x2c2c2c;
 const ACRYLIC_FALLBACK_LIGHT: u32 = 0xf9f9f9;
 
-/// System on Windows 11 (D-91): a flyout in acrylic with 8 pt corners and a hairline stroke, set in Segoe UI
+/// System on Windows 11 (D-92): a flyout in acrylic with 8 pt corners and a hairline stroke, set in Segoe UI
 /// Variable Text, the time at 15 pt and the rest at 13. Words in Fluent's primary and secondary text
 /// colours, the dot in its critical red, the bars in the secondary colour with rounded ends. The chisel
 /// line, the bars it has passed and the hands-free padlock are the system's accent colour, its lighter shade

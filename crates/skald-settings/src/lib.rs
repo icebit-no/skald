@@ -1,4 +1,4 @@
-//! The settings window, with the tabs Generelt, Kenningar, Historikk, Agenter and Om (docs/design.md,
+//! The settings window, with the tabs Generelt, Talemodell, Agenter, Historikk and Om (docs/design.md,
 //! Settings).
 //!
 //! The window is a view over a [`SettingsModel`] the app hands it: the configuration, the state, the
@@ -9,8 +9,8 @@
 //! app: «Kopier» puts a text on the clipboard, a link opens in the browser, and Agenter looks for `skald`
 //! on the PATH and installs the skill as `skald skill install` does, through skald-control.
 //!
-//! What each tab shows and what an edit sends is decided in [`general`], [`vocabulary`], [`history`],
-//! [`agents`] and [`about`], as data with no window in it, so it is tested without a screen. The window draws them with
+//! What each tab shows and what an edit sends is decided in [`general`], [`speech_model`] and
+//! [`vocabulary`] (Talemodell's two halves), [`agents`], [`history`] and [`about`], as data with no window in it, so it is tested without a screen. The window draws them with
 //! GPUI and gpui-kit's headless controls, in the identity's colours, following the system's light or dark
 //! mode.
 //!
@@ -18,9 +18,9 @@
 //!
 //! ```ignore
 //! let settings = SettingsWindow::new(move |action, cx| app.act(action, cx), cx);
-//! // «Innstillinger …» and «Kenningar …» in the menu:
+//! // «Innstillinger …» in the menu, or a tab of the app's choosing:
 //! settings.show(&model, None, cx);
-//! settings.show(&model, Some(Tab::Vocabulary), cx);
+//! settings.show(&model, Some(Tab::SpeechModel), cx);
 //! // Whenever the configuration, the state, the microphones or a download changes:
 //! settings.update(&model, cx);
 //! ```
@@ -35,6 +35,7 @@ pub mod agents;
 pub mod general;
 pub mod history;
 mod model;
+pub mod speech_model;
 mod ui;
 pub mod vocabulary;
 mod words;

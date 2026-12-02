@@ -6,17 +6,18 @@
 //!
 //! ```sh
 //! cargo run -p skald-settings --example settings
-//! cargo run -p skald-settings --example settings -- --tab kenningar
+//! cargo run -p skald-settings --example settings -- --tab talemodell
 //! ```
 //!
-//! `--tab generelt|kenningar|historikk|agenter|om` opens that tab. `--nynorsk` starts with Skriftspråk set
+//! `--tab generelt|talemodell|agenter|historikk|om` opens that tab. `--nynorsk` starts with Skriftspråk set
 //! to nynorsk, so the window is in nynorsk (D-66), and `--switch` turns Skriftspråk between bokmål and
 //! nynorsk every three seconds, as the menu would. `--ready` starts with NB-Whisper Large downloaded, as
 //! after the first run, so only NB-ASR Bokfink offers «Last ned». `--want-bokfink` starts with NB-Whisper
 //! Large downloaded and NB-ASR Bokfink chosen while it is missing, so its row offers the download. `--terms`
 //! counts Kenningar as for a model given the words alone, as Bokfink is. `--size 0|3|5|10` keeps that many
 //! texts, and `--held` keeps none and holds one text that could not be inserted, as the app does until the
-//! next take. `--omarchy` shows, on Linux, the hold key's line for Omarchy's Lua configuration in place of
+//! next take. `--compute metal|vulkan|cpu|none` sets what the model computes on, which Talemodell's badge and
+//! Om show (D-91); Metal unless given. `--omarchy` shows, on Linux, the hold key's line for Omarchy's Lua configuration in place of
 //! Hyprland's own two (D-84). Agenter looks at this machine as the app does and installs the skill into the folder `skald
 //! skill install` uses, so give it another one to try the button:
 //! `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
@@ -49,9 +50,9 @@ fn main() {
         .and_then(|at| arguments.get(at + 1))
         .map(String::as_str)
     {
-        Some("kenningar") => Tab::Vocabulary,
-        Some("historikk") => Tab::History,
+        Some("talemodell") => Tab::SpeechModel,
         Some("agenter") => Tab::Agents,
+        Some("historikk") => Tab::History,
         Some("om") => Tab::About,
         _ => Tab::General,
     };
@@ -69,6 +70,17 @@ fn main() {
         .and_then(|size| size.parse().ok());
     let held = arguments.iter().any(|argument| argument == "--held");
     let omarchy = arguments.iter().any(|argument| argument == "--omarchy");
+    let compute = match arguments
+        .iter()
+        .position(|argument| argument == "--compute")
+        .and_then(|at| arguments.get(at + 1))
+        .map(String::as_str)
+    {
+        Some("vulkan") => Some(Compute::Vulkan),
+        Some("cpu") => Some(Compute::Cpu),
+        Some("none") => None,
+        _ => Some(Compute::Metal),
+    };
 
     let application = gpui_kit::application().with_quit_mode(QuitMode::LastWindowClosed);
     application.run(move |cx: &mut App| {
@@ -79,6 +91,7 @@ fn main() {
         if omarchy {
             model.hyprland = HyprlandConfig::OmarchyLua;
         }
+        model.compute = compute;
         if want_bokfink || ready {
             model
                 .models

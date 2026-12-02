@@ -86,10 +86,6 @@ impl TrayModel {
                 entries: self.language_entries(),
             },
             Entry::Separator,
-            Entry::Choice(Choice::new(
-                say.pick("Kenningar …", "Kenningar …"),
-                Action::OpenVocabulary,
-            )),
             Entry::Choice(Choice {
                 shortcut: Some(','),
                 ..Choice::new(
@@ -290,7 +286,6 @@ mod tests {
                 ],
             },
             Entry::Separator,
-            Entry::Choice(choice("Kenningar …", Action::OpenVocabulary)),
             Entry::Choice(Choice {
                 shortcut: Some(','),
                 ..choice("Innstillinger …", Action::OpenSettings)
@@ -351,7 +346,6 @@ mod tests {
                 ],
             },
             Entry::Separator,
-            Entry::Choice(choice("Kenningar …", Action::OpenVocabulary)),
             Entry::Choice(Choice {
                 shortcut: Some(','),
                 ..choice("Innstillingar …", Action::OpenSettings)

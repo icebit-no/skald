@@ -5,7 +5,7 @@
 //! lets clicks through and draws at the display's rate while it shows, focused or not. While Usynlig is
 //! chosen the pill shows nothing and the window never opens. System follows the desktop's theme it is
 //! handed, Omarchy's current theme, from its next frame (D-87). On Windows System's window is the pill
-//! itself, in Windows' acrylic with rounded corners, and the whole window fades (D-91).
+//! itself, in Windows' acrylic with rounded corners, and the whole window fades (D-92).
 
 use std::time::{Duration, Instant};
 
@@ -99,7 +99,7 @@ impl Overlay {
     }
 
     /// Omarchy's current theme, whose look System takes, or `None` off Omarchy and without a palette Skald
-    /// can read, where System draws as Rund (D-87), or on Windows in Windows' own look (D-91). The window
+    /// can read, where System draws as Rund (D-87), or on Windows in Windows' own look (D-92). The window
     /// manager's rounding is asked again with it.
     pub fn set_desktop_theme(&mut self, desktop: Option<omarchy::Theme>, cx: &mut App) {
         native::reread_rounding();
@@ -301,7 +301,7 @@ impl Overlay {
 }
 
 /// The room the theme's window holds around the pill for the pill's shadow. System on Windows has none:
-/// its window is the pill, since the acrylic fills the whole window (D-91).
+/// its window is the pill, since the acrylic fills the whole window (D-92).
 fn room(theme: Theme) -> f32 {
     match theme {
         Theme::Windows(_) => 0.0,
@@ -343,7 +343,7 @@ fn background(theme: Theme) -> WindowBackgroundAppearance {
         #[cfg(not(windows))]
         Theme::Rund => WindowBackgroundAppearance::Blurred,
         // System on Windows: the window is the pill, so the acrylic filling its rectangle is the plate,
-        // and DWM rounds it to the window's corners (D-91).
+        // and DWM rounds it to the window's corners (D-92).
         Theme::Windows(_) => WindowBackgroundAppearance::Blurred,
         // System's box on Omarchy is drawn a little see-through; Hyprland blurs what is behind it when
         // the `skald` layer is given blur.
@@ -433,7 +433,7 @@ impl Render for PillView {
             let scene = pill.scene(now, motion);
             let message = draw::message_share(&scene);
             // On Windows Rund draws its material as a flat capsule, since the window carries no blurred
-            // backdrop there (D-90); elsewhere, and for System's acrylic on Windows (D-91), the window's
+            // backdrop there (D-90); elsewhere, and for System's acrylic on Windows (D-92), the window's
             // own material stands behind it.
             let behind = if cfg!(windows) && !acrylic {
                 Behind::Window

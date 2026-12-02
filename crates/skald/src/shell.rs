@@ -31,7 +31,7 @@ use skald_firstrun::{
 };
 use skald_models::{Cancel, Downloader, Status};
 use skald_overlay::Overlay;
-use skald_settings::{Action as SettingsAction, Change, SettingsWindow, Tab, TokenCounter};
+use skald_settings::{Action as SettingsAction, Change, SettingsWindow, TokenCounter};
 use skald_tray::{Action as TrayAction, Tray};
 
 use crate::app::{self, FirstRun, Launcher, LoopThread, Ready, Start};
@@ -468,8 +468,7 @@ impl Shell {
         }
         match action {
             TrayAction::CopyText(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
-            TrayAction::OpenVocabulary => self.open_settings(Some(Tab::Vocabulary), cx),
-            TrayAction::OpenSettings => self.open_settings(None, cx),
+            TrayAction::OpenSettings => self.open_settings(cx),
             TrayAction::Quit => self.quit(cx),
             TrayAction::PinMicrophone(_)
             | TrayAction::UnpinMicrophone
@@ -532,9 +531,9 @@ impl Shell {
         }
     }
 
-    fn open_settings(&mut self, tab: Option<Tab>, cx: &mut App) {
+    fn open_settings(&mut self, cx: &mut App) {
         let model = self.settings_model();
-        self.settings.show(&model, tab, cx);
+        self.settings.show(&model, None, cx);
         cx.activate(true);
     }
 

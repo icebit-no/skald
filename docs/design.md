@@ -90,7 +90,7 @@ the chisel has passed turn to the accent behind a block cursor █ that steps fr
 ahead are the theme's `muted`. Håndfritt has a padlock drawn in outline in the accent. A message's border and
 title are in the muted colour. The box follows a change of Omarchy theme while Skald runs.
 
-**System on Windows** looks like a Windows 11 flyout (D-91): Windows' acrylic, the blur behind it under a
+**System on Windows** looks like a Windows 11 flyout (D-92): Windows' acrylic, the blur behind it under a
 tint (40 40 40 at 78 % in dark mode, 243 243 243 at 82 % in light), with Windows' 8 px corners and a 1 px
 stroke inside the edge (white at 9 % in dark mode, black at 7 % in light). The overlay's window is the pill
 itself, so it has no shadow: Windows gives a pop-up none. The words are in Segoe UI Variable Text, Segoe UI
@@ -221,6 +221,8 @@ A rule matches whole words only and ignores case; a replacement written in lower
 letter where the text had one, so a sentence still starts with a capital. Where two rules match at the same
 place, the longer match wins, and a replacement is never corrected again.
 
+Both stand in the settings' Talemodell tab, under the model they fit (D-91).
+
 ## History
 
 The latest texts, kept on this machine only: none, 3, 5 or 10 of them, 5 unless the user chooses otherwise
@@ -258,10 +260,11 @@ dot while recording and a gold dot while transcribing.
 - Skald · <bokmål|nynorsk>
 - «Hold høyre ⌘ for å snakke» (greyed)
 - Mikrofon ▸ · Siste tekster ▸ · Skriftspråk ▸
-- Kenningar … · Innstillinger … ⌘,
+- Innstillinger … ⌘,
 - Avslutt Skald ⌘Q
 
-A separator stands after the hint, after «Skriftspråk» and before «Avslutt Skald». On Windows and Linux the hint
+A separator stands after the hint, after «Skriftspråk» and before «Avslutt Skald». The menu has no entry for
+Kenningar: «Innstillinger …» leads to it, in Talemodell (D-91). On Windows and Linux the hint
 reads «Hold høyre Ctrl for å snakke». «Skriftspråk» holds «Bokmål» and «Nynorsk», and the choice turns the
 menu, the windows and the overlay with the text: in nynorsk the hint reads «Hald høgre ⌘ for å snakke», and
 «Siste tekstar» and «Innstillingar …» change with it. VoiceOver reads the item as
@@ -281,15 +284,19 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 
 | Tab | Holds |
 |---|---|
-| Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; talemodell (NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open), each with its size, and a line that says what the loaded model computes on; the sounds, on or off, with their set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, Rund, System) |
-| Kenningar | The sentence, the words with the token meter, the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
-| Historikk | «Tekster Skald tar vare på» (Ingen, 3, 5, 10) and «Tøm historikken»; the latest texts, «Kopier», correct a word |
+| Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; the sounds, on or off, with their set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, Rund, System) |
+| Talemodell | «Modell»: NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open, each with its size, and a badge that says whether the graphics card does the work; Kenningar: the sentence, the words with the token meter; the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Agenter | What `skald`, the skill and the MCP server let the user and an AI agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; `skald mcp`, with Claude Code's line as an example; each command with «Kopier» |
-| Om | Version, models and engine with their licences, where a model's file comes from when that is not its model card's repository, source link |
+| Historikk | «Tekster Skald tar vare på» (Ingen, 3, 5, 10) and «Tøm historikken»; the latest texts, «Kopier», correct a word |
+| Om | Version, models and engine with their licences, what the loaded model computes on by its interface (Metal or Vulkan), where a model's file comes from when that is not its model card's repository, source link |
 
-The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Talemodell», «Spill
-av lyd når opptaket starter og slutter», «Kopier også teksten til utklippstavlen», «Start Skald ved innlogging»
-and «Overleggets utseende»; Kenningar holds «Setningen», «Ord og navn» and «Rettinger». «Spill av lyd når
+The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Spill av lyd når
+opptaket starter og slutter», «Kopier også teksten til utklippstavlen», «Start Skald ved innlogging» and
+«Overleggets utseende». Talemodell opens with «Velg talemodellen, og form den etter deg. Du kan også be en
+AI-agent om å gjøre tilpasninger. Se Agenter.» in the quiet colour of help, as Agenter's opening text is, and
+holds «Modell»,
+then «Kenningar» with «Setningen» and «Ord og navn» under it on the left, and «Rettinger» and «Prøv på en tekst»
+on the right (D-91). «Spill av lyd når
 opptaket starter og slutter» is a switch in a row like the other two; while it is on, the sets «Systemets»,
 «Runepinne», «Smidd jern» and «Tromme» ([Sounds](#sounds)) stand under it as radio buttons side by side, and
 choosing one, with the mouse or the keyboard, plays its start and then its end. Turned off, the sets are hidden
@@ -299,18 +306,20 @@ window follows the system's light or dark mode and looks the same on every syste
 the current Omarchy theme's colours, dark or light as the theme is, and changes with the theme while it is
 open ([Identity](#identity)).
 
-In nynorsk (D-66) the window is «Innstillingar», its tabs Generelt, Kenningar, Historikk, Agentar and Om, and the
-settings «Tasten du held inne for å snakke», «Skriftspråk», «Mikrofonar», «Talemodell», «Spel av lyd når
-opptaket startar og sluttar», «Kopier også teksten til utklippstavla», «Start Skald ved innlogging» and
-«Utsjånaden på overlegget»; Kenningar holds «Setninga», «Ord og namn» and «Rettingar», the system's sound set is
-«Frå systemet», the themes are Usynleg, Runepinne, Smidd jern, Rund and System, and the line under «Talemodell» reads «Reknar på
-skjermkortet med Metal», «… med Vulkan», «Reknar på prosessoren» or «Talemodellen er ikkje lasta enno».
+In nynorsk (D-66) the window is «Innstillingar», its tabs Generelt, Talemodell, Agentar, Historikk and Om, and the
+settings «Tasten du held inne for å snakke», «Skriftspråk», «Mikrofonar», «Spel av lyd når opptaket startar og
+sluttar», «Kopier også teksten til utklippstavla», «Start Skald ved innlogging» and «Utsjånaden på overlegget»;
+Talemodell opens with «Vel talemodellen, og form han etter deg. Du kan òg be ein AI-agent om å gjere
+tilpassingar. Sjå Agentar.» and holds «Modell», «Kenningar» with
+«Setninga» and «Ord og namn», «Rettingar» and «Prøv på ein tekst»; the system's sound set is «Frå systemet», the
+themes are Usynleg, Runepinne, Smidd jern, Rund and System, and Modell's badge reads «Akselerert av
+skjermkortet», «Brukar prosessoren» or «Ikkje lasta enno».
 Choosing Skriftspråk turns the whole window at once, its title and the empty fields' words with it.
 
 Generelt shows whole without scrolling in the window as it opens, in light and dark mode, with five microphones
-listed and the sounds on: two columns, the hold key, Skriftspråk and the microphones on the left and the
-talemodell and the three switches, the sets under the first, on the right, then «Overleggets utseende» across
-the window. The window opens 792 pt tall and can be made no shorter, or as tall as a smaller screen leaves. Its
+listed and the sounds on: two columns, the hold key, Skriftspråk and the three switches, the sets under the
+sounds', on the left and the microphones on the right, then «Overleggets utseende» across the window (D-91). The
+window opens 792 pt tall and can be made no shorter, or as tall as a smaller screen leaves. Its
 five themes are tiles, three to a row, in the order Usynlig, Runepinne (standard), Smidd jern, Rund, System:
 each tile has the pill drawn small by the overlay's own code, wide enough to read its runes, and the theme's
 name under it. Usynlig's tile is an empty frame, since it draws nothing; System's shows the look it has on this
@@ -320,7 +329,8 @@ the next or the previous, Tab stops only at the chosen one, and VoiceOver reads 
 sound set's radio buttons behave the same way. In every radio group, Talemodell's and Skriftspråk's segments
 too, the chosen option keeps the weight of the rest: its radio mark, or its gold, says which it is.
 
-«Talemodell» lists NB-Whisper Large, NB-ASR Bokfink marked «beta», and Nordlyd, greyed with «Ikke åpnet for alle
+Talemodell holds the model and what fits it to the user: first «Modell», then Kenningar and the corrections
+([Vocabulary and corrections](#vocabulary-and-corrections)). «Modell» lists NB-Whisper Large, NB-ASR Bokfink marked «beta», and Nordlyd, greyed with «Ikke åpnet for alle
 ennå» until the National Library opens it. Each model Skald can download has one quiet line under its name that
 starts with its size in gigabytes, says «lastet ned» once it is here, and ends with what sets it apart, as
 Bokfink's «raskest»: «3,1 GB · lastet ned», «0,85 GB · raskest» with «Last ned» beside it. A download shows its
@@ -333,14 +343,18 @@ and the file switch the same way. A model that will not load leaves the one befo
 back to it. In nynorsk the row says «Blir lasta inn …», «Må lastast ned først» and «… · blir brukt når han er
 klar».
 
-Under the list, one line with a small dot says what the loaded model computes on, as information the user
-cannot set (D-83): «Regner på skjermkortet med Metal» on a Mac, «… med Vulkan» on Windows and Linux with a
-driver for it, or «Regner på prosessoren» without one. The dot is gold while the card is used and quiet
-otherwise. Before a model has loaded it reads «Talemodellen er ikke lastet ennå» with a quiet dot, so the user
-sees at a glance whether the graphics card or the processor does the work — which the terminal and the first-run
-window say too (First run).
+A badge at the end of «Modell»'s heading says what the loaded model computes on, as information the user cannot
+set (D-83, D-91). The graphics card is good news, and the badge says so: «✓ Akselerert av skjermkortet», a
+rounded chip with the tick, its edge and its words in the colour of what is done, on a Mac and on Windows and
+Linux with a driver for the card. Without one it reads «Bruker prosessoren», quiet and with no tick, and on
+Windows and Linux a line under the list adds «Med en Vulkan-driver for skjermkortet går det raskere.» Before a
+model has loaded it reads «Ikke lastet ennå», quiet. The badge names no interface: Om says «Akselerert av
+skjermkortet gjennom Metal.», «… gjennom Vulkan.» or «Bruker prosessoren.» under «Motoren», for whoever wants
+to know. So the user sees at a glance whether the graphics card or the processor does the work — which the
+terminal and the first-run window say too when the processor has to (First run).
 
-Agenter opens with what `skald`, the skill and the MCP tools let the user and an AI agent do, naming no agent,
+Agenter opens with what `skald`, the skill and the MCP tools let the user and an AI agent do, naming no agent
+and in the quiet colour of help (D-91),
 then three sections, each command on one line in a box with «Kopier», cut in the middle on screen when it is too
 long and copied whole.
 «Kommandoen skald» shows where `skald` is found on the PATH, or «Ikke funnet på PATH.» and the line that puts it
@@ -358,8 +372,8 @@ without scrolling in the window as it opens. Nothing on it is a setting: an agen
 
 **Look: Linosnitt.** The settings window and the first-run window share the site's flat linocut print: the
 identity's colours (on Omarchy the theme's), Eczar for headings with the heading echoed in Younger Futhark
-runes beside it, Alegreya Sans for text, carved rules between sections, and the runes ᚴ, ᛋ, ᚼ, ᛅ and ᚨ marking
-Generelt, Kenningar, Historikk, Agenter and Om. Controls stay plain controls with plain labels and visible
+runes beside it, Alegreya Sans for text, carved rules between sections, and the runes ᚴ, ᛋ, ᛅ, ᚼ and ᚨ marking
+Generelt, Talemodell, Agenter, Historikk and Om. Controls stay plain controls with plain labels and visible
 focus; the Viking character comes from colour, type, rules and runes, never from renaming. The drawings are in
 the sketch round «Skald – innstillinger», direction A.
 

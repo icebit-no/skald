@@ -1,7 +1,7 @@
 //! The overlay on Windows. GPUI's pop-up is a topmost tool window shown without activation; this adds the
 //! rest: clicks go through it to the window below and never activate it, the screen is the one with the
 //! window in front, the system's animation setting is read, and System's look on Windows gets its acrylic
-//! in rounded corners, fades with the pill, and takes the accent colour and Segoe UI Variable (D-91).
+//! in rounded corners, fades with the pill, and takes the accent colour and Segoe UI Variable (D-92).
 
 use std::path::PathBuf;
 use std::ptr::null_mut;
@@ -76,7 +76,7 @@ pub(crate) fn no_window_frame(window: &Window, see_through: bool) {
     }
 }
 
-/// Gives System's window on Windows its frame (D-91). The window is the pill's own size and GPUI blurs
+/// Gives System's window on Windows its frame (D-92). The window is the pill's own size and GPUI blurs
 /// what is behind it with the accent policy's acrylic, which fills the window's rectangle. Asking DWM to
 /// round the window's corners rounds that acrylic with them, to the 8 px of a Windows 11 flyout, which
 /// cutting the window with a region never did (D-90). The border is drawn in no colour, since the pill

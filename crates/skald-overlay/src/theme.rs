@@ -2,8 +2,9 @@
 //! Overlay; the drawings of round 2). Runepinne and Smidd jern look the same in light and dark mode; Rund
 //! follows the system's appearance and carves in the Viking themes' gold (D-68). System is the system's own
 //! look (D-87): on Omarchy a box in the current theme's colours and the monospace font, carving in its accent;
-//! on Windows 11 a Fluent flyout in acrylic, carving in the system's accent colour (D-92); where Skald has no
-//! look of the system's own yet, it draws as Rund.
+//! on Windows 11 a Fluent flyout in acrylic, carving in the system's accent colour (D-92); on macOS 26 a
+//! capsule of Liquid Glass, carving in the system's accent colour (D-93); where Skald has no look of the
+//! system's own, it draws as Rund.
 
 use gpui_kit::{FontWeight, Rgba};
 use skald_core::color::Rgb;
@@ -37,8 +38,9 @@ impl Choice {
         }
     }
 
-    /// How the choice draws: System takes the desktop's look where Skald knows it — Omarchy's theme, or
-    /// Windows with the accent colour it has now — and is Rund elsewhere.
+    /// How the choice draws: System takes the desktop's look where Skald knows it — Omarchy's theme,
+    /// Windows with the accent colour it has now, or macOS with Liquid Glass and its accent colour — and is
+    /// Rund elsewhere, macOS before 26 included.
     pub fn drawn(self, desktop: Option<Desktop>) -> Theme {
         match self {
             Choice::Runepinne => Theme::Runepinne,
@@ -47,18 +49,31 @@ impl Choice {
             Choice::System => match desktop {
                 Some(desktop) => Theme::Omarchy(desktop),
                 None if cfg!(windows) => Theme::Windows(native::accent()),
+                None if native::has_liquid_glass() => Theme::MacOs(native::accent()),
                 None => Theme::Rund,
             },
         }
     }
 }
 
-/// The system's accent colour as Windows shades it for a control: its lighter shade (Light 2) for a dark
-/// surface and its darker one (Dark 1) for a light surface, as Fluent's accent fill takes them.
+/// The system's accent colour as it stands on a dark surface and on a light one. Windows shades it for a
+/// control: its lighter shade (Light 2) for a dark surface and its darker one (Dark 1) for a light surface,
+/// as Fluent's accent fill takes them. macOS gives `controlAccentColor` as dark and light mode draw it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Accent {
     pub on_dark: Rgb,
     pub on_light: Rgb,
+}
+
+impl Accent {
+    /// macOS's own blue, `controlAccentColor` with the accent left at its default, the same in dark and
+    /// light mode on macOS 26, for when it cannot be read.
+    // Read only on macOS and in the tests.
+    #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+    pub const MACOS_BLUE: Accent = Accent {
+        on_dark: Rgb::from_hex(0x007aff),
+        on_light: Rgb::from_hex(0x007aff),
+    };
 }
 
 impl Default for Accent {
@@ -99,6 +114,8 @@ pub(crate) enum Theme {
     Omarchy(Desktop),
     /// System on Windows, in the accent colour Windows has now.
     Windows(Accent),
+    /// System on macOS 26 and later, in Liquid Glass and the accent colour macOS has now.
+    MacOs(Accent),
 }
 
 pub(crate) struct Style {
@@ -141,12 +158,18 @@ pub(crate) struct Style {
     pub message_icon: Option<Rgba>,
 }
 
-/// A key cap in the hint: a face, an edge 1 pt wide and 2 pt at the bottom, and the key's name.
+/// A key cap in the hint: its face, its edge where it has one, the key's name, and the cap's measures.
 #[derive(Clone, Copy)]
 pub(crate) struct Keycap {
     pub face: Rgba,
-    pub edge: Rgba,
+    /// An edge 1 pt wide and 2 pt at the bottom, as Windows draws a key in its shortcut hints; a cap without
+    /// one is only filled, as macOS draws a key.
+    pub edge: Option<Rgba>,
     pub text: Rgba,
+    pub height: f32,
+    pub radius: f32,
+    /// From the key's name to the cap's side.
+    pub pad: f32,
 }
 
 /// How a mark is laid down.
@@ -180,6 +203,9 @@ pub(crate) enum Ember {
     /// A plain round dot in Fluent's critical red, and a padlock drawn in outline with rounded corners in
     /// the accent, as Fluent's icons are drawn.
     Fluent { red: Rgba, lock: Rgba },
+    /// A plain round dot in the system's red, and a filled padlock in the accent, as macOS's symbols draw
+    /// one.
+    Mac { red: Rgba, lock: Rgba },
 }
 
 pub(crate) enum Chisel {
@@ -228,6 +254,16 @@ pub(crate) enum Plate {
         /// is the pill's own size, and Windows gives a pop-up no shadow (D-92).
         shadow: Rgba,
     },
+    /// macOS 26's Liquid Glass: a view of AppKit's under the pill, which draws the glass, its rim and its
+    /// light and dark mode itself, so the pill draws nothing of the plate over it (D-93).
+    LiquidGlass {
+        /// What the glass looks like where it is not behind the pill, as in the settings window's
+        /// preview: flattened to one colour, with an edge, a light rim along its top and a shadow.
+        material: Rgba,
+        edge: Rgba,
+        rim: Rgba,
+        shadow: Rgba,
+    },
 }
 
 /// The corners Windows 11 rounds a flyout to, and the overlay's window with it.
@@ -261,7 +297,8 @@ const GOLD_ON_LIGHT: u32 = 0x8a6417;
 const SYSTEM_FONT: &str = ".SystemUIFont";
 
 impl Style {
-    /// The theme's style; `dark` is the system's appearance, which Rund and System on Windows follow.
+    /// The theme's style; `dark` is the system's appearance, which Rund and System on Windows and macOS
+    /// follow.
     pub fn of(theme: Theme, dark: bool) -> Style {
         match theme {
             Theme::Runepinne => runepinne(),
@@ -269,6 +306,7 @@ impl Style {
             Theme::Rund => rund(dark),
             Theme::Omarchy(desktop) => omarchy(&desktop),
             Theme::Windows(accent) => windows(accent, dark),
+            Theme::MacOs(accent) => macos(accent, dark),
         }
     }
 }
@@ -588,10 +626,109 @@ fn windows(accent: Accent, dark: bool) -> Style {
         },
         keycaps: Some(Keycap {
             face: cap_face,
-            edge: cap_edge,
+            edge: Some(cap_edge),
             text,
+            height: 21.0,
+            radius: 4.0,
+            pad: 6.0,
         }),
         message_icon: Some(quiet),
+    }
+}
+
+/// Liquid Glass flattened to one colour, as it looks over an ordinary window in dark and light mode: what
+/// the settings window's preview shows, and what the accent is measured against.
+const LIQUID_GLASS_DARK: u32 = 0x2c2c2e;
+const LIQUID_GLASS_LIGHT: u32 = 0xf2f2f4;
+
+/// System on macOS 26 (D-93): a capsule of Liquid Glass, set in SF Pro Text at 13 pt medium as Rund is.
+/// Words in the system's label colours (`labelColor`, `secondaryLabelColor`) and the dot in `systemRed`,
+/// each as macOS 26 gives it; the bars 3 pt wide with rounded ends in the secondary label colour. The
+/// chisel line, the bars it has passed and the hands-free padlock are the system's accent colour as the
+/// mode draws it, moved only as far as it must be to be seen on the glass; the bars still ahead are in
+/// `tertiaryLabelColor`. The hint's keys stand in small filled caps, «slipp [⌘]» and «[⌃⌘X] stopper».
+fn macos(accent: Accent, dark: bool) -> Style {
+    let (text, quiet, ahead, red, glass, cap) = if dark {
+        (
+            color(0xffffff, 0.85),
+            color(0xffffff, 0.55),
+            color(0xffffff, 0.25),
+            color(0xff4245, 1.0),
+            LIQUID_GLASS_DARK,
+            color(0xffffff, 0.14),
+        )
+    } else {
+        (
+            color(0x000000, 0.85),
+            color(0x000000, 0.5),
+            color(0x000000, 0.26),
+            color(0xff383c, 1.0),
+            LIQUID_GLASS_LIGHT,
+            color(0x000000, 0.07),
+        )
+    };
+    let (edge, rim, shadow) = if dark {
+        (color(0xffffff, 0.2), color(0xffffff, 0.42), color(0, 0.3))
+    } else {
+        (color(0x000000, 0.1), color(0xffffff, 0.9), color(0, 0.14))
+    };
+    let shade = if dark {
+        accent.on_dark
+    } else {
+        accent.on_light
+    };
+    // An accent too close to the glass, such as yellow on light glass, is moved toward the words until it
+    // is seen.
+    let toward = if dark { Rgb::WHITE } else { Rgb::BLACK };
+    let accent = color(
+        shade
+            .with_contrast(&[Rgb::from_hex(glass)], 3.0, toward)
+            .to_hex(),
+        1.0,
+    );
+    Style {
+        family: SYSTEM_FONT,
+        size: 13.0,
+        time_size: 13.0,
+        strong: FontWeight::MEDIUM,
+        baseline: MIDDLE + 4.6,
+        digit: 8.0,
+        colon: 3.6,
+        pad: 25.0,
+        text,
+        quiet_text: quiet,
+        text_shadow: None,
+        dot_at: 4.5,
+        time_at: 15.0,
+        head_gap: 8.2,
+        bar_width: BAR_WIDTH,
+        bar: Ink::Flat(quiet),
+        ahead: Ink::Flat(ahead),
+        passed: Ink::Flat(accent),
+        rune: Ink::Flat(accent),
+        word_divider: accent,
+        ember: Ember::Mac { red, lock: accent },
+        chisel: Chisel::Line(accent),
+        // The line stands a little above and below the highest bar.
+        chisel_span: (
+            MIDDLE - HIGHEST_BAR / 2.0 - 5.0,
+            MIDDLE + HIGHEST_BAR / 2.0 + 5.0,
+        ),
+        plate: Plate::LiquidGlass {
+            material: color(glass, 1.0),
+            edge,
+            rim,
+            shadow,
+        },
+        keycaps: Some(Keycap {
+            face: cap,
+            edge: None,
+            text,
+            height: 17.0,
+            radius: 5.0,
+            pad: 5.0,
+        }),
+        message_icon: None,
     }
 }
 
@@ -658,19 +795,24 @@ green = "#9ece6a"
             theme: tokyo_night(),
             rounding: 6,
         };
+        // Windows' look, macOS's with Liquid Glass, and Rund on macOS before 26 and on Linux off Omarchy.
         let elsewhere = if cfg!(windows) {
             Theme::Windows(native::accent())
+        } else if native::has_liquid_glass() {
+            Theme::MacOs(native::accent())
         } else {
             Theme::Rund
         };
         assert_eq!(Choice::System.drawn(None), elsewhere);
+        assert!(native::has_liquid_glass() || !matches!(elsewhere, Theme::MacOs(_)));
         assert_eq!(Choice::System.drawn(Some(desktop)), Theme::Omarchy(desktop));
         assert_eq!(
             Choice::Rund.drawn(None),
             Theme::Rund,
-            "Rund stays on Windows"
+            "Rund stays on Windows and macOS"
         );
         assert!(!Theme::Windows(Accent::default()).carves_runes());
+        assert!(!Theme::MacOs(Accent::MACOS_BLUE).carves_runes());
         assert_eq!(Choice::Rund.drawn(Some(desktop)), Theme::Rund, "Rund stays");
         assert_eq!(Choice::Runepinne.drawn(Some(desktop)), Theme::Runepinne);
         assert!(!Theme::Rund.carves_runes() && !Theme::Omarchy(desktop).carves_runes());
@@ -807,6 +949,74 @@ green = "#9ece6a"
                 panic!("a Fluent dot");
             };
             assert!(contrast(red, material) >= 3.0, "the dot, dark: {dark}");
+        }
+    }
+
+    #[test]
+    fn system_on_macos_carves_in_the_accent_and_draws_the_rest_in_label_colours() {
+        let accent = Accent::MACOS_BLUE;
+        for (dark, shade, text) in [
+            (true, accent.on_dark, color(0xffffff, 0.85)),
+            (false, accent.on_light, color(0x000000, 0.85)),
+        ] {
+            let shade = color(shade.to_hex(), 1.0);
+            let style = Style::of(Theme::MacOs(accent), dark);
+            assert!(matches!(style.chisel, Chisel::Line(line) if line == shade));
+            assert!(matches!(style.passed, Ink::Flat(passed) if passed == shade));
+            assert!(matches!(style.ember, Ember::Mac { lock, .. } if lock == shade));
+            assert_eq!(style.text, text, "labelColor");
+            assert!(matches!(style.bar, Ink::Flat(bar) if bar == style.quiet_text));
+            assert_eq!((style.size, style.time_size), (13.0, 13.0));
+            assert_eq!(style.family, SYSTEM_FONT);
+            assert!(matches!(style.plate, Plate::LiquidGlass { .. }));
+            assert!(style.keycaps.is_some_and(|caps| caps.edge.is_none()));
+            assert!(style.message_icon.is_none());
+        }
+    }
+
+    #[test]
+    fn an_accent_lost_on_the_glass_is_moved_until_it_is_seen() {
+        // macOS's yellow accent; graphite, a grey, stands out from the glass already.
+        let yellow = Rgb::from_hex(0xffc600);
+        let accent = Accent {
+            on_dark: yellow,
+            on_light: yellow,
+        };
+        for dark in [true, false] {
+            let style = Style::of(Theme::MacOs(accent), dark);
+            let (Chisel::Line(line), Plate::LiquidGlass { material, .. }) =
+                (style.chisel, style.plate)
+            else {
+                panic!("a line on glass");
+            };
+            let ratio = contrast(line, material);
+            assert!(ratio >= 2.95, "{ratio:.2}:1, dark: {dark}");
+        }
+        // Yellow already stands out on dark glass, so it stays as it is there.
+        let dark = Style::of(Theme::MacOs(accent), true);
+        assert!(matches!(dark.chisel, Chisel::Line(line) if line == color(0xffc600, 1.0)));
+    }
+
+    #[test]
+    fn system_on_macos_words_and_dot_read_on_its_glass() {
+        for dark in [true, false] {
+            let style = Style::of(Theme::MacOs(Accent::MACOS_BLUE), dark);
+            let Plate::LiquidGlass { material, .. } = style.plate else {
+                panic!("glass");
+            };
+            // The quiet words are `secondaryLabelColor` as macOS draws it, 3.9:1 on light glass as on its
+            // own light windows; they are held to 3:1, the words to 4.5:1.
+            for (role, words, least) in
+                [("text", style.text, 4.5), ("quiet", style.quiet_text, 3.0)]
+            {
+                let ratio = contrast(over(words, material), material);
+                assert!(ratio >= least, "{role} at {ratio:.2}:1, dark: {dark}");
+            }
+            let Ember::Mac { red, lock } = style.ember else {
+                panic!("a macOS dot");
+            };
+            assert!(contrast(red, material) >= 3.0, "the dot, dark: {dark}");
+            assert!(contrast(lock, material) >= 3.0, "the padlock, dark: {dark}");
         }
     }
 

@@ -2,8 +2,8 @@
 //! by the overlay's own code, so what the settings window shows is what the overlay looks like, at the
 //! moment that tells the themes apart best: halfway through the carving, with runes cut behind the chisel
 //! and the bars still to come in front of it. System shows the desktop's look when it is handed Omarchy's
-//! theme (D-87), Windows' flyout with its acrylic flattened to one colour on Windows (D-92), and Rund's
-//! otherwise.
+//! theme (D-87), Windows' flyout with its acrylic flattened to one colour on Windows (D-92), macOS's
+//! capsule with its Liquid Glass flattened to one colour on macOS 26 (D-93), and Rund's otherwise.
 
 use std::time::Duration;
 
@@ -81,13 +81,14 @@ impl ThemePreview {
     }
 
     /// Omarchy's current theme, whose look System shows; without one System shows Windows' look on
-    /// Windows and Rund elsewhere.
+    /// Windows, macOS's on macOS 26, and Rund elsewhere.
     pub fn desktop(mut self, theme: Option<omarchy::Theme>) -> Self {
         self.desktop = theme;
         self
     }
 
-    /// Light or dark mode for Rund, the one theme that follows it; otherwise the window's appearance.
+    /// Light or dark mode for Rund and System, the themes that follow it; otherwise the window's
+    /// appearance.
     pub fn dark(mut self, dark: bool) -> Self {
         self.dark = Some(dark);
         self

@@ -123,6 +123,10 @@ Design: [Audio in](design.md#audio-in).
       to it as bare terms, its own silence phrase in the gate (research/bokfink-gguf.md). The model choice and
       switching in D-74; the terms, the silence gate, the control tags and long takes in D-75
       ([bokfink-kenningar.md](research/bokfink-kenningar.md)).
+- [x] Nordlyd's December 2026 preview, 0.6B and 1.7B, converted to GGUF, checked against NbAiLab's script and
+      measured on the nynorsk set against NB-Whisper and Bokfink, with Kenningar's words and with `<notranslate>`:
+      [nordlyd.md](research/nordlyd.md). Nordlyd 1.7B Q8_0 makes the fewest word errors (8.8 %, 12.2 % at 1 m);
+      the 0.6B gains nothing over Bokfink. Whether to offer it waits on Thomas.
 
 ## M4 Windows
 
@@ -150,11 +154,13 @@ Design: [Audio in](design.md#audio-in).
 - [x] Overlay as a layer-shell surface, insertion with wtype, icon through StatusNotifierItem (Waybar):
       insertion built in #33, the overlay in #35, the icon in #36; Thomas tried them on Omarchy 4.5 on
       2026-12-01 (#40), where the icon sits in the Omarchy shell's tray rather than Waybar's.
-- [ ] On Omarchy the settings and first-run windows take the current theme's colours (D-86, #103), and the
-      overlay's System is a box in the theme, with its old look kept on every system as Rund (D-87); ticked
-      once Thomas has seen them on Omarchy.
+- [x] On Omarchy the settings and first-run windows take the current theme's colours (D-86, #103), and the
+      overlay's System is a box in the theme, with its old look kept on every system as Rund (D-87); Thomas
+      tried them on Omarchy and closed #40 on 2026-12-02.
 - [ ] Vulkan build; AUR package `skald-bin`. The Vulkan build is built in #41, the tarball and the package in
-      #51; ticked once M6's release pipeline publishes them.
+      #51; ticked once M6's release pipeline publishes them. The AUR closed registration of new accounts
+      (seen 2026-12-02), so the first release ships the tarball without `skald-bin`, whose push the pipeline
+      skips while `AUR_SSH_KEY` is unset.
 
 ## M6 Release and site
 
@@ -172,9 +178,11 @@ Design: [Site](design.md#site).
 
 ## Waiting on Thomas
 
-- The first release: the tap and the bucket repositories, forwarding for `skald@icebit.no`, an AUR account,
-  three SSH keys and the secrets in `release-keys`, a pre-release `v0.1.0-rc.1`, then the tag, as
-  `packaging/RELEASING.md` says.
+- The first release: the tap and the bucket repositories, forwarding for `skald@icebit.no`, the five Apple
+  secrets, the tap's and the bucket's keys in `release-keys` and the pre-release `v0.1.0-rc.1` are done
+  (2026-12-02). Left: approving `v0.1.0-rc.2` and then `v0.1.0`, which wait for #99 and #107 (Thomas,
+  2026-12-02); an AUR account, once the AUR opens registration again, or another Arch channel (Omarchy's own
+  repository is the candidate).
 - The hero of the site: concept A, «Skalden i stamnen», is chosen; it needs final polish and a bokmål version.
-- Nordlyd: access to `NbAiLab/nordlyd-asr-qwen06B-nov26preview` must be requested on Hugging Face before it
-  can be evaluated.
+- Nordlyd: whether Nordlyd 1.7B is offered as a beta choice, beside Bokfink or in its place, and whether NbAiLab
+  is asked before Skald hosts a GGUF of the gated preview ([nordlyd.md](research/nordlyd.md#questions-for-thomas)).

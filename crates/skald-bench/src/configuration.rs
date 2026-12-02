@@ -7,7 +7,7 @@
 //!
 //! | Setting | Words |
 //! |---|---|
-//! | Model | `nb-whisper-large`, `bokfink-bf16`, `bokfink-q8_0` |
+//! | Model | `nb-whisper-large`, `bokfink-bf16`, `bokfink-q8_0`, `nordlyd-0.6b-bf16`, `nordlyd-0.6b-q8_0`, `nordlyd-1.7b-bf16`, `nordlyd-1.7b-q8_0` |
 //! | Engine | `transcribe-cpp` (Skald's), `whisper-cpp` (whisper.cpp's `whisper-cli`, for measuring) |
 //! | Decoding | `greedy`, `beam5` |
 //! | Silence before and after the speech | `trim` (cut), `no-trim` (kept) |
@@ -25,16 +25,35 @@ pub enum Model {
     NbWhisperLarge,
     BokfinkBf16,
     BokfinkQ8,
+    /// NbAiLab's Nordlyd Qwen 0.6B, December 2026 preview, converted to GGUF for measuring only
+    /// (docs/research/nordlyd.md).
+    Nordlyd06Bf16,
+    Nordlyd06Q8,
+    /// Nordlyd Qwen 1.7B, December 2026 preview, the same way.
+    Nordlyd17Bf16,
+    Nordlyd17Q8,
 }
 
 impl Model {
-    pub const ALL: [Model; 3] = [Model::NbWhisperLarge, Model::BokfinkBf16, Model::BokfinkQ8];
+    pub const ALL: [Model; 7] = [
+        Model::NbWhisperLarge,
+        Model::BokfinkBf16,
+        Model::BokfinkQ8,
+        Model::Nordlyd06Bf16,
+        Model::Nordlyd06Q8,
+        Model::Nordlyd17Bf16,
+        Model::Nordlyd17Q8,
+    ];
 
     pub fn id(self) -> &'static str {
         match self {
             Self::NbWhisperLarge => "nb-whisper-large",
             Self::BokfinkBf16 => "bokfink-bf16",
             Self::BokfinkQ8 => "bokfink-q8_0",
+            Self::Nordlyd06Bf16 => "nordlyd-0.6b-bf16",
+            Self::Nordlyd06Q8 => "nordlyd-0.6b-q8_0",
+            Self::Nordlyd17Bf16 => "nordlyd-1.7b-bf16",
+            Self::Nordlyd17Q8 => "nordlyd-1.7b-q8_0",
         }
     }
 
@@ -226,9 +245,12 @@ impl Configuration {
             Engine::TranscribeCpp => self.decoding.unavailable(),
             Engine::WhisperCpp => match self.model {
                 Model::NbWhisperLarge => None,
-                Model::BokfinkBf16 | Model::BokfinkQ8 => {
-                    Some("whisper.cpp laster bare Whisper-modeller")
-                }
+                Model::BokfinkBf16
+                | Model::BokfinkQ8
+                | Model::Nordlyd06Bf16
+                | Model::Nordlyd06Q8
+                | Model::Nordlyd17Bf16
+                | Model::Nordlyd17Q8 => Some("whisper.cpp laster bare Whisper-modeller"),
             },
         }
     }
@@ -362,14 +384,25 @@ mod tests {
     }
 
     #[test]
-    fn bokfink_runs_and_beam_search_is_named_but_not_available() {
+    fn bokfink_and_nordlyd_run_and_beam_search_is_named_but_not_available() {
         for (word, model) in [
             ("bokfink-bf16", Model::BokfinkBf16),
             ("bokfink-q8_0", Model::BokfinkQ8),
+            ("nordlyd-0.6b-bf16", Model::Nordlyd06Bf16),
+            ("nordlyd-0.6b-q8_0", Model::Nordlyd06Q8),
+            ("nordlyd-1.7b-bf16", Model::Nordlyd17Bf16),
+            ("nordlyd-1.7b-q8_0", Model::Nordlyd17Q8),
         ] {
-            let bokfink = Configuration::parse(word).unwrap();
-            assert_eq!(bokfink.model, model);
-            assert_eq!(bokfink.unavailable(), None);
+            let qwen = Configuration::parse(word).unwrap();
+            assert_eq!(qwen.model, model);
+            assert_eq!(qwen.unavailable(), None);
+            assert_eq!(qwen.to_string(), format!("{word},greedy,trim"));
+            assert_eq!(
+                Configuration::parse(&format!("{word},whisper-cpp"))
+                    .unwrap()
+                    .unavailable(),
+                Some("whisper.cpp laster bare Whisper-modeller")
+            );
         }
         let beam = Configuration::parse("beam5").unwrap();
         assert_eq!(beam.unavailable(), Some("motoren dekoder bare grådig"));

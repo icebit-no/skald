@@ -1,0 +1,9 @@
+refaktorere
+release
+bugfiks
+branch
+push
+commit
+deploy
+merge
+pull-request

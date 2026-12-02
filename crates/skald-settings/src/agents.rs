@@ -16,10 +16,10 @@ use skald_core::config::Language;
 /// What the tab opens with. It names no agent: the skill's format and MCP are read by several (D-77).
 pub fn intro(say: Language) -> &'static str {
     say.pick(
-        "Alt du kan stille inn i Skald, kan en AI-agent stille inn med kommandoen skald, og du kan bruke \
+        "Alt du kan stille inn i Skald, kan en KI-agent stille inn med kommandoen skald, og du kan bruke \
          den selv i terminalen. Har agenten skillen eller MCP-verktøyene, kan du skrive til den at Skald \
          skrev «Rosen borg» der det skulle stå «Rosenborg», så legger den inn rettingen.",
-        "Alt du kan stille inn i Skald, kan ein AI-agent stille inn med kommandoen skald, og du kan bruke \
+        "Alt du kan stille inn i Skald, kan ein KI-agent stille inn med kommandoen skald, og du kan bruke \
          han sjølv i terminalen. Har agenten skillen eller MCP-verktøya, kan du skrive til han at Skald \
          skreiv «Rosen borg» der det skulle stå «Rosenborg», så legg han inn rettinga.",
     )
@@ -43,9 +43,9 @@ pub fn path_help(say: Language) -> &'static str {
 
 pub fn skill_help(say: Language) -> &'static str {
     say.pick(
-        "Lærer en AI-agent kommandoene til Skald. Skillen er i formatet Agent Skills, som flere agenter \
+        "Lærer en KI-agent kommandoene til Skald. Skillen er i formatet Agent Skills, som flere agenter \
          leser.",
-        "Lærer ein AI-agent kommandoane til Skald. Skillen er i formatet Agent Skills, som fleire agentar \
+        "Lærer ein KI-agent kommandoane til Skald. Skillen er i formatet Agent Skills, som fleire agentar \
          les.",
     )
 }
@@ -698,6 +698,16 @@ mod tests {
             None
         );
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn an_agent_is_a_ki_agent_in_both_written_forms() {
+        for say in [Language::Bokmal, Language::Nynorsk] {
+            for text in [intro(say), skill_help(say)] {
+                assert!(text.contains("KI-agent"), "{text}");
+                assert!(!text.contains("AI"), "{text}");
+            }
+        }
     }
 
     #[test]

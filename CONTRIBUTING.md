@@ -34,7 +34,8 @@ How Skald behaves and looks is in [docs/design.md](docs/design.md), and why it i
 The README's [Build and run](README.md#build-and-run) says how to build Skald on macOS, Windows and Linux.
 Before you open a pull request, run the tests your change touches (`cargo test -p <crate>`), then
 `cargo clippy --workspace --all-targets` and `cargo fmt --all --check`. CI runs the whole suite on all three
-systems.
+systems, and skips it for a pull request that changes only Markdown and `docs/`. A pull request merges into main
+once its checks pass.
 
 ## Pull requests
 

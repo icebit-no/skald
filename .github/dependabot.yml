@@ -1,0 +1,33 @@
+version: 2
+
+# Monthly, and only releases at least 3 days old, so a bad or compromised release has time to be pulled first.
+updates:
+  # The workspace: the root Cargo.toml and Cargo.lock take in every crate under crates/.
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # Skald builds transcribe-cpp-sys from its patched copy in third_party (D-23). A version bump in
+      # skald-engine alone would leave that copy unused and build the crates.io crate without the patches, and
+      # the build would still succeed. A new release goes through third_party/vendor-transcribe-cpp-sys.sh
+      # instead, and the safe crate moves with it.
+      - dependency-name: transcribe-cpp
+      - dependency-name: transcribe-cpp-sys
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]

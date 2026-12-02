@@ -5,6 +5,27 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-100 — Dependabot proposes updates monthly; main takes a pull request whose checks pass
+
+2026-12-02, Thomas (every crate and action up to date before rc.4, Dependabot for Cargo and GitHub Actions, main
+only through a pull request with green CI); Claude (how the checks start on every pull request).
+
+**Dependabot.** `.github/dependabot.yml` follows skald-site's: monthly, only releases at least 3 days old, so a bad
+or compromised release has time to be pulled first, and the minor and patch updates of each ecosystem in one
+pull request. Cargo covers the workspace from its root. transcribe-cpp and transcribe-cpp-sys are left out: Skald
+builds the sys crate from its patched copy (D-23), and a version bump alone would build the crates.io crate
+without the patches while the build still succeeds. A new transcribe.cpp release goes through
+`third_party/vendor-transcribe-cpp-sys.sh`.
+
+**Required checks.** `check (macOS)`, `check (Linux)`, `check (Windows)` and `notices`. A required check whose
+workflow never starts holds a pull request for good, so rust, linux, windows and notices start on every pull
+request. Their first job, `changes.yml`, compares the pull request's merge commit with its base by `git diff`;
+the workflow's own job is skipped, which counts as passed, when only Markdown and `docs/` changed, and runs if
+that first job fails. A push to main that changes only Markdown and `docs/` starts none of them. The jobs carry
+the system in their names because the release dry run has jobs called linux and windows.
+
+Changed: [CONTRIBUTING.md](../CONTRIBUTING.md).
+
 ## D-99 — Skald updates itself where no package manager installed it: at quit, on «Start på nytt», or when idle
 
 2026-12-02, Thomas (Skald's own updater on all three systems, a setting of its own, an update at quit, on «Start

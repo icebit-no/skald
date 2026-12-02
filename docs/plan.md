@@ -207,8 +207,6 @@ Design: [Site](design.md#site).
   (2026-12-02), and `v0.1.0-rc.2`, with #99 and #107 in it, is released. `v0.1.0-rc.3` adds D-97 and D-98.
   Left: approving `v0.1.0-rc.3`, trying it, and then `v0.1.0`; an AUR account, once the AUR opens
   registration again, or another Arch channel (Omarchy's own repository is the candidate).
-- The address of Thomas's page on Buy Me a Coffee: the site shows its link under «Frå Thomas» once
-  `buyMeACoffeeUrl` in the site's `src/i18n/ui.ts` holds it.
 - Captures of System on Windows 11 and on Omarchy for the site's system picture, in place of the drawings after
   D-92 and D-87 (the site's README, The three systems).
 - The hero of the site: concept A, «Skalden i stamnen», is chosen; it needs final polish and a bokmål version.

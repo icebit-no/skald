@@ -561,8 +561,8 @@ skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the languag
    «Standard», and Bokfink and Nordlyd «Beta», as the settings window marks them.
 5. For AI agents: the command line and `skald skill install`.
 6. «Frå Thomas»: Thomas's own note, in his nynorsk on both pages, signed with his name and the date, with a
-   rock-carving figure beside it and a plain link to his page on Buy Me a Coffee once that has an address. The
-   README carries the same note.
+   rock-carving figure beside it and a plain link to his page on Buy Me a Coffee. The README carries the same
+   note.
 7. Install commands (Homebrew, Scoop, winget, AUR), with the release's files once one is out; a package that is
    not there yet is marked «kjem seinare». Then «Sagaen», the changelog, from the releases.
 

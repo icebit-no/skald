@@ -12,7 +12,8 @@
 //! `--tab generelt|talemodell|agenter|historikk|om` opens that tab. `--nynorsk` starts with Skriftspråk set
 //! to nynorsk, so the window is in nynorsk (D-66), and `--switch` turns Skriftspråk between bokmål and
 //! nynorsk every three seconds, as the menu would. `--ready` starts with NB-Whisper Large downloaded, as
-//! after the first run, so only the betas, NB-ASR Bokfink and Nordlyd 1.7B, offer «Last ned».
+//! after the first run, so only the other models, NB-Whisper Large Q5, NB-ASR Bokfink and Nordlyd 1.7B,
+//! offer «Last ned».
 //! `--want-bokfink` starts with NB-Whisper Large downloaded and NB-ASR Bokfink chosen while it is missing,
 //! so its row offers the download. `--terms` counts Kenningar as for a model given the words alone, as
 //! Bokfink and Nordlyd are. `--size 0|3|5|10` keeps that many

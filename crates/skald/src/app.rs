@@ -930,10 +930,11 @@ mod tests {
     }
 
     #[test]
-    fn the_first_run_offers_a_beta_when_it_is_chosen_and_missing() {
+    fn the_first_run_offers_another_model_when_it_is_chosen_and_missing() {
         let scratch = crate::files::tests::Scratch::new("app-first-run-bokfink");
         let paths = Paths::in_one_folder(&scratch.0);
         for (id, name, size) in [
+            ("nb-whisper-large-q5", "NB-Whisper Large Q5", 1_081_140_203),
             ("nb-asr-bokfink", "NB-ASR Bokfink", 850_423_648),
             ("nordlyd", "Nordlyd 1.7B", 2_185_030_880),
         ] {
@@ -992,9 +993,16 @@ mod tests {
         assert_eq!(models::waits("nb-asr-bokfink", &models_dir), None);
         place(&models_dir, "nordlyd", true);
         assert_eq!(models::waits("nordlyd", &models_dir), None);
+        assert_eq!(
+            models::waits("nb-whisper-large-q5", &models_dir),
+            Some(ModelWait::NotDownloaded)
+        );
+        place(&models_dir, "nb-whisper-large-q5", true);
+        assert_eq!(models::waits("nb-whisper-large-q5", &models_dir), None);
 
         assert_eq!(model_name("nb-asr-bokfink"), "NB-ASR Bokfink");
         assert_eq!(model_name("nordlyd"), "Nordlyd 1.7B");
+        assert_eq!(model_name("nb-whisper-large-q5"), "NB-Whisper Large Q5");
         assert_eq!(model_name("nordlyd-large"), "nordlyd-large");
     }
 

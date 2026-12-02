@@ -305,7 +305,7 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 | Tab | Holds |
 |---|---|
 | Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; the sounds, on or off, with their set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, Rund, System) |
-| Talemodell | «Modell»: NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd 1.7B beta, each with its size, and a badge that says whether the graphics card does the work; Kenningar: the sentence, the words with the token meter; the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
+| Talemodell | «Modell»: NB-Whisper Large, NB-Whisper Large Q5, NB-ASR Bokfink beta, Nordlyd 1.7B beta, each with its size, and a badge that says whether the graphics card does the work; Kenningar: the sentence, the words with the token meter; the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Agenter | What `skald`, the skill and the MCP server let the user and an AI agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; `skald mcp`, with Claude Code's line as an example; each command with «Kopier» |
 | Historikk | «Tekster Skald tar vare på» (Ingen, 3, 5, 10) and «Tøm historikken»; the latest texts, «Kopier», correct a word |
 | Om | Version, and under it a newer release with how to update to it while one is known; models and engine with their licences, what the loaded model computes on by its interface (Metal or Vulkan), where a model's file comes from when that is not its model card's repository, source link; «Se etter nye versjoner» |
@@ -356,12 +356,13 @@ sound set's radio buttons behave the same way. In every radio group, Talemodell'
 too, the chosen option keeps the weight of the rest: its radio mark, or its gold, says which it is.
 
 Talemodell holds the model and what fits it to the user: first «Modell», then Kenningar and the corrections
-([Vocabulary and corrections](#vocabulary-and-corrections)). «Modell» lists NB-Whisper Large, NB-ASR Bokfink
-marked «beta», and Nordlyd 1.7B marked «beta». A model whose maker has not opened it to everyone would be listed
-greyed with «Ikke åpnet for alle ennå»; none is now. Each model Skald can download has one quiet line under its
-name that starts with its size in gigabytes, says «lastet ned» once it is here, and ends with what sets it apart,
-as Bokfink's «raskest» and Nordlyd's «best på avstand»: «3,1 GB · lastet ned», «0,85 GB · raskest» with «Last ned»
-beside it, «2,2 GB · best på avstand». A download shows its
+([Vocabulary and corrections](#vocabulary-and-corrections)). «Modell» lists NB-Whisper Large, NB-Whisper Large
+Q5 under it (the same model in NbAiLab's smaller Q5_0 file, D-97), NB-ASR Bokfink marked «beta», and Nordlyd 1.7B
+marked «beta». A model whose maker has not opened it to everyone would be listed greyed with «Ikke åpnet for alle
+ennå»; none is now. Each model Skald can download has one quiet line under its name that starts with its size in
+gigabytes, says «lastet ned» once it is here, and ends with what sets it apart, as NB-Whisper Large Q5's «under
+halve minnet», Bokfink's «raskest» and Nordlyd's «best på avstand»: «3,1 GB · lastet ned», «1,1 GB · under halve
+minnet» and «0,85 GB · raskest» with «Last ned» beside them, «2,2 GB · best på avstand». A download shows its
 progress with «Stopp», and «Fortsett» after a stop. Choosing a downloaded model switches to
 it while Skald runs: its row says «Lastes inn …» while Skald drops the model in use and loads it, a take made
 meanwhile waits for it, and nothing restarts. Choosing one that is not downloaded offers its download, «Må lastes
@@ -454,8 +455,9 @@ overlay's hint, the menu and the first run's test name the key set: ⌘ drawn, a
 ## First run
 
 1. Download the chosen model at a pinned revision, with size, progress and SHA-256: NB-Whisper Large, NbAiLab's
-   own `ggml-model.bin`, unless the configuration names NB-ASR Bokfink or Nordlyd 1.7B, whose GGUFs are
-   converted from NbAiLab's weights and kept in `icebit-app/nb-asr-bokfink02-gguf` and
+   own `ggml-model.bin`, unless the configuration names another. NB-Whisper Large Q5 is NbAiLab's own
+   `ggml-model-q5_0.bin` from the same repository; NB-ASR Bokfink and Nordlyd 1.7B are GGUFs converted from
+   NbAiLab's weights and kept in `icebit-app/nb-asr-bokfink02-gguf` and
    `icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf` on Hugging Face. Silero VAD (MIT, 1.2 MB) ships inside the app and is credited with the other notices; it is not downloaded.
 2. Permissions: Microphone, and on macOS Accessibility «for tasten og innsettingen». macOS asks for the
    microphone with Skald's reason: «Skald tar opp det du sier mens du dikterer, og gjør det om til tekst på
@@ -548,8 +550,8 @@ skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the languag
 3. «Slik verkar det»: a take from holding the key to the text being inserted, the overlay's themes, the theme
    System on each system it has a look of its own on, and the settings window: clips of Skald's own overlay and
    settings window, each a still where reduced motion is asked for.
-4. The models: what NB-Whisper is, word errors per 100 words on FLEURS for each model with links, Bokfink and
-   Nordlyd without a bar until they are measured the same way.
+4. The models: what NB-Whisper is, word errors per 100 words on FLEURS for each model with links, NB-Whisper
+   Large Q5, Bokfink and Nordlyd without a bar until they are measured the same way.
 5. For AI agents: the command line and `skald skill install`.
 6. «Frå Thomas»: Thomas's own note, why he made Skald, that all of it was made with AI and is open source,
    signed with his name, a place and a date; not shown until it is written.

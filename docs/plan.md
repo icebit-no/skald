@@ -135,6 +135,10 @@ Design: [Audio in](design.md#audio-in).
       2026-12-02): [nb-whisper-quant.md](research/nb-whisper-quant.md). NbAiLab's own `ggml-model-q5_0.bin`
       (1.08 GB, at Skald's pinned revision) makes as many word errors as F16 (12.8 %, 242 against 243), writes 18
       of the 33 borrowed words against 16, and holds the silence gate, in a process of 1.7 GB against 3.8 GB.
+- [x] NB-Whisper Large Q5 in the model choice beside the F16 file: NbAiLab's own `ggml-model-q5_0.bin`, from its
+      repository at the revision Skald pins, with what D-74 built (switching, «Last ned og bruk», `skald model
+      use` and `model_use`, the first run); the F16 file stays the default and keeps its id, so nothing is
+      downloaded again (D-97).
 
 ## M4 Windows
 

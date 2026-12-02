@@ -200,9 +200,21 @@ Design: [Site](design.md#site).
       seconds after it starts and then once a day, compares it with this build by semver, and tells of a newer
       one in Om (the package manager's command, or the release's page) with a gold dot on Om's tab and an entry
       in the menu. It never downloads or installs anything, and `skald config` sets the switch.
-- [ ] Self-update for installs no package manager made, after 0.1.0: Velopack (Rust crate; macOS, Windows,
-      Linux) or Sparkle and WinSparkle, researched first (Thomas, 2026-12-02). The research is under way in
-      `docs/research/self-update.md`; Thomas chooses from it, and the building follows.
+- [x] Self-update for installs no package manager made, after 0.1.0, researched first (Thomas, 2026-12-02):
+      [self-update.md](research/self-update.md). Thomas chose Skald's own updater on macOS, Windows and Linux,
+      with «Oppdater Skald automatisk» as a setting of its own and an update at quit, on «Start på nytt» or
+      when idle (D-99). It ships in the release after 0.1.0, in the three steps below.
+- [ ] The signature in the release pipeline (D-99): `update-sign` in `release-keys` signs `SHA256SUMS`, the
+      release carries `SHA256SUMS.sig`, and the dry run signs with a throwaway key; the script that makes the
+      key pair and keeps the private half in 1Password, the committed public key, and `packaging/RELEASING.md`.
+      Ticked once the lead has made the key with the script and set `UPDATE_SIGNING_KEY`.
+- [ ] The updater in `skald-release` and the swap on macOS (D-99): the download, the signature, the checksum and
+      the code signature checked, the update staged and swapped in at quit, at the next start, on «Start på
+      nytt» or when idle; Om's lines and «Start på nytt», the menu's entry, «Oppdater Skald automatisk» with
+      `skald config`, MCP and the skill. Ticked once Thomas has installed Skald from the zip on his Mac,
+      granted it, let it update itself and dictated with its grants intact.
+- [ ] The swap on Windows and Linux (D-99): the portable folder with its DLLs, and the tarball's files under
+      the binary's prefix. Ticked once Thomas has run the steps on the RTX PC and on Omarchy.
 - [x] `icebit-no/skald-site`: Astro on Cloudflare Pages, deployed from the site's repository by GitHub Actions
       (D-96). skald.icebit.app answers from Pages since 2026-12-02, with the same pages and headers as
       skald-site.pages.dev. On a 404 Cloudflare adds its bot-detection script, which the content security policy

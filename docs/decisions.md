@@ -5,6 +5,139 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-99 — Skald updates itself where no package manager installed it: at quit, on «Start på nytt», or when idle
+
+2026-12-02, Thomas (Skald's own updater on all three systems, a setting of its own, an update at quit, on «Start
+på nytt» and when idle, Linux with the rest, the key in `release-keys`); Claude (how, and what idle means), from
+[research/self-update.md](research/self-update.md).
+
+**Why.** D-98 tells a user that a newer release is out. Someone who unpacked the zip or the tarball must then
+fetch each release by hand, and many never will. Thomas asked for Skald to update itself, where no package
+manager installed it. It ships in the release after 0.1.0.
+
+**Which updater.** Skald's own, in `skald-release`, on macOS, Windows and Linux.
+
+- **Sparkle** fits only the Mac zip. It would bring a binary framework with WebKit into the bundle, raise the
+  oldest macOS from 11 to 12, and its key could never be rotated while Skald ships a zip. Windows and Linux would
+  need an updater of their own anyway.
+- **Velopack** checks a download only against the SHA-256 in its own feed, with no key in the app. It replaces all
+  three packages, and on Linux it updates only an AppImage.
+- **WinSparkle** runs an installer, which the portable zip is not (D-51).
+
+Every check that matters runs in code already in the tree: Ed25519 and SHA-256 in ring, TLS in rustls with the
+system's verifier, the Mac's code signature in Security.framework. No crate is added.
+
+**What is signed.** The release pipeline signs the `SHA256SUMS` it already writes with an Ed25519 key, and
+publishes `SHA256SUMS.sig` beside it.
+
+- **The job.** The signing is done in a job of its own, `update-sign`, which names `release-keys`, never runs
+  cargo and cannot write to the repository.
+- **Checked before publishing.** The signature is checked against the public key committed in the repository.
+- **The key.** A script in the repository makes it. The private half is kept in 1Password and in the secret
+  `UPDATE_SIGNING_KEY`, and never touches a disk or a screen. The lead runs the script once the pipeline's pull
+  request is merged.
+- **The dry run.** It signs with a throwaway key made on the runner.
+
+The signed file names each archive by its name and version, so an older release cannot be passed off as a newer
+one.
+
+**What Skald checks.**
+
+1. When D-98's check finds a newer stable release, Skald downloads `SHA256SUMS`, `SHA256SUMS.sig` and its own
+   archive from `https://github.com/icebit-no/skald/releases/download/v<version>/`. The URL is built from the
+   version read, and redirects are followed over HTTPS only.
+2. It checks the signature against the public keys built into it. They are a list, so a new key can be added in
+   one release and used from the next.
+3. It finds the line for exactly its own archive of that version, and requires the archive's SHA-256 to match.
+4. It unpacks the archive privately with the system's own tool: `ditto`, Windows' `tar.exe`, or `tar`.
+5. On a Mac it checks the whole bundle through Security.framework against `identifier "app.icebit.skald" and
+   anchor apple generic and certificate leaf[subject.OU] = "Q4LJS2JYGD"`.
+6. The unpacked build must say the offered version. Only then is the update staged. Nothing unpacked is started
+   before that.
+
+**Where.** A build updates itself only when all four hold:
+
+- the release pipeline built it, which it marks at compile time;
+- no package manager installed it: D-98's `Install`, and on Linux nothing under `/usr`;
+- the user can write where it lies;
+- on a Mac, it runs from a bundle.
+
+The cask, Scoop, winget, skald-bin, builds from source, and installs the user cannot write to keep D-98's notice.
+Skald never asks for a password: on macOS 13 and later an administrator prompt through `osascript` runs Apple's
+own tool, which App Management refuses.
+
+**When it lands.** The staged update is swapped in:
+
+- when Skald quits;
+- at the next start, before the model loads, when a quit missed it (a crash, a kill, a shutdown);
+- on «Start på nytt» in Om or the menu, which waits for a take to end;
+- by itself when Skald is idle.
+
+How it is swapped in:
+
+- **macOS.** The staged bundle lies beside the installed one, and one `renamex_np` swap exchanges them.
+- **Windows.** Each file is renamed aside and the new one renamed in. A record of the renames lets a start finish
+  or undo a swap cut short, and the old files are deleted at the next start.
+- **Linux.** Each file the tarball carries is renamed over the old one, under the prefix the binary lies in.
+
+The old build is kept until the new one has started once.
+
+**Idle.** Skald restarts by itself into a staged update when all of these hold:
+
+- No take has run for 30 minutes, whether held, hands-free, or started by `skald start` or `skald toggle`, and
+  the hold key is not down.
+- The machine has had no keyboard or mouse input for 10 minutes, as the system reports it: CGEventSource on macOS,
+  `GetLastInputInfo` on Windows, and ext-idle-notify on Wayland. A Linux desktop without ext-idle-notify gets no
+  idle restart, only quit and «Start på nytt».
+- No Skald window is open (the settings window, the first-run window), no model is downloading or loading, and the
+  overlay is not showing.
+
+The time of day does not count. Machines sleep at night, so a rule that waited for night would hold a laptop's
+update back for days, and ten minutes away from the keyboard is the better sign that a restart disturbs no one.
+A restart takes about as long as loading the model, and a key pressed in that time is not heard. Skald restarts
+by itself once per staged update. The three numbers are Claude's proposal, listed for Thomas in the pull request.
+
+**After a restart** Skald comes back as it was:
+
+- its item in the menu bar or the notification area;
+- no window that was not open: none is, for an idle restart, and «Start på nytt» opens none;
+- start at login unchanged: SMAppService and the Run key (D-53) name the same bundle or exe, at the same path.
+
+**The setting.** «Oppdater Skald automatisk», the same words in nynorsk. It is on by default and stands under «Se
+etter nye versjoner» in Om. It is shown only where Skald can update itself, and greyed while the check is off.
+
+- Turned off, Skald shows D-98's notice and downloads nothing. With the check off, nothing is downloaded either.
+- In the configuration it is `update_automatically`. `skald config set update_automatically`, MCP's `config_set`
+  and the skill set it.
+
+**What is shown.** While the update downloads, Om's line reads «Versjon 0.1.1 er ute og lastes ned …». Once it is
+staged it reads «Versjon 0.1.1 er klar og installeres når Skald starter på nytt.», with «Start på nytt». The menu
+then has «Start på nytt med versjon 0.1.1» in place of D-98's entry.
+
+- A download or check that fails is one line in the terminal saying why, and Om shows D-98's notice with the
+  release's page. The next daily check tries again.
+- Nothing pops up, and nothing sounds.
+
+**What is sent.** D-98's request, and for an update three downloads from GitHub, each with `User-Agent:
+Skald/<version>` and nothing else: no identifier, no setting, no cookie. GitHub sees the requests and the IP
+address, and counts the downloads as it counts any. CLAUDE.md's network rule gains a third use: downloading a
+signed Skald update where the user allows it.
+
+**The order.** Four pull requests:
+
+1. this decision;
+2. the signature in the release pipeline;
+3. the updater with the macOS swap and Skald's side: Om, the menu, «Start på nytt», the setting, the idle
+   restart, `skald config`, MCP;
+4. Windows and Linux.
+
+Tests never touch the network. The swap is tested against temporary folders, including a swap cut short, a full
+disk, a folder turned read-only midway, and a bundle on another volume. Thomas runs the end-to-end checks:
+installing from the zip, granting, updating and dictating on his Mac, and the same on the RTX PC and on Omarchy.
+
+Changed: CLAUDE.md, [design.md](design.md) (Menu, Settings, New versions, Command line), [plan.md](plan.md) M6,
+the README.
+
 ## D-98 — Skald asks GitHub for a newer release once a day and tells of it in Om; self-update comes after 0.1.0
 
 2026-12-02, Thomas (0.1.0 gets a release check and a notice; self-update later); Claude (how), from the lead's
@@ -70,6 +203,8 @@ included; reading GitHub's answer; how Skald was installed; the schedule and the
 `crates/skald-core/src/config.rs`, `crates/skald-control/src/commands.rs` and its tests,
 `crates/skald-settings/src/about.rs`, `crates/skald-tray/src/menu.rs` and `crates/skald/src/screen.rs`. No test
 touches the network.
+
+D-99 lets Skald download and install a newer release itself, where no package manager installed it.
 
 ## D-97 — NB-Whisper Large Q5, NbAiLab's own Q5_0 file, is a choice beside the F16 file, which stays the default
 

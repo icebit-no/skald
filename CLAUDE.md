@@ -14,8 +14,9 @@ before starting.
   Info.plist stay bokmål. The site is nynorsk first, with bokmål under `/nb`.
 - Norwegian only. No other interface languages; the one language choice, bokmål or nynorsk, sets the output
   and the app's words alike.
-- Nothing leaves the machine: no telemetry, no cloud. The network is used for two things only: downloading a
-  model (pinned revision, SHA-256 checked) and checking for a new release.
+- Nothing leaves the machine: no telemetry, no cloud. The network is used for three things only: downloading a
+  model (pinned revision, SHA-256 checked), checking for a new release, and downloading a signed Skald update
+  where the user allows it (D-99).
 - Only free, open-source dependencies, pinned to exact versions. A pull request that adds one says how much of
   its API we use and what it pulls in.
 - Never copy code from GPL or AGPL projects (VoiceInk, FluidVoice, Whispering, Voquill, VoiceTypr). Handy and

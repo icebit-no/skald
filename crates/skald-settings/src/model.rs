@@ -33,8 +33,12 @@ pub struct SettingsModel {
     pub compute: Option<Compute>,
     /// The window waits for the key the user presses to choose the hold key.
     pub capturing_hold_key: bool,
+    /// The desktop's key binding holds the key, as on Linux, so the hold key's field shows the lines that
+    /// bind it in place of «Velg tast …» (D-84). The app sets it on Linux; the settings example's `--linux`
+    /// sets it on any system, so the Linux page can be seen on a Mac (D-94).
+    pub desktop_holds_key: bool,
     /// The language Hyprland's configuration is written in on this desktop, which decides the lines the
-    /// hold key's field shows on Linux (D-84). The app reads it once at start.
+    /// hold key's field shows where the desktop holds the key (D-84). The app reads it once at start.
     pub hyprland: HyprlandConfig,
 }
 

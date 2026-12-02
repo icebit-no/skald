@@ -596,20 +596,23 @@ skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the languag
 3. Three points: «Alt blir på maskina»; «God på norsk», which links to the National Library's AI lab and
    quotes word errors per 100 words for NB-Whisper Large and for OpenAI's Whisper large-v3 from the National
    Library's paper, and names no dictation that was not measured the same way; «Mac, Windows og Linux». Under
-   them, one picture split in three shows the theme System on macOS, on Windows 11 and on Omarchy, and a line
-   says that Skald can look like the system or like one of the themes it comes with. All three pills are
-   Skald's own, clips recorded on each system.
+   them, one picture split in three shows the theme System on macOS, on Windows 11 and on Omarchy, and under it
+   three small pictures of the pill halfway through carving, as the settings window's tiles show the themes:
+   Runepinne, Smidd jern and Rund. A line beside them says that Skald can look like the system or like one of the
+   themes it comes with. All three pills in the large picture are Skald's own, clips recorded on each system.
 4. The models: what NB-Whisper is, word errors per 100 words on FLEURS for each model with links, Bokfink and
    Nordlyd without a bar until they are measured the same way. The model Skald uses by default is marked
    «Standard», and Bokfink and Nordlyd «Beta», as the settings window marks them.
 5. For AI agents: the command line and `skald skill install`.
-6. «Frå Thomas»: Thomas's own note, in his nynorsk on both pages, signed with his name and the date, with a
+6. «Om Skald»: Thomas's own note, in his nynorsk on both pages, signed «Helsing Thomas» without a date, with a
    rock-carving figure beside it and a plain link to his page on Buy Me a Coffee. The README carries the same
    note.
 7. Install commands (Homebrew, Scoop, winget, AUR), with the release's files once one is out; a package that is
-   not there yet is marked «kjem seinare». Then «Sagaen», the changelog, from the releases.
+   not there yet is marked «kjem seinare». Then «Sagaen», the changelog, from the releases, with no line under its
+   heading.
 
-The site's texts do not call Skald's pill «overlegget»: they name Skald, or the theme.
+The site's texts do not call Skald's pill «overlegget»: they name Skald, or the theme. The site's own words say
+«KI», never «AI»; Thomas's note keeps his words as he wrote them, and «Nasjonalbiblioteket AI Lab» is a name.
 
 ## Identity
 

@@ -315,7 +315,7 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Spill av lyd når
 opptaket starter og slutter», «Kopier også teksten til utklippstavlen», «Start Skald ved innlogging» and
 «Overleggets utseende». Talemodell opens with «Velg talemodellen, og form den etter deg. Du kan også be en
-AI-agent om å gjøre tilpasninger. Se Agenter.» in the quiet colour of help, as Agenter's opening text is, and
+KI-agent om å gjøre tilpasninger. Se Agenter.» in the quiet colour of help, as Agenter's opening text is, and
 holds «Modell»,
 then «Kenningar» with «Setningen» and «Ord og navn» under it on the left, and «Rettinger» and «Prøv på en tekst»
 on the right (D-91). «Spill av lyd når
@@ -332,7 +332,7 @@ open ([Identity](#identity)).
 In nynorsk (D-66) the window is «Innstillingar», its tabs Generelt, Talemodell, Agentar, Historikk and Om, and the
 settings «Tasten du held inne for å snakke», «Skriftspråk», «Mikrofonar», «Spel av lyd når opptaket startar og
 sluttar», «Kopier også teksten til utklippstavla», «Start Skald ved innlogging» and «Utsjånaden på overlegget»;
-Talemodell opens with «Vel talemodellen, og form han etter deg. Du kan òg be ein AI-agent om å gjere
+Talemodell opens with «Vel talemodellen, og form han etter deg. Du kan òg be ein KI-agent om å gjere
 tilpassingar. Sjå Agentar.»; Om holds «Sjå etter nye versjonar» and «Oppdater Skald automatisk» under «Nye
 versjonar», says «Last ned frå GitHub:» where no package manager is named, and «Versjon 0.1.1 er ute og blir
 lasta ned …» and «Versjon 0.1.1 er klar og blir installert når Skald startar på nytt.» while it updates itself; Talemodell holds «Modell», «Kenningar» with

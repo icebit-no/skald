@@ -13,7 +13,7 @@
 edition = "2021"
 rust-version = "1.82"
 name = "transcribe-cpp-sys"
-version = "0.5.1"
+version = "0.5.2"
 build = "bindings/rust/sys/build.rs"
 links = "transcribe"
 include = [

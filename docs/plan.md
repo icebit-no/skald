@@ -229,14 +229,7 @@ Design: [Site](design.md#site).
 - The first release: the tap and the bucket repositories, forwarding for `skald@icebit.no`, the five Apple
   secrets, the tap's and the bucket's keys in `release-keys` and the pre-release `v0.1.0-rc.1` are done
   (2026-12-02), and `v0.1.0-rc.2`, with #99 and #107 in it, is released. `v0.1.0-rc.3` adds D-97 and D-98.
-  Left: approving `v0.1.0-rc.3`, trying it, and then `v0.1.0`; an AUR account, once the AUR opens
+  Left: trying `v0.1.0-rc.3` (approved 2026-12-02), and then `v0.1.0`; an AUR account, once the AUR opens
   registration again, or another Arch channel (Omarchy's own repository is the candidate).
 - Captures of System on Windows 11 and on Omarchy for the site's system picture, in place of the drawings after
   D-92 and D-87 (the site's README, The three systems).
-- The hero of the site: concept A, «Skalden i stamnen», is on skald.icebit.app in nynorsk and bokmål; Thomas
-  says whether it needs more polish.
-- A new Developer ID Application certificate from Apple's G2 authority before 2027-02-01, when the certificate
-  that signs Skald expires with Apple's original Developer ID authority: made in the Apple Developer account,
-  stored in 1Password, and set as the two certificate secrets in `release-keys` (packaging/RELEASING.md). Releases
-  already signed keep working; a release after that date cannot be signed without it. `release.yml` warns 30 days
-  ahead.

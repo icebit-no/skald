@@ -12,9 +12,10 @@
 //! `--tab generelt|talemodell|agenter|historikk|om` opens that tab. `--nynorsk` starts with Skriftspråk set
 //! to nynorsk, so the window is in nynorsk (D-66), and `--switch` turns Skriftspråk between bokmål and
 //! nynorsk every three seconds, as the menu would. `--ready` starts with NB-Whisper Large downloaded, as
-//! after the first run, so only NB-ASR Bokfink offers «Last ned». `--want-bokfink` starts with NB-Whisper
-//! Large downloaded and NB-ASR Bokfink chosen while it is missing, so its row offers the download. `--terms`
-//! counts Kenningar as for a model given the words alone, as Bokfink is. `--size 0|3|5|10` keeps that many
+//! after the first run, so only the betas, NB-ASR Bokfink and Nordlyd 1.7B, offer «Last ned».
+//! `--want-bokfink` starts with NB-Whisper Large downloaded and NB-ASR Bokfink chosen while it is missing,
+//! so its row offers the download. `--terms` counts Kenningar as for a model given the words alone, as
+//! Bokfink and Nordlyd are. `--size 0|3|5|10` keeps that many
 //! texts, and `--held` keeps none and holds one text that could not be inserted, as the app does until the
 //! next take. `--compute metal|vulkan|cpu|none` sets what the model computes on, which Talemodell's badge and
 //! Om show (D-91); Metal unless given. `--linux` draws the hold key's field as on Linux on any system, for

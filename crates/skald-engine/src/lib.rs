@@ -1,7 +1,7 @@
 //! Transcription through transcribe.cpp: the speech model loaded once and kept while the app runs, Silero
 //! VAD to find the speech in a take, the silence gate between them, and the model's tokenizer for the
 //! token meter of Kenningar. It runs two model families: Whisper, as NB-Whisper, and Qwen3-ASR, as NB-ASR
-//! Bokfink. Each is given Kenningar in its own form ([`Form`]) and within its own limit.
+//! Bokfink and Nordlyd. Each is given Kenningar in its own form ([`Form`]) and within its own limit.
 //!
 //! A take is 16 kHz mono samples, full scale ±1.0. [`Engine::take`] runs it through the silence gate in
 //! the order docs/design.md, Silence, gives, and transcribes it only when there is speech to transcribe.
@@ -167,8 +167,8 @@ impl Family {
     }
 
     /// The code the family's models take for bokmål or nynorsk. NB-Whisper's language tokens are `no` and
-    /// `nn`. A Bokfink GGUF declares `nb` and `nn`, and names them «Norwegian» and «Norwegian Nynorsk» in
-    /// the language prefix (docs/research/bokfink-gguf.md).
+    /// `nn`. A Bokfink or Nordlyd GGUF declares `nb` and `nn`, and names them «Norwegian» and «Norwegian
+    /// Nynorsk» in the language prefix (docs/research/bokfink-gguf.md, nordlyd.md).
     fn language(self, language: Language) -> &'static str {
         match (self, language) {
             (Self::Whisper, Language::Bokmal) => "no",
@@ -178,8 +178,8 @@ impl Family {
     }
 
     /// Whisper reads a prompt as text before its own. Qwen3-ASR takes keyword context in its system
-    /// message, and NbAiLab asks for Bokfink's as plain words and names separated by spaces, with no
-    /// sentence (docs/research/bokfink-gguf.md).
+    /// message, and NbAiLab asks for Bokfink's and Nordlyd's as plain words and names separated by spaces,
+    /// with no sentence (docs/research/bokfink-gguf.md, nordlyd.md).
     fn form(self) -> Form {
         match self {
             Self::Whisper => Form::Sentence,
@@ -280,7 +280,7 @@ impl fmt::Debug for Transcriber {
 
 impl Transcriber {
     /// Loads a Whisper model, NbAiLab's `ggml-model.bin` for NB-Whisper or a Whisper GGUF, or a Qwen3-ASR
-    /// GGUF such as Bokfink's.
+    /// GGUF such as Bokfink's or Nordlyd's.
     pub fn load(path: &Path) -> Result<Self, Error> {
         let model = native::Model::load(path)?;
         let arch = model.arch();

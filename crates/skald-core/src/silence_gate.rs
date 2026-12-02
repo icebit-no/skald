@@ -9,9 +9,9 @@
 //!
 //! A text without a word in it, nothing or only punctuation («...»), ends the take the same way, before
 //! the known phrases: there is nothing to insert. The model's no-speech probability is not a check:
-//! NB-Whisper's is 0.000 on every silent take, and Bokfink has none (D-22). For a model without one the
-//! level and VAD must stop a silent take before the model runs; the known phrases catch what gets past
-//! them.
+//! NB-Whisper's is 0.000 on every silent take, and Bokfink and Nordlyd have none (D-22). For a model
+//! without one the level and VAD must stop a silent take before the model runs; the known phrases catch
+//! what gets past them.
 //!
 //! Each check is a function of its own, so a caller skips the work a failed check makes pointless;
 //! [`decide`] runs them all on a take whose text is known.

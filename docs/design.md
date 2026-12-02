@@ -72,7 +72,7 @@ same in every theme that shows them. The settings window has no themes.
 | Runepinne (standard) | A rune stick of dark oak: the level bars are knife notches, and the runes are cut with a knife behind the chisel |
 | Smidd jern | A hammered iron plate with domed rivets; the gold edge is two Urnes-style serpents biting each other's tails |
 | Rund | A capsule in the system's material and type, as macOS draws a HUD panel, light or dark as the system is. No ornament and no runes: the chisel line crosses the bars in the Viking themes' gold, a darker gold on a light panel. It can be chosen on every system |
-| System | Looks like the system it runs on. On Omarchy, a box in the current Omarchy theme; on Windows, a Windows 11 flyout in acrylic (both below). Where Skald has no look of the system's own yet, on macOS and on Linux without an Omarchy theme it can read, System draws as Rund |
+| System | Looks like the system it runs on. On Omarchy, a box in the current Omarchy theme; on Windows, a Windows 11 flyout in acrylic; on macOS, a capsule of Liquid Glass (all below). Where Skald has no look of the system's own, on macOS before 26 and on Linux without an Omarchy theme it can read, System draws as Rund |
 | Usynlig | Shows nothing, and the overlay's window never opens. The sounds and the menu bar item's dots still tell the state |
 
 The configuration writes them `runepinne`, `smidd-jern`, `rund`, `system` and `usynlig`. Usynlig was called
@@ -104,15 +104,30 @@ on a light one, moved toward the text only as far as it must be to be seen; the 
 Fluent's disabled text colour. A message has an outlined info icon before it. The look follows a change of
 mode or accent colour while Skald runs. On Windows 10 the corners stay square.
 
+**System on macOS** looks like macOS 26 (D-93): a capsule of Liquid Glass, AppKit's `NSGlassEffectView` in
+its regular style, clearer than Rund's HUD, so what is behind the pill shows through, with the light rim AppKit
+gives the glass. The words are in SF Pro Text, 13 pt medium as in Rund, in the system's label colours
+(`labelColor`, `secondaryLabelColor`). Opptak shows a round dot in `systemRed` as macOS 26 draws it (#FF4245
+dark, #FF383C light) and bars 3 pt wide with rounded ends in the secondary label colour. The hint's keys stand
+in small filled caps, ⌘ and ⌃ drawn: «slipp [⌘]», and «[⌃⌘X] stopper» in a hands-free take. Rister carves no
+runes: the chisel line, the bars it has passed and Håndfritt's padlock, filled as macOS's symbol is, are the
+user's accent colour (`controlAccentColor`), so Graphite, Purple or Orange chosen in System Settings shows in
+the pill; an accent the glass would swallow, as yellow on light glass, is moved toward the words only as far as
+it must be to be seen. The bars still ahead are in `tertiaryLabelColor`. The glass fades in and out with the
+pill. The look follows light and dark mode and a change of accent colour while Skald runs. Before macOS 26,
+which has no Liquid Glass, System draws as Rund.
+
 The colours named below are the two Viking themes'; Rund uses the system's label colours, and their gold where
-it carves, and System on Omarchy the theme's, on Windows Fluent's and the accent colour.
+it carves, and System on Omarchy the theme's, on Windows Fluent's and the accent colour, and on macOS the
+system's label colours and the accent colour.
 
 The settings window shows each theme as a still miniature of the pill, drawn by the overlay's own code at the
 moment that tells the themes apart: halfway through Rister, with runes cut behind the chisel and the bars still
 to come in front of it. Rund's material cannot be seen through another window, so there it is one flat
-colour of the panel; System's tile on Omarchy is the box in the current theme, and on Windows the flyout
-with its acrylic flattened to one colour (Fluent's fallback, #2C2C2C dark and #F9F9F9 light) and its shadow;
-Usynlig draws no pill.
+colour of the panel; System's tile on Omarchy is the box in the current theme, on Windows the flyout with
+its acrylic flattened to one colour (Fluent's fallback, #2C2C2C dark and #F9F9F9 light) and its shadow, and
+on macOS the capsule with its glass flattened to one colour (#2C2C2E dark, #F2F2F4 light), a light rim along
+its top, a hairline edge and its shadow; Usynlig draws no pill.
 
 | State | What it shows |
 |---|---|
@@ -150,8 +165,8 @@ o/u/v/w/y/ø ᚢ, r ᚱ, s/x/z ᛋ, æ ᛅ, å ᚬ, and ᛫ between words.
 ## Silence
 
 Whisper turns silence into «ja», «ja takk» or «den satt». Bokfink writes nothing for it in bokmål, but «Det er.»,
-«Ja.» or «Takk.» in nynorsk, or one of the words it was given. A take is transcribed only after these checks, in
-order:
+«Ja.» or «Takk.» in nynorsk, or one of the words it was given. Nordlyd writes nothing for digital silence or noise,
+and «Ja.» or «Takk.» for room tone in nynorsk. A take is transcribed only after these checks, in order:
 
 1. **Level:** the loudest reading never reached speech level, so the model is not run.
 2. **Speech detection:** Silero VAD finds less than 250 ms of speech. Silence before and after the speech is cut
@@ -159,7 +174,7 @@ order:
 3. **Known phrases:** the whole text is a known silence phrase, or one of the words and names the model was given
    of Kenningar, and VAD found almost no speech. The list grows from real cases.
 
-Neither model has a probability that a take held no speech which Skald can use, so the level and VAD are what keep
+No model has a probability that a take held no speech which Skald can use, so the level and VAD are what keep
 silence from the model. Any of the checks ends the take with «Hørte ingenting», and nothing is inserted; so does a
 text with no word in it, only punctuation or nothing, once the tags a model writes for what is not speech, such
 as `<laughter>`, are taken out.
@@ -209,11 +224,13 @@ suggests putting them last.
 
 **Kenningar**, after the skalds' kennings, is the context sent to the model before each take: a sentence that
 shows inflected forms, then words and names, the most important last. NB-Whisper gets the sentence, then the
-words. Bokfink gets the words and names alone, as keyword context: separated by spaces, a name of several words
-kept whole, and the most important first, since Bokfink heeds the front of its list where Whisper keeps the end.
-It is not sent the sentence, and Kenningar says so while Bokfink is in use; with no words it is sent nothing. A
-meter shows the tokens the model in use is sent, of the 223 it may take. For either model, what does not fit
-falls away from the front of the list, so the most important names go last.
+words. Bokfink and Nordlyd, both Qwen3-ASR models, get the words and names alone, as keyword context: separated
+by spaces, a name of several words kept whole, and the most important first, since they heed the front of the
+list where Whisper keeps the end. They are not sent the sentence, and Kenningar says so while one of them is in
+use; with no words they are sent nothing. They tend to write a word as it is listed, without the ending that was
+said, so for them a word is best given in the form it is said. A meter shows the tokens the model in use is sent,
+of the 223 it may take. For every model, what does not fit falls away from the front of the list, so the most
+important names go last.
 
 **Rettinger** are exact replacements for words the model hears right but writes wrong: «Post gres SQL» →
 «PostgreSQL», «mercha» → «merget». Each rule counts how often it applies, so the rules that work are visible.
@@ -285,7 +302,7 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 | Tab | Holds |
 |---|---|
 | Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; the sounds, on or off, with their set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, Rund, System) |
-| Talemodell | «Modell»: NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd greyed until open, each with its size, and a badge that says whether the graphics card does the work; Kenningar: the sentence, the words with the token meter; the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
+| Talemodell | «Modell»: NB-Whisper Large, NB-ASR Bokfink beta, Nordlyd 1.7B beta, each with its size, and a badge that says whether the graphics card does the work; Kenningar: the sentence, the words with the token meter; the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Agenter | What `skald`, the skill and the MCP server let the user and an AI agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; `skald mcp`, with Claude Code's line as an example; each command with «Kopier» |
 | Historikk | «Tekster Skald tar vare på» (Ingen, 3, 5, 10) and «Tøm historikken»; the latest texts, «Kopier», correct a word |
 | Om | Version, models and engine with their licences, what the loaded model computes on by its interface (Metal or Vulkan), where a model's file comes from when that is not its model card's repository, source link |
@@ -334,10 +351,12 @@ sound set's radio buttons behave the same way. In every radio group, Talemodell'
 too, the chosen option keeps the weight of the rest: its radio mark, or its gold, says which it is.
 
 Talemodell holds the model and what fits it to the user: first «Modell», then Kenningar and the corrections
-([Vocabulary and corrections](#vocabulary-and-corrections)). «Modell» lists NB-Whisper Large, NB-ASR Bokfink marked «beta», and Nordlyd, greyed with «Ikke åpnet for alle
-ennå» until the National Library opens it. Each model Skald can download has one quiet line under its name that
-starts with its size in gigabytes, says «lastet ned» once it is here, and ends with what sets it apart, as
-Bokfink's «raskest»: «3,1 GB · lastet ned», «0,85 GB · raskest» with «Last ned» beside it. A download shows its
+([Vocabulary and corrections](#vocabulary-and-corrections)). «Modell» lists NB-Whisper Large, NB-ASR Bokfink
+marked «beta», and Nordlyd 1.7B marked «beta». A model whose maker has not opened it to everyone would be listed
+greyed with «Ikke åpnet for alle ennå»; none is now. Each model Skald can download has one quiet line under its
+name that starts with its size in gigabytes, says «lastet ned» once it is here, and ends with what sets it apart,
+as Bokfink's «raskest» and Nordlyd's «best på avstand»: «3,1 GB · lastet ned», «0,85 GB · raskest» with «Last ned»
+beside it, «2,2 GB · best på avstand». A download shows its
 progress with «Stopp», and «Fortsett» after a stop. Choosing a downloaded model switches to
 it while Skald runs: its row says «Lastes inn …» while Skald drops the model in use and loads it, a take made
 meanwhile waits for it, and nothing restarts. Choosing one that is not downloaded offers its download, «Må lastes
@@ -402,8 +421,9 @@ overlay's hint, the menu and the first run's test name the key set: ⌘ drawn, a
 ## First run
 
 1. Download the chosen model at a pinned revision, with size, progress and SHA-256: NB-Whisper Large, NbAiLab's
-   own `ggml-model.bin`, unless the configuration names NB-ASR Bokfink, whose GGUF is converted from NbAiLab's
-   weights and kept in `icebit-app/nb-asr-bokfink02-gguf` on Hugging Face. Silero VAD (MIT, 1.2 MB) ships inside the app and is credited with the other notices; it is not downloaded.
+   own `ggml-model.bin`, unless the configuration names NB-ASR Bokfink or Nordlyd 1.7B, whose GGUFs are
+   converted from NbAiLab's weights and kept in `icebit-app/nb-asr-bokfink02-gguf` and
+   `icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf` on Hugging Face. Silero VAD (MIT, 1.2 MB) ships inside the app and is credited with the other notices; it is not downloaded.
 2. Permissions: Microphone, and on macOS Accessibility «for tasten og innsettingen». macOS asks for the
    microphone with Skald's reason: «Skald tar opp det du sier mens du dikterer, og gjør det om til tekst på
    maskinen. Ingenting sendes fra maskinen.»
@@ -490,8 +510,8 @@ skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the languag
    norsk, slepp. Teksten står der markøren er. Talemodellar frå Nasjonalbiblioteket, rett på maskina di.
    Gratis og open kjeldekode.», and the download button for the visitor's system.
 2. Three points: «Kan norsk», «Held tett», «Lærer orda dine».
-3. The models: what NB-Whisper is, word errors per 100 words on FLEURS for each model with links, Bokfink
-   without a bar until it is measured the same way.
+3. The models: what NB-Whisper is, word errors per 100 words on FLEURS for each model with links, Bokfink and
+   Nordlyd without a bar until they are measured the same way.
 4. For AI agents: the command line and `skald skill install`.
 5. Install commands (brew, winget, AUR) and «Sagaen», the changelog, from the releases.
 

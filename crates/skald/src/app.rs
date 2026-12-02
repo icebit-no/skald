@@ -900,7 +900,7 @@ mod tests {
     }
 
     #[test]
-    fn a_model_given_on_the_command_line_or_one_with_nothing_to_fetch_has_no_first_run() {
+    fn a_model_given_on_the_command_line_or_one_unknown_has_no_first_run() {
         let scratch = crate::files::tests::Scratch::new("app-first-run");
         let paths = Paths::in_one_folder(&scratch.0);
         let given = Options {
@@ -909,7 +909,7 @@ mod tests {
         };
         assert!(first_run(&given, &paths).unwrap().is_none());
 
-        std::fs::write(paths.config_file(), "model = \"nordlyd\"\n").unwrap();
+        std::fs::write(paths.config_file(), "model = \"nordlyd-large\"\n").unwrap();
         assert!(first_run(&Options::default(), &paths).unwrap().is_none());
 
         std::fs::write(paths.config_file(), "hold_key = \"right-control\"\n").unwrap();
@@ -930,15 +930,20 @@ mod tests {
     }
 
     #[test]
-    fn the_first_run_offers_bokfink_when_it_is_chosen_and_missing() {
+    fn the_first_run_offers_a_beta_when_it_is_chosen_and_missing() {
         let scratch = crate::files::tests::Scratch::new("app-first-run-bokfink");
         let paths = Paths::in_one_folder(&scratch.0);
-        std::fs::write(paths.config_file(), "model = \"nb-asr-bokfink\"\n").unwrap();
-        let first = first_run(&Options::default(), &paths).unwrap().unwrap();
-        assert_eq!(first.model_id, "nb-asr-bokfink");
-        assert_eq!(first.model.model.name, "NB-ASR Bokfink");
-        assert_eq!(first.model.model.size, 850_423_648);
-        assert_eq!(first.model.download, skald_firstrun::Download::NotStarted);
+        for (id, name, size) in [
+            ("nb-asr-bokfink", "NB-ASR Bokfink", 850_423_648),
+            ("nordlyd", "Nordlyd 1.7B", 2_185_030_880),
+        ] {
+            std::fs::write(paths.config_file(), format!("model = \"{id}\"\n")).unwrap();
+            let first = first_run(&Options::default(), &paths).unwrap().unwrap();
+            assert_eq!(first.model_id, id);
+            assert_eq!(first.model.model.name, name);
+            assert_eq!(first.model.model.size, size);
+            assert_eq!(first.model.download, skald_firstrun::Download::NotStarted);
+        }
     }
 
     /// Puts a file of the model's pinned size in its folder, recorded as checked or not, without writing
@@ -971,7 +976,7 @@ mod tests {
         );
         assert_eq!(
             models::waits("nordlyd", &models_dir),
-            Some(ModelWait::NotOffered)
+            Some(ModelWait::NotDownloaded)
         );
         assert_eq!(
             models::waits("nordlyd-large", &models_dir),
@@ -985,8 +990,11 @@ mod tests {
         );
         place(&models_dir, "nb-asr-bokfink", true);
         assert_eq!(models::waits("nb-asr-bokfink", &models_dir), None);
+        place(&models_dir, "nordlyd", true);
+        assert_eq!(models::waits("nordlyd", &models_dir), None);
 
         assert_eq!(model_name("nb-asr-bokfink"), "NB-ASR Bokfink");
+        assert_eq!(model_name("nordlyd"), "Nordlyd 1.7B");
         assert_eq!(model_name("nordlyd-large"), "nordlyd-large");
     }
 

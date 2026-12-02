@@ -5,6 +5,61 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-95 — Nordlyd 1.7B is a beta beside Bokfink, as a Q8_0 GGUF Skald hosts; NB-Whisper Large stays the default
+
+2026-12-02, Thomas (offer it now, beside Bokfink, hosted by Skald without asking NbAiLab first); Claude (how),
+from the lead's brief and the measurements in [research/nordlyd.md](research/nordlyd.md).
+
+**What.** Nordlyd Qwen 1.7B, the National Library's December 2026 preview, joins «Modell» as «Nordlyd 1.7B»
+marked beta, beside NB-ASR Bokfink rather than in its place: it made the fewest word errors on the nynorsk set
+(8.8 % as Q8_0, against 12.8 % for NB-Whisper Large and 10.8 % for Bokfink) and far fewer at about 1 m (12.2 %
+against 22.2 % and 19.0 %), while Bokfink stays the choice where 2 GB or twice the time per take matters.
+NB-Whisper Large stays the default: it writes English stems with Norwegian endings best, and Nordlyd is a
+preview. The 0.6B is not offered; it made more errors than Bokfink on 46 takes and fewer on 27. NbAiLab was not
+asked first: the licence is plain Apache 2.0, and the card's advice against public-facing applications on the
+preview is, in its own words, advisory and does not restrict it. The greyed «Nordlyd» row that pointed at the
+November 0.6B preview is gone; the id stays `nordlyd`, since no configuration could have chosen it. A model whose
+maker has not opened it would still be listed greyed; none is now.
+
+**The file.** `nordlyd-asr-qwen17b-dec26preview-Q8_0.gguf` in
+[icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf](https://huggingface.co/icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf),
+pinned at commit `b8f155b7722c212677903207dfa5d0f035a7f769`: 2 185 030 880 bytes, SHA-256
+`0df54b4b0b27108316e71a55c28b5f594997dbccfb72698e5d8d5228ffffcdb4`, the file research/nordlyd.md measured as
+`nordlyd-1.7b-dec26-Q8_0.gguf`, converted from NbAiLab's weights at revision
+`14bf91870be4e6439c727a57246f351ee313d1e9`. The repository is laid out as Bokfink's: a card that credits the
+National Library in the words NbAiLab's card asks for («Nordlyd Qwen 1.7B — December 2026 preview, National
+Library of Norway», with the repository and revision), links NbAiLab's gated repository and how the file was
+converted and checked, and repeats the card's caveats on the preview; the licence text; the Q8_0 file and the
+BF16 file it was quantized from, in four commits. Hugging Face answers the pinned URL with that commit, size and
+hash. The credit in Om and the first run is the National Library's and names the preview, the card stays
+NbAiLab's, and Om says where the file comes from as it does for Bokfink. `THIRD-PARTY-NOTICES` says how the file
+was made, that it is not the National Library's release, and what the National Library calls it.
+
+**In the app.** Everything D-74 built for Bokfink holds for Nordlyd: choosing a downloaded model switches to it,
+one that is not offers «Last ned og bruk», `skald model use` and MCP's `model_use` switch to a downloaded one,
+and the first run asks for it when it is chosen and missing. Its row reads «2,2 GB · best på avstand»: the
+distance is where its lead is plain, while overall the margin over Bokfink is smaller (46 takes better, 29
+worse) and on borrowed English words NB-Whisper is ahead, so the row claims only the distance. The engine needed
+nothing new, as research/nordlyd.md found: the family comes from the GGUF, the language prefixes are Bokfink's,
+Kenningar goes as terms (D-75), the language markers it may write (`<lang_no>`) are control tags like
+Bokfink's, and the whole take runs in one call. In silence it writes nothing for digital silence or noise and
+«Ja.» or «Takk.» for room tone in nynorsk, both known phrases already; the gate stopped all 40 silent takes
+before the model. Like Bokfink it copies a listed word in the form it is listed, so design.md and the skill say
+to give these models a word in the form it is said.
+
+Evidence: the tests in `crates/skald-models/src/registry.rs`, `crates/skald-settings/src/speech_model.rs` and
+`about.rs`, `crates/skald-firstrun/src/model.rs`, `crates/skald/src/app.rs`, `control.rs`, `models.rs` and
+`screen.rs`, `crates/skald-engine/src/text.rs`, and the Nordlyd tests in `crates/skald-engine/tests/model.rs`
+(the language prefixes, the words as terms, digital silence, each passing with the Q8_0 file). On an M4 Pro the
+file was downloaded through the pinned URL with Skald's downloader and checked. A Skald in a scratch folder
+switched among all three models through `skald model use`, MCP's `model_use` and the file, each way, and
+transcribed test-set takes with each: Nordlyd loaded in 107 to 408 ms, the process held 565 MB with it against
+3.6 GB with NB-Whisper, a take of 93 s came back whole, the ten takes without speech heard nothing, and with
+«merga» and «pull-requesten» in Kenningar it wrote usb-03 as said. `skald bench` on twelve takes gave the same
+twelve texts as the measured file did in research/nordlyd.md. Changed: [design.md](design.md) (Silence, Vocabulary and corrections, Settings, First run,
+Site), [research.md](research.md), [plan.md](plan.md) M3 and Waiting on Thomas, `THIRD-PARTY-NOTICES`,
+`README.md`, packaging/skills/skald and the bug report template.
+
 ## D-94 — Generelt scrolls when it does not fit; on Linux the hold key's lines fold behind «Vis linjene»
 
 2026-12-02, the lead for Thomas (scrolling on every system, the lines folded behind a plain button, the window's
@@ -43,6 +98,46 @@ microphones; Omarchy's four make the tab scroll. In nynorsk the buttons say «Vi
 draws it on a Mac with `--linux`, for right Ctrl as on Linux; `--microphones <n>` lists more microphones.
 Changed: [design.md](design.md#settings) (Settings), `crates/skald-settings/src/`,
 `crates/skald-settings/examples/settings.rs`, `crates/skald/src/screen.rs`, packaging/linux/README.md.
+
+## D-93 — System on macOS is a capsule of Liquid Glass, carving in the accent colour
+
+2026-12-02, Thomas (the look, from the sketch «System på macOS», #99; carving in the user's accent colour and
+not the gold; `system` meaning the new look); Claude for how the glass is put behind the pill, its regular
+style, the colours taken from macOS 26, the caps' measures and the tile's flattened glass.
+
+[[#D-87]] made System each system's own look and left macOS drawing it as Rund, so on a Mac Rund and System
+were the same look until now. On macOS 26 System is a capsule of Liquid Glass, macOS 26's material, clearer
+than Rund's HUD: SF Pro Text at 13 pt medium as before, the system's label colours, the dot in `systemRed`, bars
+3 pt wide with rounded ends in the secondary label colour, and the hint's keys in small filled caps, «slipp
+[⌘]» and «[⌃⌘X] stopper», ⌘ and ⌃ drawn as Rund draws them. Rund keeps today's look, unchanged.
+
+System carves in the user's accent colour, `NSColor.controlAccentColor`, and not in the Viking gold [[#D-68]]
+kept: the chisel line, the bars it has passed and the hands-free padlock take it, so Graphite, Purple or
+Orange chosen in System Settings shows in the pill. D-68 took the accent out because it was the one colour in
+the pill that was not Skald's; System is now the system's look, as on Omarchy ([[#D-87]]) and Windows
+([[#D-92]]), and there the accent belongs. An accent the glass would swallow, such as yellow on light glass, is
+moved toward the words until it stands 3:1, as on Windows. Rund keeps D-68's gold. `system` in an existing
+configuration means the new look and the old one is `rund`, as [[#D-87]] settled, so whoever chose System on
+a Mac sees the glass after updating.
+
+GPUI knows no Liquid Glass, so the overlay puts an `NSGlassEffectView` of its own into the window's content
+view, under GPUI's view, in the pill's frame with half the pill's height as its corner radius, on a clear
+window; GPUI draws the pill over it, and AppKit draws the glass, its rim and its light and dark mode. It is
+the regular style, not the clear one: tried on this Mac over a bright wallpaper, the clear glass let so much
+through that white words would be lost over a light window, and Apple keeps clear glass for media under a
+dimming layer. The glass is the window's, so GPUI's opacity cannot fade it; the whole window fades with the
+pill instead (`NSWindow.alphaValue`), as on Windows. Choosing another theme while the pill shows takes the
+glass away. Before macOS 26 there is no `NSGlassEffectView`; its class is looked up when it is used, and
+System draws as Rund there, so nothing changes on older Macs.
+
+The accent is read from AppKit at most once a second and resolved in the dark and the light appearance (the
+default blue is #007AFF in both on macOS 26), so a pill on screen and the settings window's tile follow a
+change; the mode comes from the window's appearance each frame. The label colours and `systemRed` are macOS
+26's own (the red #FF4245 dark and #FF383C light, as AppKit resolves it), written in, since System's macOS look
+exists only from macOS 26. The secondary label colour stands at 3.9:1 on light glass, as on macOS's own light
+windows, and is kept, since the look takes the system's label colours. The tile shows the glass flattened to
+one colour (#2C2C2E dark, #F2F2F4 light) with a hairline edge, a light rim along its top and a shadow, as D-68
+flattened the HUD material. Changed: [design.md](design.md#overlay) (Overlay), `crates/skald-overlay`.
 
 ## D-92 — System on Windows is a Windows 11 flyout in acrylic, carving in the accent colour
 
@@ -263,7 +358,7 @@ the carved bars, the cursor, the dot and the padlock 3:1, tested for every theme
 Changed: `crates/skald-overlay` (theme, draw, overlay, preview, native), `crates/skald-core/src/config.rs`,
 `crates/skald-control`, `crates/skald-settings`, `crates/skald-ui/src/desktop.rs`, `crates/skald/src/shell.rs`,
 [design.md](design.md) (Overlay, Settings), [plan.md](plan.md), `packaging/`. Windows got its own look:
-[[#D-92]].
+[[#D-92]], and macOS: [[#D-93]].
 
 ## D-86 — On Omarchy the settings and first-run windows take the current theme's colours
 
@@ -412,6 +507,9 @@ blurred backdrop is not held to the window region on this machine's Windows 11. 
 the painted themes fixed here. Changed: `crates/skald-overlay/src/native/windows.rs`,
 `crates/skald-overlay/src/native.rs`, `crates/skald-overlay/src/native/linux/mod.rs`,
 `crates/skald-overlay/src/overlay.rs`, `crates/skald-overlay/Cargo.toml`.
+
+The macOS panel did carry a frame: GPUI opens a window without a title bar as a titled one, and AppKit drew a
+light hairline along its top, above the pill in every theme. It is made borderless for every theme (#115).
 
 ## D-80 — On Windows the hold key's state comes from the key events, not GetAsyncKeyState
 
@@ -861,6 +959,7 @@ inside another window, so the preview flattens it to one colour per appearance u
 edge. Usynlig has no pill to show. Changed: [design.md](design.md#overlay) (Overlay), [plan.md](plan.md) M2.
 
 System's look is called Rund, and System is each system's own, carving in its accent on Omarchy: D-87.
+On macOS too System carves in the accent colour: [[#D-93]].
 
 ## D-67 — The vocabulary is called «Kenningar»
 

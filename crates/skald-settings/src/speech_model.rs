@@ -1,5 +1,5 @@
-//! Talemodell's «Modell»: NB-Whisper Large, NB-ASR Bokfink and Nordlyd, each with its size and what of it is
-//! downloaded, and the badge that says whether the graphics card or the processor does the work
+//! Talemodell's «Modell»: NB-Whisper Large, NB-ASR Bokfink and Nordlyd 1.7B, each with its size and what of it
+//! is downloaded, and the badge that says whether the graphics card or the processor does the work
 //! (docs/design.md, Settings; D-83, D-91).
 
 use skald_core::config::Language;
@@ -230,8 +230,14 @@ fn rows(model: &SettingsModel) -> Vec<ModelRow> {
 
 /// What sets a model apart from the others in the list, after its size and whether it is here.
 fn fact(id: &str, say: Language) -> Option<&'static str> {
-    // Four to five times faster than NB-Whisper Large in M3's measurements (D-73).
-    (id == "nb-asr-bokfink").then(|| say.pick("raskest", "raskast"))
+    match id {
+        // Four to five times faster than NB-Whisper Large in M3's measurements (D-73).
+        "nb-asr-bokfink" => Some(say.pick("raskest", "raskast")),
+        // 12.2 % word errors at about 1 m, against 22.2 % for NB-Whisper Large and 19.0 % for Bokfink
+        // (docs/research/nordlyd.md, D-95).
+        "nordlyd" => Some(say.pick("best på avstand", "best på avstand")),
+        _ => None,
+    }
 }
 
 /// A model Skald can download, by what of it is here: one quiet line that starts with its size and ends with
@@ -440,14 +446,19 @@ mod tests {
 
         let rows = status(&settings);
         let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
-        assert_eq!(names, ["NB-Whisper Large", "NB-ASR Bokfink", "Nordlyd"]);
+        assert_eq!(
+            names,
+            ["NB-Whisper Large", "NB-ASR Bokfink", "Nordlyd 1.7B"]
+        );
         assert_eq!(rows[0].status, "3,1 GB");
         assert_eq!(rows[0].button, Some(ModelButton::Download));
         assert!(rows[0].selected && !rows[0].ready);
         assert!(rows[1].beta && rows[1].selectable && !rows[1].greyed);
         assert_eq!(rows[1].status, "0,85 GB · raskest");
         assert_eq!(rows[1].button, Some(ModelButton::Download));
-        assert!(rows[2].greyed && !rows[2].selectable);
+        assert!(rows[2].beta && rows[2].selectable && !rows[2].greyed);
+        assert_eq!(rows[2].status, "2,2 GB · best på avstand");
+        assert_eq!(rows[2].button, Some(ModelButton::Download));
 
         settings.models.insert(
             "nb-whisper-large".into(),
@@ -498,11 +509,18 @@ mod tests {
             status(&settings)[1].status,
             "0,85 GB · lastet ned · raskest"
         );
+        settings
+            .models
+            .insert("nordlyd".into(), ModelState::OnDisk(Status::Ready));
+        assert_eq!(
+            status(&settings)[2].status,
+            "2,2 GB · lastet ned · best på avstand"
+        );
     }
 
     #[test]
     fn a_downloaded_model_is_chosen_at_once_and_a_missing_one_is_wanted() {
-        let mut settings = model(|config| config.model = "nordlyd".into());
+        let mut settings = model(|config| config.model = "nb-asr-bokfink".into());
         assert_eq!(
             SpeechModels::of(&settings).choose(0),
             Some(Action::WantModel("nb-whisper-large".into()))
@@ -515,11 +533,15 @@ mod tests {
             models.choose(0),
             Some(Action::Change(Change::Model("nb-whisper-large".into())))
         );
+        assert_eq!(models.choose(1), None, "chosen already");
+        assert_eq!(models.choose(2), Some(Action::WantModel("nordlyd".into())));
+        settings
+            .models
+            .insert("nordlyd".into(), ModelState::OnDisk(Status::Ready));
         assert_eq!(
-            models.choose(1),
-            Some(Action::WantModel("nb-asr-bokfink".into()))
+            SpeechModels::of(&settings).choose(2),
+            Some(Action::Change(Change::Model("nordlyd".into())))
         );
-        assert_eq!(models.choose(2), None, "Nordlyd is not open");
 
         settings.config.model = "nb-whisper-large".into();
         assert_eq!(

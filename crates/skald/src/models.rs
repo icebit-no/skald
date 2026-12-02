@@ -173,16 +173,17 @@ mod tests {
     }
 
     #[test]
-    fn a_model_without_a_file_to_fetch_or_unknown_needs_one_given() {
+    fn each_beta_sits_in_its_folder_and_an_unknown_model_needs_one_given() {
         let paths = Paths::in_one_folder(Path::new("/skald"));
-        assert_eq!(
-            ModelFiles::locate(&paths, "nordlyd", None, None).unwrap_err(),
-            Exit::ModelNotOffered("Nordlyd")
-        );
         let bokfink = ModelFiles::locate(&paths, "nb-asr-bokfink", None, None).unwrap();
         assert_eq!(
             bokfink.model,
             Path::new("/skald/models/nb-asr-bokfink/nb-asr-bokfink02-Q8_0.gguf")
+        );
+        let nordlyd = ModelFiles::locate(&paths, "nordlyd", None, None).unwrap();
+        assert_eq!(
+            nordlyd.model,
+            Path::new("/skald/models/nordlyd/nordlyd-asr-qwen17b-dec26preview-Q8_0.gguf")
         );
         assert_eq!(
             ModelFiles::locate(&paths, "nb-whisper-tiny", None, None).unwrap_err(),

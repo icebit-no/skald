@@ -296,8 +296,12 @@ mod tests {
         }
         assert!(card.credit_in(Language::Nynorsk).starts_with("Laga av"));
         assert_eq!(card.sha256.len(), 64);
+        let not_open = skald_models::Model {
+            availability: skald_models::Availability::NotOpen,
+            ..skald_models::find("nordlyd").unwrap().clone()
+        };
         assert_eq!(
-            ModelCard::of(skald_models::find("nordlyd").unwrap()),
+            ModelCard::of(&not_open),
             None,
             "a model that cannot be downloaded has no first run"
         );
@@ -318,8 +322,17 @@ mod tests {
             "Fila blir lasta ned frå huggingface.co/NbAiLab/nb-whisper-large og kontrollert mot SHA-256 \
              0f2f66f2…a33e76 før ho blir teken i bruk."
         );
-        for card in [bokfink, whisper()] {
+        let nordlyd = ModelCard::of(skald_models::find("nordlyd").unwrap()).unwrap();
+        assert_eq!(nordlyd.name, "Nordlyd 1.7B");
+        assert_eq!(nordlyd.size, 2_185_030_880);
+        assert_eq!(
+            nordlyd.origin_in(Language::Bokmal),
+            "Filen lastes ned fra huggingface.co/icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf og \
+             kontrolleres mot SHA-256 0df54b4b…ffcdb4 før den tas i bruk."
+        );
+        for card in [bokfink, nordlyd, whisper()] {
             skald_core::nynorsk_check::assert_nynorsk(&card.origin_in(Language::Nynorsk));
+            skald_core::nynorsk_check::assert_nynorsk(card.credit_in(Language::Nynorsk));
         }
     }
 

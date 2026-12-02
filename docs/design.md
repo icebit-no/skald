@@ -318,8 +318,12 @@ Choosing Skriftspråk turns the whole window at once, its title and the empty fi
 
 Generelt shows whole without scrolling in the window as it opens, in light and dark mode, with five microphones
 listed and the sounds on: two columns, the hold key, Skriftspråk and the three switches, the sets under the
-sounds', on the left and the microphones on the right, then «Overleggets utseende» across the window (D-91). The
-window opens 792 pt tall and can be made no shorter, or as tall as a smaller screen leaves. Its
+sounds', on the left and the microphones on the right, then «Overleggets utseende» across the window (D-91). On
+Linux it shows whole the same way, with the hold key's lines folded. The window opens 792 pt tall and can be
+made no shorter, or as tall as a smaller screen leaves. When Generelt is taller than the window all the same,
+with more microphones than fit or with the hold key's lines shown, it scrolls, and a thin scroll bar shows at
+the window's right edge; while it fits there is none, and the tab looks as it would without one (D-94). Every
+tab scrolls this way when it does not fit, and a tab opens at its top. Its
 five themes are tiles, three to a row, in the order Usynlig, Runepinne (standard), Smidd jern, Rund, System:
 each tile has the pill drawn small by the overlay's own code, wide enough to read its runes, and the theme's
 name under it. Usynlig's tile is an empty frame, since it draws nothing; System's shows the look it has on this
@@ -385,12 +389,15 @@ Alt Gr on a PC: «Høyre ⌥ trengs til @, [ ], { } og | på norsk tastatur.», 
 tast, starter et opptak som avbrytes når tasten kommer.», and for fn, whose Globe key macOS also gives a task of
 its own: «🌐 gjør også det som står under Systeminnstillinger › Tastatur › «Trykk på 🌐-tasten for å». Sett den
 til «Gjør ingenting» hvis du bruker 🌐 til Skald.» On Linux the desktop's key binding holds the key, so
-the field shows the Hyprland lines that bind the key set (packaging/linux) in place of «Velg tast …», in the
+the field gives the Hyprland lines that bind the key set (packaging/linux) in place of «Velg tast …», in the
 language the desktop's configuration is written in (D-84): «Skrivebordet holder tasten. Med disse linjene i
-Hyprland-oppsettet holder du høyre Ctrl:» over `bindn` and `bindrn`, or, where Omarchy's Lua helpers are
+Hyprland-oppsettet holder du høyre Ctrl:» for `bindn` and `bindrn`, or, where Omarchy's Lua helpers are
 installed (`$OMARCHY_PATH/default/hypr/helpers.lua`), «Med dette i ~/.config/hypr/bindings.lua holder du
-høyre Ctrl:» over one `o.bind_hold`, broken over four lines to fit the field. The overlay's hint, the menu and
-the first run's test name the key set: ⌘ drawn, any other in words.
+høyre Ctrl:» for one `o.bind_hold`, broken over four lines to fit the field. The lines are folded behind «Vis
+linjene» under that sentence when the window opens, so Generelt fits it (D-94). Shown, they stand under the
+button, which says «Skjul linjene», with «Kopier» beside it, which puts them on the clipboard as they go into
+the configuration and then says «Kopiert»; in nynorsk «Vis linjene», «Gøym linjene» and «Kopier». The
+overlay's hint, the menu and the first run's test name the key set: ⌘ drawn, any other in words.
 
 ## First run
 

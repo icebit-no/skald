@@ -183,8 +183,10 @@ fn run_app(options: Options) -> Result<(), Exit> {
         verbose: options.verbose,
     };
     let paths = files::paths(options.dir.as_deref())?;
+    let lock = paths.state_file().with_extension("lock");
+    update::wait_for_the_one_before(&lock);
     // Only a Skald that runs alone touches its build; beside another, it stops at the loop's own lock.
-    let alone = files::lock(&paths.state_file().with_extension("lock"));
+    let alone = files::lock(&lock);
     let target = match alone.as_ref().map(|_| update::at_start(&printer)) {
         Ok(AtStart::Replaced) => return Ok(()),
         Ok(AtStart::Updatable(target)) => Some(target),

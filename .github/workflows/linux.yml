@@ -39,7 +39,7 @@ jobs:
       # rustup installs the toolchain rust-toolchain.toml pins on the first cargo call.
       - run: cargo clippy --workspace --all-targets --locked
       - run: cargo test --workspace --locked
-      - name: cargo test insertion on a headless sway
+      - name: cargo test insertion and idle on a headless sway
         run: |
           export XDG_RUNTIME_DIR="$(mktemp -d)"
           printf 'output HEADLESS-1 resolution 1280x720\n' > "$RUNNER_TEMP/sway.conf"

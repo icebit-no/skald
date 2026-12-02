@@ -49,6 +49,9 @@ pub struct Config {
     /// putting the previous clipboard back (D-9).
     pub copy_to_clipboard: bool,
     pub start_at_login: bool,
+    /// «Se etter nye versjoner»: ask GitHub once a day whether a newer release is out, and say so in Om and
+    /// the menu (D-98). Off, Skald makes no request for it.
+    pub check_for_new_versions: bool,
     /// The key the sounds had before `sound_set`: written from it, true unless the set is off, so an older
     /// Skald honours off, and read only from a file without `sound_set` (D-64). Set with
     /// [`Config::set_sound_set`].
@@ -85,6 +88,7 @@ impl Default for Config {
             model: DEFAULT_MODEL.to_owned(),
             copy_to_clipboard: false,
             start_at_login: false,
+            check_for_new_versions: true,
             sounds: true,
             sound_set: Some(SoundSet::default()),
             last_sound_set: None,
@@ -509,6 +513,7 @@ mod tests {
             model: "nb-asr-bokfink".into(),
             copy_to_clipboard: true,
             start_at_login: true,
+            check_for_new_versions: false,
             ..Config::default()
         };
         config.set_sound_set(SoundSet::SmiddJern);
@@ -540,6 +545,7 @@ mod tests {
             r#"language = "bokmal""#,
             r#"model = "nb-whisper-large""#,
             "copy_to_clipboard = false",
+            "check_for_new_versions = true",
             "[vocabulary]",
             r#"sentence = "Vi merget pull-requesten.""#,
             "[[corrections]]",
@@ -573,6 +579,10 @@ mod tests {
         assert_eq!(config.hold_key, HoldKey::default());
         assert_eq!(config.model, DEFAULT_MODEL);
         assert_eq!(config.sound_set(), SoundSet::System);
+        assert!(
+            config.check_for_new_versions,
+            "a file older than the key checks, as a new one does"
+        );
         assert_eq!(config.vocabulary.sentence, "");
         assert_eq!(config.vocabulary.words, ["PostgreSQL"]);
         assert_eq!(config.corrections.rules[0].to, "merget");

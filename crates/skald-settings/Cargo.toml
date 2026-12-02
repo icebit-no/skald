@@ -17,6 +17,7 @@ skald-core.workspace = true
 skald-control.workspace = true
 # The models Skald offers, with their licences and credits, and the names of what is on disk.
 skald-models = { path = "../skald-models" }
+skald-release = { path = "../skald-release" }
 # The identity's colours in light and dark mode, and gpui-kit set up once.
 skald-ui = { path = "../skald-ui" }
 # `ThemePreview` alone: the pill drawn small by the overlay's own code, for Generelt's theme tiles (D-69).

@@ -23,7 +23,10 @@
 //! anyway.
 //! `--omarchy` shows, with it, the hold key's line for Omarchy's Lua configuration in place of Hyprland's
 //! own two (D-84). `--microphones <n>` lists that many microphones instead of the sample's four, the first
-//! two in the order, so a Generelt taller than the window can be seen to scroll (D-94). Agenter looks at
+//! two in the order, so a Generelt taller than the window can be seen to scroll (D-94).
+//! `--new-version homebrew|scoop|winget|page` knows of a release 0.1.1 newer than this build, installed by
+//! that package manager or by none, so Om tells of it and its tab carries the gold dot (D-98); nothing is
+//! asked of GitHub. Agenter looks at
 //! this machine as the app does and installs the skill into the folder `skald skill install` uses, so give
 //! it another one to try the button:
 //! `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
@@ -39,6 +42,7 @@ use skald_core::history::Entry;
 use skald_core::state::State;
 use skald_core::vocabulary::Form;
 use skald_models::Status;
+use skald_release::{Install, Release};
 use skald_settings::{
     Action, Change, Compute, HyprlandConfig, Microphones, ModelState, SettingsModel,
     SettingsWindow, Tab, TokenCounter,
@@ -89,6 +93,15 @@ fn main() {
         .position(|argument| argument == "--microphones")
         .and_then(|at| arguments.get(at + 1))
         .and_then(|count| count.parse().ok());
+    let new_version = arguments
+        .iter()
+        .position(|argument| argument == "--new-version")
+        .map(|at| match arguments.get(at + 1).map(String::as_str) {
+            Some("homebrew") => Install::Homebrew,
+            Some("scoop") => Install::Scoop,
+            Some("winget") => Install::Winget,
+            _ => Install::Other,
+        });
     let compute = match arguments
         .iter()
         .position(|argument| argument == "--compute")
@@ -127,6 +140,12 @@ fn main() {
             model.microphones.connected = names;
         }
         model.compute = compute;
+        if let Some(install) = new_version {
+            model.new_release = Some(Release {
+                version: "0.1.1".parse().expect("a version"),
+            });
+            model.install = install;
+        }
         if want_bokfink || ready {
             model
                 .models
@@ -429,6 +448,8 @@ fn sample() -> SettingsModel {
                 .sum()
         })),
         version: env!("CARGO_PKG_VERSION").to_owned(),
+        new_release: None,
+        install: Install::Other,
         compute: Some(Compute::Metal),
         capturing_hold_key: false,
         desktop_holds_key: cfg!(target_os = "linux"),

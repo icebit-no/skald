@@ -86,6 +86,14 @@ impl TrayModel {
                 entries: self.language_entries(),
             },
             Entry::Separator,
+        ]);
+        if let Some(version) = &self.new_version {
+            menu.push(Entry::Choice(Choice::new(
+                new_version(version, say),
+                Action::OpenAbout,
+            )));
+        }
+        menu.extend([
             Entry::Choice(Choice {
                 shortcut: Some(','),
                 ..Choice::new(
@@ -192,6 +200,14 @@ fn hint(key: &HoldKey, say: Language) -> Option<String> {
         format!("Hold {key} for å snakke"),
         format!("Hald {key} for å snakke"),
     ))
+}
+
+/// The entry that opens Om while a newer release is known, above «Innstillinger …» (D-98).
+fn new_version(version: &str, say: Language) -> String {
+    say.pick(
+        format!("Versjon {version} er ute …"),
+        format!("Versjon {version} er ute …"),
+    )
 }
 
 /// A latest text on one line, cut at [`TEXT_TITLE_CHARS`] with «…».
@@ -602,6 +618,39 @@ mod tests {
                 ..mac_model()
             };
             assert_eq!(model.menu(), idle);
+        }
+    }
+
+    #[test]
+    fn a_newer_release_adds_an_entry_that_opens_om_above_the_settings() {
+        let without = mac_model().menu();
+        assert!(
+            choices(&without)
+                .iter()
+                .all(|choice| choice.action != Action::OpenAbout)
+        );
+        for (language, title) in [
+            (Language::Bokmal, "Versjon 0.1.1 er ute …"),
+            (Language::Nynorsk, "Versjon 0.1.1 er ute …"),
+        ] {
+            let model = TrayModel {
+                language,
+                new_version: Some("0.1.1".to_owned()),
+                ..mac_model()
+            };
+            let menu = model.menu();
+            assert_eq!(menu.len(), without.len() + 1);
+            let settings = menu
+                .iter()
+                .position(
+                    |entry| matches!(entry, Entry::Choice(c) if c.action == Action::OpenSettings),
+                )
+                .unwrap();
+            assert_eq!(
+                menu[settings - 1],
+                Entry::Choice(choice(title, Action::OpenAbout))
+            );
+            assert_eq!(menu[settings - 2], Entry::Separator);
         }
     }
 }

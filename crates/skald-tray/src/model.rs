@@ -19,6 +19,8 @@ pub struct TrayModel {
     pub pinned: Option<String>,
     /// Newest first.
     pub latest_texts: Vec<String>,
+    /// A release newer than this build, as «0.1.1», while one is known (D-98).
+    pub new_version: Option<String>,
 }
 
 /// What a take is doing, shown as a dot beside the rune.
@@ -55,5 +57,7 @@ pub enum Action {
     SetLanguage(Language),
     /// «Innstillinger …»
     OpenSettings,
+    /// «Versjon 0.1.1 er ute …»: the settings window on Om, which says how to update (D-98).
+    OpenAbout,
     Quit,
 }

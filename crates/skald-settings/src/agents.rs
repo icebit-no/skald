@@ -62,13 +62,15 @@ pub const MCP_SERVER: &str = "skald mcp";
 /// Claude Code's line for adding the server, in the form packaging/skills/skald/SKILL.md gives.
 pub const CLAUDE_CODE_MCP: &str = "claude mcp add --scope user skald -- skald mcp";
 
-/// The commands the tab shows, each with its own «Kopier».
+/// The commands the window shows in a box, each with its own «Kopier»: this tab's, and Om's that updates
+/// Skald with its package manager.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
     Path,
     Skill,
     McpServer,
     ClaudeCodeMcp,
+    Update,
 }
 
 /// What the tab is drawn from, found on this machine by [`Setup::find`].

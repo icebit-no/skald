@@ -5556,6 +5556,7 @@ dependencies = [
  "skald-input",
  "skald-models",
  "skald-overlay",
+ "skald-release",
  "skald-settings",
  "skald-tray",
  "skald-ui",
@@ -5682,6 +5683,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "skald-release"
+version = "0.1.0-rc.2"
+dependencies = [
+ "rustls",
+ "serde",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
 name = "skald-settings"
 version = "0.1.0-rc.2"
 dependencies = [
@@ -5690,6 +5701,7 @@ dependencies = [
  "skald-core",
  "skald-models",
  "skald-overlay",
+ "skald-release",
  "skald-ui",
 ]
 

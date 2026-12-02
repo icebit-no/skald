@@ -219,15 +219,16 @@ pub(crate) fn field(
 /// A link: the address without its scheme, opened in the browser.
 pub(crate) fn link(
     id: impl Into<ElementId>,
-    url: &'static str,
+    url: impl Into<SharedString>,
     size: f32,
     palette: &Palette,
 ) -> impl IntoElement {
     let p = *palette;
-    let shown = url.trim_start_matches("https://");
+    let url: SharedString = url.into();
+    let shown = SharedString::from(url.trim_start_matches("https://").to_owned());
     Button::new(id)
         .role(gpui_kit::Role::Link)
-        .accessibility_label(shown)
+        .accessibility_label(shown.clone())
         .justify_start()
         .max_w_full()
         .min_w(px(0.0))
@@ -245,7 +246,7 @@ pub(crate) fn link(
                 .text_decoration_color(p.edge)
                 .child(shown),
         )
-        .on_click(move |_, _, cx| cx.open_url(url))
+        .on_click(move |_, _, cx| cx.open_url(&url))
 }
 
 #[cfg(test)]

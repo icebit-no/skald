@@ -10,6 +10,10 @@
 //! test started that stops, as when the model will not load, says why in the window, which can start it
 //! again.
 //!
+//! A little after start and then once a day, while «Se etter nye versjoner» is on, a thread asks GitHub for
+//! the newest release; one newer than this build shows in Om and the menu, and a failure is one line in the
+//! terminal (D-98). Turned off, nothing is asked.
+//!
 //! The model must be dropped before the process exits, so quitting stops the loop first: «Avslutt Skald»
 //! asks it to stop, and the app quits once it has. When the system ends the app, as at log out, the main
 //! thread waits for the loop before it lets the process go.
@@ -19,7 +23,7 @@ use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant, SystemTime};
 
 use async_channel::Receiver;
 use gpui_kit::{ActivationPolicy, App, ClipboardItem, QuitMode};
@@ -31,7 +35,8 @@ use skald_firstrun::{
 };
 use skald_models::{Cancel, Downloader, Status};
 use skald_overlay::Overlay;
-use skald_settings::{Action as SettingsAction, Change, SettingsWindow, TokenCounter};
+use skald_release::{Checker, Release, Schedule};
+use skald_settings::{Action as SettingsAction, Change, SettingsWindow, Tab, TokenCounter};
 use skald_tray::{Action as TrayAction, Tray};
 
 use crate::app::{self, FirstRun, Launcher, LoopThread, Ready, Start};
@@ -45,6 +50,10 @@ use crate::sounds::Player;
 
 /// The loop's thread while it runs, shared with the hook that waits for it as the app quits.
 type Running = Rc<RefCell<Option<LoopThread>>>;
+
+/// How often the wall clock is compared with the release check's schedule. A timer stands still while the
+/// machine sleeps, so the schedule counts the day by the clock and this only looks at it.
+const RELEASE_TICK: Duration = Duration::from_secs(15 * 60);
 
 /// Runs the screen until the app quits; on macOS the process ends inside, once the loop has stopped.
 pub(crate) fn run(
@@ -87,6 +96,7 @@ pub(crate) fn run(
                 tokens: Rc::default(),
                 downloading: HashMap::new(),
                 wanted_model: None,
+                release_schedule: Schedule::new(SystemTime::now()),
                 inbox,
                 this: this.clone(),
             })
@@ -127,6 +137,20 @@ pub(crate) fn run(
         })
         .detach();
 
+        // The first check waits until the start is long done, then the clock is looked at now and then. The
+        // timer runs a second past the schedule's first wait, so the wall clock has passed it too.
+        let checking = Rc::clone(&shell);
+        cx.spawn(async move |cx| {
+            cx.background_executor()
+                .timer(skald_release::FIRST_AFTER + Duration::from_secs(1))
+                .await;
+            loop {
+                cx.update(|_| checking.borrow_mut().look_for_release());
+                cx.background_executor().timer(RELEASE_TICK).await;
+            }
+        })
+        .detach();
+
         let waited = Rc::clone(&running);
         let stopping = Rc::clone(&shell);
         cx.on_app_quit(move |_| {
@@ -149,6 +173,8 @@ enum Message {
     Download(Download),
     /// The microphone's prompt was answered.
     Answered,
+    /// What GitHub named as the newest release, or why it could not be asked.
+    Release(Result<Release, skald_release::Error>),
 }
 
 /// How far a model's download has come, as its thread reports it.
@@ -196,6 +222,8 @@ struct Shell {
     /// The model chosen in the settings window while it is not downloaded, which becomes the one in use
     /// once its download is checked.
     wanted_model: Option<String>,
+    /// When GitHub is next asked for the newest release.
+    release_schedule: Schedule,
     inbox: async_channel::Sender<Message>,
     this: Weak<RefCell<Shell>>,
 }
@@ -233,6 +261,43 @@ impl Shell {
                     window.window.prompt_answered(cx);
                 }
             }
+            Message::Release(Ok(release)) => {
+                let page = release.page();
+                let version = release.version.to_string();
+                let (changed, news) = self.screen.release_found(release);
+                if news {
+                    self.printer.say(Line::NewVersion { version, page });
+                }
+                self.carry_out(changed, cx);
+            }
+            Message::Release(Err(error)) => {
+                self.printer
+                    .say(Line::ReleaseCheckFailed(error.to_string()));
+            }
+        }
+    }
+
+    /// Asks GitHub for the newest release on a thread of its own, when the switch is on and a check is due.
+    /// It never downloads anything.
+    fn look_for_release(&mut self) {
+        let now = SystemTime::now();
+        if !self
+            .release_schedule
+            .due(now, self.screen.checks_for_new_versions())
+        {
+            return;
+        }
+        self.release_schedule.checked(now);
+        let inbox = self.inbox.clone();
+        let started = thread::Builder::new()
+            .name("skald-release-check".into())
+            .spawn(move || {
+                let latest = Checker::new(env!("CARGO_PKG_VERSION")).latest();
+                let _ = inbox.send_blocking(Message::Release(latest));
+            });
+        if let Err(error) = started {
+            self.printer
+                .say(Line::ReleaseCheckFailed(error.to_string()));
         }
     }
 
@@ -456,6 +521,9 @@ impl Shell {
         if let Some(tray) = &mut self.tray {
             tray.update(&self.screen.tray());
         }
+        if changed.release_check {
+            self.look_for_release();
+        }
         if changed.settings {
             self.refresh_settings(cx);
         }
@@ -468,7 +536,8 @@ impl Shell {
         }
         match action {
             TrayAction::CopyText(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
-            TrayAction::OpenSettings => self.open_settings(cx),
+            TrayAction::OpenSettings => self.open_settings(None, cx),
+            TrayAction::OpenAbout => self.open_settings(Some(Tab::About), cx),
             TrayAction::Quit => self.quit(cx),
             TrayAction::PinMicrophone(_)
             | TrayAction::UnpinMicrophone
@@ -531,9 +600,10 @@ impl Shell {
         }
     }
 
-    fn open_settings(&mut self, cx: &mut App) {
+    /// Opens the settings window, on `tab` when one is given.
+    fn open_settings(&mut self, tab: Option<Tab>, cx: &mut App) {
         let model = self.settings_model();
-        self.settings.show(&model, None, cx);
+        self.settings.show(&model, tab, cx);
         cx.activate(true);
     }
 

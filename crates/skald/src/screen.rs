@@ -12,6 +12,7 @@ use skald_core::config::{HoldKey, Language, OverlayTheme};
 use skald_core::state::State;
 use skald_firstrun::{MicrophoneProblem, TestDictation, TestFailure};
 use skald_models::MODELS;
+use skald_release::{Install, Release, Version};
 use skald_settings::{Change, HyprlandConfig, ModelState, SettingsModel, TokenCounter};
 use skald_tray::{Action as TrayAction, Activity, Microphone, TrayModel};
 
@@ -47,6 +48,8 @@ pub(crate) struct Changed {
     pub(crate) language: bool,
     /// Anything the settings window shows.
     pub(crate) settings: bool,
+    /// «Se etter nye versjoner» was turned on or off (D-98).
+    pub(crate) release_check: bool,
 }
 
 #[derive(Debug)]
@@ -69,6 +72,14 @@ pub(crate) struct Screen {
     /// The language Hyprland's configuration is written in, for the hold key's lines in the settings
     /// window on Linux (D-84).
     hyprland: HyprlandConfig,
+    /// This build's version, which a release must be newer than to be offered; `None` only for a version
+    /// that is not semver, which Cargo does not build.
+    build: Option<Version>,
+    /// How this Skald was installed, which Om's notice says how to update by.
+    install: Install,
+    /// A release newer than this build, which Om and the menu tell of, while «Se etter nye versjoner» is on
+    /// (D-98).
+    new_release: Option<Release>,
 }
 
 impl Default for Screen {
@@ -85,19 +96,46 @@ impl Default for Screen {
             carving: 0,
             capturing_hold_key: false,
             hyprland: HyprlandConfig::default(),
+            build: env!("CARGO_PKG_VERSION").parse().ok(),
+            install: Install::Other,
+            new_release: None,
         }
     }
 }
 
 impl Screen {
-    /// The screen as the app starts, with what of the desktop it shows read once: on Linux, the language
-    /// Hyprland's configuration is written in.
+    /// The screen as the app starts, with what of the machine it shows read once: how this Skald was
+    /// installed, and on Linux the language Hyprland's configuration is written in.
     pub(crate) fn at_start() -> Self {
         Self {
             #[cfg(target_os = "linux")]
             hyprland: crate::linux::hyprland::config(),
+            install: Install::find(),
             ..Self::default()
         }
+    }
+
+    pub(crate) fn checks_for_new_versions(&self) -> bool {
+        self.config.check_for_new_versions
+    }
+
+    /// Takes the newest release GitHub names. It is kept only when it is newer than this build and the
+    /// switch is on; otherwise none is known. Returns what changed, and whether it is a newer release not
+    /// known before, which the terminal tells of once.
+    pub(crate) fn release_found(&mut self, release: Release) -> (Changed, bool) {
+        let newer = self.config.check_for_new_versions
+            && self
+                .build
+                .as_ref()
+                .is_some_and(|build| release.is_newer_than(build));
+        let known = newer.then_some(release);
+        let changed = Changed {
+            settings: known != self.new_release,
+            ..Changed::default()
+        };
+        let news = known.is_some() && changed.settings;
+        self.new_release = known;
+        (changed, news)
     }
 
     pub(crate) fn theme(&self) -> &OverlayTheme {
@@ -198,7 +236,12 @@ impl Screen {
             hold_key: config.hold_key != self.config.hold_key,
             language: config.language != self.config.language,
             settings: config != self.config,
+            release_check: config.check_for_new_versions != self.config.check_for_new_versions,
         };
+        // Turned off, Om and the menu stop telling of a release at once.
+        if !config.check_for_new_versions {
+            self.new_release = None;
+        }
         self.config = config;
         changed
     }
@@ -249,6 +292,10 @@ impl Screen {
                 .iter()
                 .map(|entry| entry.text.clone())
                 .collect(),
+            new_version: self
+                .new_release
+                .as_ref()
+                .map(|release| release.version.to_string()),
         }
     }
 
@@ -272,6 +319,8 @@ impl Screen {
             loading_model: self.loading_model.clone(),
             tokens: tokens.filter(|_| self.model_loaded),
             version: env!("CARGO_PKG_VERSION").to_owned(),
+            new_release: self.new_release.clone(),
+            install: self.install,
             compute: self.compute.map(|compute| match compute {
                 skald_engine::Compute::Metal => skald_settings::Compute::Metal,
                 skald_engine::Compute::Vulkan => skald_settings::Compute::Vulkan,
@@ -296,7 +345,10 @@ pub(crate) fn change_for(action: &TrayAction) -> Option<Change> {
         TrayAction::PinMicrophone(name) => Some(Change::PinMicrophone(Some(name.clone()))),
         TrayAction::UnpinMicrophone => Some(Change::PinMicrophone(None)),
         TrayAction::SetLanguage(language) => Some(Change::Language(*language)),
-        TrayAction::CopyText(_) | TrayAction::OpenSettings | TrayAction::Quit => None,
+        TrayAction::CopyText(_)
+        | TrayAction::OpenSettings
+        | TrayAction::OpenAbout
+        | TrayAction::Quit => None,
     }
 }
 
@@ -758,6 +810,69 @@ mod tests {
         assert!(model.tokens.is_some());
     }
 
+    fn release(version: &str) -> Release {
+        Release {
+            version: version.parse().unwrap(),
+        }
+    }
+
+    #[test]
+    fn a_newer_release_reaches_om_and_the_menu_once_and_an_older_one_never() {
+        let mut screen = Screen {
+            build: Some("0.1.0-rc.2".parse().unwrap()),
+            install: Install::Homebrew,
+            ..Screen::default()
+        };
+        let (changed, news) = screen.release_found(release("0.1.0"));
+        assert!(
+            changed.settings && news,
+            "a pre-release build hears of its release"
+        );
+        assert_eq!(screen.tray().new_version.as_deref(), Some("0.1.0"));
+        let model = screen.settings(BTreeMap::new(), None, None);
+        assert_eq!(model.new_release, Some(release("0.1.0")));
+        assert_eq!(model.install, Install::Homebrew);
+
+        let (changed, news) = screen.release_found(release("0.1.0"));
+        assert!(!changed.settings && !news, "the same release a day later");
+
+        screen.build = Some("0.1.0".parse().unwrap());
+        let (changed, news) = screen.release_found(release("0.1.0"));
+        assert!(changed.settings && !news, "not offered to the same version");
+        assert_eq!(screen.tray().new_version, None);
+        screen.release_found(release("0.0.9"));
+        assert_eq!(screen.tray().new_version, None, "nor to a newer build");
+    }
+
+    #[test]
+    fn turning_the_check_off_forgets_the_release_and_ignores_an_answer_on_its_way() {
+        let mut screen = Screen {
+            build: Some("0.1.0".parse().unwrap()),
+            ..Screen::default()
+        };
+        screen.release_found(release("0.1.1"));
+        let mut off = Config::default();
+        off.check_for_new_versions = false;
+        let changed = screen.set_config(Arc::new(off));
+        assert!(changed.release_check && changed.settings);
+        assert!(!screen.checks_for_new_versions());
+        assert_eq!(screen.tray().new_version, None);
+        assert_eq!(
+            screen.settings(BTreeMap::new(), None, None).new_release,
+            None
+        );
+
+        let (_, news) = screen.release_found(release("0.1.2"));
+        assert!(
+            !news,
+            "an answer that arrives after the switch was turned off"
+        );
+        assert_eq!(screen.tray().new_version, None);
+
+        let changed = screen.set_config(Arc::new(Config::default()));
+        assert!(changed.release_check, "turned on again");
+    }
+
     #[test]
     fn menu_entries_make_the_same_changes_as_the_settings_window() {
         assert_eq!(
@@ -775,6 +890,7 @@ mod tests {
         for action in [
             TrayAction::CopyText("Hei.".into()),
             TrayAction::OpenSettings,
+            TrayAction::OpenAbout,
             TrayAction::Quit,
         ] {
             assert_eq!(change_for(&action), None, "{action:?}");

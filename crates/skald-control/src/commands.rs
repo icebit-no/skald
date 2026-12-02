@@ -454,7 +454,7 @@ fn not_found(message: impl Into<String>) -> Error {
 }
 
 /// The settings `skald config` reads and changes: those in the settings window's Generelt tab that have no
-/// command of their own. Each is named by its key in the configuration file and takes the values the file
+/// command of their own, and Om's «Se etter nye versjoner». Each is named by its key in the configuration file and takes the values the file
 /// does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SettingKey {
@@ -465,6 +465,7 @@ pub(crate) enum SettingKey {
     StartAtLogin,
     SoundSet,
     HistorySize,
+    CheckForNewVersions,
 }
 
 /// The numbers of texts kept, as `skald config set history_size` takes them.
@@ -476,7 +477,7 @@ enum Choices {
 }
 
 impl SettingKey {
-    pub(crate) const ALL: [SettingKey; 7] = [
+    pub(crate) const ALL: [SettingKey; 8] = [
         SettingKey::HoldKey,
         SettingKey::Language,
         SettingKey::OverlayTheme,
@@ -484,6 +485,7 @@ impl SettingKey {
         SettingKey::StartAtLogin,
         SettingKey::SoundSet,
         SettingKey::HistorySize,
+        SettingKey::CheckForNewVersions,
     ];
 
     pub(crate) fn name(self) -> &'static str {
@@ -495,6 +497,7 @@ impl SettingKey {
             Self::StartAtLogin => "start_at_login",
             Self::SoundSet => "sound_set",
             Self::HistorySize => "history_size",
+            Self::CheckForNewVersions => "check_for_new_versions",
         }
     }
 
@@ -509,7 +512,7 @@ impl SettingKey {
                 Choices::Words(&["off", "system", "runepinne", "smidd-jern", "tromme"])
             }
             Self::HistorySize => Choices::Words(&HISTORY_SIZES),
-            Self::CopyToClipboard | Self::StartAtLogin => Choices::Bool,
+            Self::CopyToClipboard | Self::StartAtLogin | Self::CheckForNewVersions => Choices::Bool,
         }
     }
 
@@ -586,6 +589,7 @@ impl SettingKey {
             Self::StartAtLogin => Value::Bool(config.start_at_login),
             Self::SoundSet => Value::Text(config.sound_set().into()),
             Self::HistorySize => Value::Number(config.history_size),
+            Self::CheckForNewVersions => Value::Bool(config.check_for_new_versions),
         }
     }
 
@@ -604,6 +608,7 @@ impl SettingKey {
                 match self {
                     Self::CopyToClipboard => config.copy_to_clipboard = value,
                     Self::StartAtLogin => config.start_at_login = value,
+                    Self::CheckForNewVersions => config.check_for_new_versions = value,
                     _ => unreachable!("only these keys take true or false"),
                 }
             }
@@ -679,6 +684,7 @@ mod tests {
         changed.overlay_theme = OverlayTheme::SmiddJern;
         changed.copy_to_clipboard = true;
         changed.start_at_login = true;
+        changed.check_for_new_versions = false;
         changed.set_sound_set(SoundSet::Off);
         changed.history_size = 0;
         for config in [Config::default(), changed] {

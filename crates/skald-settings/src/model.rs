@@ -1,4 +1,4 @@
-//! What the app hands the settings window: everything the four tabs show.
+//! What the app hands the settings window: everything the five tabs show.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -8,6 +8,7 @@ use skald_core::Config;
 use skald_core::state::State;
 use skald_core::vocabulary::Form;
 use skald_models::Status;
+use skald_release::{Install, Release};
 
 /// Everything the window shows. The app builds it from its own state and hands it over whenever any part
 /// changes; the window keeps no setting of its own.
@@ -28,6 +29,11 @@ pub struct SettingsModel {
     pub tokens: Option<TokenCounter>,
     /// Skald's version, shown in Om.
     pub version: String,
+    /// A release newer than this build, which Om tells of and marks its tab for while «Se etter nye
+    /// versjoner» is on (D-98).
+    pub new_release: Option<Release>,
+    /// How this Skald was installed, which decides how Om says to update it.
+    pub install: Install,
     /// What the loaded model computes on, shown as a badge on Talemodell's «Modell» and named in Om (D-83,
     /// D-91); `None` until a model has loaded.
     pub compute: Option<Compute>,

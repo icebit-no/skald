@@ -5,6 +5,12 @@ inserted where the cursor is, in bokmål or nynorsk. Skald transcribes on your o
 of the National Library of Norway (Nasjonalbiblioteket), and nothing you say leaves it. It is written in Rust on
 GPUI and runs the models with transcribe.cpp.
 
+Skald uses the network for two things only: downloading a speech model you choose, and once a day asking GitHub
+whether a newer release is out, which Om in the settings window then tells you, with how to update. GitHub sees
+that request and your IP address, and nothing else is sent. «Se etter nye versjoner» in Om, or `skald config
+set check_for_new_versions false`, turns the check off. Skald never downloads or installs a new version by
+itself.
+
 <!--
 A personal note from Thomas goes here. Write it yourself, then delete this comment.
 

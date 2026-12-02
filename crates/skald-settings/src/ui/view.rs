@@ -12,6 +12,7 @@ use gpui_kit::{
 
 use super::controls::OnClick;
 use super::{CloseWindow, OnAction, Tab};
+use crate::about::{self, AboutTab};
 use crate::action::{Action, Change};
 use crate::agents::{self, Command, Setup};
 use crate::history::{HistoryTab, Pick};
@@ -466,13 +467,20 @@ impl SettingsView {
                 .children(Tab::ALL.into_iter().map(|tab| {
                     let selected = tab == self.tab;
                     let on_click = self.on_click(cx, move |view, _, cx| view.choose(tab, cx));
+                    let say = self.model.config.language;
+                    // Om carries a gold dot after its name while a newer release is known (D-98).
+                    let marked = tab == Tab::About && AboutTab::is_marked(&self.model);
                     look::tab(
                         ("tab", tab as usize),
                         look::tab_marker(tab.rune(), selected, &p),
-                        tab.label(self.model.config.language),
+                        tab.label(say),
                         selected,
                         &p,
                     )
+                    .when(marked, |tab| {
+                        tab.accessibility_label(about::marked_tab_label(say))
+                            .child(super::about::new_version_dot(&p))
+                    })
                     .on_click(move |event, window, cx| on_click(event, window, cx))
                 })),
         )

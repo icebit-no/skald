@@ -3,7 +3,8 @@
 //! text under «Siste tekster». Choosing a microphone, «Bruk den første som er koblet til» or a written
 //! standard changes the menu as the app would; «Avslutt Skald» ends the example. It needs no
 //! permissions. On Windows the item is the icon in the notification area. `--nynorsk` starts it with
-//! nynorsk chosen, so the menu is in nynorsk (D-66).
+//! nynorsk chosen, so the menu is in nynorsk (D-66), and `--new-version` with a newer release known, so the
+//! menu has the entry that opens Om (D-98).
 //!
 //! ```sh
 //! cargo run -p skald-tray --example menu
@@ -116,6 +117,9 @@ mod sample {
                 .rev()
                 .map(|&t| t.to_owned())
                 .collect(),
+            new_version: std::env::args()
+                .any(|argument| argument == "--new-version")
+                .then(|| "0.1.1".to_owned()),
         }
     }
 
@@ -128,6 +132,7 @@ mod sample {
             Action::SetLanguage(language) => model.language = language,
             Action::CopyText(text) => println!("  the app copies {text:?}"),
             Action::OpenSettings => println!("  the app opens settings"),
+            Action::OpenAbout => println!("  the app opens settings on Om"),
             Action::Quit => return true,
         }
         let connected = |id: &String| model.microphones.iter().any(|m| &m.id == id && m.connected);

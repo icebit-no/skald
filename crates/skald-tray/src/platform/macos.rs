@@ -430,6 +430,7 @@ mod tests {
             in_use: Some("usb".to_owned()),
             pinned: Some("airpods".to_owned()),
             latest_texts: vec!["Hei, dette er en prøve.".to_owned()],
+            new_version: None,
         }
     }
 

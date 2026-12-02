@@ -124,6 +124,13 @@ pub(crate) enum Line {
         reason: String,
     },
     Downloaded(&'static str),
+    /// GitHub names a release newer than this build (D-98).
+    NewVersion {
+        version: String,
+        page: String,
+    },
+    /// Asking GitHub for the newest release failed; nothing is said in the windows.
+    ReleaseCheckFailed(String),
     /// The loop the first run's test started stopped, and why.
     LoopStopped(String),
     Stopping,
@@ -342,6 +349,12 @@ impl fmt::Display for Line {
                 write!(f, "Nedlastingen av {model} stoppet: {reason}")
             }
             Line::Downloaded(model) => write!(f, "{model} er lastet ned og sjekket."),
+            Line::NewVersion { version, page } => {
+                write!(f, "Skald {version} er ute: {page}")
+            }
+            Line::ReleaseCheckFailed(reason) => {
+                write!(f, "Fikk ikke sett etter nye versjoner: {reason}")
+            }
             Line::LoopStopped(reason) => write!(f, "Dikteringen stoppet: {reason}"),
             Line::Stopping => f.write_str("Avslutter …"),
         }

@@ -105,7 +105,7 @@ mod macos {
         NSAppearance, NSAppearanceName, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
         NSAutoresizingMaskOptions, NSBezierPath, NSColor, NSColorSpace, NSGlassEffectView,
         NSGlassEffectViewStyle, NSImage, NSScreen, NSView, NSVisualEffectView, NSWindow,
-        NSWindowOrderingMode, NSWorkspace,
+        NSWindowOrderingMode, NSWindowStyleMask, NSWorkspace,
     };
     use objc2_foundation::{NSNumber, NSPoint, NSRect, NSSize, NSString};
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -135,8 +135,19 @@ mod macos {
         }
     }
 
-    /// The pop-up panel carries no frame or backdrop of its own, so there is nothing to take off.
-    pub(crate) fn no_window_frame(_: &Window, _see_through: bool) {}
+    /// Makes the overlay's window borderless, for every theme. GPUI opens a window without a title bar as
+    /// a titled one with its content under the bar, and AppKit draws a light hairline along the top of a
+    /// titled window, which showed across the window's room above the pill. A borderless window draws
+    /// nothing but what is drawn in it. It stays a non-activating panel, so it still never takes focus.
+    pub(crate) fn no_window_frame(window: &Window, _see_through: bool) {
+        let Some(window) = ns_window(window) else {
+            return;
+        };
+        let borderless = NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel;
+        if window.styleMask() != borderless {
+            window.setStyleMask(borderless);
+        }
+    }
 
     /// The screen with the window that has keyboard focus, where the text will land.
     pub(crate) fn active_display() -> Option<u64> {

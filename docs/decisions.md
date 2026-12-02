@@ -414,6 +414,9 @@ the painted themes fixed here. Changed: `crates/skald-overlay/src/native/windows
 `crates/skald-overlay/src/native.rs`, `crates/skald-overlay/src/native/linux/mod.rs`,
 `crates/skald-overlay/src/overlay.rs`, `crates/skald-overlay/Cargo.toml`.
 
+The macOS panel did carry a frame: GPUI opens a window without a title bar as a titled one, and AppKit drew a
+light hairline along its top, above the pill in every theme. It is made borderless for every theme (#115).
+
 ## D-80 — On Windows the hold key's state comes from the key events, not GetAsyncKeyState
 
 2026-11-30, Claude, from testing Skald on Thomas's Windows PC with its RTX GPU (#57).

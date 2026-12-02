@@ -18,9 +18,14 @@
 //! Bokfink and Nordlyd are. `--size 0|3|5|10` keeps that many
 //! texts, and `--held` keeps none and holds one text that could not be inserted, as the app does until the
 //! next take. `--compute metal|vulkan|cpu|none` sets what the model computes on, which Talemodell's badge and
-//! Om show (D-91); Metal unless given. `--omarchy` shows, on Linux, the hold key's line for Omarchy's Lua configuration in place of
-//! Hyprland's own two (D-84). Agenter looks at this machine as the app does and installs the skill into the folder `skald
-//! skill install` uses, so give it another one to try the button:
+//! Om show (D-91); Metal unless given. `--linux` draws the hold key's field as on Linux on any system, for
+//! right Ctrl, with the lines that bind it folded behind «Vis linjene» (D-94); on Linux it is drawn so
+//! anyway.
+//! `--omarchy` shows, with it, the hold key's line for Omarchy's Lua configuration in place of Hyprland's
+//! own two (D-84). `--microphones <n>` lists that many microphones instead of the sample's four, the first
+//! two in the order, so a Generelt taller than the window can be seen to scroll (D-94). Agenter looks at
+//! this machine as the app does and installs the skill into the folder `skald skill install` uses, so give
+//! it another one to try the button:
 //! `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
 
 use std::cell::{Cell, RefCell};
@@ -29,7 +34,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::{App, QuitMode};
 use skald_core::Config;
-use skald_core::config::Language;
+use skald_core::config::{HoldKey, Language};
 use skald_core::history::Entry;
 use skald_core::state::State;
 use skald_core::vocabulary::Form;
@@ -42,6 +47,13 @@ use skald_settings::{
 const WHISPER: &str = "nb-whisper-large";
 const BOKFINK: &str = "nb-asr-bokfink";
 const PROMPT_TOKENS: usize = 223;
+/// Microphones for `--microphones`, before numbered USB ones.
+const SAMPLE_MICROPHONES: [&str; 4] = [
+    "Shure MV7",
+    "AirPods Pro",
+    "MacBook Pro-mikrofon",
+    "iPhone-mikrofon",
+];
 
 fn main() {
     let arguments: Vec<String> = std::env::args().collect();
@@ -71,6 +83,12 @@ fn main() {
         .and_then(|size| size.parse().ok());
     let held = arguments.iter().any(|argument| argument == "--held");
     let omarchy = arguments.iter().any(|argument| argument == "--omarchy");
+    let linux = arguments.iter().any(|argument| argument == "--linux");
+    let microphones: Option<usize> = arguments
+        .iter()
+        .position(|argument| argument == "--microphones")
+        .and_then(|at| arguments.get(at + 1))
+        .and_then(|count| count.parse().ok());
     let compute = match arguments
         .iter()
         .position(|argument| argument == "--compute")
@@ -91,6 +109,22 @@ fn main() {
         }
         if omarchy {
             model.hyprland = HyprlandConfig::OmarchyLua;
+        }
+        if linux {
+            // Linux's own hold key, right Ctrl, named as this system's keyboard names it.
+            model.desktop_holds_key = true;
+            model.config.hold_key = HoldKey::RightControl;
+        }
+        if let Some(count) = microphones {
+            let names: Vec<String> = SAMPLE_MICROPHONES
+                .iter()
+                .map(|name| (*name).to_owned())
+                .chain((1..).map(|number| format!("USB-mikrofon {number}")))
+                .take(count)
+                .collect();
+            model.config.microphones = names.iter().take(2).cloned().collect();
+            model.microphones.in_use = names.first().cloned();
+            model.microphones.connected = names;
         }
         model.compute = compute;
         if want_bokfink || ready {
@@ -397,6 +431,7 @@ fn sample() -> SettingsModel {
         version: env!("CARGO_PKG_VERSION").to_owned(),
         compute: Some(Compute::Metal),
         capturing_hold_key: false,
+        desktop_holds_key: cfg!(target_os = "linux"),
         hyprland: HyprlandConfig::Hyprlang,
     }
 }

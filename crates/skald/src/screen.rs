@@ -278,6 +278,7 @@ impl Screen {
                 skald_engine::Compute::Cpu => skald_settings::Compute::Cpu,
             }),
             capturing_hold_key: self.capturing_hold_key,
+            desktop_holds_key: cfg!(target_os = "linux"),
             hyprland: self.hyprland,
         }
     }

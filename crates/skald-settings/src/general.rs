@@ -75,19 +75,22 @@ pub fn keys_taken(say: Language) -> &'static str {
 }
 
 impl HoldKeyField {
-    fn of(key: &HoldKey, waiting: bool, say: Language, hyprland: HyprlandConfig) -> Self {
+    fn of(key: &HoldKey, model: &SettingsModel, say: Language) -> Self {
+        let hyprland = model.hyprland;
         Self {
             label: key.label_in(say),
             name: key.name_in(say),
             warning: key.warning_in(say),
             unknown: (!key.is_known()).then(|| String::from(key.clone())),
-            choosing: if cfg!(target_os = "linux") {
+            choosing: if model.desktop_holds_key {
                 Choosing::Bound {
                     config: hyprland,
                     lines: binding(key, hyprland),
                 }
             } else {
-                Choosing::Pressed { waiting }
+                Choosing::Pressed {
+                    waiting: model.capturing_hold_key,
+                }
             },
         }
     }
@@ -98,6 +101,27 @@ impl HoldKeyField {
             Choosing::Pressed { waiting } => Some(Action::CaptureHoldKey(!waiting)),
             Choosing::Bound { .. } => None,
         }
+    }
+
+    /// The lines that bind the key as «Kopier» puts them on the clipboard: one under the other, as they go
+    /// into the configuration. `None` where the user presses the key, or the desktop cannot bind it.
+    pub fn binding_text(&self) -> Option<String> {
+        match &self.choosing {
+            Choosing::Bound {
+                lines: Some(lines), ..
+            } => Some(lines.join("\n")),
+            _ => None,
+        }
+    }
+}
+
+/// The button that unfolds the lines that bind the key under the field, and folds them again, so Generelt
+/// fits the window with them folded (D-94).
+pub fn show_lines(showing: bool, say: Language) -> &'static str {
+    if showing {
+        say.pick("Skjul linjene", "Gøym linjene")
+    } else {
+        say.pick("Vis linjene", "Vis linjene")
     }
 }
 
@@ -262,12 +286,7 @@ impl General {
         let config = &model.config;
         let say = config.language;
         Self {
-            hold_key: HoldKeyField::of(
-                &config.hold_key,
-                model.capturing_hold_key,
-                say,
-                model.hyprland,
-            ),
+            hold_key: HoldKeyField::of(&config.hold_key, model, say),
             language: Choices {
                 options: [(Language::Bokmal, "Bokmål"), (Language::Nynorsk, "Nynorsk")]
                     .into_iter()
@@ -771,29 +790,8 @@ mod tests {
     }
 
     #[test]
-    fn the_key_is_pressed_in_the_field_except_where_the_desktop_binds_it() {
+    fn the_key_is_pressed_in_the_field_except_where_the_desktop_holds_it() {
         let general = General::of(&model(|_| {}));
-        if cfg!(target_os = "linux") {
-            assert!(matches!(
-                general.hold_key.choosing,
-                Choosing::Bound {
-                    config: HyprlandConfig::Hyprlang,
-                    lines: Some(_),
-                }
-            ));
-            assert_eq!(general.hold_key.button(), None);
-            let mut omarchy = model(|config| config.hold_key = HoldKey::RightCommand);
-            omarchy.hyprland = HyprlandConfig::OmarchyLua;
-            assert_eq!(
-                General::of(&omarchy).hold_key.choosing,
-                Choosing::Bound {
-                    config: HyprlandConfig::OmarchyLua,
-                    lines: binding(&HoldKey::RightCommand, HyprlandConfig::OmarchyLua),
-                },
-                "on Omarchy the field shows o.bind_hold for the key set"
-            );
-            return;
-        }
         assert_eq!(
             general.hold_key.choosing,
             Choosing::Pressed { waiting: false }
@@ -802,6 +800,7 @@ mod tests {
             general.hold_key.button(),
             Some(Action::CaptureHoldKey(true))
         );
+        assert_eq!(general.hold_key.binding_text(), None);
         let mut waiting = model(|_| {});
         waiting.capturing_hold_key = true;
         let general = General::of(&waiting);
@@ -814,6 +813,64 @@ mod tests {
             Some(Action::CaptureHoldKey(false)),
             "the button gives up waiting"
         );
+
+        // As on Linux, on every system, so the tests see the field Linux shows.
+        let mut linux = model(|_| {});
+        linux.desktop_holds_key = true;
+        let general = General::of(&linux);
+        assert!(matches!(
+            general.hold_key.choosing,
+            Choosing::Bound {
+                config: HyprlandConfig::Hyprlang,
+                lines: Some(_),
+            }
+        ));
+        assert_eq!(general.hold_key.button(), None);
+        let mut omarchy = model(|config| config.hold_key = HoldKey::RightCommand);
+        omarchy.desktop_holds_key = true;
+        omarchy.hyprland = HyprlandConfig::OmarchyLua;
+        assert_eq!(
+            General::of(&omarchy).hold_key.choosing,
+            Choosing::Bound {
+                config: HyprlandConfig::OmarchyLua,
+                lines: binding(&HoldKey::RightCommand, HyprlandConfig::OmarchyLua),
+            },
+            "on Omarchy the field shows o.bind_hold for the key set"
+        );
+    }
+
+    #[test]
+    fn kopier_copies_the_lines_as_they_go_into_the_configuration() {
+        let mut settings = model(|config| config.hold_key = HoldKey::RightControl);
+        settings.desktop_holds_key = true;
+        assert_eq!(
+            General::of(&settings).hold_key.binding_text().as_deref(),
+            Some(
+                "bindn = , Control_R, exec, skald start\n\
+                 bindrn = CTRL, Control_R, exec, skald stop"
+            )
+        );
+        settings.hyprland = HyprlandConfig::OmarchyLua;
+        let copied = General::of(&settings).hold_key.binding_text().unwrap();
+        assert_eq!(
+            copied.lines().collect::<Vec<_>>(),
+            omarchy_binding(&HoldKey::RightControl).unwrap(),
+            "the four lines of o.bind_hold, which Lua reads as the one line packaging/linux gives"
+        );
+        settings.config.hold_key = HoldKey::RightOption;
+        assert_eq!(
+            General::of(&settings).hold_key.binding_text(),
+            None,
+            "nothing to copy for a key Hyprland cannot bind"
+        );
+    }
+
+    #[test]
+    fn the_lines_fold_behind_a_plain_button() {
+        assert_eq!(show_lines(false, Language::Bokmal), "Vis linjene");
+        assert_eq!(show_lines(true, Language::Bokmal), "Skjul linjene");
+        assert_eq!(show_lines(false, Language::Nynorsk), "Vis linjene");
+        assert_eq!(show_lines(true, Language::Nynorsk), "Gøym linjene");
     }
 
     #[test]
@@ -1066,6 +1123,7 @@ mod tests {
             texts.push(binding_note(config, say).to_owned());
         }
         texts.push(not_bindable(name, say));
+        texts.extend([false, true].map(|showing| show_lines(showing, say).to_owned()));
         texts.extend(general.language.options.iter().map(|c| c.label.to_string()));
         texts.extend(
             general

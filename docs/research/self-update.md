@@ -746,7 +746,9 @@ on disk.
 
 ## Draft D-99 — Skald updates itself where no package manager installed it, swapped in at quit
 
-*Draft. It goes into [decisions.md](../decisions.md) only after Thomas chooses.*
+*The draft as the research left it. Thomas chose on 2026-12-02, and the decision as taken is D-99 in
+[decisions.md](../decisions.md): Skald's own updater on all three systems, «Oppdater Skald automatisk» as a
+setting of its own that downloads nothing when off, an update also when Skald is idle, and Linux with the rest.*
 
 2026-12-??, Thomas (self-update, the approach, the switch); Claude (how), from
 [research/self-update.md](self-update.md).

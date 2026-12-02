@@ -277,13 +277,15 @@ dot while recording and a gold dot while transcribing.
 - Skald · <bokmål|nynorsk>
 - «Hold høyre ⌘ for å snakke» (greyed)
 - Mikrofon ▸ · Siste tekster ▸ · Skriftspråk ▸
-- «Versjon 0.1.1 er ute …», while a release newer than this build is known
+- «Versjon 0.1.1 er ute …», while a release newer than this build is known, or «Start på nytt med versjon
+  0.1.1» once Skald has downloaded it and it waits to be installed (D-99)
 - Innstillinger … ⌘,
 - Avslutt Skald ⌘Q
 
 A separator stands after the hint, after «Skriftspråk» and before «Avslutt Skald». «Versjon 0.1.1 er ute …», the
 same words in nynorsk, opens the settings window on Om, which says how to update ([Settings](#settings), D-98);
-the item gets no dot of its own for it, since its gold dot means transcribing. The menu has no entry for
+«Start på nytt med versjon 0.1.1», the same words in nynorsk, restarts Skald into the new version once no take
+is running (D-99). The item gets no dot of its own for either, since its gold dot means transcribing. The menu has no entry for
 Kenningar: «Innstillinger …» leads to it, in Talemodell (D-91). On Windows and Linux the hint
 reads «Hold høyre Ctrl for å snakke». «Skriftspråk» holds «Bokmål» and «Nynorsk», and the choice turns the
 menu, the windows and the overlay with the text: in nynorsk the hint reads «Hald høgre ⌘ for å snakke», and
@@ -308,7 +310,7 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 | Talemodell | «Modell»: NB-Whisper Large, NB-Whisper Large Q5, NB-ASR Bokfink beta, Nordlyd 1.7B beta, each with its size, and a badge that says whether the graphics card does the work; Kenningar: the sentence, the words with the token meter; the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Agenter | What `skald`, the skill and the MCP server let the user and an AI agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; `skald mcp`, with Claude Code's line as an example; each command with «Kopier» |
 | Historikk | «Tekster Skald tar vare på» (Ingen, 3, 5, 10) and «Tøm historikken»; the latest texts, «Kopier», correct a word |
-| Om | Version, and under it a newer release with how to update to it while one is known; models and engine with their licences, what the loaded model computes on by its interface (Metal or Vulkan), where a model's file comes from when that is not its model card's repository, source link; «Se etter nye versjoner» |
+| Om | Version, and under it a newer release with how to update to it while one is known, or that Skald is downloading it or has it ready with «Start på nytt»; models and engine with their licences, what the loaded model computes on by its interface (Metal or Vulkan), where a model's file comes from when that is not its model card's repository, source link; «Se etter nye versjoner», and «Oppdater Skald automatisk» where Skald can update itself |
 
 The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Spill av lyd når
 opptaket starter og slutter», «Kopier også teksten til utklippstavlen», «Start Skald ved innlogging» and
@@ -331,8 +333,9 @@ In nynorsk (D-66) the window is «Innstillingar», its tabs Generelt, Talemodell
 settings «Tasten du held inne for å snakke», «Skriftspråk», «Mikrofonar», «Spel av lyd når opptaket startar og
 sluttar», «Kopier også teksten til utklippstavla», «Start Skald ved innlogging» and «Utsjånaden på overlegget»;
 Talemodell opens with «Vel talemodellen, og form han etter deg. Du kan òg be ein AI-agent om å gjere
-tilpassingar. Sjå Agentar.»; Om holds «Sjå etter nye versjonar» under «Nye versjonar», and says «Last ned frå
-GitHub:» where no package manager is named; Talemodell holds «Modell», «Kenningar» with
+tilpassingar. Sjå Agentar.»; Om holds «Sjå etter nye versjonar» and «Oppdater Skald automatisk» under «Nye
+versjonar», says «Last ned frå GitHub:» where no package manager is named, and «Versjon 0.1.1 er ute og blir
+lasta ned …» and «Versjon 0.1.1 er klar og blir installert når Skald startar på nytt.» while it updates itself; Talemodell holds «Modell», «Kenningar» with
 «Setninga» and «Ord og namn», «Rettingar» and «Prøv på ein tekst»; the system's sound set is «Frå systemet», the
 themes are Usynleg, Runepinne, Smidd jern, Rund and System, and Modell's badge reads «Akselerert av
 skjermkortet», «Brukar prosessoren» or «Ikkje lasta enno».
@@ -407,8 +410,9 @@ two headers GitHub's API asks for, its media type and its version. GitHub sees t
 it comes from; nothing else is sent: no identifier, no setting, no cookie. The endpoint leaves out drafts and
 pre-releases. Its release is compared with this build by semver, so a pre-release build, as 0.1.0-rc.2, hears
 of 0.1.0, and a build of the same version or newer hears of nothing. A check that fails is one line in the
-terminal and nothing in the windows, and the next comes a day later. Skald never downloads or installs a
-release.
+terminal and nothing in the windows, and the next comes a day later. Where a package manager installed Skald,
+Skald never downloads or installs a release; where none did, it updates itself while «Oppdater Skald
+automatisk» is on (below).
 
 A release newer than this build puts a line under «Versjon 0.1.0», after a gold dot: «Versjon 0.1.1 er ute.
 Oppdater med Homebrew:» and the command in a box with «Kopier», as Agenter's are, where Skald can tell which
@@ -426,6 +430,46 @@ whole without scrolling. Turned off, Skald makes no request for it, and the line
 go at once; turned on, Skald asks at once when a day has passed since it last asked. `skald config set
 check_for_new_versions` sets it too ([Command line](#command-line)). Only the app with its menu bar item asks;
 `skald --terminal` and the commands never do.
+
+**Updating itself (D-99), from the release after 0.1.0.** Skald updates itself where it can:
+
+- the release workflow built it;
+- no package manager installed it (Homebrew's cask, Scoop, winget, skald-bin, or anything under `/usr` on
+  Linux);
+- the user can write where it lies;
+- on a Mac, it runs from `Skald.app`.
+
+That is the zip or the tarball unpacked by hand. Elsewhere Om shows the notice above, and Skald never asks for a
+password. «Oppdater Skald automatisk» («Oppdater Skald automatisk» in nynorsk too) is a switch under «Se etter
+nye versjoner», on by default and shown only where Skald can update itself. It is greyed while the check is off,
+since then nothing is found. Under it, in the quiet colour of help: «Skald laster ned nye versjoner fra GitHub,
+sjekker signaturen og bytter til den nye når Skald starter på nytt, avsluttes eller ikke er i bruk. Ingenting
+annet sendes.», in nynorsk «Skald lastar ned nye versjonar frå GitHub, sjekkar signaturen og byter til den nye
+når Skald startar på nytt, blir avslutta eller ikkje er i bruk. Ingenting anna blir sendt.» Turned off, Skald
+shows the notice and downloads nothing. `skald config set update_automatically` sets it too.
+
+When the check finds a newer release, Skald downloads three files from that release on GitHub: `SHA256SUMS`, its
+signature `SHA256SUMS.sig`, and its own archive. It checks the signature against the key built into it and the
+archive against the signed checksum, unpacks the archive away from the installed copy, and on a Mac checks the
+new bundle's Developer ID and team. Meanwhile Om's line reads «Versjon 0.1.1 er ute og lastes ned …»; then
+«Versjon 0.1.1 er klar og installeres når Skald starter på nytt.», with «Start på nytt» beside it, and the
+menu's entry becomes «Start på nytt med versjon 0.1.1». A download or a check that fails is one line in the
+terminal, Om shows the notice with the release's page, and the next daily check tries again. Nothing pops up and
+nothing sounds.
+
+The new version takes the old one's place, never while a take runs:
+
+- when Skald quits;
+- at its next start, before the model loads, if a quit missed it;
+- on «Start på nytt», which waits for a take to end;
+- by itself when Skald is idle. Idle means all of these hold:
+  - no take for 30 minutes, and the hold key not down;
+  - no keyboard or mouse input to the machine for 10 minutes;
+  - no Skald window open, no model downloading or loading, and the overlay not showing.
+
+A Linux desktop that cannot tell how long its user has been away gets no idle restart. Skald comes back as it
+was: its item in the menu bar or notification area, no window opened, and start at login unchanged. The
+terminal says «Skald er oppdatert til 0.1.1.» on the first start of the new version.
 
 **Look: Linosnitt.** The settings window and the first-run window share the site's flat linocut print: the
 identity's colours (on Omarchy the theme's), Eczar for headings with the heading echoed in Younger Futhark
@@ -499,7 +543,7 @@ writes the configuration file directly. Every command takes `--json`.
 | `skald history clear` | Empty the history, as «Tøm historikken» does |
 | `skald fix list\|add\|remove` | Corrections |
 | `skald vocab list\|add\|remove\|sentence` | Kenningar: the words, with the token count while Skald runs, and the sentence at the start |
-| `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, the sound set (`off`, `system`, `runepinne`, `smidd-jern`, `tromme`), how many texts are kept (`history_size`: 0, 3, 5, 10), whether to ask GitHub for a newer release (`check_for_new_versions`, D-98) |
+| `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, the sound set (`off`, `system`, `runepinne`, `smidd-jern`, `tromme`), how many texts are kept (`history_size`: 0, 3, 5, 10), whether to ask GitHub for a newer release (`check_for_new_versions`, D-98), whether Skald updates itself where it can (`update_automatically`, D-99) |
 | `skald mic list\|use\|order` | Microphones and their order |
 | `skald model list\|use` | Models, which are downloaded and which is a beta; `use` switches to a downloaded model, which a running Skald loads at once |
 | `skald transcribe <file.wav>` | Transcribe a file, so an agent can try a correction |

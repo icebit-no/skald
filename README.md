@@ -5,11 +5,15 @@ inserted where the cursor is, in bokmål or nynorsk. Skald transcribes on your o
 of the National Library of Norway (Nasjonalbiblioteket), and nothing you say leaves it. It is written in Rust on
 GPUI and runs the models with transcribe.cpp.
 
-Skald uses the network for two things only: downloading a speech model you choose, and once a day asking GitHub
-whether a newer release is out, which Om in the settings window then tells you, with how to update. GitHub sees
-that request and your IP address, and nothing else is sent. «Se etter nye versjoner» in Om, or `skald config
-set check_for_new_versions false`, turns the check off. Skald never downloads or installs a new version by
-itself.
+Skald uses the network for three things only: downloading a speech model you choose; once a day asking GitHub
+whether a newer release is out, which Om in the settings window then tells you, with how to update; and
+downloading that release where Skald updates itself. GitHub sees those requests and your IP address, and nothing
+else is sent. «Se etter nye versjoner» in Om, or `skald config set check_for_new_versions false`, turns the
+check off. Up to 0.1.0 Skald never downloads or installs a new version by itself. From the release after it, a
+Skald you installed from the zip or the tarball downloads the new release, checks its signature, and installs it
+when Skald quits, restarts or is idle, never during a dictation; «Oppdater Skald automatisk», or `skald config set
+update_automatically false`, turns that off. Homebrew, Scoop, winget and the AUR package leave updating to the
+package manager, and Skald only tells you of the release.
 
 ## Frå Thomas
 

@@ -97,8 +97,8 @@ The binary joins them.
       inserted (D-78).
 - [x] App icon in granite: 1024, 512, 256, 128 and 64 px from the chosen drawing, own drawings for 32 and
       16 px, and the one-colour ᚨ for the menu bar, with the source they are rendered from.
-- [ ] `.app` bundle signed with Developer ID and notarized: built and signed in `packaging/macos/`; ticked once
-      Apple has notarized it.
+- [x] `.app` bundle signed with Developer ID and notarized: built and signed in `packaging/macos/`; Apple
+      notarized `v0.1.0-rc.1` and `v0.1.0-rc.2`, both stapled (2026-12-02).
 
 ## M3 Measurement
 
@@ -142,17 +142,26 @@ Design: [Audio in](design.md#audio-in).
 
 ## M4 Windows
 
-- [ ] Right Ctrl hold; a Vulkan build that runs on NVIDIA, AMD and Intel, and says so plainly on a machine
-      without Vulkan. The hold (#30) and the Vulkan build (#34) are built; ticked once Vulkan has run on
-      NVIDIA, AMD and Intel GPUs.
-- [ ] Icon and menu in the notification area; the overlay as a topmost window that takes no focus. Built in
-      #42 and #43; ticked once Thomas has seen them work on Windows.
-- [ ] Paste with Ctrl+V; windows running as administrator cannot receive it, and Skald says so. Built in
-      skald-input (#30); ticked once the app runs on Windows and shows it.
+Tried on Thomas's Windows 11 PC with an NVIDIA RTX GPU on 2026-11-30 and 2026-12-01; what was seen and what is
+left is ticked in #57.
+
+- [x] Right Ctrl hold, and a Vulkan build that says so plainly on a machine without Vulkan: the hold (#30, D-80)
+      and Vulkan (#34) seen on the RTX PC (#57), 9 s of speech in about a second; with `TRANSCRIBE_BACKENDS=cpu`
+      Skald says it found no Vulkan driver and works on the processor.
+- [ ] Vulkan on AMD and Intel GPUs: not tried, for want of such a machine.
+- [x] Icon and menu in the notification area (#42): seen on the RTX PC (#57), with the dots and the tooltip while
+      recording and carving, light and dark, the menu, and the icon back after Explorer restarts.
+- [x] Paste with Ctrl+V, the clipboard put back as it was: seen on the RTX PC (#57), with formatted text, an
+      image, a file, Win+V's history and a password manager.
+- [ ] The overlay as a topmost window that takes no focus; a window running as administrator cannot receive the
+      paste, and Skald says so; start at login. The pill is drawn on the RTX PC (#43, D-81); left for #57: the
+      focus stays and a click reaches the window under the pill, two monitors, «Animation effects» off, the
+      administrator window, and start at login.
 - [ ] Zip and manifest in `icebit-no/scoop-bucket`, a winget manifest, signing through SignPath Foundation.
-      The zip and the manifests' templates are in `packaging/windows/` (D-51); publishing them is M6's, and
-      signing waits for Thomas's application to SignPath Foundation.
-- [ ] Tested on a real Windows machine with an NVIDIA RTX GPU.
+      The zip and the manifests' templates are in `packaging/windows/` (D-51) and `winget validate` passes
+      (#57); the bucket gets its first manifest with `v0.1.0`, and signing waits for Thomas's application to
+      SignPath Foundation.
+- [ ] Tested on a real Windows machine with an NVIDIA RTX GPU: most of #57 is seen; ticked when #57 closes.
 - [ ] The overlay's System looks like Windows 11: a flyout in acrylic with 8 px corners, Segoe UI Variable,
       key caps in the hint, carving in the system's accent colour (D-92, #98). Built and seen in light mode
       on the RTX PC by Claude; ticked once Thomas has seen it in light and dark mode there.
@@ -170,9 +179,9 @@ Design: [Audio in](design.md#audio-in).
       overlay's System is a box in the theme, with its old look kept on every system as Rund (D-87); Thomas
       tried them on Omarchy and closed #40 on 2026-12-02.
 - [ ] Vulkan build; AUR package `skald-bin`. The Vulkan build is built in #41, the tarball and the package in
-      #51; ticked once M6's release pipeline publishes them. The AUR closed registration of new accounts
-      (seen 2026-12-02), so the first release ships the tarball without `skald-bin`, whose push the pipeline
-      skips while `AUR_SSH_KEY` is unset.
+      #51; ticked once M6's release pipeline publishes them. The pre-releases carry the tarball. The AUR closed
+      registration of new accounts (seen 2026-12-02), so the first release ships the tarball without
+      `skald-bin`, whose push the pipeline skips while `AUR_SSH_KEY` is unset.
 
 ## M6 Release and site
 
@@ -184,13 +193,16 @@ Design: [Site](design.md#site).
       to `icebit-no/scoop-bucket`, AUR. Built in `.github/workflows/release.yml` (D-58), each release approved
       once and its secrets kept in the environment `release-keys` (D-59), tried by its dry run; ticked once
       Thomas has done the steps in `packaging/RELEASING.md` (the tap and the bucket, the mail forwarding, the AUR
-      account, the keys and the secrets) and the first tag is released.
+      account, the keys and the secrets) and the first tag is released. `v0.1.0-rc.1` and `v0.1.0-rc.2` went
+      through it, notarized; pre-releases skip the tap and the bucket, so their first push comes with
+      `v0.1.0`. Only the three deploy keys reach the publish job's runner (#125).
 - [x] Release check (D-98): while «Se etter nye versjoner» is on, Skald asks GitHub for its newest release 30
       seconds after it starts and then once a day, compares it with this build by semver, and tells of a newer
       one in Om (the package manager's command, or the release's page) with a gold dot on Om's tab and an entry
       in the menu. It never downloads or installs anything, and `skald config` sets the switch.
 - [ ] Self-update for installs no package manager made, after 0.1.0: Velopack (Rust crate; macOS, Windows,
-      Linux) or Sparkle and WinSparkle, researched first (Thomas, 2026-12-02).
+      Linux) or Sparkle and WinSparkle, researched first (Thomas, 2026-12-02). The research is under way in
+      `docs/research/self-update.md`; Thomas chooses from it, and the building follows.
 - [x] `icebit-no/skald-site`: Astro on Cloudflare Pages, deployed from the site's repository by GitHub Actions
       (D-96). skald.icebit.app answers from Pages since 2026-12-02, with the same pages and headers as
       skald-site.pages.dev. On a 404 Cloudflare adds its bot-detection script, which the content security policy

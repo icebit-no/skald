@@ -31,10 +31,9 @@ Thomas Seljen Tvedt, 2. desember 2026
 
 ## Status
 
-Built and tried on macOS and Omarchy; 0.1.0, the first release, follows its pre-releases on the
-[releases page](https://github.com/icebit-no/skald/releases). Windows waits for a test on a machine with an
-NVIDIA GPU ([#57](https://github.com/icebit-no/skald/issues/57)). [docs/plan.md](docs/plan.md) has the
-details.
+Built and tried on macOS, Omarchy and Windows 11; 0.1.0, the first release, follows its pre-releases on the
+[releases page](https://github.com/icebit-no/skald/releases). On Windows a few points are still to be seen,
+listed in [#57](https://github.com/icebit-no/skald/issues/57). [docs/plan.md](docs/plan.md) has the details.
 
 ## Build and run
 

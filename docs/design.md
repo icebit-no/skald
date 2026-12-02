@@ -72,7 +72,7 @@ same in every theme that shows them. The settings window has no themes.
 | Runepinne (standard) | A rune stick of dark oak: the level bars are knife notches, and the runes are cut with a knife behind the chisel |
 | Smidd jern | A hammered iron plate with domed rivets; the gold edge is two Urnes-style serpents biting each other's tails |
 | Rund | A capsule in the system's material and type, as macOS draws a HUD panel, light or dark as the system is. No ornament and no runes: the chisel line crosses the bars in the Viking themes' gold, a darker gold on a light panel. It can be chosen on every system |
-| System | Looks like the system it runs on. On Omarchy, a box in the current Omarchy theme; on Windows, a Windows 11 flyout in acrylic (both below). Where Skald has no look of the system's own yet, on macOS and on Linux without an Omarchy theme it can read, System draws as Rund |
+| System | Looks like the system it runs on. On Omarchy, a box in the current Omarchy theme; on Windows, a Windows 11 flyout in acrylic; on macOS, a capsule of Liquid Glass (all below). Where Skald has no look of the system's own, on macOS before 26 and on Linux without an Omarchy theme it can read, System draws as Rund |
 | Usynlig | Shows nothing, and the overlay's window never opens. The sounds and the menu bar item's dots still tell the state |
 
 The configuration writes them `runepinne`, `smidd-jern`, `rund`, `system` and `usynlig`. Usynlig was called
@@ -104,15 +104,30 @@ on a light one, moved toward the text only as far as it must be to be seen; the 
 Fluent's disabled text colour. A message has an outlined info icon before it. The look follows a change of
 mode or accent colour while Skald runs. On Windows 10 the corners stay square.
 
+**System on macOS** looks like macOS 26 (D-93): a capsule of Liquid Glass, AppKit's `NSGlassEffectView` in
+its regular style, clearer than Rund's HUD, so what is behind the pill shows through, with the light rim AppKit
+gives the glass. The words are in SF Pro Text, 13 pt medium as in Rund, in the system's label colours
+(`labelColor`, `secondaryLabelColor`). Opptak shows a round dot in `systemRed` as macOS 26 draws it (#FF4245
+dark, #FF383C light) and bars 3 pt wide with rounded ends in the secondary label colour. The hint's keys stand
+in small filled caps, ⌘ and ⌃ drawn: «slipp [⌘]», and «[⌃⌘X] stopper» in a hands-free take. Rister carves no
+runes: the chisel line, the bars it has passed and Håndfritt's padlock, filled as macOS's symbol is, are the
+user's accent colour (`controlAccentColor`), so Graphite, Purple or Orange chosen in System Settings shows in
+the pill; an accent the glass would swallow, as yellow on light glass, is moved toward the words only as far as
+it must be to be seen. The bars still ahead are in `tertiaryLabelColor`. The glass fades in and out with the
+pill. The look follows light and dark mode and a change of accent colour while Skald runs. Before macOS 26,
+which has no Liquid Glass, System draws as Rund.
+
 The colours named below are the two Viking themes'; Rund uses the system's label colours, and their gold where
-it carves, and System on Omarchy the theme's, on Windows Fluent's and the accent colour.
+it carves, and System on Omarchy the theme's, on Windows Fluent's and the accent colour, and on macOS the
+system's label colours and the accent colour.
 
 The settings window shows each theme as a still miniature of the pill, drawn by the overlay's own code at the
 moment that tells the themes apart: halfway through Rister, with runes cut behind the chisel and the bars still
 to come in front of it. Rund's material cannot be seen through another window, so there it is one flat
-colour of the panel; System's tile on Omarchy is the box in the current theme, and on Windows the flyout
-with its acrylic flattened to one colour (Fluent's fallback, #2C2C2C dark and #F9F9F9 light) and its shadow;
-Usynlig draws no pill.
+colour of the panel; System's tile on Omarchy is the box in the current theme, on Windows the flyout with
+its acrylic flattened to one colour (Fluent's fallback, #2C2C2C dark and #F9F9F9 light) and its shadow, and
+on macOS the capsule with its glass flattened to one colour (#2C2C2E dark, #F2F2F4 light), a light rim along
+its top, a hairline edge and its shadow; Usynlig draws no pill.
 
 | State | What it shows |
 |---|---|

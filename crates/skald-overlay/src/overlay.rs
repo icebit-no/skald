@@ -5,7 +5,8 @@
 //! lets clicks through and draws at the display's rate while it shows, focused or not. While Usynlig is
 //! chosen the pill shows nothing and the window never opens. System follows the desktop's theme it is
 //! handed, Omarchy's current theme, from its next frame (D-87). On Windows System's window is the pill
-//! itself, in Windows' acrylic with rounded corners, and the whole window fades (D-92).
+//! itself, in Windows' acrylic with rounded corners, and the whole window fades (D-92). On macOS 26 System's
+//! pill stands on a view of Liquid Glass under GPUI's, and the whole window fades with it (D-93).
 
 use std::time::{Duration, Instant};
 
@@ -284,10 +285,16 @@ impl Overlay {
         let opened = cx.open_window(options, move |window, cx| {
             native::let_clicks_through(window);
             dress(window, theme);
+            // AppKit shows the glass as soon as the window is on screen, before the pill's first frame, so
+            // the window starts clear and fades in with the pill.
+            let window_opacity = matches!(theme, Theme::MacOs(_)).then(|| {
+                native::set_window_opacity(window, 0.0);
+                0.0
+            });
             cx.new(|_| PillView {
                 state,
                 room: window_room,
-                window_opacity: None,
+                window_opacity,
             })
         });
         match opened {
@@ -345,6 +352,8 @@ fn background(theme: Theme) -> WindowBackgroundAppearance {
         // System on Windows: the window is the pill, so the acrylic filling its rectangle is the plate,
         // and DWM rounds it to the window's corners (D-92).
         Theme::Windows(_) => WindowBackgroundAppearance::Blurred,
+        // System on macOS: the glass is a view of its own under GPUI's, on a clear window (D-93).
+        Theme::MacOs(_) => WindowBackgroundAppearance::Transparent,
         // System's box on Omarchy is drawn a little see-through; Hyprland blurs what is behind it when
         // the `skald` layer is given blur.
         Theme::Runepinne | Theme::SmiddJern | Theme::Omarchy(_) => {
@@ -353,7 +362,8 @@ fn background(theme: Theme) -> WindowBackgroundAppearance {
     }
 }
 
-/// The window's background for the theme: clear, or the system's material in the pill's shape.
+/// The window's background for the theme: clear, or the system's material in the pill's shape. A glass
+/// view System on macOS put behind the pill goes when another theme is chosen.
 fn dress(window: &mut Window, theme: Theme) {
     if let Theme::Windows(_) = theme {
         native::acrylic_frame(window);
@@ -369,26 +379,25 @@ fn dress(window: &mut Window, theme: Theme) {
     let see_through = theme != Theme::Rund;
     native::no_window_frame(window, see_through);
     window.set_background_appearance(background(theme));
+    let pill = PillFrame {
+        x: f64::from(SHADOW_ROOM),
+        y: f64::from(SHADOW_ROOM),
+        width: f64::from(W),
+        height: f64::from(H),
+        radius: f64::from(H / 2.0),
+    };
     if theme == Theme::Rund {
-        native::shape_material(
-            window,
-            PillFrame {
-                x: f64::from(SHADOW_ROOM),
-                y: f64::from(SHADOW_ROOM),
-                width: f64::from(W),
-                height: f64::from(H),
-                radius: f64::from(H / 2.0),
-            },
-        );
+        native::shape_material(window, pill);
     }
+    native::liquid_glass(window, matches!(theme, Theme::MacOs(_)).then_some(pill));
 }
 
 struct PillView {
     state: Entity<State>,
     /// The room the window holds around the pill.
     room: f32,
-    /// The opacity last given the whole window, for System on Windows, which fades the window rather than
-    /// what GPUI draws in it.
+    /// The opacity last given the whole window, for System on Windows and macOS, which fades the window
+    /// rather than what GPUI draws in it.
     window_opacity: Option<f32>,
 }
 
@@ -417,14 +426,18 @@ impl Render for PillView {
         let face = assets::face(theme, scale, cx);
         let style = Style::of(theme, is_dark(window.appearance()));
         let mut opacity = pill.scene(now, motion).opacity;
-        let acrylic = matches!(theme, Theme::Windows(_));
-        if acrylic {
-            // The acrylic is the window's, so the whole window fades and what is drawn in it does not.
+        // Windows' acrylic and macOS's glass are the window's, so the whole window fades and what is drawn
+        // in it does not.
+        let window_material = matches!(theme, Theme::Windows(_) | Theme::MacOs(_));
+        if window_material {
             if self.window_opacity != Some(opacity) {
                 native::set_window_opacity(window, opacity);
                 self.window_opacity = Some(opacity);
             }
             opacity = 1.0;
+        } else if self.window_opacity.take().is_some() {
+            // Another theme was chosen while the pill showed: the window stands whole again.
+            native::set_window_opacity(window, 1.0);
         }
         let room = self.room;
         let paint = move |bounds: Bounds<Pixels>, (), window: &mut Window, cx: &mut App| {
@@ -435,7 +448,7 @@ impl Render for PillView {
             // On Windows Rund draws its material as a flat capsule, since the window carries no blurred
             // backdrop there (D-90); elsewhere, and for System's acrylic on Windows (D-92), the window's
             // own material stands behind it.
-            let behind = if cfg!(windows) && !acrylic {
+            let behind = if cfg!(windows) && !window_material {
                 Behind::Window
             } else {
                 Behind::Material

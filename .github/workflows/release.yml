@@ -818,7 +818,13 @@ jobs:
 
       - name: Commit to the ${{ matrix.target }}
         env:
-          KEY: ${{ secrets[matrix.secret] }}
+          # Each key is named here rather than looked up by the matrix's name for it: a secret looked up by a
+          # computed name makes GitHub send every secret the job can reach, the Apple ones among them, to the runner.
+          # Named, only these three reach it, and each target takes its own.
+          KEY: >-
+            ${{ matrix.secret == 'HOMEBREW_TAP_DEPLOY_KEY' && secrets.HOMEBREW_TAP_DEPLOY_KEY ||
+            matrix.secret == 'SCOOP_BUCKET_DEPLOY_KEY' && secrets.SCOOP_BUCKET_DEPLOY_KEY ||
+            matrix.secret == 'AUR_SSH_KEY' && secrets.AUR_SSH_KEY || '' }}
           SECRET: ${{ matrix.secret }}
           TARGET: ${{ matrix.target }}
           REMOTE: ${{ matrix.remote }}

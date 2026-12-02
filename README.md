@@ -58,7 +58,7 @@ when Skald quits, restarts or is idle, never during a dictation; «Oppdater Skal
 update_automatically false`, turns that off. Homebrew, Scoop, winget and the AUR package leave updating to the
 package manager, and Skald only tells you of the release.
 
-## Frå Thomas
+## Om Skald
 
 Skald vart til for å løyse mitt eige behov, å tolke nynorsk tale med diverse innslag av utviklar-engelsk til tekst så
 riktig som mogleg. På tvers av alle plattformane eg er på i dag (macOS, Windows, Linux), med minst mogleg oppsett og
@@ -74,7 +74,7 @@ Skald er laga 100% med AI (Claude Code). Talemodellane er utvikla av Nasjonalbib
 
 Skald er gratis og blir verande gratis. Men eg seier aldri nei til [ein kopp kaffi](https://buymeacoffee.com/thomastvedt) 😉☕️
 
-Thomas Seljen Tvedt, 2. desember 2026
+Helsing Thomas
 
 ## Status
 

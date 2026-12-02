@@ -1,9 +1,9 @@
 # transcribe-cpp-sys, as Skald builds it
 
-The `transcribe-cpp-sys` crate 0.5.1 as published on crates.io (SHA-256
-`323903fad2bcebaf025314ccb5dc3e178ba8e61622fc935fe17096d5ab93244b`), built from
+The `transcribe-cpp-sys` crate 0.5.2 as published on crates.io (SHA-256
+`b6d94c272d5610ec0cc79ada0ad4c18ec7d265196eedd8f811781bb101e8dc7b`), built from
 [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) commit
-`4a4e08f99c62ae1036551c259477fe4f3127f092` (v0.5.1) by handy-computer, MIT (`LICENSE`; ggml and the other
+`af4ea6d44ebf23ab6b70b6d698b8bb50d2ec3982` (v0.5.2) by handy-computer, MIT (`LICENSE`; ggml and the other
 code it bundles in `THIRD-PARTY-LICENSES.md`). The root `Cargo.toml` puts this copy in place of the
 crates.io one, so the safe `transcribe-cpp` crate builds on it.
 

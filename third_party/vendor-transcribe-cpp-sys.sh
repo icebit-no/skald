@@ -8,8 +8,8 @@
 
 set -eu
 
-VERSION=0.5.1
-SHA256=323903fad2bcebaf025314ccb5dc3e178ba8e61622fc935fe17096d5ab93244b
+VERSION=0.5.2
+SHA256=b6d94c272d5610ec0cc79ada0ad4c18ec7d265196eedd8f811781bb101e8dc7b
 
 here=$(cd "$(dirname "$0")" && pwd)
 crate="$here/transcribe-cpp-sys"

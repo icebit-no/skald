@@ -7,7 +7,9 @@ use std::fs;
 use std::path::Path;
 
 use crate::place::Target;
-use crate::update::{Error, Staged, disk};
+#[cfg(target_os = "macos")]
+use crate::update::disk;
+use crate::update::{Error, Staged};
 use crate::version::Version;
 
 /// What the release workflow signs every Mac release with: Skald's identifier, a Developer ID certificate
@@ -88,6 +90,7 @@ pub fn swap(target: &Target, staged: &Staged) -> Result<(), Error> {
 
 /// The staged folder still holds the build that was staged. A swap made since, by another Skald started
 /// from the same bundle, leaves the build it replaced there, which must not be put back.
+#[cfg(target_os = "macos")]
 fn still_staged(staged: &Staged) -> Result<(), Error> {
     let found = bundle_version(&staged.path).unwrap_or_default();
     if found != staged.version.to_string() {

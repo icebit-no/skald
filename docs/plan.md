@@ -123,6 +123,10 @@ Design: [Audio in](design.md#audio-in).
       to it as bare terms, its own silence phrase in the gate (research/bokfink-gguf.md). The model choice and
       switching in D-74; the terms, the silence gate, the control tags and long takes in D-75
       ([bokfink-kenningar.md](research/bokfink-kenningar.md)).
+- [x] Nordlyd's December 2026 preview, 0.6B and 1.7B, converted to GGUF, checked against NbAiLab's script and
+      measured on the nynorsk set against NB-Whisper and Bokfink, with Kenningar's words and with `<notranslate>`:
+      [nordlyd.md](research/nordlyd.md). Nordlyd 1.7B Q8_0 makes the fewest word errors (8.8 %, 12.2 % at 1 m);
+      the 0.6B gains nothing over Bokfink. Whether to offer it waits on Thomas.
 
 ## M4 Windows
 
@@ -173,5 +177,5 @@ Design: [Site](design.md#site).
   three SSH keys and the secrets in `release-keys`, a pre-release `v0.1.0-rc.1`, then the tag, as
   `packaging/RELEASING.md` says.
 - The hero of the site: concept A, «Skalden i stamnen», is chosen; it needs final polish and a bokmål version.
-- Nordlyd: access to `NbAiLab/nordlyd-asr-qwen06B-nov26preview` must be requested on Hugging Face before it
-  can be evaluated.
+- Nordlyd: whether Nordlyd 1.7B is offered as a beta choice, beside Bokfink or in its place, and whether NbAiLab
+  is asked before Skald hosts a GGUF of the gated preview ([nordlyd.md](research/nordlyd.md#questions-for-thomas)).

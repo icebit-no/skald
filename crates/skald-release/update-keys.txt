@@ -1,0 +1,6 @@
+# The Ed25519 public keys a Skald that updates itself accepts a release's SHA256SUMS.sig from (D-99): each the raw
+# 32-byte key in base64, on a line of its own. Lines that start with # and blank lines are ignored.
+#
+# packaging/update/sign.sh signs a release with one of them, and packaging/update/new-key.sh adds the key it makes.
+# A new key is used for signing only from the release after the first one that carries it, since every installed
+# Skald trusts only the keys it was built with.

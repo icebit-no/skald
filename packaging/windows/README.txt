@@ -35,6 +35,15 @@ Windows lar ikke Skald sette inn tekst i et vindu som kjører som administrator,
 hører ikke tasten mens et slikt vindu er foran. Teksten ligger da i «Siste tekster».
 
 
+Nye versjoner
+
+Med «Se etter nye versjoner» på ser Skald én gang om dagen etter en ny versjon. Med
+«Oppdater Skald automatisk» på også, begge under «Om» i innstillingene, laster Skald den ned
+fra GitHub, sjekker signaturen og bytter til den nye når Skald starter på nytt, avsluttes
+eller ikke er i bruk. Det gjelder når mappen ligger der du kan skrive, ikke under
+Programfiler. Installert med Scoop eller winget oppdateres Skald der.
+
+
 Kommandolinjen
 
 skald.exe er også kommandolinjen, for deg og for KI-agenter. skald --help viser kommandoene.

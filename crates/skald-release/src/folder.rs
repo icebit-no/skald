@@ -204,11 +204,21 @@ pub(crate) fn swap(target: &Target, staged: &Staged) -> Result<(), Error> {
 
 /// Deletes what an earlier update left in the stage: the replaced files, the staged build when it is not newer
 /// than `running`, and a download or an unpacking cut short. A swap still written down is left for the start
-/// to finish. Whether files replaced by an update were found, so the first start after one can say so.
+/// to finish, or undone where no staged version says what it was. Whether files replaced by an update were
+/// found, so the first start after one can say so.
 pub(crate) fn tidy(target: &Target, running: &Version) -> bool {
     let _ = fs::remove_dir_all(target.downloads());
     let _ = fs::remove_dir_all(target.unpacked());
-    if target.record().exists() {
+    if let Some(steps) = read_record(target) {
+        let undone = staged_version(target).is_none()
+            && steps
+                .iter()
+                .rev()
+                .try_for_each(|step| step.back(target))
+                .is_ok();
+        if undone {
+            let _ = fs::remove_file(target.record());
+        }
         return false;
     }
     if pending(target, running).is_none() {
@@ -808,9 +818,30 @@ mod tests {
         assert_eq!(read(&target.installed.join("ggml.dll")), "0.1.2");
     }
 
+    #[test]
+    fn a_record_with_no_staged_version_is_undone_at_the_start() {
+        let scratch = Scratch::new("no-version");
+        let (target, _) = linux(&scratch);
+        let steps = plan(&target).unwrap();
+        write_record(&target, &steps).unwrap();
+        steps[0].forward(&target).unwrap();
+        fs::remove_file(target.version_file()).unwrap();
+        assert_eq!(pending(&target, &v("0.1.1")), None);
+        assert!(!tidy(&target, &v("0.1.1")));
+        assert!(!target.record().exists());
+        assert_eq!(
+            read(
+                &target
+                    .installed
+                    .join("share/applications/app.icebit.skald.desktop")
+            ),
+            "entry 0.1.1"
+        );
+    }
+
     #[cfg(unix)]
     #[test]
-    fn a_program_that_does_not_answer_is_stopped() {
+    fn a_silent_or_missing_program_says_no_version() {
         use std::os::unix::fs::PermissionsExt;
         let scratch = Scratch::new("silent");
         let program = scratch.0.join("skald");
@@ -820,22 +851,31 @@ mod tests {
         assert!(version_said(&scratch.0.join("missing")).is_err());
     }
 
+    /// Started as the running program of the test below, by name.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "the running program of the test below"]
+    fn runs_for_a_while() {
+        std::thread::sleep(Duration::from_secs(30));
+    }
+
     /// Windows lets a running program be renamed aside, which the quitting Skald relies on; the old file can be
-    /// deleted only once it has ended.
+    /// deleted only once it has ended. This test's own program, copied in, runs as the old Skald.
     #[cfg(windows)]
     #[test]
     fn a_running_program_is_swapped_and_its_old_file_deleted_once_it_has_ended() {
         let scratch = Scratch::new("running");
         let (target, staged) = windows(&scratch);
-        let system = std::env::var_os("SystemRoot").unwrap();
-        let ping = Path::new(&system).join("System32").join("PING.EXE");
-        fs::copy(&ping, target.installed.join("skald.exe")).unwrap();
-        let mut running = Command::new(target.installed.join("skald.exe"))
-            .args(["-n", "30", "127.0.0.1"])
+        let program = target.installed.join("skald.exe");
+        fs::copy(std::env::current_exe().unwrap(), &program).unwrap();
+        let mut running = Command::new(&program)
+            .args(["--ignored", "--exact", "folder::tests::runs_for_a_while"])
             .stdout(Stdio::null())
+            .stderr(Stdio::null())
             .spawn()
             .unwrap();
-        std::thread::sleep(Duration::from_millis(300));
+        std::thread::sleep(Duration::from_millis(500));
+        assert_eq!(running.try_wait().unwrap(), None, "the old program runs");
         swap(&target, &staged).unwrap();
         assert_eq!(read(&target.installed.join("skald.exe")), "skald.exe 0.1.2");
         assert!(
@@ -844,7 +884,12 @@ mod tests {
         );
         running.kill().unwrap();
         running.wait().unwrap();
-        assert!(tidy(&target, &v("0.1.2")));
+        // Windows lets go of an ended program's file a moment after it ends.
+        let until = Instant::now() + Duration::from_secs(5);
+        while target.old().exists() && Instant::now() < until {
+            tidy(&target, &v("0.1.2"));
+            std::thread::sleep(Duration::from_millis(100));
+        }
         assert!(!target.old().exists());
     }
 }

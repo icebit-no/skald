@@ -1,6 +1,6 @@
 //! The last of the silence checks (docs/design.md, Silence, point 3): Whisper turns silence into «ja»,
-//! «ja takk» or «den satt», and Bokfink into «det er» or «takk» in nynorsk, or into a word of Kenningar
-//! when it is given them. So a take whose whole text is such a phrase or such a word, and in which VAD
+//! «ja takk» or «den satt», Bokfink into «det er» or «takk» in nynorsk, and Nordlyd room tone into «ja» or
+//! «takk» in nynorsk, or either into a word of Kenningar when it is given them. So a take whose whole text is such a phrase or such a word, and in which VAD
 //! found almost no speech, ends with «Hørte ingenting».
 
 use std::time::Duration;
@@ -85,6 +85,14 @@ mod tests {
         assert!(silence.is_known_phrase("Takk.", LITTLE));
         assert!(!silence.is_known_phrase("Det er fint.", LITTLE));
         assert!(!silence.is_known_phrase("Takk for sist.", LITTLE));
+    }
+
+    #[test]
+    fn nordlyds_texts_for_room_tone_in_nynorsk_are_known() {
+        // docs/research/nordlyd.md, Silence: «Ja.» and «Takk.», which Skald knew already.
+        let silence = Silence::default();
+        assert!(silence.is_known_phrase("Ja.", LITTLE));
+        assert!(silence.is_known_phrase("Takk.", LITTLE));
     }
 
     #[test]

@@ -4,12 +4,14 @@
 //! SKALD_TEST_WHISPER=~/models/nb-whisper-large/ggml-model.bin \
 //! SKALD_TEST_VAD=~/models/silero-vad-v6.2-F32.gguf \
 //! SKALD_TEST_BOKFINK=~/models/nb-asr-bokfink02-BF16.gguf \
+//! SKALD_TEST_NORDLYD=~/models/nordlyd-asr-qwen17b-dec26preview-Q8_0.gguf \
 //! SKALD_TEST_CLIPS=~/skald-clips SKALD_TEST_TAKES=~/skald-takes \
 //!     cargo test -p skald-engine -- --ignored
 //! ```
 //!
-//! The model files are those of docs/research/engine-check.md («What was run»), and Bokfink's GGUF that of
-//! docs/research/bokfink-gguf.md, BF16 or Q8_0. The clips come from
+//! The model files are those of docs/research/engine-check.md («What was run»), Bokfink's GGUF that of
+//! docs/research/bokfink-gguf.md, BF16 or Q8_0, and Nordlyd's that of docs/research/nordlyd.md. The clips
+//! come from
 //! `research/clips/fetch.py --out $SKALD_TEST_CLIPS`, the takes from
 //! `research/engine-check/make_clips.py vocab --out $SKALD_TEST_TAKES` and
 //! `make_clips.py silence --out $SKALD_TEST_TAKES --fleurs $SKALD_TEST_CLIPS`.
@@ -321,8 +323,26 @@ fn a_long_take_keeps_its_text_with_a_full_ordskatt() {
 #[test]
 #[ignore = "needs the models; see the top of the file"]
 fn bokfink_writes_bokmal_or_nynorsk_as_asked() {
-    let _gpu = gpu();
-    let mut transcriber = Transcriber::load(&env_path("SKALD_TEST_BOKFINK")).expect("load Bokfink");
+    writes_bokmal_or_nynorsk_as_asked("SKALD_TEST_BOKFINK");
+}
+
+/// Nordlyd takes Bokfink's prefixes and writes the same text for this clip (docs/research/nordlyd.md).
+#[test]
+#[ignore = "needs the models; see the top of the file"]
+fn nordlyd_writes_bokmal_or_nynorsk_as_asked() {
+    writes_bokmal_or_nynorsk_as_asked("SKALD_TEST_NORDLYD");
+}
+
+/// A Qwen3-ASR model, Bokfink or Nordlyd, in the file the environment variable `model` names.
+fn qwen(model: &str) -> (MutexGuard<'static, ()>, Transcriber) {
+    let guard = gpu();
+    let transcriber =
+        Transcriber::load(&env_path(model)).unwrap_or_else(|e| panic!("load {model}: {e}"));
+    (guard, transcriber)
+}
+
+fn writes_bokmal_or_nynorsk_as_asked(model: &str) {
+    let (_gpu, mut transcriber) = qwen(model);
     let samples = read_wav(&env_path("SKALD_TEST_CLIPS").join("fleurs-nb-1994.wav"));
     let mut vocabulary = Vocabulary::default();
     vocabulary.sentence = "Vi merget pull-requesten i går.".into();
@@ -352,19 +372,25 @@ fn bokfink_writes_bokmal_or_nynorsk_as_asked() {
     }
 }
 
-fn bokfink() -> (MutexGuard<'static, ()>, Transcriber) {
-    let guard = gpu();
-    let transcriber = Transcriber::load(&env_path("SKALD_TEST_BOKFINK")).expect("load Bokfink");
-    (guard, transcriber)
-}
-
 /// Kenningar's words reach Bokfink as terms, the most important first, without the sentence: the keyword
 /// of docs/research/bokfink-gguf.md turns «mosauer» into «mosasaurer» in clip 1970, as in NbAiLab's own
 /// script.
 #[test]
 #[ignore = "needs the models; see the top of the file"]
 fn bokfink_is_given_the_words_as_terms_the_most_important_first() {
-    let (_gpu, mut transcriber) = bokfink();
+    is_given_the_words_as_terms_the_most_important_first("SKALD_TEST_BOKFINK");
+}
+
+/// Nordlyd gets the words as Bokfink does, and the same keyword turns its «mosaurer» into «mosasaurer»
+/// (docs/research/nordlyd.md).
+#[test]
+#[ignore = "needs the models; see the top of the file"]
+fn nordlyd_is_given_the_words_as_terms_the_most_important_first() {
+    is_given_the_words_as_terms_the_most_important_first("SKALD_TEST_NORDLYD");
+}
+
+fn is_given_the_words_as_terms_the_most_important_first(model: &str) {
+    let (_gpu, mut transcriber) = qwen(model);
     assert_eq!(transcriber.form(), Form::Terms);
     let samples = read_wav(&env_path("SKALD_TEST_CLIPS").join("fleurs-nb-1970.wav"));
     let mut vocabulary = Vocabulary::default();
@@ -397,7 +423,19 @@ fn bokfink_is_given_the_words_as_terms_the_most_important_first() {
 #[test]
 #[ignore = "needs the models; see the top of the file"]
 fn bokfinks_texts_for_silence_are_silence_to_the_gate() {
-    let (_gpu, mut transcriber) = bokfink();
+    texts_for_silence_are_silence_to_the_gate("SKALD_TEST_BOKFINK");
+}
+
+/// Nordlyd wrote nothing for digital silence in either standard (docs/research/nordlyd.md); whatever it
+/// writes, the gate takes for silence.
+#[test]
+#[ignore = "needs the models; see the top of the file"]
+fn nordlyds_texts_for_silence_are_silence_to_the_gate() {
+    texts_for_silence_are_silence_to_the_gate("SKALD_TEST_NORDLYD");
+}
+
+fn texts_for_silence_are_silence_to_the_gate(model: &str) {
+    let (_gpu, mut transcriber) = qwen(model);
     let silence = vec![0.0; 5 * 16_000];
     let little = std::time::Duration::from_millis(300);
     let mut vocabulary = Vocabulary::default();
@@ -411,7 +449,7 @@ fn bokfinks_texts_for_silence_are_silence_to_the_gate() {
                 decoding: Decoding::Greedy,
             };
             let text = transcriber.transcribe(&silence, &options).unwrap().text;
-            eprintln!("{language:?}, {} words: «{text}»", words.len());
+            eprintln!("{model}, {language:?}, {} words: «{text}»", words.len());
             if language == Language::Bokmal {
                 assert_eq!(text, "");
             }

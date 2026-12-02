@@ -136,13 +136,26 @@ pub static MODELS: &[Model] = &[
     },
     Model {
         id: "nordlyd",
-        name: "Nordlyd",
-        beta: false,
-        availability: Availability::NotOpen,
+        name: "Nordlyd 1.7B",
+        beta: true,
+        // NbAiLab's repository is gated, so the file is a conversion of its weights at revision
+        // 14bf91870be4e6439c727a57246f351ee313d1e9, quantized to Q8_0 (docs/research/nordlyd.md, D-95), in a
+        // repository of its own, as Bokfink's is; the card stays NbAiLab's. The size and SHA-256 are the
+        // repository's LFS record for the file, and match the file docs/research/nordlyd.md measured.
+        availability: Availability::Download(ModelFile {
+            name: Cow::Borrowed("nordlyd-asr-qwen17b-dec26preview-Q8_0.gguf"),
+            url: Cow::Borrowed(
+                "https://huggingface.co/icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf/resolve/b8f155b7722c212677903207dfa5d0f035a7f769/nordlyd-asr-qwen17b-dec26preview-Q8_0.gguf",
+            ),
+            sha256: Cow::Borrowed(
+                "0df54b4b0b27108316e71a55c28b5f594997dbccfb72698e5d8d5228ffffcdb4",
+            ),
+            size: 2_185_030_880,
+        }),
         licence: "Apache-2.0",
-        credit: "Laget av Nasjonalbiblioteket.",
-        credit_nynorsk: "Laga av Nasjonalbiblioteket.",
-        card: "https://huggingface.co/NbAiLab/nordlyd-asr-qwen06B-nov26preview",
+        credit: "Laget av Nasjonalbiblioteket, bygd på Qwen3-ASR fra Alibabas Qwen-team. Forhåndsversjon fra desember 2026.",
+        credit_nynorsk: "Laga av Nasjonalbiblioteket, bygd på Qwen3-ASR frå Qwen-teamet til Alibaba. Førehandsversjon frå desember 2026.",
+        card: "https://huggingface.co/NbAiLab/nordlyd-asr-qwen17B-dec26preview",
     },
 ];
 
@@ -176,8 +189,17 @@ mod tests {
         assert!(!model.beta);
     }
 
+    /// A model listed before its maker opens it to everyone: none is, today. It borrows Nordlyd's card, so
+    /// scripts/notices/notices.py, which reads every card written in this file, finds no model to credit.
+    fn not_open() -> Model {
+        Model {
+            availability: Availability::NotOpen,
+            ..find("nordlyd").unwrap().clone()
+        }
+    }
+
     #[test]
-    fn bokfink_is_a_beta_downloaded_from_its_own_repository_and_nordlyd_is_not_open() {
+    fn bokfink_is_a_beta_downloaded_from_its_own_repository() {
         let bokfink = find("nb-asr-bokfink").unwrap();
         assert!(bokfink.beta);
         let file = bokfink.file().expect("Bokfink can be downloaded");
@@ -191,7 +213,38 @@ mod tests {
             bokfink.card, "https://huggingface.co/NbAiLab/nb-asr-qwen06b-bokfink02-beta",
             "the card stays the National Library's"
         );
-        assert_eq!(find("nordlyd").unwrap().availability, Availability::NotOpen);
+    }
+
+    #[test]
+    fn nordlyd_is_a_beta_downloaded_from_its_own_repository() {
+        let nordlyd = find("nordlyd").unwrap();
+        assert_eq!(nordlyd.name, "Nordlyd 1.7B");
+        assert!(nordlyd.beta);
+        let file = nordlyd.file().expect("Nordlyd can be downloaded");
+        assert_eq!(file.name, "nordlyd-asr-qwen17b-dec26preview-Q8_0.gguf");
+        assert_eq!(file.size, 2_185_030_880);
+        assert_eq!(
+            file.sha256, "0df54b4b0b27108316e71a55c28b5f594997dbccfb72698e5d8d5228ffffcdb4",
+            "the file docs/research/nordlyd.md measured"
+        );
+        assert_eq!(
+            file.home(),
+            "https://huggingface.co/icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf"
+        );
+        assert_eq!(
+            nordlyd.card, "https://huggingface.co/NbAiLab/nordlyd-asr-qwen17B-dec26preview",
+            "the card stays the National Library's"
+        );
+    }
+
+    #[test]
+    fn the_default_is_the_one_model_not_a_beta() {
+        let offered: Vec<&str> = MODELS
+            .iter()
+            .filter(|model| !model.beta)
+            .map(|model| model.id)
+            .collect();
+        assert_eq!(offered, [skald_core::config::DEFAULT_MODEL]);
     }
 
     #[test]
@@ -242,7 +295,12 @@ mod tests {
             whisper.path(models).unwrap(),
             Path::new("/models/nb-whisper-large/ggml-model.bin")
         );
-        assert_eq!(find("nordlyd").unwrap().path(models), None);
+        assert_eq!(
+            find("nordlyd").unwrap().path(models).unwrap(),
+            Path::new("/models/nordlyd/nordlyd-asr-qwen17b-dec26preview-Q8_0.gguf")
+        );
+        assert_eq!(not_open().path(models), None);
+        assert_eq!(not_open().status(models), None);
     }
 
     #[test]
@@ -257,7 +315,7 @@ mod tests {
         whisper.remove(&models).unwrap();
         assert!(!whisper.dir(&models).exists());
         assert!(models.exists(), "the models folder itself stays");
-        find("nordlyd").unwrap().remove(&models).unwrap();
+        not_open().remove(&models).unwrap();
         std::fs::remove_dir_all(&models).unwrap();
     }
 

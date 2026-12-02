@@ -107,7 +107,7 @@ The speech models are made by the National Library of Norway (Nasjonalbiblioteke
 |---|---|---|
 | `nb-whisper-large` | NB-Whisper Large | The default; NbAiLab's own file, 3.1 GB |
 | `nb-asr-bokfink` | NB-ASR Bokfink | Beta; four to five times faster. A GGUF converted from NbAiLab's weights, from `huggingface.co/icebit-app/nb-asr-bokfink02-gguf`, 850 MB |
-| `nordlyd` | Nordlyd | Listed, not offered until the National Library opens it |
+| `nordlyd` | Nordlyd 1.7B | Beta; the fewest errors in Skald's measurements, and by far at a distance. NbAiLab's December 2026 preview, a GGUF converted from its weights, from `huggingface.co/icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf`, 2.19 GB |
 
 A model is downloaded in Skald's settings window (Talemodell › Modell), not by `skald`.
 

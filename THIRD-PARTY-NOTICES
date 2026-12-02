@@ -46,11 +46,24 @@ NB-ASR Bokfink (beta)
   with the licence text and this attribution, and is not an official release of the National
   Library.
 
-Nordlyd
-  By the National Library of Norway.
-  https://huggingface.co/NbAiLab/nordlyd-asr-qwen06B-nov26preview
+Nordlyd 1.7B (beta)
+  Nordlyd Qwen 1.7B — December 2026 preview, National Library of Norway. By the Nordlyd research
+  project at the National Library of Norway, with research contributions by Phoebe Parsons, Freddy
+  Wetjen, Thea Tollersud and Per Egil Kummervold, on the Qwen3-ASR architecture by Alibaba's Qwen
+  team. The National Library of Norway retains full ownership of the models and associated research
+  outputs.
+  https://huggingface.co/NbAiLab/nordlyd-asr-qwen17B-dec26preview
   Apache License 2.0.
-  Shown greyed in Skald's model choice until the National Library opens it to everyone.
+  Offered in Skald's model choice as a beta. When the user asks for it, Skald downloads
+  nordlyd-asr-qwen17b-dec26preview-Q8_0.gguf from
+  https://huggingface.co/icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf, at a pinned revision
+  whose SHA-256 it checks. The National Library's repository is gated and publishes no GGUF file, so
+  this one was made for Skald from the National Library's weights at revision
+  14bf91870be4e6439c727a57246f351ee313d1e9: converted to GGUF with transcribe.cpp's converter and
+  quantized to Q8_0, and nothing else changed. It is published there under the Apache License 2.0,
+  with the licence text and this attribution, and is not an official release of the National
+  Library, which calls this release a preview, intended primarily for research, experimentation and
+  evaluation.
 
 The text of the Apache License 2.0 is in section 5.
 

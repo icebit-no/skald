@@ -153,7 +153,10 @@ mod tests {
                     "NB-ASR Bokfink",
                     Some("https://huggingface.co/icebit-app/nb-asr-bokfink02-gguf")
                 ),
-                ("Nordlyd", None),
+                (
+                    "Nordlyd 1.7B",
+                    Some("https://huggingface.co/icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf")
+                ),
             ],
             "a file is named only where it is not in the model card's repository"
         );

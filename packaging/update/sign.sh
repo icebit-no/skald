@@ -16,8 +16,10 @@
 # packaging/RELEASING.md shows how to check by hand.
 #
 # The keys Skald trusts are the lines of crates/skald-release/update-keys.txt, each a raw 32-byte public key in
-# base64. A release is signed with one of them or not at all. While the file holds none, which is until the first key is made, nothing is signed and a
-# notice says so. Once it holds one, a release without the key, or with a key it does not hold, stops here.
+# base64. A release is signed with one of them or not at all. While the file holds none, or UPDATE_SIGNING_KEY is
+# not set, nothing is signed and a notice says so, as for the deploy keys: the release goes out without
+# SHA256SUMS.sig, and every Skald shows its notice of the new version instead of updating itself. A key that is
+# set but not among the trusted ones stops the release here, since its signature would be refused everywhere.
 set -euo pipefail
 
 usage="usage: packaging/update/sign.sh [--rehearse] DIR"
@@ -27,10 +29,13 @@ fail() {
     exit 1
 }
 
-# A line GitHub's runner shows as a notice, and the same words anywhere else.
+# A line GitHub's runner shows as a notice and in the run's summary, and the same words anywhere else.
 notice() {
     if [ "${GITHUB_ACTIONS:-}" = true ]; then
         printf '::notice title=%s::%s\n' "$1" "$2"
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            printf '%s\n' "$2" >> "$GITHUB_STEP_SUMMARY"
+        fi
     else
         printf '%s: %s\n' "$1" "$2"
     fi
@@ -105,7 +110,10 @@ if [ -z "$trusted" ]; then
     notice "Update signature" "Skald trusts no update signing key yet, so SHA256SUMS goes out unsigned and no Skald updates itself to this release. packaging/RELEASING.md says how the key is made."
     exit 0
 fi
-[ -n "$seed" ] || fail "Skald trusts the keys in $trust, but UPDATE_SIGNING_KEY is not set in the environment release-keys, so no Skald could update itself to this release. packaging/RELEASING.md says how it is set."
+if [ -z "$seed" ]; then
+    notice "Update signature" "UPDATE_SIGNING_KEY is not set in the environment release-keys, so SHA256SUMS goes out unsigned and no Skald updates itself to this release; each shows its notice of the new version instead. packaging/RELEASING.md says how the secret is set."
+    exit 0
+fi
 [ "$(printf '%s' "$seed" | base64 --decode 2> /dev/null | wc -c | tr -d ' ')" = 32 ] ||
     fail "UPDATE_SIGNING_KEY is not a 32-byte seed in base64, which is what packaging/update/new-key.sh keeps in 1Password"
 

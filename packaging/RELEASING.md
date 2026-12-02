@@ -23,6 +23,7 @@ An annotated tag `vX.Y.Z` pushed to GitHub starts the workflow:
 5. **checksums** writes `SHA256SUMS` over the three archives. **update-sign** signs it with the update signing
    key (`packaging/update/sign.sh`) and checks the signature against the keys Skald trusts, which
    `crates/skald-release/update-keys.txt` lists (D-99). It receives `SHA256SUMS` alone and never runs cargo.
+   Without the key, or while the file lists none, it signs nothing and says so in a notice.
    **release** creates the GitHub release as a draft with the files below and the notes, publishes it, and
    downloads every file back to compare it with what the run made.
 6. **publish** commits the cask to `icebit-no/homebrew-tap` as `Casks/skald.rb`, the Scoop manifest to
@@ -37,7 +38,7 @@ An annotated tag `vX.Y.Z` pushed to GitHub starts the workflow:
 | `skald-X.Y.Z-windows-x86_64.zip.sha256` | Its SHA-256, which Scoop's `autoupdate` reads |
 | `skald-X.Y.Z-linux-x86_64.tar.gz` | The Linux tarball (D-52), which skald-bin installs |
 | `SHA256SUMS` | The SHA-256 of the three archives |
-| `SHA256SUMS.sig` | The Ed25519 signature of `SHA256SUMS`, which a Skald that updates itself checks (D-99); left out while `update-keys.txt` lists no key |
+| `SHA256SUMS.sig` | The Ed25519 signature of `SHA256SUMS`, which a Skald that updates itself checks (D-99); left out while `update-keys.txt` lists no key or `UPDATE_SIGNING_KEY` is not set |
 
 A tag with a pre-release part, as `v0.2.0-rc.1`, becomes a GitHub pre-release and goes to no tap, bucket or AUR.
 A version older than one already released, a fix on an older line, is not marked as the latest release and goes
@@ -118,7 +119,7 @@ secret can be read by a workflow run on any branch. GitHub never gives a secret 
 | `HOMEBREW_TAP_DEPLOY_KEY` | The private half of an SSH key whose public half is a deploy key with write access on `icebit-no/homebrew-tap` | New, tag `skald` | The cask |
 | `SCOOP_BUCKET_DEPLOY_KEY` | The private half of an SSH key whose public half is a deploy key with write access on `icebit-no/scoop-bucket` | New, tag `skald` | The Scoop manifest |
 | `AUR_SSH_KEY` | The private half of an SSH key whose public half is on the AUR account that maintains `skald-bin` | New, tag `skald` | skald-bin |
-| `UPDATE_SIGNING_KEY` | The private half of the update signing key: a 32-byte Ed25519 seed in base64 | «Skald - Update signing key», tag `Skald`, made by `packaging/update/new-key.sh` | Every release once `update-keys.txt` lists a key |
+| `UPDATE_SIGNING_KEY` | The private half of the update signing key: a 32-byte Ed25519 seed in base64 | «Skald - Update signing key», tag `Skald`, made by `packaging/update/new-key.sh` | Every release once `update-keys.txt` lists a key; without it the release goes out unsigned, with a notice |
 
 The five Apple secrets are the ones Ferric's release reads, under the same names: the certificate and the key
 belong to the team, and every Skald release has to be signed by that team (D-34). The workflow warns from 30 days
@@ -214,8 +215,11 @@ Ed25519). Before it makes anything, it refuses if the item, the secret or a trus
 4. sets the secret from 1Password, as the other secrets are set.
 
 The private half is never an argument, a file or text on the screen. Commit `update-keys.txt` in a pull request.
-Until it is on main, `update-sign` signs nothing and a release goes out without `SHA256SUMS.sig`. From then on,
-a release without the secret, or with a key the file does not list, stops at `update-sign`.
+Until it is on main, `update-sign` signs nothing and a release goes out without `SHA256SUMS.sig`. The same
+holds whenever the secret is not set, as for the deploy keys: `update-sign` is skipped with a notice, the release
+goes on without `SHA256SUMS.sig`, and every Skald shows its notice of the new version instead of updating itself.
+A secret whose key the file does not list stops the release at `update-sign`, since every Skald would refuse its
+signature.
 
 Should the secret ever need setting again:
 

@@ -77,12 +77,26 @@ pub fn pending(target: &Target, running: &Version) -> Option<Staged> {
     (version > *running).then_some(Staged { version, path })
 }
 
-/// Puts the staged build in the installed one's place, after checking its code signature once more, and
-/// keeps the old build where the staged one was.
+/// Puts the staged build in the installed one's place, after checking its version and code signature once
+/// more, and keeps the old build where the staged one was.
 #[cfg(target_os = "macos")]
 pub fn swap(target: &Target, staged: &Staged) -> Result<(), Error> {
+    still_staged(staged)?;
     check_code(&staged.path, REQUIREMENT)?;
     exchange(&staged.path, &target.installed)
+}
+
+/// The staged folder still holds the build that was staged. A swap made since, by another Skald started
+/// from the same bundle, leaves the build it replaced there, which must not be put back.
+fn still_staged(staged: &Staged) -> Result<(), Error> {
+    let found = bundle_version(&staged.path).unwrap_or_default();
+    if found != staged.version.to_string() {
+        return Err(Error::Version {
+            offered: staged.version.to_string(),
+            found,
+        });
+    }
+    Ok(())
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -257,6 +271,22 @@ mod tests {
         );
         assert_eq!(tidy(&target, &v("0.1.2")), Some(v("0.1.1")));
         assert_eq!(mark(&target.installed), "staged");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_build_swapped_out_since_it_was_staged_is_never_put_back() {
+        let scratch = Scratch::new("swapped-since");
+        let target = target(&scratch, "0.1.1");
+        bundle(&target.staged(), "0.1.2", "staged");
+        let staged = pending(&target, &v("0.1.1")).unwrap();
+        exchange(&target.staged(), &target.installed).unwrap();
+        assert!(matches!(
+            swap(&target, &staged),
+            Err(Error::Version { found, .. }) if found == "0.1.1"
+        ));
+        assert_eq!(mark(&target.installed), "staged");
+        assert_eq!(mark(&target.staged()), "installed");
     }
 
     #[cfg(target_os = "macos")]

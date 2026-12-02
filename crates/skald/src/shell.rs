@@ -354,8 +354,9 @@ impl Shell {
         }
     }
 
-    /// Downloads the newer release on a thread of its own, where Skald updates itself and has not got that
-    /// release already (D-99).
+    /// Downloads the newer release on a thread of its own, where Skald updates itself and has no release
+    /// downloaded or downloading (D-99). A release newer than the one staged waits for the restart, so the
+    /// staged folder never changes while a quit may swap it in.
     fn start_update(&mut self, cx: &mut App) {
         let (Some(target), Some(release)) = (&self.target, self.screen.new_release()) else {
             return;
@@ -364,10 +365,13 @@ impl Shell {
             return;
         }
         let version = release.version.clone();
-        match self.screen.updating() {
-            Some(Updating::Downloading(_)) => return,
-            Some(Updating::Ready(ready)) if *ready >= version => return,
-            _ => {}
+        let busy = matches!(
+            self.screen.updating(),
+            Some(Updating::Downloading(_) | Updating::Ready(_))
+        );
+        // A staged build whose swap failed stays for the quit and the next start to try again.
+        if busy || self.staged.is_some() {
+            return;
         }
         let target = target.clone();
         let inbox = self.inbox.clone();

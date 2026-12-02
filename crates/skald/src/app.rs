@@ -182,12 +182,15 @@ fn run_app(options: Options) -> Result<(), Exit> {
     let printer = Printer {
         verbose: options.verbose,
     };
-    let target = match update::at_start(&printer) {
-        AtStart::Replaced => return Ok(()),
-        AtStart::Updatable(target) => Some(target),
-        AtStart::Fixed => None,
-    };
     let paths = files::paths(options.dir.as_deref())?;
+    // Only a Skald that runs alone touches its build; beside another, it stops at the loop's own lock.
+    let alone = files::lock(&paths.state_file().with_extension("lock"));
+    let target = match alone.as_ref().map(|_| update::at_start(&printer)) {
+        Ok(AtStart::Replaced) => return Ok(()),
+        Ok(AtStart::Updatable(target)) => Some(target),
+        Ok(AtStart::Fixed) | Err(_) => None,
+    };
+    drop(alone);
     let first_run = first_run(&options, &paths)?;
     let (events, inbox) = async_channel::unbounded();
     let launcher = Launcher {

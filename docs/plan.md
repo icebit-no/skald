@@ -178,6 +178,10 @@ Design: [Site](design.md#site).
       account, the keys and the secrets) and the first tag is released.
 - [ ] `icebit-no/skald-site`: Astro on Cloudflare Pages, deployed from the site's repository by GitHub Actions
       (D-96). Live at skald-site.pages.dev since 2026-12-02; ticked once skald.icebit.app answers from Pages.
+- [ ] Skald in the National Library's list of solutions built on NB-Whisper,
+      [leverandorer.md](https://github.com/NbAiLab/nostram/blob/main/leverandorer.md) in NbAiLab/nostram: one
+      fairly neutral paragraph in bokmål, as the page asks, by a pull request or by e-mail to ai-lab@nb.no, as
+      the page says. After `v0.1.0` is out (Thomas, 2026-12-02); Thomas sends it.
 
 ## Waiting on Thomas
 

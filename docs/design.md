@@ -508,12 +508,20 @@ skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the languag
 
 1. Hero: the longship concept, wordmark, «Du snakkar. Skalden skriv.», the line «Hald inne ein tast, snakk
    norsk, slepp. Teksten står der markøren er. Talemodellar frå Nasjonalbiblioteket, rett på maskina di.
-   Gratis og open kjeldekode.», and the download button for the visitor's system.
+   Gratis og open kjeldekode.», and the download button for the visitor's system: while Skald has only
+   pre-releases it says the first version is coming and leads to the install commands; once a release is out it
+   is that release's file for the system.
 2. Three points: «Kan norsk», «Held tett», «Lærer orda dine».
-3. The models: what NB-Whisper is, word errors per 100 words on FLEURS for each model with links, Bokfink and
+3. «Slik verkar det»: a take from holding the key to the text being inserted, the overlay's themes, the theme
+   System on each system it has a look of its own on, and the settings window: clips of Skald's own overlay and
+   settings window, each a still where reduced motion is asked for.
+4. The models: what NB-Whisper is, word errors per 100 words on FLEURS for each model with links, Bokfink and
    Nordlyd without a bar until they are measured the same way.
-4. For AI agents: the command line and `skald skill install`.
-5. Install commands (brew, winget, AUR) and «Sagaen», the changelog, from the releases.
+5. For AI agents: the command line and `skald skill install`.
+6. «Frå Thomas»: Thomas's own note, why he made Skald, that all of it was made with AI and is open source,
+   signed with his name, a place and a date; not shown until it is written.
+7. Install commands (Homebrew, Scoop, winget, AUR), with the release's files once one is out; a package that is
+   not there yet is marked «kjem seinare». Then «Sagaen», the changelog, from the releases.
 
 ## Identity
 

@@ -5,6 +5,34 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-96 — The site is served by Cloudflare Pages, deployed from GitHub Actions
+
+2026-12-02, Thomas (Cloudflare Pages, not svalbard and not GitHub Pages); Claude (the setup).
+
+**What.** skald.icebit.app is the Cloudflare Pages project `skald-site`. The workflow in
+[icebit-no/skald-site](https://github.com/icebit-no/skald-site) builds and checks the site on every pull request
+and push to main; on main, once a day and by hand it uploads the checked `dist/` with Wrangler (Direct Upload).
+The daily run lets «Sagaen» and the download button pick up a new Skald release. The nginx image, its release
+workflow and the app-sync entry on svalbard are not built; the infra pull request for them,
+https://github.com/icebit-no/infra/pull/66, was closed unmerged. The entry in the icebit.app rack is struck from
+the plan: the rack is a general page now (Thomas).
+
+**Why.** The site is static and its source is public, so it needs no server of ours to update or watch. Pages,
+unlike GitHub Pages, sends the headers the site's own `_headers` file lists, so the content security policy and
+the other headers nginx sent stay as they were; GitHub Pages can carry a policy only as a meta tag, which cannot
+hold `frame-ancestors`. Thomas also had trouble with GitHub Pages before. The free plan serves static files
+without a limit on requests or bandwidth, behind Cloudflare's edge, which fronts the other icebit sites.
+
+**Secrets.** The deploy job runs in the environment `cloudflare-pages`, which admits only main, so a run on a
+pull request or another branch, even one that changes the workflow, cannot read the token. The token is
+account-scoped with only Cloudflare Pages: Edit: it can change Pages projects and nothing else, no DNS and no
+other product. The job checks out only `deploy/`, whose lock file pins Wrangler, installs it without install
+scripts, and runs none of the site's code: it uploads what the build job made. The token is kept in
+1Password; the site's README says how it was set up.
+
+Cloudflare now points new static sites to Workers Static Assets. Pages does all the site needs, so it stays
+until it lacks something. Changed: [plan.md](plan.md) M6 and Waiting on Thomas, [design.md](design.md#site).
+
 ## D-95 — Nordlyd 1.7B is a beta beside Bokfink, as a Q8_0 GGUF Skald hosts; NB-Whisper Large stays the default
 
 2026-12-02, Thomas (offer it now, beside Bokfink, hosted by Skald without asking NbAiLab first); Claude (how),
@@ -2266,6 +2294,8 @@ skald.icebit.app is static Astro, deployed like solveig.icebit.app. Nynorsk at `
 names the National Library's models, links to them, and compares word error rates on one benchmark. It shows
 the command line and `skald skill install`. The runestone hero was rejected; concept A, a longship whose
 skald's voice rises into the northern lights and ends as runes, was chosen.
+
+Changed by D-96: served by Cloudflare Pages, not deployed like solveig.icebit.app.
 
 ## D-14 — One Homebrew tap and one Scoop bucket for all icebit apps
 

@@ -35,8 +35,12 @@ use skald_firstrun::{
 };
 use skald_models::{Cancel, Downloader, Status};
 use skald_overlay::Overlay;
-use skald_release::{Checker, Release, Schedule};
-use skald_settings::{Action as SettingsAction, Change, SettingsWindow, Tab, TokenCounter};
+use skald_release::{
+    Checker, Keys, Moment, Release, Schedule, Staged, Target, UpdateError, Updater, Version,
+};
+use skald_settings::{
+    Action as SettingsAction, Change, SettingsWindow, Tab, TokenCounter, Updating,
+};
 use skald_tray::{Action as TrayAction, Tray};
 
 use crate::app::{self, FirstRun, Launcher, LoopThread, Ready, Start};
@@ -47,6 +51,7 @@ use crate::pipeline::WorkerHandle;
 use crate::say::{self, Exit, Line, Printer};
 use crate::screen::{self, Pill, Screen};
 use crate::sounds::Player;
+use crate::update::{self, Restart};
 
 /// The loop's thread while it runs, shared with the hook that waits for it as the app quits.
 type Running = Rc<RefCell<Option<LoopThread>>>;
@@ -55,6 +60,9 @@ type Running = Rc<RefCell<Option<LoopThread>>>;
 /// machine sleeps, so the schedule counts the day by the clock and this only looks at it.
 const RELEASE_TICK: Duration = Duration::from_secs(15 * 60);
 
+/// How often Skald looks whether it is idle enough to restart by itself into a downloaded update (D-99).
+const IDLE_TICK: Duration = Duration::from_secs(60);
+
 /// Runs the screen until the app quits; on macOS the process ends inside, once the loop has stopped.
 pub(crate) fn run(
     start: Start,
@@ -62,6 +70,7 @@ pub(crate) fn run(
     events: Receiver<Event>,
     paths: Paths,
     printer: Printer,
+    target: Option<Target>,
 ) -> Result<(), Exit> {
     let running: Running = Rc::default();
     let left = Rc::clone(&running);
@@ -81,8 +90,12 @@ pub(crate) fn run(
                 },
                 cx,
             );
+            let mut screen = Screen::at_start();
+            if target.is_some() {
+                screen.can_update_itself();
+            }
             RefCell::new(Shell {
-                screen: Screen::at_start(),
+                screen,
                 overlay: Overlay::new(&Default::default(), cx),
                 tray: None,
                 settings,
@@ -97,6 +110,12 @@ pub(crate) fn run(
                 downloading: HashMap::new(),
                 wanted_model: None,
                 release_schedule: Schedule::new(SystemTime::now()),
+                target,
+                staged: None,
+                restart_wanted: false,
+                restarting: false,
+                last_take: Instant::now(),
+                tried_idle_restart: false,
                 inbox,
                 this: this.clone(),
             })
@@ -151,6 +170,15 @@ pub(crate) fn run(
         })
         .detach();
 
+        let idling = Rc::clone(&shell);
+        cx.spawn(async move |cx| {
+            loop {
+                cx.background_executor().timer(IDLE_TICK).await;
+                cx.update(|cx| idling.borrow_mut().restart_if_idle(cx));
+            }
+        })
+        .detach();
+
         let waited = Rc::clone(&running);
         let stopping = Rc::clone(&shell);
         cx.on_app_quit(move |_| {
@@ -158,6 +186,7 @@ pub(crate) fn run(
             if let Some(thread) = waited.borrow_mut().take() {
                 let _ = thread.join();
             }
+            stopping.borrow().install_at_quit();
             async {}
         })
         .detach();
@@ -175,6 +204,11 @@ enum Message {
     Answered,
     /// What GitHub named as the newest release, or why it could not be asked.
     Release(Result<Release, skald_release::Error>),
+    /// The newer release downloaded, checked and staged, or why not (D-99).
+    Update {
+        version: Version,
+        result: Result<Staged, UpdateError>,
+    },
 }
 
 /// How far a model's download has come, as its thread reports it.
@@ -224,6 +258,18 @@ struct Shell {
     wanted_model: Option<String>,
     /// When GitHub is next asked for the newest release.
     release_schedule: Schedule,
+    /// Where this Skald replaces itself; `None` where it cannot (D-99).
+    target: Option<Target>,
+    /// The newer release, downloaded, checked and staged beside the installed build.
+    staged: Option<Staged>,
+    /// «Start på nytt» was asked during a take, and happens when it ends.
+    restart_wanted: bool,
+    /// The staged build is in place and starts once this one has ended, so the quit installs nothing.
+    restarting: bool,
+    /// When a take last ran, or when Skald started if none has.
+    last_take: Instant,
+    /// Skald restarts by itself once per staged update; a restart that failed is not tried again.
+    tried_idle_restart: bool,
     inbox: async_channel::Sender<Message>,
     this: Weak<RefCell<Shell>>,
 }
@@ -250,6 +296,11 @@ impl Shell {
         }
         let changed = self.screen.apply(event);
         self.carry_out(changed, cx);
+        if self.screen.taking() {
+            self.last_take = Instant::now();
+        } else if self.restart_wanted {
+            self.restart_now(cx);
+        }
     }
 
     fn on_message(&mut self, message: Message, cx: &mut App) {
@@ -269,7 +320,9 @@ impl Shell {
                     self.printer.say(Line::NewVersion { version, page });
                 }
                 self.carry_out(changed, cx);
+                self.start_update(cx);
             }
+            Message::Update { version, result } => self.on_update(version, result, cx),
             Message::Release(Err(error)) => {
                 self.printer
                     .say(Line::ReleaseCheckFailed(error.to_string()));
@@ -298,6 +351,163 @@ impl Shell {
         if let Err(error) = started {
             self.printer
                 .say(Line::ReleaseCheckFailed(error.to_string()));
+        }
+    }
+
+    /// Downloads the newer release on a thread of its own, where Skald updates itself and has not got that
+    /// release already (D-99).
+    fn start_update(&mut self, cx: &mut App) {
+        let (Some(target), Some(release)) = (&self.target, self.screen.new_release()) else {
+            return;
+        };
+        if !self.screen.updates_itself() {
+            return;
+        }
+        let version = release.version.clone();
+        match self.screen.updating() {
+            Some(Updating::Downloading(_)) => return,
+            Some(Updating::Ready(ready)) if *ready >= version => return,
+            _ => {}
+        }
+        let target = target.clone();
+        let inbox = self.inbox.clone();
+        let downloading = version.clone();
+        let started = thread::Builder::new()
+            .name("skald-update".into())
+            .spawn(move || {
+                let updater = Updater::new(
+                    skald_release::Downloader::new(env!("CARGO_PKG_VERSION")),
+                    Keys::built_in(),
+                );
+                let result = updater.stage(&target, &downloading);
+                let _ = inbox.send_blocking(Message::Update {
+                    version: downloading,
+                    result,
+                });
+            });
+        let updating = match started {
+            Ok(_) => Updating::Downloading(version),
+            Err(error) => {
+                self.printer.say(Line::UpdateFailed(error.to_string()));
+                Updating::Failed(version)
+            }
+        };
+        let changed = self.screen.set_updating(updating);
+        self.carry_out(changed, cx);
+    }
+
+    /// The download's end. What arrives after the user turned updating off is deleted.
+    fn on_update(&mut self, version: Version, result: Result<Staged, UpdateError>, cx: &mut App) {
+        let awaited = self.screen.updates_itself()
+            && matches!(self.screen.updating(), Some(Updating::Downloading(wanted)) if *wanted == version);
+        let updating = match result {
+            Ok(staged) if awaited => {
+                self.printer.say(Line::UpdateReady(version.to_string()));
+                self.staged = Some(staged);
+                self.tried_idle_restart = false;
+                Updating::Ready(version)
+            }
+            Ok(_) => {
+                self.staged = None;
+                if let Some(target) = &self.target {
+                    skald_release::discard(target);
+                }
+                return;
+            }
+            Err(error) => {
+                self.printer.say(Line::UpdateFailed(error.to_string()));
+                if !awaited {
+                    return;
+                }
+                Updating::Failed(version)
+            }
+        };
+        let changed = self.screen.set_updating(updating);
+        self.carry_out(changed, cx);
+    }
+
+    /// «Se etter nye versjoner» or «Oppdater Skald automatisk» was turned on or off. Turned on, a newer
+    /// release known is downloaded; turned off, nothing is downloaded, and a release that was is deleted.
+    fn self_update_switched(&mut self, cx: &mut App) {
+        if self.screen.updates_itself() {
+            self.start_update(cx);
+            return;
+        }
+        if let (Some(target), Some(_)) = (&self.target, self.staged.take()) {
+            skald_release::discard(target);
+        }
+        let changed = self.screen.set_updating(Updating::Idle);
+        self.carry_out(changed, cx);
+    }
+
+    /// «Start på nytt» in Om or the menu: now, or when the take running ends.
+    fn restart_to_update(&mut self, cx: &mut App) {
+        if self.staged.is_none() {
+            return;
+        }
+        if self.screen.taking() {
+            self.restart_wanted = true;
+        } else {
+            self.restart_now(cx);
+        }
+    }
+
+    /// The staged build takes this one's place and starts once the app has quit.
+    fn restart_now(&mut self, cx: &mut App) {
+        self.restart_wanted = false;
+        let (Some(target), Some(staged)) = (&self.target, &self.staged) else {
+            return;
+        };
+        let version = staged.version.clone();
+        let updating = match update::restart(target, staged) {
+            Ok(()) => {
+                self.restarting = true;
+                self.staged = None;
+                self.quit(cx);
+                return;
+            }
+            Err(Restart::NotSwapped(reason)) => {
+                self.printer.say(Line::UpdateFailed(reason));
+                Updating::Failed(version)
+            }
+            // The new build is in place and starts the next time Skald does; this one runs on meanwhile.
+            Err(Restart::NotStarted(reason)) => {
+                self.printer.say(Line::UpdateFailed(reason));
+                self.staged = None;
+                Updating::Idle
+            }
+        };
+        let changed = self.screen.set_updating(updating);
+        self.carry_out(changed, cx);
+    }
+
+    /// Restarts into the staged build when nobody would notice (D-99), once per staged build.
+    fn restart_if_idle(&mut self, cx: &mut App) {
+        if self.staged.is_none() || self.tried_idle_restart || self.restarting || self.quitting {
+            return;
+        }
+        let moment = Moment {
+            taking: self.screen.taking(),
+            since_take: self.last_take.elapsed(),
+            since_input: skald_input::since_input(),
+            window_open: self.settings.is_open() || self.first_run.is_some(),
+            model_busy: !self.downloading.is_empty() || self.screen.loading_model(),
+        };
+        if skald_release::quiet(&moment) {
+            self.tried_idle_restart = true;
+            self.restart_now(cx);
+        }
+    }
+
+    /// As the app quits, the staged build takes this one's place, unless a restart has put it there.
+    fn install_at_quit(&self) {
+        if self.restarting {
+            return;
+        }
+        if let (Some(target), Some(staged)) = (&self.target, &self.staged)
+            && let Err(error) = skald_release::swap(target, staged)
+        {
+            self.printer.say(Line::UpdateFailed(error.to_string()));
         }
     }
 
@@ -524,6 +734,9 @@ impl Shell {
         if changed.release_check {
             self.look_for_release();
         }
+        if changed.self_update {
+            self.self_update_switched(cx);
+        }
         if changed.settings {
             self.refresh_settings(cx);
         }
@@ -538,6 +751,7 @@ impl Shell {
             TrayAction::CopyText(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
             TrayAction::OpenSettings => self.open_settings(None, cx),
             TrayAction::OpenAbout => self.open_settings(Some(Tab::About), cx),
+            TrayAction::RestartToUpdate => self.restart_to_update(cx),
             TrayAction::Quit => self.quit(cx),
             TrayAction::PinMicrophone(_)
             | TrayAction::UnpinMicrophone
@@ -578,6 +792,7 @@ impl Shell {
                     linked.worker.clear_history();
                 }
             }
+            SettingsAction::RestartToUpdate => self.restart_to_update(cx),
         }
     }
 

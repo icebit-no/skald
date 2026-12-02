@@ -96,7 +96,11 @@ impl Target {
         }
         let folder = installed.parent().ok_or(Fixed::Unsupported)?;
         // The folder takes the swap; the build's own folders are emptied when the old build is deleted.
-        let inside = [installed.clone(), installed.join("Contents"), installed.join("Contents/MacOS")];
+        let inside = [
+            installed.clone(),
+            installed.join("Contents"),
+            installed.join("Contents/MacOS"),
+        ];
         if !writable(folder) || !inside.iter().all(|path| writable(path)) {
             return Err(Fixed::ReadOnly);
         }
@@ -127,7 +131,8 @@ impl Target {
 
     /// What a staged build, or the old one after a swap, is kept as.
     pub(crate) fn staged(&self) -> PathBuf {
-        self.stage.join(self.installed.file_name().unwrap_or_default())
+        self.stage
+            .join(self.installed.file_name().unwrap_or_default())
     }
 
     /// This system's archive of `version`, as the release names it.
@@ -190,10 +195,21 @@ mod tests {
 
     #[test]
     fn a_released_bundle_unpacked_by_hand_where_the_user_writes_updates_itself() {
-        let target = Target::of(Path::new(APP), "macos", true, &keys(), Install::Other, anywhere).unwrap();
+        let target = Target::of(
+            Path::new(APP),
+            "macos",
+            true,
+            &keys(),
+            Install::Other,
+            anywhere,
+        )
+        .unwrap();
         assert_eq!(target.installed(), Path::new("/Applications/Skald.app"));
         assert_eq!(target.stage, Path::new("/Applications/.skald-update"));
-        assert_eq!(target.staged(), Path::new("/Applications/.skald-update/Skald.app"));
+        assert_eq!(
+            target.staged(),
+            Path::new("/Applications/.skald-update/Skald.app")
+        );
         assert_eq!(
             target.stage.parent(),
             target.installed.parent(),
@@ -205,14 +221,41 @@ mod tests {
 
     #[test]
     fn every_other_build_keeps_the_notice() {
-        let of = |program: &str, released: bool, keys: &Keys, install: Install, writable: fn(&Path) -> bool| {
-            Target::of(Path::new(program), "macos", released, keys, install, writable).unwrap_err()
+        let of = |program: &str,
+                  released: bool,
+                  keys: &Keys,
+                  install: Install,
+                  writable: fn(&Path) -> bool| {
+            Target::of(
+                Path::new(program),
+                "macos",
+                released,
+                keys,
+                install,
+                writable,
+            )
+            .unwrap_err()
         };
-        assert_eq!(of(APP, false, &keys(), Install::Other, anywhere), Fixed::NotReleased);
-        assert_eq!(of(APP, true, &Keys::default(), Install::Other, anywhere), Fixed::NoKey);
-        assert_eq!(of(APP, true, &keys(), Install::Homebrew, anywhere), Fixed::PackageManager);
         assert_eq!(
-            of("/Users/kari/src/skald/target/release/skald", true, &keys(), Install::Other, anywhere),
+            of(APP, false, &keys(), Install::Other, anywhere),
+            Fixed::NotReleased
+        );
+        assert_eq!(
+            of(APP, true, &Keys::default(), Install::Other, anywhere),
+            Fixed::NoKey
+        );
+        assert_eq!(
+            of(APP, true, &keys(), Install::Homebrew, anywhere),
+            Fixed::PackageManager
+        );
+        assert_eq!(
+            of(
+                "/Users/kari/src/skald/target/release/skald",
+                true,
+                &keys(),
+                Install::Other,
+                anywhere
+            ),
             Fixed::Unsupported,
             "outside a bundle"
         );
@@ -227,18 +270,27 @@ mod tests {
             Fixed::Translocated
         );
         assert_eq!(
-            of(APP, true, &keys(), Install::Other, |path| path != Path::new("/Applications")),
+            of(APP, true, &keys(), Install::Other, |path| path
+                != Path::new("/Applications")),
             Fixed::ReadOnly,
             "a folder the user cannot write"
         );
         assert_eq!(
-            of(APP, true, &keys(), Install::Other, |path| !path.ends_with("Contents/MacOS")),
+            of(APP, true, &keys(), Install::Other, |path| !path
+                .ends_with("Contents/MacOS")),
             Fixed::ReadOnly,
             "a bundle another user owns"
         );
         for os in ["windows", "linux"] {
             assert_eq!(
-                Target::of(Path::new("/opt/skald/skald"), os, true, &keys(), Install::Other, anywhere),
+                Target::of(
+                    Path::new("/opt/skald/skald"),
+                    os,
+                    true,
+                    &keys(),
+                    Install::Other,
+                    anywhere
+                ),
                 Err(Fixed::Unsupported)
             );
         }
@@ -248,8 +300,14 @@ mod tests {
     fn each_system_has_its_archive() {
         let version: Version = "0.1.1".parse().unwrap();
         assert_eq!(archive(&version, "macos"), "Skald-0.1.1.zip");
-        assert_eq!(archive(&version, "windows"), "skald-0.1.1-windows-x86_64.zip");
-        assert_eq!(archive(&version, "linux"), "skald-0.1.1-linux-x86_64.tar.gz");
+        assert_eq!(
+            archive(&version, "windows"),
+            "skald-0.1.1-windows-x86_64.zip"
+        );
+        assert_eq!(
+            archive(&version, "linux"),
+            "skald-0.1.1-linux-x86_64.tar.gz"
+        );
     }
 
     #[cfg(unix)]

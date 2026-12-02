@@ -54,21 +54,41 @@ mod tests {
             checksum_of(&sums(), "skald-0.1.1-windows-x86_64.zip").unwrap()[0],
             0xbb
         );
-        assert_eq!(checksum_of(&sums(), "Skald-0.1.0.zip"), None, "another version");
+        assert_eq!(
+            checksum_of(&sums(), "Skald-0.1.0.zip"),
+            None,
+            "another version"
+        );
         assert_eq!(checksum_of(&sums(), "Skald-0.1.1"), None, "part of a name");
-        assert_eq!(checksum_of(&sums(), "skald-0.1.1.zip"), None, "another case");
+        assert_eq!(
+            checksum_of(&sums(), "skald-0.1.1.zip"),
+            None,
+            "another case"
+        );
     }
 
     #[test]
     fn reads_the_binary_mark_and_refuses_a_name_given_twice_or_a_bad_checksum() {
         assert!(checksum_of(&format!("{ZIP} *Skald-0.1.1.zip\n"), "Skald-0.1.1.zip").is_some());
         assert_eq!(
-            checksum_of(&format!("{ZIP}  Skald-0.1.1.zip\n{WINDOWS}  Skald-0.1.1.zip\n"), "Skald-0.1.1.zip"),
+            checksum_of(
+                &format!("{ZIP}  Skald-0.1.1.zip\n{WINDOWS}  Skald-0.1.1.zip\n"),
+                "Skald-0.1.1.zip"
+            ),
             None
         );
-        assert_eq!(checksum_of(&format!("{}  Skald-0.1.1.zip\n", &ZIP[1..]), "Skald-0.1.1.zip"), None);
         assert_eq!(
-            checksum_of(&format!("{}g  Skald-0.1.1.zip\n", &ZIP[1..]), "Skald-0.1.1.zip"),
+            checksum_of(
+                &format!("{}  Skald-0.1.1.zip\n", &ZIP[1..]),
+                "Skald-0.1.1.zip"
+            ),
+            None
+        );
+        assert_eq!(
+            checksum_of(
+                &format!("{}g  Skald-0.1.1.zip\n", &ZIP[1..]),
+                "Skald-0.1.1.zip"
+            ),
             None
         );
         assert_eq!(checksum_of("", "Skald-0.1.1.zip"), None);

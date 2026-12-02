@@ -13,8 +13,7 @@ use crate::version::Version;
 /// What the release workflow signs every Mac release with: Skald's identifier, a Developer ID certificate
 /// from Apple, and team `Q4LJS2JYGD`, whose grants the microphone and Accessibility follow (D-34).
 #[cfg(target_os = "macos")]
-const REQUIREMENT: &str =
-    r#"identifier "app.icebit.skald" and anchor apple generic and certificate leaf[subject.OU] = "Q4LJS2JYGD""#;
+const REQUIREMENT: &str = r#"identifier "app.icebit.skald" and anchor apple generic and certificate leaf[subject.OU] = "Q4LJS2JYGD""#;
 
 /// Unpacks `archive` beside the installed build, checks what it holds, and stages it.
 #[cfg(target_os = "macos")]
@@ -30,7 +29,9 @@ pub(crate) fn unpack(target: &Target, archive: &Path, version: &Version) -> Resu
         .output()
         .map_err(|error| Error::Unpack(format!("ditto: {error}")))?;
     if !output.status.success() {
-        return Err(Error::Unpack(String::from_utf8_lossy(&output.stderr).trim().to_string()));
+        return Err(Error::Unpack(
+            String::from_utf8_lossy(&output.stderr).trim().to_string(),
+        ));
     }
     let held: Vec<String> = fs::read_dir(&unpacked)
         .map_err(disk(&unpacked))?
@@ -38,7 +39,9 @@ pub(crate) fn unpack(target: &Target, archive: &Path, version: &Version) -> Resu
         .map(|entry| entry.file_name().to_string_lossy().into_owned())
         .collect();
     if held != ["Skald.app"] {
-        return Err(Error::Unpack(format!("it holds {held:?}, not Skald.app alone")));
+        return Err(Error::Unpack(format!(
+            "it holds {held:?}, not Skald.app alone"
+        )));
     }
     let app = unpacked.join("Skald.app");
     check_code(&app, REQUIREMENT)?;
@@ -62,7 +65,9 @@ pub(crate) fn unpack(target: &Target, archive: &Path, version: &Version) -> Resu
 
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn unpack(_: &Target, _: &Path, _: &Version) -> Result<Staged, Error> {
-    Err(Error::Unpack("Skald does not update itself on this system".into()))
+    Err(Error::Unpack(
+        "Skald does not update itself on this system".into(),
+    ))
 }
 
 /// The build staged beside the installed one, where it is newer than `running`.
@@ -82,7 +87,9 @@ pub fn swap(target: &Target, staged: &Staged) -> Result<(), Error> {
 
 #[cfg(not(target_os = "macos"))]
 pub fn swap(_: &Target, _: &Staged) -> Result<(), Error> {
-    Err(Error::Unpack("Skald does not update itself on this system".into()))
+    Err(Error::Unpack(
+        "Skald does not update itself on this system".into(),
+    ))
 }
 
 /// Deletes what an earlier update left beside the installed build: the build it replaced, and a download
@@ -99,6 +106,12 @@ pub fn tidy(target: &Target, running: &Version) -> Option<Version> {
     let _ = fs::remove_dir_all(&path);
     let _ = fs::remove_dir(&target.stage);
     found.filter(|version| version < running)
+}
+
+/// Deletes the staged build: the user turned updating off, or the check, after it was downloaded.
+pub fn discard(target: &Target) {
+    let _ = fs::remove_dir_all(target.staged());
+    let _ = fs::remove_dir(&target.stage);
 }
 
 /// Exchanges two folders on the same volume in one step.
@@ -144,7 +157,9 @@ fn check_code(app: &Path, requirement: &str) -> Result<(), Error> {
 /// The version a bundle's `Info.plist` gives, which packaging/macos/bundle.sh writes as XML.
 fn bundle_version(app: &Path) -> Option<String> {
     let plist = fs::read_to_string(app.join("Contents/Info.plist")).ok()?;
-    let after = plist.split("<key>CFBundleShortVersionString</key>").nth(1)?;
+    let after = plist
+        .split("<key>CFBundleShortVersionString</key>")
+        .nth(1)?;
     let value = after.trim_start().strip_prefix("<string>")?;
     Some(value.split("</string>").next()?.trim().to_string())
 }
@@ -185,7 +200,10 @@ mod tests {
     fn reads_the_version_the_bundle_gives() {
         let scratch = Scratch::new("plist");
         bundle(&scratch.0.join("Skald.app"), "0.1.1", "");
-        assert_eq!(bundle_version(&scratch.0.join("Skald.app")).as_deref(), Some("0.1.1"));
+        assert_eq!(
+            bundle_version(&scratch.0.join("Skald.app")).as_deref(),
+            Some("0.1.1")
+        );
         assert_eq!(bundle_version(&scratch.0.join("Other.app")), None);
     }
 
@@ -194,11 +212,18 @@ mod tests {
         let scratch = Scratch::new("pending");
         let target = target(&scratch, "0.1.1");
         bundle(&target.staged(), "0.1.2", "staged");
-        assert_eq!(pending(&target, &v("0.1.1")).map(|staged| staged.version), Some(v("0.1.2")));
+        assert_eq!(
+            pending(&target, &v("0.1.1")).map(|staged| staged.version),
+            Some(v("0.1.2"))
+        );
         assert_eq!(tidy(&target, &v("0.1.1")), None, "kept for the swap");
         assert!(target.staged().exists());
 
-        assert_eq!(pending(&target, &v("0.1.2")), None, "the same version is nothing to install");
+        assert_eq!(
+            pending(&target, &v("0.1.2")),
+            None,
+            "the same version is nothing to install"
+        );
         assert_eq!(tidy(&target, &v("0.1.2")), None);
         assert!(!target.staged().exists());
         assert!(!target.stage.exists(), "the empty stage goes too");
@@ -225,7 +250,11 @@ mod tests {
         bundle(&target.staged(), "0.1.2", "staged");
         exchange(&target.staged(), &target.installed).unwrap();
         assert_eq!(mark(&target.installed), "staged");
-        assert_eq!(mark(&target.staged()), "installed", "the old build is kept beside it");
+        assert_eq!(
+            mark(&target.staged()),
+            "installed",
+            "the old build is kept beside it"
+        );
         assert_eq!(tidy(&target, &v("0.1.2")), Some(v("0.1.1")));
         assert_eq!(mark(&target.installed), "staged");
     }
@@ -243,7 +272,10 @@ mod tests {
         assert!(matches!(swapped, Err(Error::Disk(_))));
         assert_eq!(mark(&target.installed), "installed");
         assert_eq!(mark(&target.staged()), "staged");
-        assert!(pending(&target, &v("0.1.1")).is_some(), "still there for the next try");
+        assert!(
+            pending(&target, &v("0.1.1")).is_some(),
+            "still there for the next try"
+        );
     }
 
     #[cfg(target_os = "macos")]
@@ -253,7 +285,10 @@ mod tests {
         let target = target(&scratch, "0.1.1");
         // /dev is a volume of its own on every Mac; nothing can be renamed into or out of it.
         let elsewhere = Path::new("/dev/null");
-        assert!(matches!(exchange(&target.installed, elsewhere), Err(Error::Disk(_))));
+        assert!(matches!(
+            exchange(&target.installed, elsewhere),
+            Err(Error::Disk(_))
+        ));
         assert_eq!(mark(&target.installed), "installed");
     }
 
@@ -263,13 +298,23 @@ mod tests {
         let calculator = Path::new("/System/Applications/Calculator.app");
         check_code(calculator, "anchor apple").unwrap();
         assert!(
-            matches!(check_code(calculator, REQUIREMENT), Err(Error::CodeSignature(_))),
+            matches!(
+                check_code(calculator, REQUIREMENT),
+                Err(Error::CodeSignature(_))
+            ),
             "Apple's app is not Skald's team's"
         );
         let scratch = Scratch::new("unsigned");
         let target = target(&scratch, "0.1.1");
-        assert!(matches!(check_code(&target.installed, REQUIREMENT), Err(Error::CodeSignature(_))));
-        assert!(REQUIREMENT.parse::<security_framework::os::macos::code_signing::SecRequirement>().is_ok());
+        assert!(matches!(
+            check_code(&target.installed, REQUIREMENT),
+            Err(Error::CodeSignature(_))
+        ));
+        assert!(
+            REQUIREMENT
+                .parse::<security_framework::os::macos::code_signing::SecRequirement>()
+                .is_ok()
+        );
     }
 
     #[cfg(target_os = "macos")]
@@ -287,11 +332,17 @@ mod tests {
             .status()
             .unwrap();
         assert!(status.success());
-        assert!(matches!(unpack(&target, &zip, &v("0.1.2")), Err(Error::CodeSignature(_))));
+        assert!(matches!(
+            unpack(&target, &zip, &v("0.1.2")),
+            Err(Error::CodeSignature(_))
+        ));
         assert!(!target.staged().exists());
 
         fs::write(&zip, "not a zip").unwrap();
-        assert!(matches!(unpack(&target, &zip, &v("0.1.2")), Err(Error::Unpack(_))));
+        assert!(matches!(
+            unpack(&target, &zip, &v("0.1.2")),
+            Err(Error::Unpack(_))
+        ));
         assert!(!target.staged().exists());
         assert_eq!(mark(&target.installed), "installed");
     }

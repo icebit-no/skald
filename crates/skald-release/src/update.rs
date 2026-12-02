@@ -53,11 +53,15 @@ impl fmt::Display for Error {
             Self::Connection(reason) => write!(f, "no answer from GitHub: {reason}"),
             Self::Status { file, code } => write!(f, "GitHub answered HTTP {code} for {file}"),
             Self::TooLarge(file) => write!(f, "{file} is larger than it can be"),
-            Self::Signature => f.write_str("SHA256SUMS.sig is not signed with a key this build trusts"),
+            Self::Signature => {
+                f.write_str("SHA256SUMS.sig is not signed with a key this build trusts")
+            }
             Self::NotListed(file) => write!(f, "SHA256SUMS does not name {file} once"),
             Self::Checksum(file) => write!(f, "{file} does not match its checksum in SHA256SUMS"),
             Self::Unpack(reason) => write!(f, "the archive could not be unpacked: {reason}"),
-            Self::CodeSignature(reason) => write!(f, "the new build's code signature was refused: {reason}"),
+            Self::CodeSignature(reason) => {
+                write!(f, "the new build's code signature was refused: {reason}")
+            }
             Self::Version { offered, found } => {
                 write!(f, "the new build says version {found}, not {offered}")
             }
@@ -112,8 +116,11 @@ impl<F: Fetch> Updater<F> {
         self.fetch
             .fetch(&url(version, "SHA256SUMS"), MOST_SUMS, &mut sums)?;
         let mut signature = Vec::new();
-        self.fetch
-            .fetch(&url(version, "SHA256SUMS.sig"), MOST_SIGNATURE, &mut signature)?;
+        self.fetch.fetch(
+            &url(version, "SHA256SUMS.sig"),
+            MOST_SIGNATURE,
+            &mut signature,
+        )?;
         if !self.keys.verify(&sums, &signature) {
             return Err(Error::Signature);
         }
@@ -212,7 +219,10 @@ pub(crate) mod tests {
     impl Fetch for Served {
         fn fetch(&self, url: &str, most: u64, into: &mut dyn Write) -> Result<(), Error> {
             let file = url.rsplit('/').next().unwrap().to_string();
-            let bytes = self.0.get(url).ok_or(Error::Status { file: file.clone(), code: 404 })?;
+            let bytes = self.0.get(url).ok_or(Error::Status {
+                file: file.clone(),
+                code: 404,
+            })?;
             crate::download::copy(&mut bytes.as_slice(), into, most, &file)
         }
     }
@@ -277,12 +287,17 @@ pub(crate) mod tests {
         served.0.remove(&url(&version, "SHA256SUMS.sig"));
         let updater = Updater::new(served, listed(&[&signer]));
         assert!(
-            matches!(updater.download(&target, &version), Err(Error::Status { code: 404, .. })),
+            matches!(
+                updater.download(&target, &version),
+                Err(Error::Status { code: 404, .. })
+            ),
             "a release without a signature"
         );
 
         let mut served = release("0.1.1", b"zip", &signer);
-        served.0.insert(url(&version, "Skald-0.1.1.zip"), b"another zip".to_vec());
+        served
+            .0
+            .insert(url(&version, "Skald-0.1.1.zip"), b"another zip".to_vec());
         let updater = Updater::new(served, listed(&[&signer]));
         assert_eq!(
             updater.download(&target, &version),
@@ -309,7 +324,9 @@ pub(crate) mod tests {
         let target = target(&scratch);
         let signer = pair(1);
         let mut served = release("0.1.1", b"zip", &signer);
-        served.0.insert(url(&v("0.1.1"), "Skald-0.1.1.zip"), b"tampered".to_vec());
+        served
+            .0
+            .insert(url(&v("0.1.1"), "Skald-0.1.1.zip"), b"tampered".to_vec());
         let updater = Updater::new(served, listed(&[&signer]));
         assert!(updater.stage(&target, &v("0.1.1")).is_err());
         assert!(!target.downloads().exists());
@@ -328,7 +345,10 @@ pub(crate) mod tests {
         fs::set_permissions(&target.stage, fs::Permissions::from_mode(0o555)).unwrap();
         let signer = pair(1);
         let updater = Updater::new(release("0.1.1", b"zip", &signer), listed(&[&signer]));
-        assert!(matches!(updater.stage(&target, &v("0.1.1")), Err(Error::Disk(_))));
+        assert!(matches!(
+            updater.stage(&target, &v("0.1.1")),
+            Err(Error::Disk(_))
+        ));
         assert!(target.installed().exists());
     }
 }

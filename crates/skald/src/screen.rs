@@ -13,7 +13,7 @@ use skald_core::state::State;
 use skald_firstrun::{MicrophoneProblem, TestDictation, TestFailure};
 use skald_models::MODELS;
 use skald_release::{Install, Release, Version};
-use skald_settings::{Change, HyprlandConfig, ModelState, SettingsModel, TokenCounter};
+use skald_settings::{Change, HyprlandConfig, ModelState, SettingsModel, TokenCounter, Updating};
 use skald_tray::{Action as TrayAction, Activity, Microphone, TrayModel};
 
 use crate::events::{Ending, Event, MicrophoneList};
@@ -50,6 +50,8 @@ pub(crate) struct Changed {
     pub(crate) settings: bool,
     /// «Se etter nye versjoner» was turned on or off (D-98).
     pub(crate) release_check: bool,
+    /// «Se etter nye versjoner» or «Oppdater Skald automatisk» was turned on or off (D-99).
+    pub(crate) self_update: bool,
 }
 
 #[derive(Debug)]
@@ -80,6 +82,8 @@ pub(crate) struct Screen {
     /// A release newer than this build, which Om and the menu tell of, while «Se etter nye versjoner» is on
     /// (D-98).
     new_release: Option<Release>,
+    /// How far Skald has come updating itself; `None` where it cannot replace itself (D-99).
+    updating: Option<Updating>,
 }
 
 impl Default for Screen {
@@ -99,6 +103,7 @@ impl Default for Screen {
             build: env!("CARGO_PKG_VERSION").parse().ok(),
             install: Install::Other,
             new_release: None,
+            updating: None,
         }
     }
 }
@@ -117,6 +122,49 @@ impl Screen {
 
     pub(crate) fn checks_for_new_versions(&self) -> bool {
         self.config.check_for_new_versions
+    }
+
+    /// This Skald can replace itself where it lies (D-99).
+    pub(crate) fn can_update_itself(&mut self) {
+        self.updating = Some(Updating::Idle);
+    }
+
+    /// Where Skald can replace itself: how far it has come.
+    pub(crate) fn updating(&self) -> Option<&Updating> {
+        self.updating.as_ref()
+    }
+
+    /// Takes how far Skald has come updating itself; nothing where it cannot replace itself.
+    pub(crate) fn set_updating(&mut self, updating: Updating) -> Changed {
+        let Some(now) = &mut self.updating else {
+            return Changed::default();
+        };
+        let changed = *now != updating;
+        *now = updating;
+        Changed {
+            settings: changed,
+            ..Changed::default()
+        }
+    }
+
+    /// Skald downloads the newer release the check finds: it can replace itself, and both switches are on.
+    pub(crate) fn updates_itself(&self) -> bool {
+        self.updating.is_some()
+            && self.config.check_for_new_versions
+            && self.config.update_automatically
+    }
+
+    pub(crate) fn new_release(&self) -> Option<&Release> {
+        self.new_release.as_ref()
+    }
+
+    /// A take is recording, or its text is not yet inserted.
+    pub(crate) fn taking(&self) -> bool {
+        self.recording || self.carving > 0
+    }
+
+    pub(crate) fn loading_model(&self) -> bool {
+        self.loading_model.is_some()
     }
 
     /// Takes the newest release GitHub names. It is kept only when it is newer than this build and the
@@ -237,6 +285,8 @@ impl Screen {
             language: config.language != self.config.language,
             settings: config != self.config,
             release_check: config.check_for_new_versions != self.config.check_for_new_versions,
+            self_update: config.check_for_new_versions != self.config.check_for_new_versions
+                || config.update_automatically != self.config.update_automatically,
         };
         // Turned off, Om and the menu stop telling of a release at once.
         if !config.check_for_new_versions {
@@ -296,6 +346,10 @@ impl Screen {
                 .new_release
                 .as_ref()
                 .map(|release| release.version.to_string()),
+            restart_version: match &self.updating {
+                Some(Updating::Ready(version)) => Some(version.to_string()),
+                _ => None,
+            },
         }
     }
 
@@ -321,6 +375,7 @@ impl Screen {
             version: env!("CARGO_PKG_VERSION").to_owned(),
             new_release: self.new_release.clone(),
             install: self.install,
+            updating: self.updating.clone(),
             compute: self.compute.map(|compute| match compute {
                 skald_engine::Compute::Metal => skald_settings::Compute::Metal,
                 skald_engine::Compute::Vulkan => skald_settings::Compute::Vulkan,
@@ -348,6 +403,7 @@ pub(crate) fn change_for(action: &TrayAction) -> Option<Change> {
         TrayAction::CopyText(_)
         | TrayAction::OpenSettings
         | TrayAction::OpenAbout
+        | TrayAction::RestartToUpdate
         | TrayAction::Quit => None,
     }
 }
@@ -845,6 +901,49 @@ mod tests {
     }
 
     #[test]
+    fn skald_updates_itself_only_where_it_can_and_both_switches_are_on() {
+        let mut screen = Screen::default();
+        assert!(
+            !screen.updates_itself(),
+            "a build that cannot replace itself"
+        );
+        assert_eq!(
+            screen.set_updating(Updating::Ready("0.1.1".parse().unwrap())),
+            Changed::default(),
+            "nothing to show where it cannot"
+        );
+        screen.can_update_itself();
+        assert!(screen.updates_itself());
+        let mut off = (*screen.config).clone();
+        off.update_automatically = false;
+        let changed = screen.set_config(Arc::new(off.clone()));
+        assert!(changed.self_update && !changed.release_check);
+        assert!(!screen.updates_itself());
+        off.update_automatically = true;
+        off.check_for_new_versions = false;
+        screen.set_config(Arc::new(off));
+        assert!(
+            !screen.updates_itself(),
+            "with the check off nothing is found"
+        );
+    }
+
+    #[test]
+    fn a_downloaded_release_shows_as_the_restart_in_the_menu_and_om() {
+        let mut screen = Screen::default();
+        screen.can_update_itself();
+        let changed = screen.set_updating(Updating::Ready("0.1.1".parse().unwrap()));
+        assert!(changed.settings);
+        assert_eq!(screen.tray().restart_version.as_deref(), Some("0.1.1"));
+        assert_eq!(
+            screen.settings(BTreeMap::new(), None, None).updating,
+            Some(Updating::Ready("0.1.1".parse().unwrap()))
+        );
+        screen.set_updating(Updating::Idle);
+        assert_eq!(screen.tray().restart_version, None);
+    }
+
+    #[test]
     fn turning_the_check_off_forgets_the_release_and_ignores_an_answer_on_its_way() {
         let mut screen = Screen {
             build: Some("0.1.0".parse().unwrap()),
@@ -891,6 +990,7 @@ mod tests {
             TrayAction::CopyText("Hei.".into()),
             TrayAction::OpenSettings,
             TrayAction::OpenAbout,
+            TrayAction::RestartToUpdate,
             TrayAction::Quit,
         ] {
             assert_eq!(change_for(&action), None, "{action:?}");

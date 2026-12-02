@@ -31,6 +31,8 @@ pub enum Action {
     },
     /// «Tøm historikken», asked twice: every text goes, in memory and on disk.
     ClearHistory,
+    /// «Start på nytt» under a downloaded release: Skald restarts into it once no take is running (D-99).
+    RestartToUpdate,
 }
 
 /// One change to the configuration. Each has a command in `skald` that makes the same change.
@@ -49,6 +51,8 @@ pub enum Change {
     StartAtLogin(bool),
     /// «Se etter nye versjoner» in Om (D-98).
     CheckForNewVersions(bool),
+    /// «Oppdater Skald automatisk» in Om (D-99).
+    UpdateAutomatically(bool),
     /// «Lyd når opptaket starter og slutter» (D-64).
     SoundSet(SoundSet),
     /// How many of the latest texts are kept (D-79).
@@ -90,6 +94,7 @@ impl Change {
             Self::CopyToClipboard(on) => config.copy_to_clipboard = *on,
             Self::StartAtLogin(on) => config.start_at_login = *on,
             Self::CheckForNewVersions(on) => config.check_for_new_versions = *on,
+            Self::UpdateAutomatically(on) => config.update_automatically = *on,
             Self::SoundSet(set) => config.set_sound_set(set.clone()),
             Self::HistorySize(size) => config.history_size = *size,
             Self::Sentence(sentence) => config.vocabulary.sentence = sentence.trim().to_owned(),

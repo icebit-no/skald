@@ -46,6 +46,7 @@ use crate::say::{Exit, Line, Printer, report_lines};
 use crate::shell;
 use crate::signals;
 use crate::sounds::{Chime, Player};
+use crate::update::{self, AtStart};
 
 /// The longest the loop waits for a key before it looks at everything else.
 const TICK: Duration = Duration::from_millis(100);
@@ -181,6 +182,11 @@ fn run_app(options: Options) -> Result<(), Exit> {
     let printer = Printer {
         verbose: options.verbose,
     };
+    let target = match update::at_start(&printer) {
+        AtStart::Replaced => return Ok(()),
+        AtStart::Updatable(target) => Some(target),
+        AtStart::Fixed => None,
+    };
     let paths = files::paths(options.dir.as_deref())?;
     let first_run = first_run(&options, &paths)?;
     let (events, inbox) = async_channel::unbounded();
@@ -200,7 +206,7 @@ fn run_app(options: Options) -> Result<(), Exit> {
             }
         }
     };
-    shell::run(start, launcher, inbox, paths, printer)
+    shell::run(start, launcher, inbox, paths, printer, target)
 }
 
 /// The first-run window's model when the configured model or a permission is missing (docs/design.md,

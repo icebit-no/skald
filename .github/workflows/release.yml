@@ -49,6 +49,9 @@ env:
   CARGO_TERM_COLOR: always
   # Every Mac release is signed by this team, since the microphone and Accessibility grants follow it (D-34).
   APPLE_TEAM_ID: Q4LJS2JYGD
+  # Marks what this workflow builds as a release, which may update itself where no package manager installed it
+  # (D-99); a build from the source lacks it.
+  SKALD_RELEASE_BUILD: '1'
 
 # A dry run skips the approval and a release skips the rehearsal, and GitHub skips every job after a skipped one
 # unless the job's condition says otherwise. So each job after the approval runs when the run is not cancelled

@@ -9,6 +9,7 @@
 //! way. Nothing else is contacted.
 
 mod download;
+mod idle;
 mod install;
 mod keys;
 mod latest;
@@ -20,11 +21,12 @@ mod update;
 mod version;
 
 pub use download::{Downloader, Fetch};
+pub use idle::{Moment, NO_INPUT_FOR, NO_TAKE_FOR, quiet};
 pub use install::Install;
 pub use keys::Keys;
 pub use latest::{Checker, Error, LATEST_URL, Release, parse};
 pub use place::{Fixed, RELEASED, Target};
 pub use schedule::{EVERY, FIRST_AFTER, Schedule};
-pub use stage::{pending, swap, tidy};
+pub use stage::{discard, pending, swap, tidy};
 pub use update::{Error as UpdateError, Staged, Updater};
 pub use version::{NotAVersion, Version};

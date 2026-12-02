@@ -1,11 +1,12 @@
-//! Om: the version, a newer release and how to update to it, the models and the engine with their licences
-//! and who made them, the source, and «Se etter nye versjoner» (docs/design.md, Settings).
+//! Om: the version, a newer release and how to update to it or how far Skald has come updating itself, the
+//! models and the engine with their licences and who made them, the source, and «Se etter nye versjoner» with
+//! «Oppdater Skald automatisk» (docs/design.md, Settings).
 
 use skald_core::config::Language;
 use skald_models::{MODELS, ModelFile};
 
 use crate::action::Change;
-use crate::model::SettingsModel;
+use crate::model::{SettingsModel, Updating};
 
 pub const SOURCE: &str = "https://github.com/icebit-no/skald";
 
@@ -24,6 +25,8 @@ pub struct AboutTab {
     pub new_version: Option<NewVersion>,
     /// «Se etter nye versjoner».
     pub check_for_new_versions: bool,
+    /// «Oppdater Skald automatisk», shown only where Skald can replace itself (D-99).
+    pub update_automatically: Option<bool>,
     pub models: Vec<Credit>,
     pub engine: Vec<Credit>,
     /// Under «Motoren»: what the loaded model computes on, naming Metal or Vulkan, which Talemodell's badge
@@ -56,6 +59,10 @@ pub enum Update {
     Command(&'static str),
     /// The release's page on GitHub, where Skald cannot tell that a package manager installed it.
     Page(String),
+    /// Nothing to do while Skald downloads the release.
+    Wait,
+    /// «Start på nytt», once the release is downloaded and staged.
+    Restart,
 }
 
 /// The heading of the section that holds the switch.
@@ -75,6 +82,25 @@ pub fn new_versions_help(say: Language) -> &'static str {
 
 pub fn check_label(say: Language) -> &'static str {
     say.pick("Se etter nye versjoner", "Sjå etter nye versjonar")
+}
+
+pub fn update_label(say: Language) -> &'static str {
+    say.pick("Oppdater Skald automatisk", "Oppdater Skald automatisk")
+}
+
+/// Under «Oppdater Skald automatisk», in the quiet colour of help: what it downloads, from where, and when
+/// the new version takes the old one's place.
+pub fn update_help(say: Language) -> &'static str {
+    say.pick(
+        "Skald laster ned nye versjoner fra GitHub, sjekker signaturen og bytter til den nye når Skald \
+         starter på nytt, avsluttes eller ikke er i bruk. Ingenting annet sendes.",
+        "Skald lastar ned nye versjonar frå GitHub, sjekkar signaturen og byter til den nye når Skald \
+         startar på nytt, blir avslutta eller ikkje er i bruk. Ingenting anna blir sendt.",
+    )
+}
+
+pub fn restart_label(say: Language) -> &'static str {
+    say.pick("Start på nytt", "Start på nytt")
 }
 
 /// What a screen reader says for Om's tab while its gold dot marks a newer release.
@@ -128,33 +154,64 @@ impl AboutTab {
     /// In the interface's language (D-66).
     pub fn of(model: &SettingsModel) -> Self {
         let say = model.config.language;
-        let new_version = model
-            .new_release
-            .as_ref()
-            .filter(|_| model.config.check_for_new_versions)
-            .map(|release| {
-                let version = &release.version;
-                match model.install.update() {
-                    Some((manager, command)) => NewVersion {
-                        line: say.pick(
-                            format!("Versjon {version} er ute. Oppdater med {manager}:"),
-                            format!("Versjon {version} er ute. Oppdater med {manager}:"),
-                        ),
-                        update: Update::Command(command),
-                    },
-                    None => NewVersion {
-                        line: say.pick(
-                            format!("Versjon {version} er ute. Last ned fra GitHub:"),
-                            format!("Versjon {version} er ute. Last ned frå GitHub:"),
-                        ),
-                        update: Update::Page(release.page()),
-                    },
-                }
-            });
+        let checking = model.config.check_for_new_versions;
+        let new_version = match &model.updating {
+            Some(Updating::Ready(version)) => Some(NewVersion {
+                line: say.pick(
+                    format!("Versjon {version} er klar og installeres når Skald starter på nytt."),
+                    format!("Versjon {version} er klar og blir installert når Skald startar på nytt."),
+                ),
+                update: Update::Restart,
+            }),
+            Some(Updating::Downloading(version)) if checking => Some(NewVersion {
+                line: say.pick(
+                    format!("Versjon {version} er ute og lastes ned …"),
+                    format!("Versjon {version} er ute og blir lasta ned …"),
+                ),
+                update: Update::Wait,
+            }),
+            Some(Updating::Failed(version)) if checking => Some(NewVersion {
+                line: say.pick(
+                    format!("Versjon {version} kunne ikke installeres automatisk. Last ned fra GitHub:"),
+                    format!("Versjon {version} kunne ikkje installerast automatisk. Last ned frå GitHub:"),
+                ),
+                update: Update::Page(skald_release::Release { version: version.clone() }.page()),
+            }),
+            _ => None,
+        };
+        let new_version = new_version.or_else(|| {
+            model
+                .new_release
+                .as_ref()
+                .filter(|_| checking)
+                .map(|release| {
+                    let version = &release.version;
+                    match model.install.update() {
+                        Some((manager, command)) => NewVersion {
+                            line: say.pick(
+                                format!("Versjon {version} er ute. Oppdater med {manager}:"),
+                                format!("Versjon {version} er ute. Oppdater med {manager}:"),
+                            ),
+                            update: Update::Command(command),
+                        },
+                        None => NewVersion {
+                            line: say.pick(
+                                format!("Versjon {version} er ute. Last ned fra GitHub:"),
+                                format!("Versjon {version} er ute. Last ned frå GitHub:"),
+                            ),
+                            update: Update::Page(release.page()),
+                        },
+                    }
+                })
+        });
         Self {
             version: format!("Versjon {}", model.version),
             new_version,
-            check_for_new_versions: model.config.check_for_new_versions,
+            check_for_new_versions: checking,
+            update_automatically: model
+                .updating
+                .as_ref()
+                .map(|_| model.config.update_automatically),
             models: MODELS
                 .iter()
                 .map(|entry| Credit {
@@ -178,9 +235,17 @@ impl AboutTab {
         Change::CheckForNewVersions(!self.check_for_new_versions)
     }
 
-    /// Whether the tab carries the gold dot: a newer release is known and the switch is on.
+    /// «Oppdater Skald automatisk» flipped; `None` where it is not shown.
+    pub fn toggle_update(&self) -> Option<Change> {
+        self.update_automatically
+            .map(|on| Change::UpdateAutomatically(!on))
+    }
+
+    /// Whether the tab carries the gold dot: a newer release is known and the switch is on, or one is
+    /// downloaded and waits for a restart.
     pub fn is_marked(model: &SettingsModel) -> bool {
-        model.new_release.is_some() && model.config.check_for_new_versions
+        (model.new_release.is_some() && model.config.check_for_new_versions)
+            || matches!(model.updating, Some(Updating::Ready(_)))
     }
 }
 
@@ -285,6 +350,119 @@ mod tests {
         for say in [Language::Bokmal, Language::Nynorsk] {
             assert!(new_versions_help(say).contains("GitHub"));
             assert!(new_versions_help(say).contains("IP-adress"));
+        }
+    }
+
+    fn updating(state: Updating, say: Language) -> SettingsModel {
+        let mut model = with_release(Install::Other, say);
+        model.updating = Some(state);
+        model
+    }
+
+    fn v(text: &str) -> skald_release::Version {
+        text.parse().unwrap()
+    }
+
+    #[test]
+    fn where_skald_updates_itself_om_says_how_far_it_has_come() {
+        let tab = AboutTab::of(&updating(
+            Updating::Downloading(v("0.1.1")),
+            Language::Bokmal,
+        ));
+        assert_eq!(
+            tab.new_version,
+            Some(NewVersion {
+                line: "Versjon 0.1.1 er ute og lastes ned …".into(),
+                update: Update::Wait,
+            })
+        );
+        let tab = AboutTab::of(&updating(
+            Updating::Downloading(v("0.1.1")),
+            Language::Nynorsk,
+        ));
+        assert_eq!(
+            tab.new_version.unwrap().line,
+            "Versjon 0.1.1 er ute og blir lasta ned …"
+        );
+
+        let tab = AboutTab::of(&updating(Updating::Ready(v("0.1.1")), Language::Bokmal));
+        assert_eq!(
+            tab.new_version,
+            Some(NewVersion {
+                line: "Versjon 0.1.1 er klar og installeres når Skald starter på nytt.".into(),
+                update: Update::Restart,
+            })
+        );
+        let ready = updating(Updating::Ready(v("0.1.1")), Language::Nynorsk);
+        assert_eq!(
+            AboutTab::of(&ready).new_version.unwrap().line,
+            "Versjon 0.1.1 er klar og blir installert når Skald startar på nytt."
+        );
+        assert!(AboutTab::is_marked(&ready));
+
+        let tab = AboutTab::of(&updating(Updating::Failed(v("0.1.1")), Language::Nynorsk));
+        assert_eq!(
+            tab.new_version,
+            Some(NewVersion {
+                line: "Versjon 0.1.1 kunne ikkje installerast automatisk. Last ned frå GitHub:"
+                    .into(),
+                update: Update::Page(
+                    "https://github.com/icebit-no/skald/releases/tag/v0.1.1".into()
+                ),
+            })
+        );
+
+        let tab = AboutTab::of(&updating(Updating::Idle, Language::Bokmal));
+        assert_eq!(
+            tab.new_version.unwrap().update,
+            Update::Page("https://github.com/icebit-no/skald/releases/tag/v0.1.1".into()),
+            "turned off, it is D-98's notice"
+        );
+    }
+
+    #[test]
+    fn the_update_switch_shows_only_where_skald_can_replace_itself() {
+        let mut model = updating(Updating::Idle, Language::Bokmal);
+        let tab = AboutTab::of(&model);
+        assert_eq!(tab.update_automatically, Some(true), "on by default");
+        assert_eq!(
+            tab.toggle_update(),
+            Some(Change::UpdateAutomatically(false))
+        );
+        model.config.update_automatically = false;
+        assert_eq!(
+            AboutTab::of(&model).toggle_update(),
+            Some(Change::UpdateAutomatically(true))
+        );
+        let homebrew = with_release(Install::Homebrew, Language::Bokmal);
+        assert_eq!(AboutTab::of(&homebrew).update_automatically, None);
+        assert_eq!(AboutTab::of(&homebrew).toggle_update(), None);
+    }
+
+    #[test]
+    fn a_downloaded_release_waits_for_its_restart_with_the_check_off() {
+        let mut model = updating(Updating::Ready(v("0.1.1")), Language::Bokmal);
+        model.config.check_for_new_versions = false;
+        assert_eq!(
+            AboutTab::of(&model).new_version.unwrap().update,
+            Update::Restart
+        );
+        model.updating = Some(Updating::Downloading(v("0.1.1")));
+        assert_eq!(AboutTab::of(&model).new_version, None);
+    }
+
+    #[test]
+    fn the_update_switch_is_worded_in_both_standards() {
+        assert_eq!(update_label(Language::Nynorsk), "Oppdater Skald automatisk");
+        assert_eq!(restart_label(Language::Nynorsk), "Start på nytt");
+        assert!(
+            update_help(Language::Bokmal).starts_with("Skald laster ned nye versjoner fra GitHub")
+        );
+        assert!(
+            update_help(Language::Nynorsk).starts_with("Skald lastar ned nye versjonar frå GitHub")
+        );
+        for say in [Language::Bokmal, Language::Nynorsk] {
+            assert!(update_help(say).contains("signaturen"));
         }
     }
 

@@ -91,7 +91,10 @@ pub(crate) mod tests {
             !keys.verify(sums, other.sign(sums).as_ref()),
             "a key not listed"
         );
-        assert!(!keys.verify(sums, &[0; 64]), "64 bytes that are no signature");
+        assert!(
+            !keys.verify(sums, &[0; 64]),
+            "64 bytes that are no signature"
+        );
         assert!(!keys.verify(sums, b""), "no signature");
         assert!(
             !Keys::default().verify(sums, signature.as_ref()),
@@ -109,7 +112,11 @@ pub(crate) mod tests {
 
     #[test]
     fn a_line_that_is_not_a_key_is_refused() {
-        for line in ["not base64!", "AAAA", "QShIPQUsmZxL51HJKb7JrKFKAAK34bPeOQs/hmsYIIkA"] {
+        for line in [
+            "not base64!",
+            "AAAA",
+            "QShIPQUsmZxL51HJKb7JrKFKAAK34bPeOQs/hmsYIIkA",
+        ] {
             assert_eq!(Keys::parse(line), Err(line.to_string()));
         }
         assert!(Keys::parse("# only comments\n\n").unwrap().is_empty());

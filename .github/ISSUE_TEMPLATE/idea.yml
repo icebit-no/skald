@@ -1,0 +1,42 @@
+name: Idea
+description: Something Skald could do, or do better.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You may write in Norwegian or English. Skald is Norwegian only and keeps everything on your machine, so an idea that changes either is outside what Skald is ([CONTRIBUTING.md](https://github.com/icebit-no/skald/blob/main/CONTRIBUTING.md)).
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: What you are trying to do, and what stops you or slows you down today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How Skald could help. A sketch, a screenshot or an example dictation is welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today instead
+  - type: input
+    id: version
+    attributes:
+      label: Skald version
+      description: What `skald --version` prints, or the version at the top of Om in the settings window.
+      placeholder: skald 0.1.0
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      description: The systems the idea is about.
+      multiple: true
+      options:
+        - macOS
+        - Windows
+        - Linux

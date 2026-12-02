@@ -2,7 +2,8 @@
 //! Overlay; the drawings of round 2). Runepinne and Smidd jern look the same in light and dark mode; Rund
 //! follows the system's appearance and carves in the Viking themes' gold (D-68). System is the system's own
 //! look (D-87): on Omarchy a box in the current theme's colours and the monospace font, carving in its accent;
-//! where Skald has no look of the system's own yet, it draws as Rund.
+//! on Windows 11 a Fluent flyout in acrylic, carving in the system's accent colour (D-92); where Skald has no
+//! look of the system's own yet, it draws as Rund.
 
 use gpui_kit::{FontWeight, Rgba};
 use skald_core::color::Rgb;
@@ -36,13 +37,36 @@ impl Choice {
         }
     }
 
-    /// How the choice draws: System takes the desktop's look where Skald knows it, and is Rund elsewhere.
+    /// How the choice draws: System takes the desktop's look where Skald knows it — Omarchy's theme, or
+    /// Windows with the accent colour it has now — and is Rund elsewhere.
     pub fn drawn(self, desktop: Option<Desktop>) -> Theme {
         match self {
             Choice::Runepinne => Theme::Runepinne,
             Choice::SmiddJern => Theme::SmiddJern,
             Choice::Rund => Theme::Rund,
-            Choice::System => desktop.map_or(Theme::Rund, Theme::Omarchy),
+            Choice::System => match desktop {
+                Some(desktop) => Theme::Omarchy(desktop),
+                None if cfg!(windows) => Theme::Windows(native::accent()),
+                None => Theme::Rund,
+            },
+        }
+    }
+}
+
+/// The system's accent colour as Windows shades it for a control: its lighter shade (Light 2) for a dark
+/// surface and its darker one (Dark 1) for a light surface, as Fluent's accent fill takes them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Accent {
+    pub on_dark: Rgb,
+    pub on_light: Rgb,
+}
+
+impl Default for Accent {
+    /// Windows 11's own blue, for when the accent cannot be read.
+    fn default() -> Self {
+        Self {
+            on_dark: Rgb::from_hex(0x4cc2ff),
+            on_light: Rgb::from_hex(0x0067c0),
         }
     }
 }
@@ -73,11 +97,15 @@ pub(crate) enum Theme {
     Rund,
     /// System on Omarchy.
     Omarchy(Desktop),
+    /// System on Windows, in the accent colour Windows has now.
+    Windows(Accent),
 }
 
 pub(crate) struct Style {
     pub family: &'static str,
     pub size: f32,
+    /// The elapsed time's size; the theme's size, but where the time is set larger.
+    pub time_size: f32,
     pub strong: FontWeight,
     /// The text's baseline, from the pill's top.
     pub baseline: f32,
@@ -107,6 +135,18 @@ pub(crate) struct Style {
     /// The chisel line's top and bottom.
     pub chisel_span: (f32, f32),
     pub plate: Plate,
+    /// The hint's keys drawn as key caps, «slipp [Ctrl]», rather than named in words.
+    pub keycaps: Option<Keycap>,
+    /// An outlined info icon before a message, in this colour.
+    pub message_icon: Option<Rgba>,
+}
+
+/// A key cap in the hint: a face, an edge 1 pt wide and 2 pt at the bottom, and the key's name.
+#[derive(Clone, Copy)]
+pub(crate) struct Keycap {
+    pub face: Rgba,
+    pub edge: Rgba,
+    pub text: Rgba,
 }
 
 /// How a mark is laid down.
@@ -137,6 +177,9 @@ pub(crate) enum Ember {
     Flat { red: Rgba },
     /// A small square in the theme's red, and a padlock drawn in outline in its accent.
     Square { red: Rgba, lock: Rgba },
+    /// A plain round dot in Fluent's critical red, and a padlock drawn in outline with rounded corners in
+    /// the accent, as Fluent's icons are drawn.
+    Fluent { red: Rgba, lock: Rgba },
 }
 
 pub(crate) enum Chisel {
@@ -173,7 +216,22 @@ pub(crate) enum Plate {
         radius: f32,
         title: Option<Title>,
     },
+    /// Windows' acrylic as a flyout has it: the window's own blur, which Windows rounds to its corners, a
+    /// tint over it and a hairline stroke inside the edge.
+    Acrylic {
+        /// What the acrylic looks like where it is not behind the pill, as in the settings window's
+        /// preview: flattened to one colour, as Windows draws it with transparency effects off.
+        material: Rgba,
+        tint: Rgba,
+        stroke: Rgba,
+        /// The flyout's shadow, drawn only where the pill stands on another window: the overlay's window
+        /// is the pill's own size, and Windows gives a pop-up no shadow (D-92).
+        shadow: Rgba,
+    },
 }
+
+/// The corners Windows 11 rounds a flyout to, and the overlay's window with it.
+pub(crate) const ACRYLIC_RADIUS: f32 = 8.0;
 
 /// «skald» in the box's top border.
 #[derive(Clone, Copy)]
@@ -203,13 +261,14 @@ const GOLD_ON_LIGHT: u32 = 0x8a6417;
 const SYSTEM_FONT: &str = ".SystemUIFont";
 
 impl Style {
-    /// The theme's style; `dark` is the system's appearance, which only Rund follows.
+    /// The theme's style; `dark` is the system's appearance, which Rund and System on Windows follow.
     pub fn of(theme: Theme, dark: bool) -> Style {
         match theme {
             Theme::Runepinne => runepinne(),
             Theme::SmiddJern => smidd_jern(),
             Theme::Rund => rund(dark),
             Theme::Omarchy(desktop) => omarchy(&desktop),
+            Theme::Windows(accent) => windows(accent, dark),
         }
     }
 }
@@ -245,6 +304,7 @@ fn runepinne() -> Style {
     Style {
         family: ALEGREYA_SANS,
         size: 14.5,
+        time_size: 14.5,
         strong: FontWeight::MEDIUM,
         baseline: MIDDLE + 4.8,
         digit: 7.4,
@@ -268,6 +328,8 @@ fn runepinne() -> Style {
         chisel: Chisel::Knife,
         chisel_span: (2.5, H - 4.5),
         plate: Plate::Oak,
+        keycaps: None,
+        message_icon: None,
     }
 }
 
@@ -275,6 +337,7 @@ fn smidd_jern() -> Style {
     Style {
         family: ALEGREYA_SANS,
         size: 14.5,
+        time_size: 14.5,
         strong: FontWeight::MEDIUM,
         baseline: MIDDLE + 4.8,
         digit: 7.4,
@@ -296,6 +359,8 @@ fn smidd_jern() -> Style {
         chisel: Chisel::Glow,
         chisel_span: (5.0, H - 5.0),
         plate: Plate::Iron,
+        keycaps: None,
+        message_icon: None,
     }
 }
 
@@ -335,6 +400,7 @@ fn rund(dark: bool) -> Style {
     Style {
         family: SYSTEM_FONT,
         size: 13.0,
+        time_size: 13.0,
         strong: FontWeight::MEDIUM,
         baseline: MIDDLE + 4.6,
         digit: 8.0,
@@ -356,6 +422,8 @@ fn rund(dark: bool) -> Style {
         chisel: Chisel::Line(gold),
         chisel_span: (10.0, H - 10.0),
         plate: glass,
+        keycaps: None,
+        message_icon: None,
     }
 }
 
@@ -379,6 +447,7 @@ fn omarchy(desktop: &Desktop) -> Style {
     Style {
         family: native::monospace_family(),
         size: 12.5,
+        time_size: 12.5,
         strong: FontWeight::NORMAL,
         baseline: MIDDLE + 4.4,
         // A monospace font gives every figure, and the colon, 0.6 em.
@@ -415,6 +484,114 @@ fn omarchy(desktop: &Desktop) -> Style {
                 ground: background,
             }),
         },
+        keycaps: None,
+        message_icon: None,
+    }
+}
+
+/// Windows' acrylic tint over the window's blur, in dark and light mode.
+const ACRYLIC_TINT_DARK: Rgba = Rgba {
+    r: 40.0 / 255.0,
+    g: 40.0 / 255.0,
+    b: 40.0 / 255.0,
+    a: 0.78,
+};
+const ACRYLIC_TINT_LIGHT: Rgba = Rgba {
+    r: 243.0 / 255.0,
+    g: 243.0 / 255.0,
+    b: 243.0 / 255.0,
+    a: 0.82,
+};
+/// Fluent's acrylic fallback, what Windows draws with transparency effects off: the settings window's
+/// preview flattens the acrylic to it.
+const ACRYLIC_FALLBACK_DARK: u32 = 0x2c2c2c;
+const ACRYLIC_FALLBACK_LIGHT: u32 = 0xf9f9f9;
+
+/// System on Windows 11 (D-92): a flyout in acrylic with 8 pt corners and a hairline stroke, set in Segoe UI
+/// Variable Text, the time at 15 pt and the rest at 13. Words in Fluent's primary and secondary text
+/// colours, the dot in its critical red, the bars in the secondary colour with rounded ends. The chisel
+/// line, the bars it has passed and the hands-free padlock are the system's accent colour, its lighter shade
+/// on the dark plate and its darker on the light one, moved only as far as it must be to be seen on the
+/// plate; the bars still ahead are in Fluent's disabled text colour. The hint's keys are key caps, and a
+/// message has an info icon before it.
+fn windows(accent: Accent, dark: bool) -> Style {
+    let (text, quiet, ahead, red, plate_rgb, cap_face, cap_edge) = if dark {
+        (
+            color(0xffffff, 1.0),
+            color(0xffffff, 0.786),
+            color(0xffffff, 0.363),
+            color(0xff99a4, 1.0),
+            ACRYLIC_FALLBACK_DARK,
+            color(0xffffff, 0.06),
+            color(0xffffff, 0.14),
+        )
+    } else {
+        (
+            color(0x000000, 0.896),
+            color(0x000000, 0.606),
+            color(0x000000, 0.361),
+            color(0xc42b1c, 1.0),
+            ACRYLIC_FALLBACK_LIGHT,
+            color(0xffffff, 1.0),
+            color(0x000000, 0.14),
+        )
+    };
+    let plate = Rgb::from_hex(plate_rgb);
+    let shade = if dark {
+        accent.on_dark
+    } else {
+        accent.on_light
+    };
+    // An accent too close to the plate, such as a pale yellow on a light one, is moved toward the text
+    // until it is seen.
+    let toward = if dark { Rgb::WHITE } else { Rgb::BLACK };
+    let accent = color(shade.with_contrast(&[plate], 3.0, toward).to_hex(), 1.0);
+    let (tint, stroke, shadow) = if dark {
+        (ACRYLIC_TINT_DARK, color(0xffffff, 0.09), color(0, 0.26))
+    } else {
+        (ACRYLIC_TINT_LIGHT, color(0x000000, 0.07), color(0, 0.14))
+    };
+    Style {
+        family: native::system_family(),
+        size: 13.0,
+        time_size: 15.0,
+        strong: FontWeight::NORMAL,
+        baseline: MIDDLE + 4.6,
+        // Segoe UI's figures are 0.55 em at 15 pt; the colon is narrow.
+        digit: 8.4,
+        colon: 4.2,
+        pad: 20.0,
+        text,
+        quiet_text: quiet,
+        text_shadow: None,
+        dot_at: 5.0,
+        time_at: 18.0,
+        head_gap: 10.0,
+        bar_width: BAR_WIDTH,
+        bar: Ink::Flat(quiet),
+        ahead: Ink::Flat(ahead),
+        passed: Ink::Flat(accent),
+        rune: Ink::Flat(accent),
+        word_divider: accent,
+        ember: Ember::Fluent { red, lock: accent },
+        chisel: Chisel::Line(accent),
+        // The line stands a little above and below the highest bar.
+        chisel_span: (
+            MIDDLE - HIGHEST_BAR / 2.0 - 5.0,
+            MIDDLE + HIGHEST_BAR / 2.0 + 5.0,
+        ),
+        plate: Plate::Acrylic {
+            material: color(plate_rgb, 1.0),
+            tint,
+            stroke,
+            shadow,
+        },
+        keycaps: Some(Keycap {
+            face: cap_face,
+            edge: cap_edge,
+            text,
+        }),
+        message_icon: Some(quiet),
     }
 }
 
@@ -481,8 +658,19 @@ green = "#9ece6a"
             theme: tokyo_night(),
             rounding: 6,
         };
-        assert_eq!(Choice::System.drawn(None), Theme::Rund);
+        let elsewhere = if cfg!(windows) {
+            Theme::Windows(native::accent())
+        } else {
+            Theme::Rund
+        };
+        assert_eq!(Choice::System.drawn(None), elsewhere);
         assert_eq!(Choice::System.drawn(Some(desktop)), Theme::Omarchy(desktop));
+        assert_eq!(
+            Choice::Rund.drawn(None),
+            Theme::Rund,
+            "Rund stays on Windows"
+        );
+        assert!(!Theme::Windows(Accent::default()).carves_runes());
         assert_eq!(Choice::Rund.drawn(Some(desktop)), Theme::Rund, "Rund stays");
         assert_eq!(Choice::Runepinne.drawn(Some(desktop)), Theme::Runepinne);
         assert!(!Theme::Rund.carves_runes() && !Theme::Omarchy(desktop).carves_runes());
@@ -568,6 +756,57 @@ green = "#9ece6a"
                 let ratio = contrast(mark, ground);
                 assert!(ratio >= 2.95, "{name}: {role} at {ratio:.2}:1");
             }
+        }
+    }
+
+    #[test]
+    fn system_on_windows_carves_in_the_accents_shade_for_the_mode() {
+        let accent = Accent::default();
+        for (dark, shade) in [(true, accent.on_dark), (false, accent.on_light)] {
+            let shade = color(shade.to_hex(), 1.0);
+            let style = Style::of(Theme::Windows(accent), dark);
+            assert!(matches!(style.chisel, Chisel::Line(line) if line == shade));
+            assert!(matches!(style.passed, Ink::Flat(passed) if passed == shade));
+            assert!(matches!(style.ember, Ember::Fluent { lock, .. } if lock == shade));
+            assert!(style.keycaps.is_some() && style.message_icon.is_some());
+            assert_eq!((style.size, style.time_size), (13.0, 15.0));
+            assert!(matches!(style.plate, Plate::Acrylic { .. }));
+        }
+    }
+
+    #[test]
+    fn a_pale_accent_is_moved_until_it_is_seen_on_the_plate() {
+        // Windows' pale yellow accent, its shades as AccentPalette gives them.
+        let accent = Accent {
+            on_dark: Rgb::from_hex(0xfff4a3),
+            on_light: Rgb::from_hex(0xffe600),
+        };
+        for dark in [true, false] {
+            let style = Style::of(Theme::Windows(accent), dark);
+            let (Chisel::Line(line), Plate::Acrylic { material, .. }) = (style.chisel, style.plate)
+            else {
+                panic!("a line on acrylic");
+            };
+            let ratio = contrast(line, material);
+            assert!(ratio >= 2.95, "{ratio:.2}:1, dark: {dark}");
+        }
+    }
+
+    #[test]
+    fn system_on_windows_words_read_on_its_acrylic() {
+        for dark in [true, false] {
+            let style = Style::of(Theme::Windows(Accent::default()), dark);
+            let Plate::Acrylic { material, .. } = style.plate else {
+                panic!("acrylic");
+            };
+            for (role, words) in [("text", style.text), ("quiet", style.quiet_text)] {
+                let ratio = contrast(over(words, material), material);
+                assert!(ratio >= 4.5, "{role} at {ratio:.2}:1, dark: {dark}");
+            }
+            let Ember::Fluent { red, .. } = style.ember else {
+                panic!("a Fluent dot");
+            };
+            assert!(contrast(red, material) >= 3.0, "the dot, dark: {dark}");
         }
     }
 

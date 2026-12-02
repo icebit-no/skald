@@ -1,9 +1,48 @@
+<p align="center">
+  <img src="assets/icon/app-icon-256.png" width="128" height="128" alt="Skald's icon: the rune ᚨ carved in granite">
+</p>
+
 # Skald
 
-Push-to-talk dictation in Norwegian for macOS, Windows and Linux. Hold a key, speak, release, and the text is
-inserted where the cursor is, in bokmål or nynorsk. Skald transcribes on your own machine with the speech models
-of the National Library of Norway (Nasjonalbiblioteket), and nothing you say leaves it. It is written in Rust on
-GPUI and runs the models with transcribe.cpp.
+**Norwegian dictation that runs on your own machine.** Hold a key, speak, let go, and the text is inserted where
+the cursor is, in bokmål or nynorsk. For macOS, Windows and Linux. Free and open source.
+
+**[skald.icebit.app](https://skald.icebit.app)** shows Skald at work and has the download.
+
+## How it works
+
+1. Hold right ⌘ on a Mac, or right Ctrl on Windows and Linux.
+2. Speak. A small pill near the bottom of the screen shows that Skald is listening.
+3. Let go. Skald transcribes what you said and inserts the text where the cursor is, in whichever app you are in.
+
+- **Everything stays on the machine.** Skald transcribes locally with the speech models of the National Library
+  of Norway (Nasjonalbiblioteket). Nothing you say is sent anywhere.
+- **Good at Norwegian.** NB-Whisper Large, the model Skald uses by default, is trained on Norwegian speech. In
+  the National Library's [measurement](https://arxiv.org/abs/2402.01917) on FLEURS it makes 6.6 word errors per
+  100 words in Norwegian, against 10.4 for OpenAI's Whisper large-v3.
+- **Bokmål or nynorsk**, for the text and for the app's own words. Your own words and names can be added, so
+  Skald spells them right.
+- **Mac, Windows and Linux**, Omarchy and Hyprland included. Skald can look like the system it runs on, or like
+  one of the themes it comes with.
+- **For AI agents too.** The `skald` command line and its MCP server let an agent read the latest text, add a
+  word or start a take ([Command line](#command-line)).
+
+## Install
+
+0.1.0 is the first release. Until it is out, its pre-releases are on the
+[releases page](https://github.com/icebit-no/skald/releases), as a zip for macOS and Windows and a tarball for
+Linux.
+
+| System | From 0.1.0 |
+|---|---|
+| macOS, Apple Silicon | `brew install --cask icebit-no/tap/skald`, or the zip from the releases page |
+| Windows | `scoop bucket add icebit https://github.com/icebit-no/scoop-bucket`, then `scoop install icebit/skald`, or the zip; winget comes later |
+| Linux | The tarball from the releases page; the AUR package `skald-bin` comes later |
+
+The first start opens «Kom i gang med Skald». It downloads the speech model (3.1 GB, or 1.1 GB for NB-Whisper
+Large Q5), asks for the permissions Skald needs, and lets you try a dictation.
+
+## Network and privacy
 
 Skald uses the network for three things only: downloading a speech model you choose; once a day asking GitHub
 whether a newer release is out, which Om in the settings window then tells you, with how to update; and
@@ -35,11 +74,10 @@ Thomas Seljen Tvedt, 2. desember 2026
 
 ## Status
 
-Built and tried on macOS, Omarchy and Windows 11; 0.1.0, the first release, follows its pre-releases on the
-[releases page](https://github.com/icebit-no/skald/releases). On Windows a few points are still to be seen,
-listed in [#57](https://github.com/icebit-no/skald/issues/57). [docs/plan.md](docs/plan.md) has the details.
+Built and tried on macOS, Omarchy and Windows 11. On Windows a few points are still to be seen, listed in
+[#57](https://github.com/icebit-no/skald/issues/57). [docs/plan.md](docs/plan.md) has the details.
 
-## Build and run
+## Build from source
 
 Every system needs Rust through [rustup](https://rustup.rs), which installs the toolchain `rust-toolchain.toml`
 pins on first use, and a C++ compiler and CMake, which build transcribe.cpp. The first start opens «Kom i gang

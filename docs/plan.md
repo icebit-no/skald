@@ -196,13 +196,14 @@ Design: [Site](design.md#site).
 
 - [x] `THIRD-PARTY-NOTICES` written from Cargo.lock by `scripts/notices/` and checked in CI, and carried in the
       macOS bundle and the Windows zip (D-57); a README that says how to build and run Skald from source.
-- [ ] Release pipeline after Ferric's: notarize on the Mac runner, cask to `icebit-no/homebrew-tap`, manifest
+- [x] Release pipeline after Ferric's: notarize on the Mac runner, cask to `icebit-no/homebrew-tap`, manifest
       to `icebit-no/scoop-bucket`, AUR. Built in `.github/workflows/release.yml` (D-58), each release approved
       once and its secrets kept in the environment `release-keys` (D-59), tried by its dry run; ticked once
       Thomas has done the steps in `packaging/RELEASING.md` (the tap and the bucket, the mail forwarding, the AUR
       account, the keys and the secrets) and the first tag is released. `v0.1.0-rc.1` and `v0.1.0-rc.2` went
       through it, notarized; pre-releases skip the tap and the bucket, so their first push comes with
-      `v0.1.0`. Only the three deploy keys reach the publish job's runner (#125).
+      `v0.1.0`. Only the three deploy keys reach the publish job's runner (#125). `v0.1.0` was released on
+      2026-12-03, notarized, with the cask and the Scoop manifest pushed; the AUR waits for an account (below).
 - [x] The Mac's disk image (D-101): `Skald-X.Y.Z.dmg` beside the zip, made from the stapled bundle by
       `packaging/macos/dmg.sh`, signed, notarized and stapled itself, and in `SHA256SUMS`; the site's download for
       the Mac. `v0.1.0-rc.5` carries one (rc.4 was tagged but never built).
@@ -223,10 +224,11 @@ Design: [Site](design.md#site).
       [self-update.md](research/self-update.md). Thomas chose Skald's own updater on macOS, Windows and Linux,
       with «Oppdater Skald automatisk» as a setting of its own and an update at quit, on «Start på nytt» or
       when idle (D-99). It ships in the release after 0.1.0, in the three steps below.
-- [ ] The signature in the release pipeline (D-99): `update-sign` in `release-keys` signs `SHA256SUMS`, the
+- [x] The signature in the release pipeline (D-99): `update-sign` in `release-keys` signs `SHA256SUMS`, the
       release carries `SHA256SUMS.sig`, and the dry run signs with a throwaway key; the script that makes the
       key pair and keeps the private half in 1Password, the committed public key, and `packaging/RELEASING.md`.
-      Ticked once the lead has made the key with the script and set `UPDATE_SIGNING_KEY`.
+      Ticked once the lead has made the key with the script and set `UPDATE_SIGNING_KEY`: done on 2026-12-03,
+      the public half on main (#152).
 - [ ] The updater in `skald-release` and the swap on macOS (D-99): the download, the signature, the checksum and
       the code signature checked, the update staged and swapped in at quit, at the next start, on «Start på
       nytt» or when idle; Om's lines and «Start på nytt», the menu's entry, «Oppdater Skald automatisk» with

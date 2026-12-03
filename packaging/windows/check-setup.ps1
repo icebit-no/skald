@@ -6,16 +6,20 @@ step.
 .DESCRIPTION
 For CI's Windows runner, and for a test machine where the setup has not installed Skald. It installs into the
 user's own folder, %LOCALAPPDATA%\Programs\Skald, and removes what it put there again, so it refuses where that
-folder or the setup's entry exists, or where a Skald runs.
+folder or the setup's entry exists, or where a Skald runs. It refuses too where %LOCALAPPDATA%\Skald\models
+exists, since the uninstaller deletes the speech models there.
 
 1. A silent install puts every file of the zip into the folder, with the uninstaller. skald.exe there answers
    with the version. Settings > Apps has the entry, with the version, the folder, the publisher and the icon.
-   The Start menu has the shortcut, and the desktop has none.
+   The Start menu has the shortcut, and the desktop has none. The user's PATH has the folder once.
 2. Skald started from the folder writes its version into the entry, where another version stands.
 3. The setup run again while Skald runs ends Skald by Skald's own quit. It takes away what Skald staged for an
-   update and a CPU module the version does not carry, and installs the same files.
-4. The uninstaller run while Skald runs ends Skald too. It removes the folder, the entry, the shortcut, and the
-   start at login that names the installed exe, and leaves the user's settings and models.
+   update and a CPU module the version does not carry, and installs the same files, with the folder still once
+   on the PATH.
+4. The uninstaller run while Skald runs ends Skald too. It removes the folder, the entry, the shortcut, the
+   start at login that names the installed exe, and the folder on the PATH, which is then as it was before step
+   1. It deletes the speech models, without following a link out of their folder, and leaves the settings
+   (config.toml), the history (state.toml) and the user's other files.
 
 .PARAMETER Setup
 Skald-<version>-setup.exe.
@@ -47,12 +51,30 @@ $app = Join-Path $env:LOCALAPPDATA 'Programs\Skald'
 $exe = Join-Path $app 'skald.exe'
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Skald.lnk'
 $desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Skald.lnk'
+# Where Skald keeps its files on Windows (crates/skald-core/src/paths.rs).
+$config = Join-Path $env:APPDATA 'Skald\config.toml'
+$state = Join-Path $env:LOCALAPPDATA 'Skald\state.toml'
+$models = Join-Path $env:LOCALAPPDATA 'Skald\models'
 $logs = Join-Path ([System.IO.Path]::GetTempPath()) "skald-setup-check-$PID"
 New-Item -ItemType Directory -Path $logs -Force | Out-Null
 
 if (Test-Path $entry) { throw "The setup has installed Skald here already; this check would replace and remove it." }
 if (Test-Path $app) { throw "$app exists; this check installs there and removes it again." }
 if (Get-Process skald -ErrorAction SilentlyContinue) { throw 'A Skald runs; quit it before this check.' }
+if (Test-Path $models) { throw "$models exists; the uninstaller this check runs would delete the speech models in it." }
+
+# The user's PATH as the registry holds it, with %VARIABLES% unexpanded, or '' where it has none.
+function Get-UserPath {
+    $path = (Get-Item 'HKCU:\Environment').GetValue('Path', $null, 'DoNotExpandEnvironmentNames')
+    if ($null -eq $path) { return '' }
+    return $path
+}
+
+function Get-PathCount {
+    @((Get-UserPath) -split ';' | Where-Object { $_.Trim().TrimEnd('\') -eq $app }).Count
+}
+
+$pathBefore = Get-UserPath
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [System.IO.Compression.ZipFile]::OpenRead($Zip)
@@ -94,6 +116,8 @@ function Assert-Installed {
     $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
     if ($target -ne $exe) { throw "The Start menu's shortcut opens $target." }
     if (Test-Path $desktop) { throw "The setup put a shortcut on the desktop, which the user did not ask for." }
+    $count = Get-PathCount
+    if ($count -ne 1) { throw "The user's PATH has $app $count times, not once: «$(Get-UserPath)»." }
 }
 
 # Skald from the installed folder, or $null where it does not keep running on this machine.
@@ -119,7 +143,7 @@ function Assert-Quit($skald, [string]$by) {
 Write-Output '1. Install'
 Invoke-Silently $Setup (Join-Path $logs 'install.log')
 Assert-Installed
-Write-Output "Installed in $app, with its entry and the Start menu's shortcut."
+Write-Output "Installed in $app, with its entry, the Start menu's shortcut and the folder on the PATH."
 
 Write-Output '2. The entry follows the version that runs'
 Set-ItemProperty $entry -Name DisplayVersion -Value '0.0.1'
@@ -154,11 +178,28 @@ if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
 Set-ItemProperty $run -Name Skald -Value "`"$exe`""
 # Files an update of Skald's own adds, which the uninstaller's log does not name.
 foreach ($file in 'ggml-cpu-added.dll', 'added-by-an-update.txt') { Set-Content (Join-Path $app $file) 'an update''s' }
+# The settings and the history, which stay; made here only where Skald has not written them, and then empty.
+$made = @(foreach ($file in $config, $state) {
+    if (-not (Test-Path $file)) {
+        New-Item -ItemType Directory -Path (Split-Path $file) -Force | Out-Null
+        Set-Content $file '# Made by check-setup.ps1.'
+        $file
+    }
+})
 $skald = Start-Skald
+# Speech models, a folder within their folder, and a link from it to a folder elsewhere, whose file must stay.
+New-Item -ItemType Directory -Path (Join-Path $models 'within') -Force | Out-Null
+Set-Content (Join-Path $models 'ggml-check.bin') 'a model'
+Set-Content (Join-Path $models 'within\check.bin') 'a model'
+$outside = Join-Path $logs 'outside'
+New-Item -ItemType Directory -Path $outside -Force | Out-Null
+Set-Content (Join-Path $outside 'kept.txt') 'not a model'
+New-Item -ItemType Junction -Path (Join-Path $models 'elsewhere') -Target $outside | Out-Null
 Invoke-Silently (Join-Path $app 'unins000.exe') (Join-Path $logs 'uninstall.log')
 # The uninstaller runs on from a copy of itself in the temporary folder, so its work may end after it does.
 $deadline = (Get-Date).AddSeconds(60)
-while (((Test-Path $app) -or (Test-Path $entry)) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
+while (((Test-Path $app) -or (Test-Path $entry) -or (Test-Path $models) -or ((Get-UserPath) -cne $pathBefore)) -and
+    (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
 Assert-Quit $skald 'the uninstaller'
 if (Test-Path $app) {
     Show-Log (Join-Path $logs 'uninstall.log')
@@ -167,8 +208,16 @@ if (Test-Path $app) {
 if (Test-Path $entry) { throw 'The uninstaller left the entry in Settings > Apps.' }
 if (Test-Path $shortcut) { throw "The uninstaller left $shortcut." }
 if ((Get-Item $run).GetValueNames() -contains 'Skald') { throw 'The uninstaller left start at login.' }
-foreach ($file in $kept) {
-    if (-not (Test-Path $file)) { throw "The uninstaller took $file, which is the user's." }
-    Remove-Item $file
+if ((Get-UserPath) -cne $pathBefore) {
+    throw "The uninstaller left the user's PATH as «$(Get-UserPath)», not as it was: «$pathBefore»."
 }
-Write-Output 'Uninstalled; the settings and the models are left.'
+if (Test-Path $models) {
+    Show-Log (Join-Path $logs 'uninstall.log')
+    throw "The uninstaller left $models`: $(Get-ChildItem $models -Recurse -Force | ForEach-Object Name)"
+}
+if (-not (Test-Path (Join-Path $outside 'kept.txt'))) { throw "The uninstaller followed the link out of $models." }
+foreach ($file in $kept + $config, $state) {
+    if (-not (Test-Path $file)) { throw "The uninstaller took $file, which is the user's." }
+}
+foreach ($file in $kept + $made) { Remove-Item $file }
+Write-Output 'Uninstalled; the speech models are gone, and the settings and the history are left.'

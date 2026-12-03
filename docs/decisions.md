@@ -8,8 +8,9 @@ that undoes one adds an entry of its own, and the earlier entry gets one line na
 ## D-103 — Skald for Windows also ships as a setup, the site's download for Windows; the zip stays
 
 2026-12-03, Thomas (a setup, `Skald-X.Y.Z-setup.exe`, from 0.1.1, beside the zip, which stays for Scoop, winget and
-the updater); Claude (Inno Setup, what the setup installs and where, how it closes Skald, the version in Settings ›
-Apps).
+the updater; the folder on the PATH, offered ticked; an uninstall that deletes the speech models and keeps the
+settings and the history); Claude (Inno Setup, what the setup installs and where, how it closes Skald, the version
+in Settings › Apps).
 
 **What held before.** D-51 shipped Windows as one zip and found an installer a second artifact to keep for no gain.
 The gain is the user's first minutes. A Windows user expects one file that puts Skald in the Start menu and in
@@ -41,12 +42,13 @@ files. It installs them for the user alone, in `%LOCALAPPDATA%\Programs\Skald`, 
 - The last page has «Start Skald», ticked.
 - It adds an entry in Settings › Apps, named «Skald» with no version in the name, with Skald's icon and an
   uninstaller.
-- It changes no PATH. Agenter in the settings window gives the line that puts the folder on the PATH, as it
-  does for an unpacked zip.
+- It offers «Legg skald til i PATH», ticked. The installed folder then goes at the end of the user's PATH
+  (`HKCU\Environment`), and running programs are told, so a terminal or an AI agent started afterwards finds
+  `skald`, as winget's portable install does. A newer setup with it unticked takes the folder out again.
 
 **The language.** Inno Setup ships one Norwegian translation, `Norwegian.isl`, in bokmål. Its nynorsk translation
-is unofficial and does not come with it. So the setup speaks bokmål whatever Skriftspråk says, as the command
-line does. Its own words are «Start Skald» and what the uninstaller says of the user's files.
+is unofficial and does not come with it. So the setup speaks bokmål whatever Skriftspråk says, as the command line
+does. Its own words are «Start Skald», «Legg skald til i PATH» and what the uninstaller says of the user's files.
 
 **A newer setup.** A newer setup installs in place, since its `AppId` is fixed. It first closes a Skald that runs
 from the installed folder, by Skald's own quit:
@@ -63,9 +65,13 @@ newer version may carry fewer.
 
 **Uninstalling.** Inno's uninstaller has no Restart Manager, so it closes Skald the same way first. Then it removes
 the whole folder, which is Skald's alone, so the files an update replaced or added go too, though its log does not
-name them. It also removes the Start menu shortcut, the entry in Settings › Apps, and start at login where that
-names the installed exe (D-53). It leaves the settings in `%APPDATA%\Skald` and the models, the history and the
-state in `%LOCALAPPDATA%\Skald`. It says so when it asks, and again when it is done.
+name them. It also removes the Start menu shortcut, the entry in Settings › Apps, start at login where that names
+the installed exe (D-53), and each entry of the user's PATH that is the installed folder, leaving the rest of the
+PATH as it stood. It deletes the speech models Skald downloaded, which take gigabytes: the folder `models` in
+`%LOCALAPPDATA%\Skald` and nothing beside it. A link within that folder is removed as a link and never followed, so
+nothing outside it is touched. Every Skald of the user shares that folder, so a Skald from Scoop or a zip downloads
+its model again after the uninstall. It leaves the settings in `%APPDATA%\Skald` and the history and the state in
+`%LOCALAPPDATA%\Skald`. It says so when it asks, and again when it is done.
 
 **Updating itself (D-99).** No package manager installed a Skald the setup put there, and the user can write its
 folder, so it updates itself from the zip as an unpacked one does. The swap touches only the files the new build
@@ -82,10 +88,10 @@ to sign the setup with the exe once Thomas's application is accepted (packaging/
 
 **The release.** The `windows` job builds the setup after the zip, from the zip. Then it installs it on the runner,
 lets Skald write its version into the entry, installs it again while Skald runs, and uninstalls it while Skald
-runs, checking each step. The release publishes the setup beside the zip and lists it in `SHA256SUMS`, which D-99's
-signature covers. The dry run builds and tries it on every pull request that changes the release's files, and
-`windows-package` keeps it with the zip. The site offers the setup for Windows where a release has one, and the
-zip otherwise, as it offers the disk image for the Mac (D-101).
+runs, checking each step, the PATH and the speech models included. The release publishes the setup beside the zip
+and lists it in `SHA256SUMS`, which D-99's signature covers. The dry run builds and tries it on every pull request
+that changes the release's files, and `windows-package` keeps it with the zip. The site offers the setup for
+Windows where a release has one, and the zip otherwise, as it offers the disk image for the Mac (D-101).
 
 Changed: [design.md](design.md), [plan.md](plan.md), [README.md](../README.md),
 [packaging/RELEASING.md](../packaging/RELEASING.md), [packaging/windows/README.md](../packaging/windows/README.md).

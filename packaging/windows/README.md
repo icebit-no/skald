@@ -65,9 +65,10 @@ files into `target\package\Skald-<version>-setup.exe`. The setup holds what the 
 |---|---|
 | Where | `%LOCALAPPDATA%\Programs\Skald`, for the user alone, with no administrator prompt, and no folder to choose: the updater (D-99) needs one the user can write |
 | Start menu | A shortcut «Skald»; a desktop shortcut only where the user ticks it; «Start Skald» ticked on the last page |
+| PATH | «Legg skald til i PATH», ticked: the installed folder at the end of the user's PATH (`HKCU\Environment`), with `WM_SETTINGCHANGE` sent so a terminal opened afterwards finds `skald`. A newer setup with it unticked takes the folder out again |
 | Settings › Apps | An entry named «Skald», under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{D25FBA40-26D9-4E42-A5FF-06EAE068CAA5}_is1`, with the version, Skald's icon and the uninstaller |
 | A newer setup | Installs in place, by the fixed `AppId`. It closes a Skald that runs from the folder first, by Skald's own quit, deletes an update Skald has staged and the old version's ggml and transcribe.cpp DLLs, and installs the new files |
-| Uninstalling | Closes Skald the same way, removes the folder, the shortcut, the entry and start at login where that names the installed exe, and leaves `%APPDATA%\Skald` (the settings) and `%LOCALAPPDATA%\Skald` (the models, the history and the state), as it tells the user |
+| Uninstalling | Closes Skald the same way; removes the folder, the shortcut, the entry, start at login where that names the installed exe, and the folder on the user's PATH, leaving the rest of the PATH as it stood. Deletes the speech models in `%LOCALAPPDATA%\Skald\models` and nothing beside them, removing a link there as a link without following it. Leaves the settings in `%APPDATA%\Skald` and the history and the state in `%LOCALAPPDATA%\Skald`, as it tells the user |
 | Language | Inno Setup's own Norwegian, `Norwegian.isl`, which is bokmål; Inno Setup ships no nynorsk |
 | Not signed | SmartScreen shows «Windows beskyttet PC-en» the first time: «Mer informasjon», then «Kjør likevel» («Run anyway» in English) |
 
@@ -88,15 +89,18 @@ pwsh packaging/windows/check-setup.ps1 -Setup target\package\Skald-<version>-set
   -Zip target\package\skald-<version>-windows-x86_64.zip -Version <version>
 ```
 
-It installs the setup silently and checks the files, `skald.exe --version`, the entry and the shortcut. It lets
-Skald write its version into the entry, installs the setup again while Skald runs, and uninstalls it while Skald
-runs, checking that Skald quit by itself each time and that the user's folders are left. The release's `windows`
-job runs it. It refuses where the setup's Skald is installed already or a Skald runs, since it installs into the
-user's own folder and removes it again.
+It installs the setup silently and checks the files, `skald.exe --version`, the entry, the shortcut and the folder
+on the user's PATH. It lets Skald write its version into the entry, installs the setup again while Skald runs, and
+uninstalls it while Skald runs, checking that Skald quit by itself each time, that the user's PATH is as it was
+before, that the speech models are gone but a folder linked from theirs is left, and that the settings and the
+history are left. The release's `windows` job runs it. It refuses where the setup's Skald is installed already, a
+Skald runs, or `%LOCALAPPDATA%\Skald\models` exists, since it installs into the user's own folder and removes it
+again, and its uninstall deletes the models.
 
 Moving from the zip to the setup: quit the Skald from the zip, from «Avslutt» in its menu, before installing, and
 delete its folder afterwards. The setup closes only a Skald in its own folder, and only one Skald takes dictation
-at a time.
+at a time. Every Skald of the user shares the settings, the history and the models, so the setup's Skald finds the
+model the zip's downloaded, and uninstalling the setup deletes the model for both.
 
 ## 3. Fill the manifests
 

@@ -48,13 +48,20 @@ Skald der.
 Kommandolinjen
 
 skald.exe er også kommandolinjen, for deg og for KI-agenter. skald --help viser kommandoene.
+Skald-…-setup.exe legger mappen til i PATH når «Legg skald til i PATH» er på, så en ny
+terminal finner skald.
 
 
 Avinstallere
 
 Installert med Skald-…-setup.exe: velg Skald under Innstillinger › Apper, og Avinstaller.
-Pakket ut fra zip-filen: slett mappen. Innstillingene ligger i %APPDATA%\Skald, og
-talemodellen og historikken i %LOCALAPPDATA%\Skald. De blir liggende til du sletter dem.
+Det sletter også talemodellene, som ligger i %LOCALAPPDATA%\Skald\models.
+
+Pakket ut fra zip-filen: slett mappen. Talemodellene blir liggende i
+%LOCALAPPDATA%\Skald\models til du sletter dem.
+
+Uansett blir innstillingene i %APPDATA%\Skald og historikken i %LOCALAPPDATA%\Skald
+liggende til du sletter dem.
 
 
 Lisens

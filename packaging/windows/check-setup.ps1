@@ -164,7 +164,7 @@ if (Test-Path $app) {
 }
 if (Test-Path $entry) { throw 'The uninstaller left the entry in Settings > Apps.' }
 if (Test-Path $shortcut) { throw "The uninstaller left $shortcut." }
-if ((Get-ItemProperty $run).PSObject.Properties.Name -contains 'Skald') { throw 'The uninstaller left start at login.' }
+if ((Get-Item $run).GetValueNames() -contains 'Skald') { throw 'The uninstaller left start at login.' }
 foreach ($file in $kept) {
     if (-not (Test-Path $file)) { throw "The uninstaller took $file, which is the user's." }
     Remove-Item $file

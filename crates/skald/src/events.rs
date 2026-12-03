@@ -10,6 +10,7 @@ use skald_core::state::State;
 
 use skald_input::InsertError;
 
+use crate::files::ConfigError;
 use crate::pipeline::{Outcome, Report};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -53,6 +54,8 @@ pub(crate) enum Event {
     ModelLoaded(skald_engine::Compute),
     /// The settings in use, read at start and again whenever they change.
     Settings(Arc<Config>),
+    /// The configuration file changed and could not be read; the settings in use stay until it can be.
+    ConfigBroken(ConfigError),
     /// The key the user pressed to choose the hold key; none when they gave up with Esc, or where the
     /// desktop holds the key.
     HoldKeyCaptured(Option<HoldKey>),

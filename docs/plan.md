@@ -139,6 +139,13 @@ Design: [Audio in](design.md#audio-in).
       repository at the revision Skald pins, with what D-74 built (switching, «Last ned og bruk», `skald model
       use` and `model_use`, the first run); the F16 file stays the default and keeps its id, so nothing is
       downloaded again (D-97).
+- [ ] A test set of Thomas's own developer dictation, which is how he uses Skald (Thomas, 2026-12-03): about 40
+      of his real prompts, in nynorsk with English developer words left as they are (pull request, TypeScript,
+      feature flag, Claude Code) and English stems with nynorsk endings («merga», «pull-requesten»), read on his
+      iMac. A score per model: word errors per 100 words, and the English terms written right, with and without
+      Kenningar's words in the form said. Run with `skald bench` on every model in the model choice, on the
+      iMac, the M4 Pro and the RTX PC, with the time per 10 s of speech. Thomas wants this score on the site,
+      above the paper's FLEURS numbers and labelled as Skald's own (the models sketch, icebit-no/skald-site#24).
 
 ## M4 Windows
 
@@ -196,6 +203,9 @@ Design: [Site](design.md#site).
       account, the keys and the secrets) and the first tag is released. `v0.1.0-rc.1` and `v0.1.0-rc.2` went
       through it, notarized; pre-releases skip the tap and the bucket, so their first push comes with
       `v0.1.0`. Only the three deploy keys reach the publish job's runner (#125).
+- [x] The Mac's disk image (D-101): `Skald-X.Y.Z.dmg` beside the zip, made from the stapled bundle by
+      `packaging/macos/dmg.sh`, signed, notarized and stapled itself, and in `SHA256SUMS`; the site's download for
+      the Mac. `v0.1.0-rc.5` carries one (rc.4 was tagged but never built).
 - [x] Release check (D-98): while «Se etter nye versjoner» is on, Skald asks GitHub for its newest release 30
       seconds after it starts and then once a day, compares it with this build by semver, and tells of a newer
       one in Om (the package manager's command, or the release's page) with a gold dot on Om's tab and an entry

@@ -93,6 +93,10 @@ nothing.
 `true` and `false` are also taken as `ja` and `nei`, or `på` and `av`. A key may be written with hyphens.
 The rest of the configuration has commands of its own: the model `skald model use`, the microphones
 `skald mic`, Kenningar `skald vocab`, the corrections `skald fix`.
+A change takes effect in the running Skald at once; one made while a take runs takes effect when the take
+ends. There is no need to restart Skald. An edit of the configuration file by hand is picked up the same way.
+While the file does not parse, Skald keeps the settings it had, and `config set` answers with the error and
+the line until the file is mended.
 
 ## Microphones
 

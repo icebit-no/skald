@@ -18,11 +18,12 @@ An annotated tag `vX.Y.Z` pushed to GitHub starts the workflow:
    skald-bin built, installed and run on Arch by `packaging/arch/container.sh`.
 4. **macos-sign** requires the five Mac secrets below, with a certificate that is team `Q4LJS2JYGD`'s Developer
    ID Application certificate and in date. Then it signs the bundle with the Developer ID in a keychain of its own
-   (`packaging/macos/sign.sh`), and notarizes, staples and packs it (`notarize.sh`). It never runs cargo.
+   (`packaging/macos/sign.sh`), and notarizes, staples and packs it (`notarize.sh`). Then it makes the disk image
+   from the stapled bundle (`dmg.sh`), and signs, notarizes and staples the image too. It never runs cargo.
    **macos-cask** runs the signed `skald` from the zip and writes the cask (`cask.sh`), which Homebrew lints.
-5. **checksums** writes `SHA256SUMS` over the three archives. **update-sign** signs it with the update signing
-   key (`packaging/update/sign.sh`) and checks the signature against the keys Skald trusts, which
-   `crates/skald-release/update-keys.txt` lists (D-99). It receives `SHA256SUMS` alone and never runs cargo.
+5. **checksums** writes `SHA256SUMS` over the disk image and the three archives. **update-sign** signs it with
+   the update signing key (`packaging/update/sign.sh`) and checks the signature against the keys Skald trusts,
+   which `crates/skald-release/update-keys.txt` lists (D-99). It receives `SHA256SUMS` alone and never runs cargo.
    Without the key, or while the file lists none, it signs nothing and says so in a notice.
    **release** creates the GitHub release as a draft with the files below and the notes, publishes it, and
    downloads every file back to compare it with what the run made.
@@ -33,11 +34,12 @@ An annotated tag `vX.Y.Z` pushed to GitHub starts the workflow:
 
 | Release file | Is |
 |---|---|
-| `Skald-X.Y.Z.zip` | Skald.app for Apple Silicon, signed, notarized and stapled |
+| `Skald-X.Y.Z.dmg` | The same Skald.app in a disk image with a link to `/Applications`, itself signed, notarized and stapled; the site's download for the Mac (D-101) |
+| `Skald-X.Y.Z.zip` | Skald.app for Apple Silicon, signed, notarized and stapled; the Homebrew cask and the updater (D-99) take it |
 | `skald-X.Y.Z-windows-x86_64.zip` | The Windows zip (D-51), not signed until SignPath Foundation signs it |
 | `skald-X.Y.Z-windows-x86_64.zip.sha256` | Its SHA-256, which Scoop's `autoupdate` reads |
 | `skald-X.Y.Z-linux-x86_64.tar.gz` | The Linux tarball (D-52), which skald-bin installs |
-| `SHA256SUMS` | The SHA-256 of the three archives |
+| `SHA256SUMS` | The SHA-256 of the disk image and the three archives |
 | `SHA256SUMS.sig` | The Ed25519 signature of `SHA256SUMS`, which a Skald that updates itself checks (D-99); left out while `update-keys.txt` lists no key or `UPDATE_SIGNING_KEY` is not set |
 
 A tag with a pre-release part, as `v0.2.0-rc.1`, becomes a GitHub pre-release and goes to no tap, bucket or AUR.
@@ -92,9 +94,10 @@ gh api -X POST repos/icebit-no/skald/actions/runs/RUN_ID/pending_deployments \
 
 ## The dry run
 
-A dry run builds and packs everything a release would, rehearses the Mac signing with a self-signed identity made
-on the runner and thrown away, signs `SHA256SUMS` with a key made the same way, and keeps what a release would publish as the run's artifacts: `release` (the
-files above), `macos` (the zip and `homebrew/skald.rb`), `windows` (the zip and `manifests/scoop/skald.json`),
+A dry run builds and packs everything a release would, rehearses the Mac signing of the bundle and the disk image
+with a self-signed identity made on the runner and thrown away, signs `SHA256SUMS` with a key made the same way,
+and keeps what a release would publish as the run's artifacts: `release` (the files above), `macos` (the zip, the
+disk image and `homebrew/skald.rb`), `windows` (the zip and `manifests/scoop/skald.json`),
 `winget`, `linux` (the tarball and `aur/`) and `notes`. It uses no environment, asks for no approval, reads no
 secret, signs nothing with the Developer ID and publishes nothing. It runs on every pull request that changes the
 packaging or the workflow, and by hand on any branch:
@@ -287,8 +290,8 @@ to no tap, bucket or AUR, so no user's install changes. `v0.1.0-rc.1` is the fir
    ```
 
 4. Approve it, as above, and watch it with `gh run watch -R icebit-no/skald`.
-5. Check the pre-release on https://github.com/icebit-no/skald/releases: the files above are there, and for the Mac
-   zip, downloaded and unpacked, `spctl -a -vv Skald.app` says `accepted` and `source=Notarized Developer ID`.
+5. Check the pre-release on https://github.com/icebit-no/skald/releases: every file in the table above is there,
+   and the Mac's files pass the checks [below](#checking-the-macs-files).
 
 A pre-release may stay on the releases page. If you delete it, delete the release only and keep the tag, since a
 tag is never used twice. Then set the version to `0.1.0` and release it as below.
@@ -309,12 +312,34 @@ tag is never used twice. Then set the version to `0.1.0` and release it as below
 
 4. Approve the release ([above](#approving-a-release)).
 5. Watch the run: `gh run watch -R icebit-no/skald` and pick the release run.
-6. Send the winget manifests (below).
+6. Check the Mac's files ([below](#checking-the-macs-files)).
+7. Send the winget manifests (below).
 
 A tag is never moved or used twice; the ruleset refuses both to everyone but an admin. A job that failed is run again with «Re-run
 failed jobs»: the release step takes up a draft it left, and compares the files of a release already published
 with the run's. A failure that needs a change to the repository is fixed on main and released as the next patch
 version.
+
+## Checking the Mac's files
+
+Download both from the release's page with Safari, so they carry the quarantine a user's download does. The zip,
+unpacked:
+
+```sh
+spctl -a -vv Skald.app        # accepted, source=Notarized Developer ID
+```
+
+The disk image, before it is opened, then the bundle inside it:
+
+```sh
+spctl -a -t open --context context:primary-signature -v Skald-X.Y.Z.dmg   # accepted, source=Notarized Developer ID
+xcrun stapler validate Skald-X.Y.Z.dmg                                     # The validate action worked!
+hdiutil attach -readonly Skald-X.Y.Z.dmg
+spctl -a -vv /Volumes/Skald/Skald.app                                      # accepted, source=Notarized Developer ID
+hdiutil detach /Volumes/Skald
+```
+
+Opened in Finder, the image shows a window with Skald.app and Applications and nothing else.
 
 ## winget
 

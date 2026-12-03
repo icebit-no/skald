@@ -1,13 +1,18 @@
 #!/bin/sh
-# Signs a Skald.app that bundle.sh built with a Developer ID handed over in the environment, in a keychain of
-# the run's own that is deleted however the run ends. It is how the release workflow signs, on a runner whose
-# login keychain holds no identity; on Thomas's Mac, `bundle.sh --developer-id` signs from the login keychain
-# instead. Adapted from Ferric's packaging/macos/sign-release.sh (MIT, by the same author).
+# Signs a Skald.app that bundle.sh built, or the disk image dmg.sh made of it, with a Developer ID handed over
+# in the environment, in a keychain of the run's own that is deleted however the run ends. It is how the release
+# workflow signs, on a runner whose login keychain holds no identity; on Thomas's Mac, `bundle.sh --developer-id`
+# signs from the login keychain instead. Adapted from Ferric's packaging/macos/sign-release.sh (MIT, by the same
+# author).
 #
-#   packaging/macos/sign.sh APP              with the Developer ID Application identity of the team below
-#   packaging/macos/sign.sh --rehearse APP   with whatever code-signing identity the file holds, a self-signed
-#                                            one included, so the keychain and codesign can be tried without
-#                                            the Developer ID; Gatekeeper and Apple refuse what it signs
+#   packaging/macos/sign.sh APP|DMG              with the Developer ID Application identity of the team below
+#   packaging/macos/sign.sh --rehearse APP|DMG   with whatever code-signing identity the file holds, a
+#                                                self-signed one included, so the keychain and codesign can be
+#                                                tried without the Developer ID; Gatekeeper and Apple refuse
+#                                                what it signs
+#
+# A bundle is signed with the hardened runtime and the microphone entitlement; a disk image, a file named .dmg,
+# takes neither and is signed as a whole.
 #
 # The identity is read from the environment:
 #
@@ -16,13 +21,13 @@
 #
 # They leave the environment as the script starts, so no command it runs inherits them. Nothing from the bundle
 # runs here: a binary that a build script or a poisoned cache tampered with would run beside the identity.
-# packaging/macos/notarize.sh sends the signed bundle to Apple.
+# packaging/macos/notarize.sh sends what it signed to Apple.
 set -eu
 
 # The grants follow the signing team, so every release is signed by this one, as bundle.sh signs.
 team=Q4LJS2JYGD
 secrets="DEVELOPER_ID_P12_BASE64 DEVELOPER_ID_P12_PASSWORD"
-usage="usage: packaging/macos/sign.sh [--rehearse] APP"
+usage="usage: packaging/macos/sign.sh [--rehearse] APP|DMG"
 
 fail() {
     printf '%s\n' "$*" >&2
@@ -37,9 +42,19 @@ fi
 [ $# -eq 1 ] || fail "$usage"
 [ "$(uname -s)" = Darwin ] || fail "Skald.app is signed on a Mac"
 here=$(cd "$(dirname "$0")" && pwd)
-app=$1
-[ -f "$app/Contents/Info.plist" ] || fail "$app is not an app bundle; packaging/macos/bundle.sh builds one"
-app=$(cd "$app" && pwd)
+target=$1
+case $target in
+    *.dmg)
+        image=true
+        [ -f "$target" ] || fail "$target is not a file; packaging/macos/dmg.sh makes the disk image"
+        target="$(cd "$(dirname "$target")" && pwd)/$(basename "$target")"
+        ;;
+    *)
+        image=false
+        [ -f "$target/Contents/Info.plist" ] || fail "$target is not an app bundle; packaging/macos/bundle.sh builds one"
+        target=$(cd "$target" && pwd)
+        ;;
+esac
 
 missing=""
 for name in $secrets; do
@@ -143,28 +158,36 @@ signer=$(printf '%s' "$chosen" | sed -E 's/^ *[0-9]+\) [0-9A-F]{40} "([^"]*)".*/
 printf '%s\n%s\n' "$before" "$keychain" | set_search_list
 
 printf '\n== Sign as %s\n' "$signer"
-codesign --force --keychain "$keychain" --sign "$hash" --options runtime --timestamp \
-    --entitlements "$here/skald.entitlements" "$app"
+if $image; then
+    codesign --force --keychain "$keychain" --sign "$hash" --timestamp "$target"
+else
+    codesign --force --keychain "$keychain" --sign "$hash" --options runtime --timestamp \
+        --entitlements "$here/skald.entitlements" "$target"
+fi
 security delete-keychain "$keychain"
 printf '%s\n' "$before" | set_search_list
 search_list | grep -qxF "$keychain" && fail "the keychain is still on the search list after it was deleted"
 
 printf '\n== Read the signature back\n'
-codesign --verify --strict --deep --verbose=2 "$app"
-details=$(codesign -dvv "$app" 2>&1)
+codesign --verify --strict --deep --verbose=2 "$target"
+details=$(codesign -dvv "$target" 2>&1)
 field() {
     printf '%s\n' "$details" | sed -n "s/^$1=//p" | head -1
 }
+[ "$(field Authority)" = "$signer" ] || fail "$target is signed by $(field Authority), not $signer"
+[ -n "$(field Timestamp)" ] || fail "$target carries no secure timestamp, which notarization requires"
+if ! $rehearse; then
+    [ "$(field TeamIdentifier)" = "$team" ] || fail "$target is signed for team $(field TeamIdentifier), not $team"
+fi
+if $image; then
+    echo "signed $(basename "$target") as $signer, timestamped"
+    exit 0
+fi
 [ "$(field Identifier)" = app.icebit.skald ] || fail "the bundle is signed as $(field Identifier), not app.icebit.skald"
-[ "$(field Authority)" = "$signer" ] || fail "the bundle is signed by $(field Authority), not $signer"
 printf '%s\n' "$details" | grep -Eq '^CodeDirectory .*flags=.*runtime' ||
     fail "the bundle is not signed with the hardened runtime, which notarization requires"
-[ -n "$(field Timestamp)" ] || fail "the bundle carries no secure timestamp, which notarization requires"
-entitlements=$(codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -convert json -o - - 2>/dev/null || true)
+entitlements=$(codesign -d --entitlements - --xml "$target" 2>/dev/null | plutil -convert json -o - - 2>/dev/null || true)
 [ "$entitlements" = '{"com.apple.security.device.audio-input":true}' ] ||
     fail "the bundle carries the entitlements $entitlements, not the microphone alone"
-if ! $rehearse; then
-    [ "$(field TeamIdentifier)" = "$team" ] || fail "the bundle is signed for team $(field TeamIdentifier), not $team"
-fi
-version=$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")
+version=$(plutil -extract CFBundleShortVersionString raw -o - "$target/Contents/Info.plist")
 echo "signed Skald $version as $signer, hardened, timestamped, with the microphone entitlement alone"

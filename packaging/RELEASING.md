@@ -21,8 +21,12 @@ An annotated tag `vX.Y.Z` pushed to GitHub starts the workflow:
    (`packaging/macos/sign.sh`), and notarizes, staples and packs it (`notarize.sh`). Then it makes the disk image
    from the stapled bundle (`dmg.sh`), and signs, notarizes and staples the image too. It never runs cargo.
    **macos-cask** runs the signed `skald` from the zip and writes the cask (`cask.sh`), which Homebrew lints.
-5. **release** writes `SHA256SUMS`, creates the GitHub release as a draft with the files below and the notes,
-   publishes it, and downloads every file back to compare it with what the run made.
+5. **checksums** writes `SHA256SUMS` over the disk image and the three archives. **update-sign** signs it with
+   the update signing key (`packaging/update/sign.sh`) and checks the signature against the keys Skald trusts,
+   which `crates/skald-release/update-keys.txt` lists (D-99). It receives `SHA256SUMS` alone and never runs cargo.
+   Without the key, or while the file lists none, it signs nothing and says so in a notice.
+   **release** creates the GitHub release as a draft with the files below and the notes, publishes it, and
+   downloads every file back to compare it with what the run made.
 6. **publish** commits the cask to `icebit-no/homebrew-tap` as `Casks/skald.rb`, the Scoop manifest to
    `icebit-no/scoop-bucket` as `bucket/skald.json`, and pushes `PKGBUILD` and `.SRCINFO` to the AUR's
    `skald-bin`. Each target whose key is not set is skipped with a notice, and the others go on.
@@ -36,6 +40,7 @@ An annotated tag `vX.Y.Z` pushed to GitHub starts the workflow:
 | `skald-X.Y.Z-windows-x86_64.zip.sha256` | Its SHA-256, which Scoop's `autoupdate` reads |
 | `skald-X.Y.Z-linux-x86_64.tar.gz` | The Linux tarball (D-52), which skald-bin installs |
 | `SHA256SUMS` | The SHA-256 of the disk image and the three archives |
+| `SHA256SUMS.sig` | The Ed25519 signature of `SHA256SUMS`, which a Skald that updates itself checks (D-99); left out while `update-keys.txt` lists no key or `UPDATE_SIGNING_KEY` is not set |
 
 A tag with a pre-release part, as `v0.2.0-rc.1`, becomes a GitHub pre-release and goes to no tap, bucket or AUR.
 A version older than one already released, a fix on an older line, is not marked as the latest release and goes
@@ -56,10 +61,11 @@ job in a workflow can name. A job that names one waits until the rules are met. 
 required reviewer and admits only runs started by a `v` tag. It holds no secret. The job **approval** names it,
 so every release waits for Thomas to approve it once, before anything is built.
 
-**The environment `release-keys`.** It holds all eight secrets below. It admits only runs started by a `v` tag,
+**The environment `release-keys`.** It holds all nine secrets below. It admits only runs started by a `v` tag,
 so a run on a branch or a pull request, even one that changes the workflow, cannot read them; and since they are
 not repository secrets, a workflow that does not name `release-keys` gets nothing. It has no reviewer, so
-**macos-sign** and **publish**, the jobs that read the secrets, do not ask Thomas a second time.
+**macos-sign**, **update-sign** and **publish**, the jobs that read the secrets, do not ask Thomas a second
+time.
 
 Both environments are under Settings → Environments. A dry run uses neither of them.
 
@@ -89,8 +95,9 @@ gh api -X POST repos/icebit-no/skald/actions/runs/RUN_ID/pending_deployments \
 ## The dry run
 
 A dry run builds and packs everything a release would, rehearses the Mac signing of the bundle and the disk image
-with a self-signed identity made on the runner and thrown away, and keeps what a release would publish as the
-run's artifacts: `release` (the files above), `macos` (the zip, the disk image and `homebrew/skald.rb`), `windows` (the zip and `manifests/scoop/skald.json`),
+with a self-signed identity made on the runner and thrown away, signs `SHA256SUMS` with a key made the same way,
+and keeps what a release would publish as the run's artifacts: `release` (the files above), `macos` (the zip, the
+disk image and `homebrew/skald.rb`), `windows` (the zip and `manifests/scoop/skald.json`),
 `winget`, `linux` (the tarball and `aur/`) and `notes`. It uses no environment, asks for no approval, reads no
 secret, signs nothing with the Developer ID and publishes nothing. It runs on every pull request that changes the
 packaging or the workflow, and by hand on any branch:
@@ -115,6 +122,7 @@ secret can be read by a workflow run on any branch. GitHub never gives a secret 
 | `HOMEBREW_TAP_DEPLOY_KEY` | The private half of an SSH key whose public half is a deploy key with write access on `icebit-no/homebrew-tap` | New, tag `skald` | The cask |
 | `SCOOP_BUCKET_DEPLOY_KEY` | The private half of an SSH key whose public half is a deploy key with write access on `icebit-no/scoop-bucket` | New, tag `skald` | The Scoop manifest |
 | `AUR_SSH_KEY` | The private half of an SSH key whose public half is on the AUR account that maintains `skald-bin` | New, tag `skald` | skald-bin |
+| `UPDATE_SIGNING_KEY` | The private half of the update signing key: a 32-byte Ed25519 seed in base64 | «Skald - Update signing key», tag `Skald`, made by `packaging/update/new-key.sh` | Every release once `update-keys.txt` lists a key; without it the release goes out unsigned, with a notice |
 
 The five Apple secrets are the ones Ferric's release reads, under the same names: the certificate and the key
 belong to the team, and every Skald release has to be signed by that team (D-34). The workflow warns from 30 days
@@ -188,6 +196,52 @@ OP_ACCOUNT=my.1password.com op read 'op://icebit/Skald - homebrew-tap key/privat
 OP_ACCOUNT=my.1password.com op read 'op://icebit/Skald - scoop-bucket key/private key?ssh-format=openssh' | gh secret set SCOOP_BUCKET_DEPLOY_KEY --env release-keys -R icebit-no/skald
 OP_ACCOUNT=my.1password.com op read 'op://icebit/Skald - aur key/private key?ssh-format=openssh' | gh secret set AUR_SSH_KEY --env release-keys -R icebit-no/skald
 ```
+
+### Making the update signing key
+
+A Skald that updates itself installs a release only if `SHA256SUMS.sig` verifies with a key it was built with
+(D-99). The pair is made once, after the pull request that brought `update-sign` is merged:
+
+```sh
+packaging/update/new-key.sh
+```
+
+It needs `op` signed in to `my.1password.com`, `gh` signed in as an admin of `icebit-no/skald`, and OpenSSL 3
+(`brew install openssl@3`, ahead of `/usr/bin` on the `PATH`; macOS's own `openssl` is LibreSSL, which has no
+Ed25519). Before it makes anything, it refuses if the item, the secret or a trusted key exists already. Then it:
+
+1. makes the pair and proves that the public half verifies what the private half signs;
+2. stores the private half in 1Password as «Skald - Update signing key» in the vault `icebit`, tagged `Skald`,
+   with the text fields `config key` (`UPDATE_SIGNING_KEY`), `used in` (`icebit-no/skald, environment
+   release-keys`) and `public key`, and reads it back;
+3. adds the public half to `crates/skald-release/update-keys.txt`;
+4. sets the secret from 1Password, as the other secrets are set.
+
+The private half is never an argument, a file or text on the screen. Commit `update-keys.txt` in a pull request.
+Until it is on main, `update-sign` signs nothing and a release goes out without `SHA256SUMS.sig`. The same
+holds whenever the secret is not set, as for the deploy keys: `update-sign` is skipped with a notice, the release
+goes on without `SHA256SUMS.sig`, and every Skald shows its notice of the new version instead of updating itself.
+A secret whose key the file does not list stops the release at `update-sign`, since every Skald would refuse its
+signature.
+
+Should the secret ever need setting again:
+
+```sh
+OP_ACCOUNT=my.1password.com op read -n 'op://icebit/Skald - Update signing key/password' | gh secret set UPDATE_SIGNING_KEY --env release-keys -R icebit-no/skald
+```
+
+A release's signature, checked by hand with OpenSSL 3 and the newest key in the file:
+
+```sh
+key=$(grep -v '^#' crates/skald-release/update-keys.txt | grep . | tail -n 1)
+openssl pkeyutl -verify -rawin -pubin -keyform DER -in SHA256SUMS -sigfile SHA256SUMS.sig \
+  -inkey <({ printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; printf '%s' "$key" | base64 --decode; })
+```
+
+Replacing the key is not routine. Every installed Skald trusts only the keys it was built with. So the new
+key's public half is added to `update-keys.txt` in one release, signed with the old key, and
+`UPDATE_SIGNING_KEY` changes to the new key only once that release is out. `new-key.sh` makes the first pair
+only.
 
 ## Before the first release
 

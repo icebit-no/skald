@@ -1,9 +1,9 @@
 # The release pipeline. On a tag vX.Y.Z it waits for the release to be approved, builds Skald on all three
 # systems with the packaging scripts, signs the Mac bundle and its disk image with the Developer ID, notarizes and
-# staples both, and creates the GitHub release with the archives, SHA256SUMS and the tag's annotation as its
-# notes. Then it commits the cask to the Homebrew tap and the manifest to the Scoop bucket and pushes skald-bin to
-# the AUR, each skipped with a notice while its key is not set; the winget manifests are kept as the run's
-# artifact for a pull request to winget-pkgs by hand.
+# staples both, signs SHA256SUMS with the update signing key, and creates the GitHub release with the archives,
+# SHA256SUMS, its signature and the tag's annotation as its notes. Then it commits the cask to the Homebrew tap and
+# the manifest to the Scoop bucket and pushes skald-bin to the AUR, each skipped with a notice while its key is not
+# set; the winget manifests are kept as the run's artifact for a pull request to winget-pkgs by hand.
 #
 # Two GitHub environments guard a release, and both admit only v* tags. The environment release holds no secret;
 # its reviewer approves the run once, before anything is built. The environment release-keys holds every secret
@@ -11,9 +11,9 @@
 # can reach the secrets.
 #
 # Started by hand, or by a pull request that changes the packaging, it is a dry run: it builds and packs
-# everything, rehearses the Mac signing with a throwaway identity made on the runner, and keeps what a release
-# would publish as the run's artifacts. It uses neither environment, reads no secret, signs nothing with the
-# Developer ID and publishes nothing.
+# everything, rehearses the Mac signing and the update signature with a throwaway identity and key made on the
+# runner, and keeps what a release would publish as the run's artifacts. It uses neither environment, reads no
+# secret, signs nothing with the Developer ID or the update signing key, and publishes nothing.
 #
 # packaging/RELEASING.md names every secret this reads and how to cut a release; D-58 and D-59 say why it is
 # built this way. Adapted from Ferric's release workflow (MIT, by the same author).
@@ -32,6 +32,8 @@ on:
       - 'packaging/windows/**'
       - 'packaging/linux/**'
       - 'packaging/arch/**'
+      - 'packaging/update/**'
+      - 'crates/skald-release/update-keys.txt'
       - '!**.md'
 
 permissions:
@@ -547,14 +549,126 @@ jobs:
           include-hidden-files: true
           compression-level: 0
 
-  # The GitHub release: the Mac's zip and disk image, the Windows zip, the Linux tarball, the Windows zip's
-  # .sha256, which Scoop's autoupdate reads, and SHA256SUMS, made as a draft and published once every file is on
-  # it. A dry run keeps the same files as its artifact release.
-  release:
+  # The release's files gathered once, and SHA256SUMS written over them, so the signature and the release are of
+  # the same bytes.
+  checksums:
     needs: [version, macos-cask, windows, linux]
     if: >-
       ${{ !cancelled() && needs.macos-cask.result == 'success' && needs.windows.result == 'success' &&
       needs.linux.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/in
+          pattern: '{macos,windows,linux}'
+
+      - name: Collect the release's files and write SHA256SUMS
+        run: |
+          set -euo pipefail
+          in="$RUNNER_TEMP/in"
+          dist="$RUNNER_TEMP/dist"
+          mkdir "$dist" "$RUNNER_TEMP/sums"
+          windows="skald-$VERSION-windows-x86_64.zip"
+          linux="skald-$VERSION-linux-x86_64.tar.gz"
+          # Each .sha256 the packaging scripts wrote has to name the bytes that are here.
+          (cd "$in/windows" && sha256sum --check --strict "$windows.sha256")
+          (cd "$in/linux" && sha256sum --check --strict "$linux.sha256")
+          cp "$in/macos/Skald-$VERSION.zip" "$in/macos/Skald-$VERSION.dmg" "$in/windows/$windows" \
+            "$in/windows/$windows.sha256" "$in/linux/$linux" "$dist/"
+          (cd "$dist" && sha256sum "Skald-$VERSION.zip" "Skald-$VERSION.dmg" "$windows" "$linux" > SHA256SUMS)
+          cp "$dist/SHA256SUMS" "$RUNNER_TEMP/sums/"
+          {
+            echo "### The release's files"
+            echo '```'
+            cat "$dist/SHA256SUMS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -l "$dist"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+          compression-level: 0
+
+      # SHA256SUMS on its own, so the job that signs it never receives the archives.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sums
+          path: ${{ runner.temp }}/sums/SHA256SUMS
+          if-no-files-found: error
+
+  # Signs SHA256SUMS with the update signing key, so a Skald that updates itself accepts this release's files and
+  # no others (D-99), and checks the signature against the keys committed in crates/skald-release/update-keys.txt.
+  # The environment release-keys gives this job the one secret on a release and nowhere else; it receives only
+  # SHA256SUMS, never runs cargo, and cannot write to the repository.
+  update-sign:
+    needs: [version, checksums]
+    if: ${{ !cancelled() && needs.checksums.result == 'success' && needs.version.outputs.release == 'true' }}
+    environment: release-keys
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sums
+          path: ${{ runner.temp }}/sums
+
+      - name: Sign SHA256SUMS
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: packaging/update/sign.sh "$RUNNER_TEMP/sums"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sums-signed
+          path: ${{ runner.temp }}/sums/
+          if-no-files-found: error
+
+  # A dry run's stand-in for update-sign: sign.sh signs with a throwaway key made here, after reading the committed
+  # keys, so a tag is not the first time the signing runs on GitHub's runner. No secret reaches this job, and it
+  # uses no environment.
+  update-rehearse:
+    needs: [version, checksums]
+    if: ${{ !cancelled() && needs.checksums.result == 'success' && needs.version.outputs.release != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sums
+          path: ${{ runner.temp }}/sums
+
+      - name: Sign SHA256SUMS with a throwaway key
+        run: packaging/update/sign.sh --rehearse "$RUNNER_TEMP/sums"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sums-signed
+          path: ${{ runner.temp }}/sums/
+          if-no-files-found: error
+
+  # The GitHub release: the Mac's zip and disk image, the Windows zip, the Linux tarball, the Windows zip's
+  # .sha256, which Scoop's autoupdate reads, SHA256SUMS and its signature SHA256SUMS.sig, made as a draft and
+  # published once every file is on it. A dry run keeps the same files as its artifact release.
+  release:
+    needs: [version, checksums, update-sign, update-rehearse]
+    if: >-
+      ${{ !cancelled() && needs.checksums.result == 'success' &&
+      (needs.update-sign.result == 'success' || needs.update-rehearse.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -568,29 +682,32 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: ${{ runner.temp }}/in
-          pattern: '{macos,windows,linux,notes}'
+          name: files
+          path: ${{ runner.temp }}/dist
 
-      - name: Collect the release's files and write SHA256SUMS
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sums-signed
+          path: ${{ runner.temp }}/signed
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          path: ${{ runner.temp }}/in/notes
+
+      # sign.sh signs nothing while Skald trusts no key, and then the release goes out without SHA256SUMS.sig.
+      - name: Add the signature of SHA256SUMS
         run: |
           set -euo pipefail
-          in="$RUNNER_TEMP/in"
           dist="$RUNNER_TEMP/dist"
-          mkdir "$dist"
-          windows="skald-$VERSION-windows-x86_64.zip"
-          linux="skald-$VERSION-linux-x86_64.tar.gz"
-          # Each .sha256 the packaging scripts wrote has to name the bytes that are here.
-          (cd "$in/windows" && sha256sum --check --strict "$windows.sha256")
-          (cd "$in/linux" && sha256sum --check --strict "$linux.sha256")
-          cp "$in/macos/Skald-$VERSION.zip" "$in/macos/Skald-$VERSION.dmg" "$in/windows/$windows" \
-            "$in/windows/$windows.sha256" "$in/linux/$linux" "$dist/"
-          (cd "$dist" && sha256sum "Skald-$VERSION.zip" "Skald-$VERSION.dmg" "$windows" "$linux" > SHA256SUMS)
-          {
-            echo "### The release's files"
-            echo '```'
-            cat "$dist/SHA256SUMS"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          signed="$RUNNER_TEMP/signed"
+          if ! cmp -s "$signed/SHA256SUMS" "$dist/SHA256SUMS"; then
+            echo "The SHA256SUMS that was signed is not the one written over the release's files."
+            exit 1
+          fi
+          if [ -f "$signed/SHA256SUMS.sig" ]; then
+            cp "$signed/SHA256SUMS.sig" "$dist/"
+          fi
           ls -l "$dist"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -69,14 +69,14 @@ app runs ([1281](https://github.com/cjpais/Handy/issues/1281)).
 
 | Part | Choice | Notes |
 |---|---|---|
-| Window and overlay | GPUI with gpui-kit, as Ferric | PopUp window: non-activating panel on macOS, topmost without activation on Windows, layer shell on Wayland. Click-through is set on the native window; windows without focus are capped near 30 fps until `inactive_frame_interval` is lifted |
+| Window and overlay | GPUI with gpui-kit | PopUp window: non-activating panel on macOS, topmost without activation on Windows, layer shell on Wayland. Click-through is set on the native window; windows without focus are capped near 30 fps until `inactive_frame_interval` is lifted |
 | Engine | [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) | Whisper as GGUF, Qwen3-ASR, Silero VAD v6.2; Metal, Vulkan, CUDA; MIT |
 | Binding | [transcribe-cpp](https://crates.io/crates/transcribe-cpp) and `transcribe-cpp-sys`, transcribe.cpp's own crates | Released with the library, pinned to its exact version (D-22). transcribe-rs wraps whisper.cpp and ONNX Runtime, not transcribe.cpp |
 | Model download | [ureq](https://crates.io/crates/ureq) over rustls with ring; certificates checked by the system's verifier (D-26) | Blocking HTTP/1.1 with ranges and redirects, no async runtime; ring also gives the SHA-256. Nothing is contacted but the model's pinned URL and where it redirects to over HTTPS |
 | Hotkey | [handy-keys](https://github.com/handy-computer/handy-keys) | Modifier-only hotkeys, left and right apart, press and release. global-hotkey cannot do a lone modifier; rdev is unmaintained |
 | Audio | cpal and rubato; on Linux [pulseaudio](https://crates.io/crates/pulseaudio), PulseAudio's protocol in Rust (D-88) | WASAPI, CoreAudio, PipeWire through pipewire-pulse, and ALSA without it; 16 kHz mono |
 | Clipboard and paste | NSPasteboard and CoreGraphics through objc2 on macOS (D-21); the Win32 clipboard and SendInput through windows-sys on Windows (D-38) | Paste after release, once every modifier is up; the previous clipboard goes back with every type it held; elevated windows on Windows refuse synthetic input, so Skald checks the window in front first |
-| Tray | macOS status item through objc2 (as Ferric); notification area on Windows; StatusNotifierItem on Linux | |
+| Tray | macOS status item through objc2; notification area on Windows; StatusNotifierItem on Linux | |
 | macOS permissions | Accessibility (event tap and paste), Microphone | The grant follows the signature: unsigned builds lose it on every update |
 | Packaging | Developer ID and notarization; SignPath; tap, bucket, winget, AUR | Homebrew 6 disables casks that fail Gatekeeper in its own repository and asks users to trust third-party taps. macOS builds are for Apple Silicon only (D-34): NB-Whisper Large is slow on Intel Macs, and Metal hangs on Intel Macs with AMD GPUs |
 

@@ -1,8 +1,7 @@
 #!/bin/sh
 # Notarizes a Skald.app signed with the Developer ID, staples the ticket to it, reads Gatekeeper's verdict back,
 # and packs the bundle as Skald-VERSION.zip beside it. Given the disk image dmg.sh made of the stapled bundle and
-# sign.sh signed, it notarizes and staples the image, and reads it back as a user opens it. Adapted from Ferric's
-# packaging/macos/sign-release.sh (MIT, by the same author).
+# sign.sh signed, it notarizes and staples the image, and reads it back as a user opens it.
 #
 #   packaging/macos/notarize.sh [APP|DMG]   APP is target/release/Skald.app when not given; a DMG is a file
 #                                           named .dmg

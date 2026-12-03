@@ -2,8 +2,8 @@
 //! commands (D-12). Its files are held in the binary, so the skill a user installs is the one written for
 //! the commands beside it.
 //!
-//! The install and uninstall follow Ferric's `ferric skill` (MIT, by Skald's author): Skald's files are
-//! written in place and removed one by one, so a folder that holds anything else keeps it.
+//! The install writes Skald's files in place and the uninstall removes them one by one, so a folder that
+//! holds anything else keeps it.
 //!
 //! [`dir`], [`install`] and [`installed`] are public for the settings window, whose «Installer skillen»
 //! does what `skald skill install` does (D-70).

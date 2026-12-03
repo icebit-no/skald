@@ -1,8 +1,7 @@
 //! The item as AppKit's `NSStatusItem`: the rune as a template image, a view over it that draws the
 //! dot, and a menu built from [`TrayModel::menu`] each time it opens after a change.
 //!
-//! The way the item is put together, with every entry sending one action to a target object that
-//! hands it on, follows the status item of Ferric's desktop app (MIT, Thomas Seljen Tvedt).
+//! Every entry of the menu sends one action to a target object that hands it on.
 
 use std::cell::{Cell, RefCell};
 

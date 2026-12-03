@@ -103,7 +103,7 @@ Where any of these fails, Om shows D-98's notice as it does today.
 
 ### Sparkle 2 (macOS)
 
-The standard updater for Mac apps outside the App Store, and what Ferric uses (story 1.18).
+The standard updater for Mac apps outside the App Store.
 
 - **Release.** The newest is 2.10.1, of 2026-10-25, under an MIT-style licence that also covers bsdiff (BSD),
   sais-lite (MIT) and orlp/ed25519 (zlib), all of which would go in `THIRD-PARTY-NOTICES`
@@ -123,7 +123,6 @@ The standard updater for Mac apps outside the App Store, and what Ferric uses (s
     ([SUWKWebView.m](https://github.com/sparkle-project/Sparkle/blob/2.x/Sparkle/SUWKWebView.m),
     [ConfigCommon.xcconfig](https://github.com/sparkle-project/Sparkle/blob/2.x/Configurations/ConfigCommon.xcconfig)).
     Whether that build drops the WebKit link was not checked.
-  - Ferric's bundle carries the same unused WebKit (story 1.18, DW-210).
 - **Embedding it in a bundle Skald builds itself.**
   - `bundle.sh` would download Sparkle's tarball at a pinned version and SHA-256, copy the framework with `ditto`,
     and give the binary an rpath, `-Wl,-rpath,@executable_path/../Frameworks`, through `cargo::rustc-link-arg-bins`
@@ -160,13 +159,13 @@ The standard updater for Mac apps outside the App Store, and what Ferric uses (s
     interface" and points to `SUAutomaticallyUpdate` for silent installs
     ([SPUUserDriver.h](https://github.com/sparkle-project/Sparkle/blob/2.x/Sparkle/SPUUserDriver.h),
     [custom interfaces](https://sparkle-project.org/documentation/custom-user-interfaces/)).
-  - Ferric wrote its own driver that draws nothing (story 1.18), and its review found three ways the framework's
-    defaults would have relaunched or stalled it. Each was found by reading Sparkle's source, not by running it.
+  - A driver that draws nothing can be written, but the framework's defaults can still relaunch or stall the app
+    behind it, in ways that show in Sparkle's source rather than in its documentation.
 - **What it does to a running app.** Sparkle "will always attempt to install the update when the app
   terminates" ([SPUUpdaterDelegate.h](https://github.com/sparkle-project/Sparkle/blob/2.x/Sparkle/SPUUpdaterDelegate.h)).
   Answering «install» at «ready to install» installs at once and relaunches the app if it still runs
-  ([SPUUserDriver.h](https://github.com/sparkle-project/Sparkle/blob/2.x/Sparkle/SPUUserDriver.h)). Ferric answers
-  «dismiss» there, so a fetched update lands at the next quit (story 1.18). A menu bar app that seldom quits can
+  ([SPUUserDriver.h](https://github.com/sparkle-project/Sparkle/blob/2.x/Sparkle/SPUUserDriver.h)). A driver that
+  answers «dismiss» there leaves a fetched update to install at the next quit. A menu bar app that seldom quits can
   be offered a stale staged release, since the feed is not fetched again
   ([sparkle-updater's README](https://github.com/ahonn/tauri-plugin-sparkle-updater/blob/master/crates/sparkle-updater/README.md)).
 - **Signing and keys.**
@@ -175,8 +174,8 @@ The standard updater for Mac apps outside the App Store, and what Ferric uses (s
     ([docs](https://sparkle-project.org/documentation/),
     [sign_update](https://github.com/sparkle-project/Sparkle/blob/2.x/sign_update/main.swift)).
   - `SURequireSignedFeed` (since 2.9) requires `SUVerifyUpdateBeforeExtraction`
-    ([customization](https://sparkle-project.org/documentation/customization/)). Ferric found that the framework
-    refuses to start when the first is set without the second.
+    ([customization](https://sparkle-project.org/documentation/customization/)). The framework refuses to
+    start when the first is set without the second.
   - Sparkle also requires the new bundle to satisfy the old app's designated requirement
     ([SUCodeSigningVerifier.m](https://github.com/sparkle-project/Sparkle/blob/2.x/Autoupdate/SUCodeSigningVerifier.m)).
     It accepts an update when either check passes, so one of the two can be rotated at a time
@@ -184,8 +183,8 @@ The standard updater for Mac apps outside the App Store, and what Ferric uses (s
   - With verification before extraction, the EdDSA key can change only through a Developer ID-signed `.dmg`. With
     a zip, as Skald ships, it can never change
     ([rotating keys](https://sparkle-project.org/documentation/#rotating-signing-keys)).
-  - In Ferric's pipeline, `generate_appcast` signed with a key that did not match the bundle's, wrote an unsigned
-    enclosure, and exited 0 (story 1.19). A separate verify step was needed to catch it.
+  - `generate_appcast` given a key that does not match the bundle's can write an unsigned enclosure and still
+    exit 0, so a separate verify step is needed to catch it.
 - **The feed and its host.**
   - An appcast is RSS with an enclosure per item, compared by `CFBundleVersion`; channels serve pre-releases
     ([publishing](https://sparkle-project.org/documentation/publishing/)).
@@ -405,9 +404,9 @@ piece that has a specification comes from code already in the tree.
   - The key reaches the one step that signs, through a pipe and never a file.
   - OpenSSL 3 on GitHub's Ubuntu runner signs with `openssl pkeyutl -sign -rawin`. The macOS system's
     `/usr/bin/openssl` is LibreSSL 3.3.6, which does not list Ed25519, while Homebrew's OpenSSL 4.1.0 does
-    (checked here; Ferric's story 1.19 found the same).
-  - The verify step catches a private key that does not match the committed public key, which Ferric's pipeline
-    learned the hard way.
+    (checked here).
+  - The verify step catches a private key that does not match the committed public key, which the signing
+    itself cannot notice.
 - A dry run rehearses it with a throwaway key made on the runner, as `macos-rehearse` rehearses the Mac signing.
 - The release builds carry the compile-time marker of section 1.
 - `SHA256SUMS` is 292 bytes and already names every archive by name and version. Signing it binds each archive's
@@ -655,7 +654,7 @@ CLAUDE.md asks of every setting.
   release, and no other host and no identifier.
 
 **The alternative, if Thomas prefers maturity on the Mac:** Sparkle on macOS, through objc2 (own bindings or
-`sparkle-updater`), with a driver that draws nothing, as Ferric's does, and Skald's own updater on Windows and
+`sparkle-updater`), with a driver that draws nothing, and Skald's own updater on Windows and
 Linux. Sparkle's EdDSA key is an Ed25519 key, so the one key could sign both the appcast and `SHA256SUMS`. It
 costs the framework in the bundle (WebKit included), the nested signing, macOS 12 as the oldest system, an appcast
 in the pipeline, a key that cannot rotate, and two update paths to keep. Velopack and WinSparkle are not
@@ -686,8 +685,7 @@ or the `tar` crate, are the fallbacks. Each would be justified in its pull reque
 - **`RELEASING.md`.** It gains the key and the new secret.
 
 **The key Thomas makes.** One Ed25519 key pair, made with Homebrew's OpenSSL, not `/usr/bin/openssl`. A script
-in the repository, after Ferric's `new-update-key.sh`, makes it and stores it, so the private half never lands
-on disk.
+in the repository makes it and stores it, so the private half never lands on disk.
 
 - The private half goes into 1Password (vault `icebit`, tag `Skald`, «Skald - Update signing key») and from there
   into the secret `UPDATE_SIGNING_KEY` of the environment `release-keys`, with `op … | gh secret set` as for the

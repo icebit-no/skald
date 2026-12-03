@@ -2,8 +2,7 @@
 # Signs a Skald.app that bundle.sh built, or the disk image dmg.sh made of it, with a Developer ID handed over
 # in the environment, in a keychain of the run's own that is deleted however the run ends. It is how the release
 # workflow signs, on a runner whose login keychain holds no identity; on Thomas's Mac, `bundle.sh --developer-id`
-# signs from the login keychain instead. Adapted from Ferric's packaging/macos/sign-release.sh (MIT, by the same
-# author).
+# signs from the login keychain instead.
 #
 #   packaging/macos/sign.sh APP|DMG              with the Developer ID Application identity of the team below
 #   packaging/macos/sign.sh --rehearse APP|DMG   with whatever code-signing identity the file holds, a

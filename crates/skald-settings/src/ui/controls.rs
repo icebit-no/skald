@@ -8,7 +8,7 @@ use gpui_kit::base::{Button, Checkbox, Input, Radio, RadioGroup, Switch};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Axis, ClickEvent, Div, ElementId, Entity, FocusHandle, Focusable, KeyDownEvent,
-    SharedString, Window, div, px,
+    SharedString, Window, div, px, relative,
 };
 
 use crate::general::Choices;
@@ -216,6 +216,18 @@ pub(crate) fn field(
     look::field(focused, palette).child(Input::new(input))
 }
 
+/// A link's line, in em: the line gpui-kit's Button gives its text, so a link stands no taller than its
+/// letters.
+const LINK_LINE: f32 = 1.0;
+
+/// How far a link's box reaches past its line, above and below, in em. The box cuts off what lies outside
+/// it, so that a long address ends in «…», and GPUI centres the font's ascent and descent in the line.
+/// Alegreya Sans's ascent and descent come to 1.2 em, so a tenth of an em hangs out on each side of a
+/// one-em line. On Windows, DirectWrite also puts the font's 0.2 em line gap above the ascent, which sets
+/// the baseline another tenth lower. Without the reach, Windows cut off the bottom of «g», and every
+/// platform cut off the underline.
+const LINK_REACH: f32 = 0.25;
+
 /// A link: the address without its scheme, opened in the browser.
 pub(crate) fn link(
     id: impl Into<ElementId>,
@@ -226,6 +238,7 @@ pub(crate) fn link(
     let p = *palette;
     let url: SharedString = url.into();
     let shown = SharedString::from(url.trim_start_matches("https://").to_owned());
+    let reach = size * LINK_REACH;
     Button::new(id)
         .role(gpui_kit::Role::Link)
         .accessibility_label(shown.clone())
@@ -237,11 +250,16 @@ pub(crate) fn link(
         .text_color(p.link)
         .cursor_pointer()
         .focus_visible(move |style| style.shadow(focus_ring(&p)))
-        // An address too long for its box is cut with «…»; GPUI breaks lines only between words.
+        // An address too long for its box is cut with «…»; GPUI breaks lines only between words. The
+        // padding lets the box reach past the line so that the descenders and the underline stay inside
+        // what it cuts, and the margin takes the same amount back, so the link stays where its line puts it.
         .child(
             div()
                 .min_w(px(0.0))
                 .truncate()
+                .line_height(relative(LINK_LINE))
+                .py(px(reach))
+                .my(px(-reach))
                 .underline()
                 .text_decoration_color(p.edge)
                 .child(shown),
@@ -265,5 +283,51 @@ mod tests {
         assert_eq!(arrow_step("up", 2, 4), Some(1));
         assert_eq!(arrow_step("space", 2, 4), None, "Space is the radio's own");
         assert_eq!(arrow_step("right", 0, 0), None);
+    }
+
+    /// Alegreya Sans's ascent and descent as GPUI gets them on each platform, in em: from `hhea` on
+    /// macOS; on Linux from the typographic metrics, which the font asks for; on Windows the same, with
+    /// the font's 0.2 em line gap that DirectWrite puts above the ascent.
+    const PLATFORMS: [(&str, f32, f32); 3] = [
+        ("macOS", 0.9, 0.3),
+        ("Linux", 0.8, 0.2),
+        ("Windows", 1.0, 0.2),
+    ];
+    /// How far «g» reaches below the baseline and «Å» above it, in em.
+    const G_DEPTH: f32 = 0.193;
+    const RING_HEIGHT: f32 = 0.880;
+
+    /// The baseline of a line `line` px tall, in px from its top, as GPUI paints it: the ascent and
+    /// descent centred in the line.
+    fn baseline(line: f32, size: f32, ascent: f32, descent: f32) -> f32 {
+        (line - (ascent + descent) * size) / 2.0 + ascent * size
+    }
+
+    #[test]
+    fn a_link_keeps_its_descenders_and_underline_on_every_platform() {
+        for size in (22..=32).map(|half| half as f32 / 2.0) {
+            let line = (size * LINK_LINE).round();
+            let reach = size * LINK_REACH;
+            for (platform, ascent, descent) in PLATFORMS {
+                let baseline = baseline(line, size, ascent, descent);
+                // GPUI draws the underline 1 px thick, 0.618 of the descent below the baseline.
+                let underline = baseline + 0.618 * descent * size + 1.0;
+                assert!(
+                    baseline + G_DEPTH * size <= line + reach,
+                    "«g» is cut on {platform} at {size} px"
+                );
+                assert!(
+                    underline <= line + reach,
+                    "the underline is cut on {platform} at {size} px"
+                );
+                assert!(
+                    baseline - RING_HEIGHT * size >= -reach,
+                    "«Å» is cut on {platform} at {size} px"
+                );
+            }
+        }
+        // Without the reach, Windows cuts «g» in a credit's 12.5 px link (0.1.1).
+        let (ascent, descent) = (PLATFORMS[2].1, PLATFORMS[2].2);
+        assert!(baseline(13.0, 12.5, ascent, descent) + G_DEPTH * 12.5 > 13.0);
     }
 }

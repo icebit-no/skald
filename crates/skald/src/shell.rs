@@ -14,7 +14,9 @@
 //!
 //! A little after start and then once a day, while «Se etter nye versjoner» is on, a thread asks GitHub for
 //! the newest release; one newer than this build shows in Om and the menu, and a failure is one line in the
-//! terminal (D-98). Turned off, nothing is asked.
+//! terminal (D-98). Turned off, nothing is asked by itself. «Se etter ny versjon nå» and `skald version
+//! check` ask at once, switch or not, and count as the day's check; one asked while a check is under way
+//! waits for that check's answer (D-105).
 //!
 //! The model must be dropped before the process exits, so quitting stops the loop first: «Avslutt Skald»
 //! asks it to stop, and the app quits once it has. When the system ends the app, as at log out, the main
@@ -47,7 +49,7 @@ use skald_settings::{
 use skald_tray::{Action as TrayAction, Tray};
 
 use crate::app::{self, FirstRun, Launcher, LoopThread, Ready, Start};
-use crate::control::{Control, LocalMachine};
+use crate::control::{CheckReply, Control, LocalMachine};
 use crate::events::Event;
 use crate::permissions;
 use crate::pipeline::WorkerHandle;
@@ -113,6 +115,7 @@ pub(crate) fn run(
                 downloading: HashMap::new(),
                 wanted_model: None,
                 release_schedule: Schedule::new(SystemTime::now()),
+                asking: None,
                 target,
                 staged: None,
                 restart_wanted: false,
@@ -207,6 +210,8 @@ enum Message {
     Answered,
     /// What GitHub named as the newest release, or why it could not be asked.
     Release(Result<Release, skald_release::Error>),
+    /// `skald version check` over the socket: check as «Se etter ny versjon nå» does, and reply.
+    CheckByHand(CheckReply),
     /// The newer release downloaded, checked and staged, or why not (D-99).
     Update {
         version: Version,
@@ -239,6 +244,15 @@ struct Linked {
     worker: WorkerHandle,
 }
 
+/// A check of GitHub under way.
+#[derive(Default)]
+struct Asking {
+    /// The user asked for it, or for one while it ran, so Om says what came of it (D-105).
+    by_hand: bool,
+    /// The commands waiting for its answer.
+    replies: Vec<CheckReply>,
+}
+
 struct Shell {
     screen: Screen,
     overlay: Overlay,
@@ -261,6 +275,8 @@ struct Shell {
     wanted_model: Option<String>,
     /// When GitHub is next asked for the newest release.
     release_schedule: Schedule,
+    /// The check of GitHub under way, if one is.
+    asking: Option<Asking>,
     /// Where this Skald replaces itself; `None` where it cannot (D-99).
     target: Option<Target>,
     /// The newer release, downloaded, checked and staged beside the installed build.
@@ -315,35 +331,82 @@ impl Shell {
                     window.window.prompt_answered(cx);
                 }
             }
-            Message::Release(Ok(release)) => {
+            Message::Release(result) => self.on_release(result, cx),
+            Message::CheckByHand(reply) => self.check_by_hand(Some(reply), cx),
+            Message::Update { version, result } => self.on_update(version, result, cx),
+        }
+    }
+
+    /// GitHub's answer: a newer release shows in Om and the menu and is downloaded where Skald updates
+    /// itself; a failure is a line in the terminal. A check asked for by hand also says what came of it
+    /// beside its button, and the commands waiting get the answer (D-105).
+    fn on_release(&mut self, result: Result<Release, skald_release::Error>, cx: &mut App) {
+        let asked = self.asking.take().unwrap_or_default();
+        let answer = match result {
+            Ok(release) => {
                 let page = release.page();
                 let version = release.version.to_string();
-                let (changed, news) = self.screen.release_found(release);
+                let (changed, news) = self.screen.release_found(release, asked.by_hand);
                 if news {
                     self.printer.say(Line::NewVersion { version, page });
                 }
                 self.carry_out(changed, cx);
                 self.start_update(cx);
+                Ok(())
             }
-            Message::Update { version, result } => self.on_update(version, result, cx),
-            Message::Release(Err(error)) => {
+            Err(error) => {
                 self.printer
                     .say(Line::ReleaseCheckFailed(error.to_string()));
+                Err(error)
             }
+        };
+        if asked.by_hand {
+            let changed = self.screen.answered_by_hand_with(answer.is_ok());
+            self.carry_out(changed, cx);
+        }
+        let reply = answer
+            .map(|()| self.screen.version_check())
+            .map_err(crate::check::no_answer);
+        for waiting in asked.replies {
+            let _ = waiting.send(reply.clone());
         }
     }
 
-    /// Asks GitHub for the newest release on a thread of its own, when the switch is on and a check is due.
-    /// It never downloads anything.
+    /// Asks GitHub for the newest release when the switch is on, a check is due and none is under way.
     fn look_for_release(&mut self) {
         let now = SystemTime::now();
-        if !self
-            .release_schedule
-            .due(now, self.screen.checks_for_new_versions())
+        if self.asking.is_some()
+            || !self
+                .release_schedule
+                .due(now, self.screen.checks_for_new_versions())
         {
             return;
         }
-        self.release_schedule.checked(now);
+        self.ask_github(Asking::default());
+    }
+
+    /// «Se etter ny versjon nå», or `skald version check` with its `reply`: asks GitHub at once, switch or
+    /// not, unless a check is under way, whose answer it then waits for (D-105).
+    fn check_by_hand(&mut self, reply: Option<CheckReply>, cx: &mut App) {
+        let changed = self.screen.asking_by_hand();
+        self.carry_out(changed, cx);
+        match &mut self.asking {
+            Some(asking) => {
+                asking.by_hand = true;
+                asking.replies.extend(reply);
+            }
+            None => self.ask_github(Asking {
+                by_hand: true,
+                replies: reply.into_iter().collect(),
+            }),
+        }
+    }
+
+    /// Asks GitHub for the newest release on a thread of its own, and counts it as the day's check. It never
+    /// downloads anything.
+    fn ask_github(&mut self, asking: Asking) {
+        self.release_schedule.checked(SystemTime::now());
+        self.asking = Some(asking);
         let inbox = self.inbox.clone();
         let started = thread::Builder::new()
             .name("skald-release-check".into())
@@ -352,8 +415,12 @@ impl Shell {
                 let _ = inbox.send_blocking(Message::Release(latest));
             });
         if let Err(error) = started {
-            self.printer
-                .say(Line::ReleaseCheckFailed(error.to_string()));
+            // Answered as any failed check, so a check asked for by hand is not left asking.
+            let _ = self
+                .inbox
+                .try_send(Message::Release(Err(skald_release::Error::Connection(
+                    error.to_string(),
+                ))));
         }
     }
 
@@ -520,6 +587,11 @@ impl Shell {
 
     /// The loop is ready: the menu bar item appears, unless the first run is still open.
     fn on_ready(&mut self, ready: Ready, cx: &mut App) {
+        // `skald version check` checks as Om's button does, so what it finds shows here too (D-105).
+        let inbox = self.inbox.clone();
+        ready
+            .control
+            .check_through(move |reply| inbox.try_send(Message::CheckByHand(reply)).is_ok());
         self.linked = Some(Linked {
             control: ready.control,
             worker: ready.worker,
@@ -868,6 +940,7 @@ impl Shell {
                 }
             }
             SettingsAction::RestartToUpdate => self.restart_to_update(cx),
+            SettingsAction::CheckForNewVersion => self.check_by_hand(None, cx),
         }
     }
 
@@ -900,6 +973,10 @@ impl Shell {
 
     /// Opens the settings window, on `tab` when one is given.
     fn open_settings(&mut self, tab: Option<Tab>, cx: &mut App) {
+        // What the button said last time stays with the window it was said in.
+        if !self.settings.is_open() {
+            self.screen.forget_answer_by_hand();
+        }
         let model = self.settings_model();
         self.settings.show(&model, tab, cx);
         cx.activate(true);

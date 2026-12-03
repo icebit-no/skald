@@ -44,6 +44,7 @@ mod words;
 pub use action::{Action, Change};
 pub use config_file::BrokenConfig;
 pub use model::{
-    Compute, HyprlandConfig, Microphones, ModelState, SettingsModel, TokenCounter, Updating,
+    CheckByHand, Compute, HyprlandConfig, Microphones, ModelState, SettingsModel, TokenCounter,
+    Updating,
 };
 pub use ui::{SettingsWindow, Tab};

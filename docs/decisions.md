@@ -5,6 +5,116 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-105 — «Se etter ny versjon nå» asks GitHub at once, with the switch off too; the settings window opens taller
+
+2026-12-03, Thomas (a button in Om that checks for a new version at once and says what came of it; the settings
+window scrolling on some tabs); Claude (where the answer stands, the words, the command, how the window's height
+was chosen), from the lead's brief.
+
+**What.** Om gets a button under «Nye versjoner»'s switches, «Se etter ny versjon nå», «Sjå etter ny versjon no»
+in nynorsk. It sends D-98's request at once. While it asks, it is greyed and «Spør GitHub …» stands beside it.
+Then one quiet line stands there until the window closes:
+
+- «Du har den nyeste versjonen.» («Du har den nyaste versjonen.») when GitHub names no release newer than this
+  build;
+- «Versjon 0.1.1 er ute.» for a newer one. It also gets everything the daily check gives it: the notice under the
+  version, the gold dot on Om's tab, the menu's entry, and where Skald updates itself, the download (D-99);
+- «Fikk ikke svar fra GitHub. Prøv igjen senere.» («Fekk ikkje svar frå GitHub. Prøv igjen seinare.») for no
+  answer, an error status such as GitHub's limit per address, or an answer Skald cannot read. The reason goes
+  to the terminal as the daily check's does.
+
+Nothing pops up and nothing sounds.
+
+**Beside the button, not under the version.** The brief put the answer under the version, where the daily check's
+notice stands. It stands beside the button instead. Om was taller than the 792 pt window by up to 113 pt while
+a release was known and Skald updated itself, and it still is on a screen that opens the window shorter (the
+measurements below), so at the button the version is scrolled out of sight. A click whose answer is out of sight
+looks like a click that did nothing. A newer release still gets its notice under the version, so the line beside
+the button only names it.
+
+**The switch off.** The button asks all the same. The user asked this once, by hand, and «Se etter nye
+versjoner» keeps meaning the daily check alone. A newer release found this way is shown, the dot and the menu's
+entry with it, until Skald quits or the switch is turned on and off again, as any release goes when the switch is
+turned off; other changes leave it. Nothing is downloaded for it: D-99 greys «Oppdater Skald automatisk» while the check is off, and a
+click on a button that only asks should not fetch an archive the user turned off. So where Skald could update
+itself, the notice links the release's page, as D-99's does with updating off. Turned on, the switch makes Skald
+download the release it knows of at once (D-99).
+
+**The schedule.** A check by hand counts as the day's: the daily check comes a day after it, so the two never
+ask one after the other. A click while a check is already under way, daily or by hand, waits for that check's
+answer rather than sending a second request. GitHub's API allows 60 requests an hour per address without a
+token, and the button is greyed while it asks, so a user cannot reach that by clicking.
+
+**The same request.** `GET https://api.github.com/repos/icebit-no/skald/releases/latest` with D-98's three
+headers, sent by the same `Checker`. CLAUDE.md's network rule does not change: this is the release check, asked
+for by hand.
+
+**For agents.** `skald version check`, the MCP tool `version_check`, and a line in the skill. The command follows
+the command line's grammar, a noun and a verb, as `skald model use` and `skald history clear` do; «version» is
+what Om's section is about. While Skald runs, the command goes over the socket to the running Skald, which
+checks as the button does: Om and the menu show what it finds, it counts as the day's check, a check under way
+answers it, and the download starts where Skald updates itself. `skald --terminal` has no Om or menu, so it asks
+GitHub itself and only answers. While no Skald runs, the command asks GitHub itself with the same request and
+downloads nothing. That changes D-98's «the commands never ask»: a command still never asks by itself, but
+this one is the user asking. It prints Om's answer in bokmål: «Du har den nyeste versjonen.», the notice's line
+with the package manager's command or the release's page, «Versjon 0.1.1 er ute og lastes ned …» or «… er klar
+og installeres når Skald starter på nytt.». A failure is the `failed` error, «Fikk ikke svar fra GitHub. Prøv
+igjen senere.», with the reason in brackets, since an agent has no other terminal to read it in. `--json` gives
+`{"running", "version", "newer"}`, with `newer` null or `{"version", "page", "update"}`. `update` is
+`{"how": "command", "manager", "command"}`, `{"how": "page"}`, `{"how": "downloading"}` or `{"how": "ready"}`.
+The tool is the only one that reaches beyond the machine, so it is the only one marked `openWorldHint`.
+
+**The window's height.** Measured on the Mac with the settings example, 720 pt wide: each tab's content, from its
+scroll area, in pt.
+
+| Tab | Bokmål | Nynorsk |
+| --- | --- | --- |
+| Generelt, the sample's four microphones | 560 | 560 |
+| Generelt as on Linux, the hold key's lines folded | 673 | 673 |
+| Talemodell | 627.5 | 627.5 |
+| Agenter | 554.5 | 538.5 |
+| Historikk | 426 | 426 |
+| Om, with «Se etter ny versjon nå» | 680.5 | 696.5 |
+| Om, a release known, by Homebrew | 759 | 775 |
+| Om, where Skald updates itself, with a release known | 812.5 | 828.5 |
+| Om, a release downloaded, with «Start på nytt» | 827 | 843 |
+
+The band above the tab takes 62 pt. At 792 pt the tab had 730: every tab fit as it opens, but Om scrolled while
+a release was known and while Skald updated itself, by up to 113 pt. The window now opens 905 pt tall, 843 for the
+tab, so every tab shows whole at its tallest, in both standards. With the Mac's 28 pt title bar that is 933 pt,
+inside the 1,021 pt a 16-inch MacBook Pro leaves under the menu bar and the Dock. The opening height stays the
+minimum, as D-77 made it. A screen that leaves less opens the window shorter, and that is then its minimum: a
+13-inch MacBook Air, with about 840 pt (D-77), opens it 800 pt tall, so Om scrolls there only while a release is
+known.
+
+**A small screen.** GPUI fits the window's size to what the screen leaves, but not its frame: the Mac's title bar
+was left out, and on Windows GPUI places the title bar and borders, 39 pt at any scale, half above the window and
+half below, so a window as tall as the work area put half its title bar off the screen. The window now opens at
+most 40 pt shorter than what the screen leaves. On Windows, from the code:
+
+- 1366×768 at 100 %: Windows 11's 48 pt taskbar leaves 720, the window opens 680 tall and the tab has 618.
+  Generelt fits, as do Agenter and Historikk; Talemodell scrolls by 10 pt. Om cannot fit: it needs 681 pt in
+  bokmål and 697 in nynorsk before any release is known, 743 and 759 with the band, more than the screen leaves.
+  Its height is the credits, four models and three parts of the engine with who made them and their licences,
+  which must stand in Om; it scrolls.
+- 1920×1080 at 125 %: 1536×864 pt, 816 left, a window 776 tall and 714 for the tab. Every tab fits as it opens;
+  Om scrolls while a release is known and while Skald updates itself.
+- 1920×1080 at 150 %: 1280×720 pt, 672 left, a window 632 tall and 570 for the tab. Generelt fits with 10 pt to
+  spare, as do Agenter and Historikk; Talemodell and Om scroll.
+
+Windows draws the same fonts through DirectWrite, which may set a line a point taller or shorter than the Mac
+does, so these are the Mac's heights in the screen's room.
+
+Evidence: the tests in `crates/skald-release/src/schedule.rs` (a check by hand counts as the day's),
+`crates/skald-settings/src/about.rs` (the button's words, its answers in both standards, greyed while it asks, a
+release found by hand with the switch off), `crates/skald-settings/src/ui/mod.rs` (the opening height),
+`crates/skald/src/screen.rs` (the release kept, the answer and what the command line hears),
+`crates/skald/src/check.rs`, `crates/skald/src/control.rs` (the check through the app over the socket), and
+`crates/skald-control` (the command, its text and JSON, the MCP tool and its hints). The example
+`cargo run -p skald-settings --example settings -- --tab om --check asking|newest|newer|failed` shows each answer,
+and a click pretends to ask. No test touches the network. Changed: [design.md](design.md) (Settings, New
+versions, Command line), [plan.md](plan.md) M6, [the skill](../packaging/skills/skald/commands.md).
+
 ## D-104 — The first run lets a new user choose Skriftspråk, start at login and the model; login is ticked there
 
 2026-12-03, Thomas (choosing the model, bokmål or nynorsk and start at login in the first run, after installing
@@ -494,7 +604,8 @@ included; reading GitHub's answer; how Skald was installed; the schedule and the
 `crates/skald-settings/src/about.rs`, `crates/skald-tray/src/menu.rs` and `crates/skald/src/screen.rs`. No test
 touches the network.
 
-D-99 lets Skald download and install a newer release itself, where no package manager installed it.
+D-99 lets Skald download and install a newer release itself, where no package manager installed it. D-105 adds
+«Se etter ny versjon nå» and `skald version check`, which ask when the user does, with the switch off too.
 
 ## D-97 — NB-Whisper Large Q5, NbAiLab's own Q5_0 file, is a choice beside the F16 file, which stays the default
 
@@ -665,6 +776,8 @@ microphones; Omarchy's four make the tab scroll. In nynorsk the buttons say «Vi
 draws it on a Mac with `--linux`, for right Ctrl as on Linux; `--microphones <n>` lists more microphones.
 Changed: [design.md](design.md#settings) (Settings), `crates/skald-settings/src/`,
 `crates/skald-settings/examples/settings.rs`, `crates/skald/src/screen.rs`, packaging/linux/README.md.
+
+D-105 opens the window 905 pt tall, so every tab shows whole where the screen has room.
 
 ## D-93 — System on macOS is a capsule of Liquid Glass, carving in the accent colour
 
@@ -1263,6 +1376,8 @@ with `skald`, the skill or the MCP tools, naming none.
 nynorsk, centred with the licence and the source link over the line in runes, as a colophon, so the tab opens on
 a shape that is meant rather than a block left at one side. Changed: [design.md](design.md#settings) (Settings,
 Sounds).
+
+D-105 opens the window 905 pt tall, so Om fits too while a release is known.
 
 ## D-76 — Numbers, dates and abbreviations stay as the model writes them
 

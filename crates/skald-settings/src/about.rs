@@ -1,12 +1,12 @@
 //! Om: the version, a newer release and how to update to it or how far Skald has come updating itself, the
-//! models and the engine with their licences and who made them, the source, and «Se etter nye versjoner» with
-//! «Oppdater Skald automatisk» (docs/design.md, Settings).
+//! models and the engine with their licences and who made them, the source, «Se etter nye versjoner» with
+//! «Oppdater Skald automatisk», and «Se etter ny versjon nå» with what came of it (docs/design.md, Settings).
 
 use skald_core::config::Language;
 use skald_models::{MODELS, ModelFile};
 
-use crate::action::Change;
-use crate::model::{SettingsModel, Updating};
+use crate::action::{Action, Change};
+use crate::model::{CheckByHand, SettingsModel, Updating};
 
 pub const SOURCE: &str = "https://github.com/icebit-no/skald";
 
@@ -27,6 +27,10 @@ pub struct AboutTab {
     pub check_for_new_versions: bool,
     /// «Oppdater Skald automatisk», shown only where Skald can replace itself (D-99).
     pub update_automatically: Option<bool>,
+    /// «Se etter ny versjon nå» is greyed while GitHub has not answered it (D-105).
+    pub asking: bool,
+    /// Beside «Se etter ny versjon nå»: what came of it, until the window closes.
+    pub answer: Option<String>,
     pub models: Vec<Credit>,
     pub engine: Vec<Credit>,
     /// Under «Motoren»: what the loaded model computes on, naming Metal or Vulkan, which Talemodell's badge
@@ -97,6 +101,41 @@ pub fn update_help(say: Language) -> &'static str {
         "Skald lastar ned nye versjonar frå GitHub, sjekkar signaturen og byter til den nye når Skald \
          startar på nytt, blir avslutta eller ikkje er i bruk. Ingenting anna blir sendt.",
     )
+}
+
+/// The button that asks GitHub at once, with the switch on or off (D-105).
+pub fn check_now_label(say: Language) -> &'static str {
+    say.pick("Se etter ny versjon nå", "Sjå etter ny versjon no")
+}
+
+/// Beside the button, quietly: what came of the check asked for by hand.
+pub fn check_answer(check: &CheckByHand, say: Language) -> String {
+    match check {
+        CheckByHand::Asking => say.pick("Spør GitHub …", "Spør GitHub …").to_owned(),
+        CheckByHand::Newest => say
+            .pick(
+                "Du har den nyeste versjonen.",
+                "Du har den nyaste versjonen.",
+            )
+            .to_owned(),
+        CheckByHand::Newer(version) => say.pick(
+            format!("Versjon {version} er ute."),
+            format!("Versjon {version} er ute."),
+        ),
+        CheckByHand::NoAnswer => say
+            .pick(
+                "Fikk ikke svar fra GitHub. Prøv igjen senere.",
+                "Fekk ikkje svar frå GitHub. Prøv igjen seinare.",
+            )
+            .to_owned(),
+    }
+}
+
+/// Whether Om tells of a release it knows of: while the daily check is on, or when the user found it by
+/// hand with the check off (D-105). The window turns the switch before the app forgets the release, so a
+/// release the daily check found goes the moment the switch is turned off.
+fn tells_of_release(model: &SettingsModel) -> bool {
+    model.config.check_for_new_versions || model.release_by_hand
 }
 
 pub fn restart_label(say: Language) -> &'static str {
@@ -183,7 +222,7 @@ impl AboutTab {
             model
                 .new_release
                 .as_ref()
-                .filter(|_| checking)
+                .filter(|_| tells_of_release(model))
                 .map(|release| {
                     let version = &release.version;
                     match model.install.update() {
@@ -212,6 +251,11 @@ impl AboutTab {
                 .updating
                 .as_ref()
                 .map(|_| model.config.update_automatically),
+            asking: model.checked_by_hand == Some(CheckByHand::Asking),
+            answer: model
+                .checked_by_hand
+                .as_ref()
+                .map(|check| check_answer(check, say)),
             models: MODELS
                 .iter()
                 .map(|entry| Credit {
@@ -241,10 +285,15 @@ impl AboutTab {
             .map(|on| Change::UpdateAutomatically(!on))
     }
 
-    /// Whether the tab carries the gold dot: a newer release is known and the switch is on, or one is
-    /// downloaded and waits for a restart.
+    /// «Se etter ny versjon nå» clicked; `None` while it is greyed, waiting for GitHub's answer.
+    pub fn check_now(&self) -> Option<Action> {
+        (!self.asking).then_some(Action::CheckForNewVersion)
+    }
+
+    /// Whether the tab carries the gold dot: a newer release is known while the switch is on or since the
+    /// user found it by hand, or one is downloaded and waits for a restart.
     pub fn is_marked(model: &SettingsModel) -> bool {
-        (model.new_release.is_some() && model.config.check_for_new_versions)
+        (model.new_release.is_some() && tells_of_release(model))
             || matches!(model.updating, Some(Updating::Ready(_)))
     }
 }
@@ -464,6 +513,104 @@ mod tests {
         for say in [Language::Bokmal, Language::Nynorsk] {
             assert!(update_help(say).contains("signaturen"));
         }
+    }
+
+    #[test]
+    fn the_check_by_hand_says_what_came_of_it_in_both_standards() {
+        let answer = |check: CheckByHand, say: Language| {
+            let mut model = SettingsModel::default();
+            model.config.language = say;
+            model.checked_by_hand = Some(check);
+            AboutTab::of(&model).answer.unwrap()
+        };
+        for (check, bokmal, nynorsk) in [
+            (CheckByHand::Asking, "Spør GitHub …", "Spør GitHub …"),
+            (
+                CheckByHand::Newest,
+                "Du har den nyeste versjonen.",
+                "Du har den nyaste versjonen.",
+            ),
+            (
+                CheckByHand::Newer(v("0.1.3")),
+                "Versjon 0.1.3 er ute.",
+                "Versjon 0.1.3 er ute.",
+            ),
+            (
+                CheckByHand::NoAnswer,
+                "Fikk ikke svar fra GitHub. Prøv igjen senere.",
+                "Fekk ikkje svar frå GitHub. Prøv igjen seinare.",
+            ),
+        ] {
+            assert_eq!(answer(check.clone(), Language::Bokmal), bokmal);
+            assert_eq!(answer(check.clone(), Language::Nynorsk), nynorsk);
+            skald_core::nynorsk_check::assert_nynorsk(nynorsk);
+        }
+        assert_eq!(check_now_label(Language::Bokmal), "Se etter ny versjon nå");
+        assert_eq!(
+            check_now_label(Language::Nynorsk),
+            "Sjå etter ny versjon no"
+        );
+        skald_core::nynorsk_check::assert_nynorsk(check_now_label(Language::Nynorsk));
+        assert_eq!(
+            AboutTab::of(&SettingsModel::default()).answer,
+            None,
+            "nothing beside the button before it is clicked"
+        );
+    }
+
+    #[test]
+    fn the_button_is_greyed_while_github_has_not_answered() {
+        let mut model = SettingsModel::default();
+        let tab = AboutTab::of(&model);
+        assert!(!tab.asking);
+        assert_eq!(tab.check_now(), Some(Action::CheckForNewVersion));
+        model.checked_by_hand = Some(CheckByHand::Asking);
+        let tab = AboutTab::of(&model);
+        assert!(tab.asking);
+        assert_eq!(tab.check_now(), None, "one question at a time");
+        for answered in [
+            CheckByHand::Newest,
+            CheckByHand::Newer(v("0.1.3")),
+            CheckByHand::NoAnswer,
+        ] {
+            model.checked_by_hand = Some(answered);
+            assert_eq!(
+                AboutTab::of(&model).check_now(),
+                Some(Action::CheckForNewVersion),
+                "asked again after an answer"
+            );
+        }
+    }
+
+    #[test]
+    fn a_release_found_by_hand_with_the_switch_off_is_told_of_as_the_daily_checks_is() {
+        let mut model = with_release(Install::Homebrew, Language::Bokmal);
+        model.config.check_for_new_versions = false;
+        model.release_by_hand = true;
+        model.checked_by_hand = Some(CheckByHand::Newer(v("0.1.1")));
+        let tab = AboutTab::of(&model);
+        assert_eq!(
+            tab.new_version,
+            Some(NewVersion {
+                line: "Versjon 0.1.1 er ute. Oppdater med Homebrew:".to_owned(),
+                update: Update::Command("brew upgrade --cask skald"),
+            })
+        );
+        assert!(AboutTab::is_marked(&model));
+        assert!(!tab.check_for_new_versions, "the switch stays off");
+
+        model.checked_by_hand = None;
+        assert!(
+            AboutTab::of(&model).new_version.is_some(),
+            "still told of when the window opens anew, without the answer beside the button"
+        );
+        model.release_by_hand = false;
+        assert_eq!(
+            AboutTab::of(&model).new_version,
+            None,
+            "a release the daily check knew of goes with the switch"
+        );
+        assert!(!AboutTab::is_marked(&model));
     }
 
     #[test]

@@ -126,6 +126,7 @@ Each is one command; [commands.md](commands.md) has them all.
 | «Fjern rettingen for mercha» | `skald fix remove "mercha" --json` |
 | «Skriv nynorsk» | `skald config set language nynorsk --json` |
 | «Slå av lydene» | `skald config set sound_set off --json` |
+| «Er det kommet en ny versjon av Skald?» | `skald version check --json` |
 | «Ikke se etter nye versjoner» | `skald config set check_for_new_versions false --json` |
 | «Ikke oppdater Skald av seg selv» | `skald config set update_automatically false --json` |
 | «Bruk USB-mikrofonen» | `skald mic list --json`, then `skald mic use "…" --json` with the name it lists |

@@ -40,7 +40,7 @@ const INSTRUCTIONS: &str = "Skald is the user's Norwegian push-to-talk dictation
     and `toggle` start and stop a take as the user's own keys do, and Skald inserts its text where the \
     user's cursor is; with `print` the text comes back to you instead. To take the user's dictation, \
     call `start` with `print`: it returns once the user has stopped the take. Start one only when the user \
-    asks. An error is \
+    asks. `version_check` asks GitHub whether a newer Skald is out, and only when the user asks. An error is \
     {\"error\": {\"code\", \"message\"}}, with the message in Norwegian bokmål for the user.";
 
 const PARSE_ERROR: i64 = -32700;
@@ -217,6 +217,8 @@ pub(crate) struct Tool {
     destructive: bool,
     /// Whether a second call with the same arguments changes nothing more.
     idempotent: bool,
+    /// Whether the call reaches beyond this machine: only the version check, which asks GitHub.
+    open_world: bool,
 }
 
 pub(crate) struct Param {
@@ -252,7 +254,7 @@ const fn text(name: &'static str, about: &'static str) -> Param {
     }
 }
 
-pub(crate) const TOOLS: [Tool; 21] = [
+pub(crate) const TOOLS: [Tool; 22] = [
     Tool {
         name: "last",
         title: "Den siste teksten",
@@ -262,6 +264,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: true,
         destructive: false,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "history",
@@ -272,6 +275,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: true,
         destructive: false,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "history_clear",
@@ -283,6 +287,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: false,
         destructive: true,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "fix_list",
@@ -292,6 +297,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: true,
         destructive: false,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "fix_add",
@@ -310,6 +316,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: false,
         destructive: true,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "fix_remove",
@@ -319,6 +326,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: false,
         destructive: true,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "vocab_list",
@@ -330,6 +338,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: true,
         destructive: false,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "vocab_add",
@@ -340,6 +349,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: false,
         destructive: false,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "vocab_remove",
@@ -349,6 +359,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: false,
         destructive: true,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "vocab_sentence",
@@ -359,6 +370,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: false,
         destructive: true,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "config_get",
@@ -373,6 +385,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: true,
         destructive: false,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "config_set",
@@ -395,6 +408,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: false,
         destructive: true,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "mic_list",
@@ -406,6 +420,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: true,
         destructive: false,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "mic_use",
@@ -421,6 +436,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: false,
         destructive: true,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "mic_order",
@@ -436,6 +452,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: false,
         destructive: true,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "model_list",
@@ -446,6 +463,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: true,
         destructive: false,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "model_use",
@@ -458,6 +476,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: false,
         destructive: true,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "transcribe",
@@ -470,6 +489,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: true,
         destructive: false,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "start",
@@ -488,6 +508,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: false,
         destructive: false,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "stop",
@@ -501,6 +522,7 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: false,
         destructive: false,
         idempotent: true,
+        open_world: false,
     },
     Tool {
         name: "toggle",
@@ -511,6 +533,25 @@ pub(crate) const TOOLS: [Tool; 21] = [
         read_only: false,
         destructive: false,
         idempotent: false,
+        open_world: false,
+    },
+    Tool {
+        name: "version_check",
+        title: "Se etter ny versjon",
+        about: "Asks GitHub now whether a newer Skald is out, as «Se etter ny versjon nå» in the settings \
+                window does, with the request Skald's daily check sends: GitHub sees it and the address it \
+                comes from, and nothing else is sent. `version` is this build's. `newer` is null when this \
+                build is the newest; else it has the release's `version`, its `page`, and `update`, how \
+                this Skald gets it: `{\"how\": \"command\", \"manager\", \"command\"}` for the package \
+                manager that installed it, `page` to download it by hand, or `downloading` and `ready` where \
+                Skald updates itself and installs it when it restarts. A running Skald also shows the \
+                release in its settings window and menu, and downloads it where it updates itself. With \
+                no answer from GitHub the error is `failed`. Only when the user asks.",
+        params: &[],
+        read_only: false,
+        destructive: false,
+        idempotent: true,
+        open_world: true,
     },
 ];
 
@@ -531,7 +572,7 @@ impl Tool {
         let mut annotations = json!({
             "title": self.title,
             "readOnlyHint": self.read_only,
-            "openWorldHint": false,
+            "openWorldHint": self.open_world,
         });
         if !self.read_only {
             annotations["destructiveHint"] = json!(self.destructive);
@@ -739,7 +780,16 @@ mod tests {
                 json!({"print": true}),
                 Request::Toggle { print: true },
             ),
+            ("version_check", json!({}), Request::VersionCheck),
         ]
+    }
+
+    #[test]
+    fn only_the_version_check_reaches_beyond_the_machine() {
+        for tool in &TOOLS {
+            let hint = &tool.describe()["annotations"]["openWorldHint"];
+            assert_eq!(*hint, json!(tool.name == "version_check"), "{}", tool.name);
+        }
     }
 
     fn tool(name: &str) -> &'static Tool {

@@ -110,6 +110,18 @@ fn direct_writes_keep_the_keys_this_version_does_not_know() {
 }
 
 #[test]
+fn the_version_check_prints_oms_line_and_where_to_get_the_release() {
+    let folder = Folder::new();
+    let ran = skald(&folder.paths(), &["version", "check"]);
+    assert_eq!(ran.code, 0, "{ran:?}");
+    assert_eq!(
+        ran.out,
+        "Versjon 0.2.0 er ute. Last ned fra GitHub:\n\
+         https://github.com/icebit-no/skald/releases/tag/v0.2.0\n"
+    );
+}
+
+#[test]
 fn a_change_without_a_file_writes_one() {
     let folder = Folder::new();
     let paths = Paths::in_one_folder(&folder.path.join("Skald"));

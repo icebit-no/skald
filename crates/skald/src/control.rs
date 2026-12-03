@@ -1,6 +1,7 @@
 //! What the command line asks of Skald (skald-control, D-28): [`LocalMachine`], the machine itself while
 //! Skald is not running, and [`Control`], the running Skald's answers on its socket. Both give the same
-//! microphones and models, and transcribe a file the same way, so a command answers alike either way.
+//! microphones and models, transcribe a file the same way and ask GitHub with the same request, so a
+//! command answers alike either way.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -10,7 +11,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use skald_audio::Connected;
-use skald_control::protocol::{TakeKind, Tokens};
+use skald_control::protocol::{TakeKind, Tokens, VersionCheck};
 use skald_control::{
     Error, ErrorCode, Machine, Microphones, Model, Skald, TakeCommand, Took, Transcribed,
 };
@@ -48,6 +49,11 @@ impl LocalMachine {
 impl Machine for LocalMachine {
     fn microphones(&self, config: &Config) -> Result<Microphones, Error> {
         microphones(config)
+    }
+
+    /// Asked by hand while no Skald runs: the same request, and nothing downloaded.
+    fn check_for_new_version(&self) -> Result<VersionCheck, Error> {
+        crate::check::here()
     }
 
     fn models(&self) -> Result<Vec<Model>, Error> {
@@ -122,6 +128,17 @@ impl Settings {
     }
 }
 
+/// Where the socket sends a version check for the app to make as «Se etter ny versjon nå» does, and the
+/// answer comes back on (D-105).
+pub(crate) type CheckReply = mpsc::Sender<Result<VersionCheck, Error>>;
+
+/// Hands a version check to the app; false when the app is gone.
+type AskApp = Box<dyn Fn(CheckReply) -> bool + Send>;
+
+/// How long a version check through the app may take: GitHub's own timeout, with room for a check already
+/// under way, inside the command line's wait for an answer.
+const CHECK_WITHIN: Duration = Duration::from_secs(25);
+
 /// The running Skald as the command line sees it over the socket.
 pub(crate) struct Control {
     paths: Paths,
@@ -133,6 +150,9 @@ pub(crate) struct Control {
     /// other's change.
     writing: Mutex<()>,
     waiting: Waiting,
+    /// The app with its menu bar item, which makes a version check as its button does, so Om and the menu
+    /// show what it finds. `None` in `skald --terminal`, where the socket asks GitHub itself.
+    checks: Mutex<Option<AskApp>>,
 }
 
 /// As long as the command line waits for the answer.
@@ -177,7 +197,14 @@ impl Control {
             follows_model,
             writing: Mutex::new(()),
             waiting: Waiting::default(),
+            checks: Mutex::new(None),
         }
+    }
+
+    /// From now on a version check goes to the app through `ask`, which sends the reply on once the app
+    /// has the answer (D-105).
+    pub(crate) fn check_through(&self, ask: impl Fn(CheckReply) -> bool + Send + 'static) {
+        *self.checks.lock().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(ask));
     }
 
     /// The command waiting for the take the event tagged `tag` starts or stops.
@@ -309,6 +336,23 @@ impl Skald for Control {
     /// The hold-key listener carries the command out beside the keys, so the two never fight over a take.
     fn take(&self, command: TakeCommand, print: bool) -> Result<Took, Error> {
         self.take_with(command, print, skald_input::remote)
+    }
+
+    /// The app checks as «Se etter ny versjon nå» does; without it, the socket asks GitHub itself.
+    fn check_for_new_version(&self) -> Result<VersionCheck, Error> {
+        let (reply, answer) = mpsc::channel();
+        let asked = self
+            .checks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .is_some_and(|ask| ask(reply));
+        if !asked {
+            return crate::check::here();
+        }
+        answer
+            .recv_timeout(CHECK_WITHIN)
+            .unwrap_or_else(|_| Err(crate::check::no_answer("Skald got no answer in time")))
     }
 }
 
@@ -473,6 +517,41 @@ mod tests {
             paths,
             _scratch: scratch,
         }
+    }
+
+    #[test]
+    fn a_version_check_goes_to_the_app_and_answers_with_what_it_found() {
+        let run = running("version-check", Vec::new());
+        let asked = Arc::new(AtomicU64::new(0));
+        let counting = Arc::clone(&asked);
+        run.control.check_through(move |reply| {
+            counting.fetch_add(1, Ordering::SeqCst);
+            // The app answers on its own thread once GitHub has.
+            std::thread::spawn(move || {
+                let _ = reply.send(Ok(VersionCheck {
+                    version: "0.1.0".into(),
+                    newer: None,
+                }));
+            });
+            true
+        });
+        assert_eq!(
+            run.control.check_for_new_version().unwrap(),
+            VersionCheck {
+                version: "0.1.0".into(),
+                newer: None,
+            }
+        );
+        run.control.check_through(|reply| {
+            let _ = reply.send(Err(crate::check::no_answer("GitHub answered HTTP 403")));
+            true
+        });
+        assert_eq!(
+            run.control.check_for_new_version().unwrap_err().message,
+            "Fikk ikke svar fra GitHub. Prøv igjen senere. (GitHub answered HTTP 403)"
+        );
+        assert_eq!(asked.load(Ordering::SeqCst), 1);
+        run.worker.finish();
     }
 
     fn add_word(word: &'static str) -> impl FnMut(&mut Config) -> Result<(), Error> {

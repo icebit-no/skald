@@ -10,7 +10,7 @@ use skald_core::history::History;
 use skald_core::silence_gate::Reason;
 use skald_core::vocabulary::Prompt;
 
-use crate::protocol::{Error, TakeKind, Tokens};
+use crate::protocol::{Error, TakeKind, Tokens, VersionCheck};
 
 /// Skald as the commands see it: its configuration, what its takes left behind, its microphones and
 /// models, and its engine. The running app implements it; while Skald is not running, the command line
@@ -52,6 +52,11 @@ pub trait Skald {
     /// the take it started or stopped to end and answers with what the take heard, which is not
     /// inserted; corrections are not applied: the command applies them.
     fn take(&self, command: TakeCommand, print: bool) -> Result<Took, Error>;
+
+    /// Asks GitHub now for the newest release, as «Se etter ny versjon nå» does (D-105). A running Skald
+    /// checks as that button does, so Om and the menu show what it finds and the download starts where
+    /// Skald updates itself.
+    fn check_for_new_version(&self) -> Result<VersionCheck, Error>;
 }
 
 /// What a take command did.
@@ -87,6 +92,9 @@ pub trait Machine {
     /// Loads the configuration's model in this process and transcribes a WAV file, as
     /// [`Skald::transcribe`] does.
     fn transcribe(&self, config: &Config, wav: &Path) -> Result<Transcribed, Error>;
+
+    /// Asks GitHub for the newest release with the running Skald's request, and downloads nothing.
+    fn check_for_new_version(&self) -> Result<VersionCheck, Error>;
 }
 
 /// Microphones by the names the system gives them, the form the configuration keeps them in.

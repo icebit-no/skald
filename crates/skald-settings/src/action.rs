@@ -33,6 +33,10 @@ pub enum Action {
     ClearHistory,
     /// «Start på nytt» under a downloaded release: Skald restarts into it once no take is running (D-99).
     RestartToUpdate,
+    /// «Se etter ny versjon nå»: ask GitHub for the newest release at once, with «Se etter nye versjoner»
+    /// on or off, and hand back what came of it as
+    /// [`SettingsModel::checked_by_hand`](crate::SettingsModel::checked_by_hand) (D-105).
+    CheckForNewVersion,
 }
 
 /// One change to the configuration. Each has a command in `skald` that makes the same change.

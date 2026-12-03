@@ -117,19 +117,19 @@ secret can be read by a workflow run on any branch. GitHub never gives a secret 
 
 | Secret | Holds | Comes from | Needed for |
 |---|---|---|---|
-| `DEVELOPER_ID_P12_BASE64` | The *Developer ID Application* certificate of team `Q4LJS2JYGD` with its private key, exported from Keychain Access as a `.p12` file, in base64 | Ferric's, tag `ferric` | Every release |
-| `DEVELOPER_ID_P12_PASSWORD` | The password the `.p12` file was exported with | Ferric's, tag `ferric` | Every release |
-| `APPLE_API_KEY_P8` | An App Store Connect API key with the Developer role: the text of its `AuthKey_<id>.p8` file | Ferric's, tag `ferric` | Every release |
-| `APPLE_API_KEY_ID` | That key's id, ten letters and digits | Ferric's, tag `ferric` | Every release |
-| `APPLE_API_ISSUER_ID` | The issuer id shown above the team's keys, a UUID | Ferric's, tag `ferric` | Every release |
+| `DEVELOPER_ID_P12_BASE64` | The *Developer ID Application* certificate of team `Q4LJS2JYGD` with its private key, exported from Keychain Access as a `.p12` file, in base64 | The team's Apple items | Every release |
+| `DEVELOPER_ID_P12_PASSWORD` | The password the `.p12` file was exported with | The team's Apple items | Every release |
+| `APPLE_API_KEY_P8` | An App Store Connect API key with the Developer role: the text of its `AuthKey_<id>.p8` file | The team's Apple items | Every release |
+| `APPLE_API_KEY_ID` | That key's id, ten letters and digits | The team's Apple items | Every release |
+| `APPLE_API_ISSUER_ID` | The issuer id shown above the team's keys, a UUID | The team's Apple items | Every release |
 | `HOMEBREW_TAP_DEPLOY_KEY` | The private half of an SSH key whose public half is a deploy key with write access on `icebit-no/homebrew-tap` | New, tag `skald` | The cask |
 | `SCOOP_BUCKET_DEPLOY_KEY` | The private half of an SSH key whose public half is a deploy key with write access on `icebit-no/scoop-bucket` | New, tag `skald` | The Scoop manifest |
 | `AUR_SSH_KEY` | The private half of an SSH key whose public half is on the AUR account that maintains `skald-bin` | New, tag `skald` | skald-bin |
 | `UPDATE_SIGNING_KEY` | The private half of the update signing key: a 32-byte Ed25519 seed in base64 | «Skald - Update signing key», tag `Skald`, made by `packaging/update/new-key.sh` | Every release once `update-keys.txt` lists a key; without it the release goes out unsigned, with a notice |
 
-The five Apple secrets are the ones Ferric's release reads, under the same names: the certificate and the key
-belong to the team, and every Skald release has to be signed by that team (D-34). The workflow warns from 30 days
-before the certificate expires and stops once it has; a renewed one is set the same way.
+The five Apple secrets are the team's: the certificate and the key belong to team `Q4LJS2JYGD`, and every Skald release
+has to be signed by that team (D-34). The workflow warns from 30 days before the certificate expires and stops once it
+has; a renewed one is set the same way.
 
 The names of the secrets that are set, without their values:
 
@@ -143,12 +143,8 @@ again with `--env release-keys`.
 ### Setting the Apple secrets
 
 Each command pipes the value from 1Password straight into `gh secret set`, so no secret touches a file or the
-screen. Ferric's items name the secrets they fill in their `config key` field; their titles are listed, without
-any secret, with:
-
-```sh
-OP_ACCOUNT=my.1password.com op item list --vault icebit --tags ferric
-```
+screen. The values are the team's Apple items in the vault `icebit`. Each item's `config key` field holds the
+name of the secret it fills, so a search for that name in 1Password finds the item.
 
 With `CERT`, `CERT_PASSWORD_FIELD`, `KEY`, `KEY_ID_FIELD` and `ISSUER_FIELD` replaced by those items' titles and
 fields:

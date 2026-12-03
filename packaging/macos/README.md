@@ -160,7 +160,3 @@ the one in the zip's name, and writes `target/dist/homebrew/skald.rb` with the z
 Skald.app and links its `skald` onto the PATH, depends on Apple Silicon and the bundle's oldest macOS, quits Skald
 before an upgrade or an uninstall, and with `--zap` moves `~/Library/Application Support/Skald` to the Trash. The
 secrets and how to set them are in [RELEASING.md](../RELEASING.md).
-
-## Credits
-
-`bundle.sh`, `sign.sh` and `notarize.sh` are adapted from the macOS packaging of Ferric (MIT, by the same author).

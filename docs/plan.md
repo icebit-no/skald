@@ -196,7 +196,7 @@ Design: [Site](design.md#site).
 
 - [x] `THIRD-PARTY-NOTICES` written from Cargo.lock by `scripts/notices/` and checked in CI, and carried in the
       macOS bundle and the Windows zip (D-57); a README that says how to build and run Skald from source.
-- [x] Release pipeline after Ferric's: notarize on the Mac runner, cask to `icebit-no/homebrew-tap`, manifest
+- [x] Release pipeline: notarize on the Mac runner, cask to `icebit-no/homebrew-tap`, manifest
       to `icebit-no/scoop-bucket`, AUR. Built in `.github/workflows/release.yml` (D-58), each release approved
       once and its secrets kept in the environment `release-keys` (D-59), tried by its dry run; ticked once
       Thomas has done the steps in `packaging/RELEASING.md` (the tap and the bucket, the mail forwarding, the AUR

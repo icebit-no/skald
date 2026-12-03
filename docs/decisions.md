@@ -467,19 +467,16 @@ transcribed a take with each; its resident memory was 3.6 GB with the F16 file a
 
 ## D-96 — The site is served by Cloudflare Pages, deployed from GitHub Actions
 
-2026-12-02, Thomas (Cloudflare Pages, not svalbard and not GitHub Pages); Claude (the setup).
+2026-12-02, Thomas (Cloudflare Pages, not a self-hosted server and not GitHub Pages); Claude (the setup).
 
 **What.** skald.icebit.app is the Cloudflare Pages project `skald-site`. The workflow in
 [icebit-no/skald-site](https://github.com/icebit-no/skald-site) builds and checks the site on every pull request
 and push to main; on main, once a day and by hand it uploads the checked `dist/` with Wrangler (Direct Upload).
-The daily run lets «Sagaen» and the download button pick up a new Skald release. The nginx image, its release
-workflow and the app-sync entry on svalbard are not built; the infra pull request for them,
-https://github.com/icebit-no/infra/pull/66, was closed unmerged. The entry in the icebit.app rack is struck from
-the plan: the rack is a general page now (Thomas).
+The daily run lets «Sagaen» and the download button pick up a new Skald release.
 
 **Why.** The site is static and its source is public, so it needs no server of ours to update or watch. Pages,
 unlike GitHub Pages, sends the headers the site's own `_headers` file lists, so the content security policy and
-the other headers nginx sent stay as they were; GitHub Pages can carry a policy only as a meta tag, which cannot
+the other headers go out as HTTP headers; GitHub Pages can carry a policy only as a meta tag, which cannot
 hold `frame-ancestors`. Thomas also had trouble with GitHub Pages before. The free plan serves static files
 without a limit on requests or bandwidth, behind Cloudflare's edge, which fronts the other icebit sites.
 
@@ -1680,8 +1677,8 @@ of them is committed. Every job runs on GitHub's own runners, since the reposito
 The Mac bundle is built in one job, signed ad hoc and with no secret in reach of the dependencies' build scripts,
 and signed with the Developer ID in another, which never runs cargo, on a runner of its own. `packaging/macos/sign.sh`
 imports the certificate into a keychain made for the run and deleted however it ends; `notarize.sh` notarizes,
-staples and packs. The five Apple secrets are Ferric's, since the certificate and the key are the team's and
-every release is signed by team `Q4LJS2JYGD` (D-34); a release stops before it builds when one is missing, its
+staples and packs. The five Apple secrets hold the team's certificate and App Store Connect key, since every
+release is signed by team `Q4LJS2JYGD` (D-34); a release stops before it builds when one is missing, its
 certificate is another team's, or it has expired.
 
 The cask goes to `icebit-no/homebrew-tap` and the manifest to `icebit-no/scoop-bucket` (D-14), each committed
@@ -1695,8 +1692,7 @@ marked latest and goes nowhere else either, so no user is moved back.
 
 A dry run, by hand or on a pull request that changes the packaging, builds and packs all of it, rehearses the
 signing with a self-signed identity made on the runner, and keeps the files as artifacts, so the pipeline is tried
-before a tag. Adapted from Ferric's release workflow (MIT, by the same author). Changed: [plan.md](plan.md) M6;
-the steps for Thomas are in `packaging/RELEASING.md`.
+before a tag. Changed: [plan.md](plan.md) M6; the steps for Thomas are in `packaging/RELEASING.md`.
 
 D-59 puts one approval before every release and keeps the secrets in an environment that only `v` tags reach.
 
@@ -2412,18 +2408,16 @@ first: a misspelt optional argument is refused rather than read as left out, sin
 removes the pin. A tool that fails answers with the command's error and `isError`, so the agent reads it; only
 a call to a tool that does not exist is an error of the protocol.
 
-It speaks 2025-11-25, the newest revision that opens with `initialize`, and answers a client that asks for
-2025-06-18, 2025-03-26 or 2024-11-05 in that one, since they differ in nothing these tools use; Ferric's server
-answers the same way through rmcp. 2026-07-28 replaces the handshake with metadata on every request, which a
-local server started for one client gains nothing from; a client that speaks only that revision is not served
-until it is added.
+It speaks 2025-11-25, the newest revision that opens with `initialize`, and answers a client that asks for 2025-06-18,
+2025-03-26 or 2024-11-05 in that one, since they differ in nothing these tools use. 2026-07-28 replaces the handshake
+with metadata on every request, which a local server started for one client gains nothing from; a client that speaks
+only that revision is not served until it is added.
 
 The skill is SKILL.md and a reference of every command, held in the binary, so the skill installed is the one
 written for the commands beside it. `skald skill install` writes them into the skills folder of Claude Code's
-configuration, `~/.claude` or `CLAUDE_CONFIG_DIR` when it is set, or the folder named with `--dir`. As
-Ferric's install does, it writes and removes Skald's files one by one, so a folder that holds anything else
-keeps it, and it refuses a folder whose SKILL.md is another skill's. Changed: [design.md](design.md#command-line),
-[plan.md](plan.md) M2.
+configuration, `~/.claude` or `CLAUDE_CONFIG_DIR` when it is set, or the folder named with `--dir`. It
+writes and removes Skald's files one by one, so a folder that holds anything else keeps it, and it refuses a
+folder whose SKILL.md is another skill's. Changed: [design.md](design.md#command-line), [plan.md](plan.md) M2.
 
 ## D-30 — The overlay window opens per appearance; the runes show once the text has arrived
 
@@ -2752,12 +2746,12 @@ no filters, a 1000 ms margin.
 
 2026-11-27, Thomas.
 
-skald.icebit.app is static Astro, deployed like solveig.icebit.app. Nynorsk at `/`, bokmål under `/nb`. It
+skald.icebit.app is static Astro, served by Cloudflare Pages. Nynorsk at `/`, bokmål under `/nb`. It
 names the National Library's models, links to them, and compares word error rates on one benchmark. It shows
 the command line and `skald skill install`. The runestone hero was rejected; concept A, a longship whose
 skald's voice rises into the northern lights and ends as runes, was chosen.
 
-Changed by D-96: served by Cloudflare Pages, not deployed like solveig.icebit.app.
+Changed by D-96: served by Cloudflare Pages, not by a self-hosted server.
 
 ## D-14 — One Homebrew tap and one Scoop bucket for all icebit apps
 
@@ -2785,8 +2779,8 @@ few places only; buttons and settings say plainly what they do. Changed: [design
 2026-11-27, Thomas.
 
 When Skald mishears a word, the user tells their AI assistant, and the assistant fixes it. `skald` talks to
-the running app over a local socket only the user can open, the same pattern as Ferric, with `--json` on every
-command and `skald mcp` for agents that use MCP. The skill ships with the app and is installed with
+the running app over a local socket only the user can open, with `--json` on every command and `skald mcp` for
+agents that use MCP. The skill ships with the app and is installed with
 `skald skill install`. Changed: [design.md](design.md#command-line).
 
 ## D-11 — Silence never becomes text
@@ -2855,7 +2849,7 @@ whisper.cpp and has no safe setter for `carry_initial_prompt`, and it cannot run
 2026-11-27, Thomas.
 
 The overlay must show without taking focus. GPUI's PopUp window is a non-activating panel on macOS and a
-topmost window shown without activation on Windows, and Ferric already runs GPUI on all three systems. egui,
+topmost window shown without activation on Windows, and GPUI already runs on all three systems. egui,
 iced and Slint take focus on macOS today; Tauri needs a third-party panel plugin, and its transparent windows
 turn black on Windows.
 

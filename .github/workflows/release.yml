@@ -17,7 +17,7 @@
 # secret, signs nothing with the Developer ID or the update signing key, and publishes nothing.
 #
 # packaging/RELEASING.md names every secret this reads and how to cut a release; D-58 and D-59 say why it is
-# built this way. Adapted from Ferric's release workflow (MIT, by the same author).
+# built this way.
 name: release
 
 on:

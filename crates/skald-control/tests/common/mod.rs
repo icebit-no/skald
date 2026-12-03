@@ -366,7 +366,8 @@ pub fn commands_and_json(folder: &Folder) -> Vec<(Vec<String>, serde_json::Value
             json!({"running": false, "settings": {
                 "hold_key": "right-command", "language": "bokmal", "overlay_theme": "runepinne",
                 "copy_to_clipboard": false, "start_at_login": false, "sound_set": "system",
-                "history_size": 5, "check_for_new_versions": true}}),
+                "history_size": 5, "check_for_new_versions": true,
+                "update_automatically": true}}),
         ),
         (
             vec!["config", "set", "language", "nynorsk"],

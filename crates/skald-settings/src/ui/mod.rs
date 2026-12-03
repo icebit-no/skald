@@ -167,6 +167,13 @@ impl SettingsWindow {
             view.update(cx, |view, cx| view.set_model(model.clone(), cx));
         }
     }
+
+    /// Whether the window is open, which keeps Skald from restarting by itself into an update (D-99).
+    pub fn is_open(&self) -> bool {
+        self.open
+            .as_ref()
+            .is_some_and(|(_, view)| view.upgrade().is_some())
+    }
 }
 
 #[cfg(test)]

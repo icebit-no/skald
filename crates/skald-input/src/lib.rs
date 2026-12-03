@@ -13,6 +13,7 @@
 //! layout shares. On a layout that moves V, such as Dvorak, it is another shortcut. Windows sends Ctrl+V by
 //! its virtual key, which every layout reads as Ctrl+V.
 
+mod away;
 mod hold;
 // Its crate-private parts serve the macOS and Windows listener only.
 #[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
@@ -32,6 +33,7 @@ mod macos;
 #[cfg(windows)]
 mod windows;
 
+pub use away::since_input;
 pub use hold::{ARM_AFTER, HoldEvent, HoldMachine, KeySample, Remote, Taking, WATCHDOG_EVERY};
 pub use hotkey::HoldKey;
 #[cfg(any(target_os = "macos", windows))]

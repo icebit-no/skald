@@ -32,6 +32,7 @@ mod screen;
 mod shell;
 mod signals;
 mod sounds;
+mod update;
 mod vad;
 mod wav;
 #[cfg(windows)]

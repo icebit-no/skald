@@ -13,3 +13,16 @@ ureq = { version = "=3.5.2", default-features = false, features = ["rustls-no-pr
 rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
+# Ed25519 for a release's SHA256SUMS.sig and SHA-256 for its archive (D-99): the TLS provider above already.
+ring = "=0.17.14"
+# The update signing keys, listed in base64 in update-keys.txt.
+base64 = "=0.22.1"
+
+[target.'cfg(unix)'.dependencies]
+# access(2) for whether Skald's folder can be written, and renamex_np for the Mac's swap.
+libc = "=0.2.191"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The new bundle's code signature, checked against Skald's team before it is staged and again before the swap.
+security-framework = { version = "=3.7.0", default-features = false }
+core-foundation = "=0.10.1"

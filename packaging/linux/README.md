@@ -47,6 +47,12 @@ as Hyprland does when uwsm runs it. A compositor that ignores autostart entries 
 configuration instead; for Hyprland that is `exec-once = skald`, and in Omarchy's Lua configuration
 `o.launch_on_start("skald")` in `~/.config/hypr/autostart.lua`, as Omarchy's template there shows.
 
+A Skald from the release tarball updates itself where its binary lies in a `bin` folder you can write,
+outside `/usr`: `~/.local/bin/skald`, or the unpacked tarball's own `usr/bin/skald`. With «Oppdater Skald
+automatisk» on, it downloads a new release, checks its signature, and when it quits, restarts or sits idle
+replaces the binary and those of the tarball's files the prefix already has (D-99). A build from source,
+skald-bin and anything under `/usr` show the new version in Om instead.
+
 Hyprland tiles the first-run and settings windows like any other. To float them, add a rule for Skald's
 windows, which name themselves `app.icebit.skald`:
 

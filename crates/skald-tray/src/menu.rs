@@ -87,7 +87,12 @@ impl TrayModel {
             },
             Entry::Separator,
         ]);
-        if let Some(version) = &self.new_version {
+        if let Some(version) = &self.restart_version {
+            menu.push(Entry::Choice(Choice::new(
+                restart_version(version, say),
+                Action::RestartToUpdate,
+            )));
+        } else if let Some(version) = &self.new_version {
             menu.push(Entry::Choice(Choice::new(
                 new_version(version, say),
                 Action::OpenAbout,
@@ -207,6 +212,14 @@ fn new_version(version: &str, say: Language) -> String {
     say.pick(
         format!("Versjon {version} er ute …"),
         format!("Versjon {version} er ute …"),
+    )
+}
+
+/// The entry that restarts Skald into a release it has downloaded, in the new release's entry's place (D-99).
+fn restart_version(version: &str, say: Language) -> String {
+    say.pick(
+        format!("Start på nytt med versjon {version}"),
+        format!("Start på nytt med versjon {version}"),
     )
 }
 
@@ -651,6 +664,38 @@ mod tests {
                 Entry::Choice(choice(title, Action::OpenAbout))
             );
             assert_eq!(menu[settings - 2], Entry::Separator);
+        }
+    }
+
+    #[test]
+    fn a_downloaded_release_puts_the_restart_in_the_new_releases_place() {
+        for language in [Language::Bokmal, Language::Nynorsk] {
+            let model = TrayModel {
+                language,
+                new_version: Some("0.1.1".to_owned()),
+                restart_version: Some("0.1.1".to_owned()),
+                ..mac_model()
+            };
+            let menu = model.menu();
+            assert_eq!(menu.len(), mac_model().menu().len() + 1);
+            assert!(
+                choices(&menu)
+                    .iter()
+                    .all(|choice| choice.action != Action::OpenAbout)
+            );
+            let settings = menu
+                .iter()
+                .position(
+                    |entry| matches!(entry, Entry::Choice(c) if c.action == Action::OpenSettings),
+                )
+                .unwrap();
+            assert_eq!(
+                menu[settings - 1],
+                Entry::Choice(choice(
+                    "Start på nytt med versjon 0.1.1",
+                    Action::RestartToUpdate
+                ))
+            );
         }
     }
 }

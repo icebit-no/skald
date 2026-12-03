@@ -8,7 +8,7 @@ use skald_core::Config;
 use skald_core::state::State;
 use skald_core::vocabulary::Form;
 use skald_models::Status;
-use skald_release::{Install, Release};
+use skald_release::{Install, Release, Version};
 
 use crate::config_file::BrokenConfig;
 
@@ -36,6 +36,9 @@ pub struct SettingsModel {
     pub new_release: Option<Release>,
     /// How this Skald was installed, which decides how Om says to update it.
     pub install: Install,
+    /// How far Skald has come updating itself; `None` where it cannot replace itself, and Om says how to
+    /// update it by hand (D-99).
+    pub updating: Option<Updating>,
     /// What the loaded model computes on, shown as a badge on Talemodell's «Modell» and named in Om (D-83,
     /// D-91); `None` until a model has loaded.
     pub compute: Option<Compute>,
@@ -123,4 +126,17 @@ impl fmt::Debug for TokenCounter {
             .field("form", &self.form)
             .finish_non_exhaustive()
     }
+}
+
+/// Skald updating itself to a newer release, where it can replace itself (D-99).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Updating {
+    /// Nothing downloaded: no newer release known, or «Oppdater Skald automatisk» or the check off.
+    #[default]
+    Idle,
+    Downloading(Version),
+    /// Downloaded, checked and staged; it takes the running build's place when Skald restarts.
+    Ready(Version),
+    /// The download or a check failed, so Om says how to update by hand until the next check tries again.
+    Failed(Version),
 }

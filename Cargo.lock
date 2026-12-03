@@ -5647,6 +5647,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "rustix",
  "wayland-client",
+ "wayland-protocols",
  "wayland-protocols-wlr",
  "windows-sys 0.61.2",
 ]
@@ -5686,7 +5687,12 @@ dependencies = [
 name = "skald-release"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
+ "core-foundation 0.10.1",
+ "libc",
+ "ring",
  "rustls",
+ "security-framework",
  "serde",
  "serde_json",
  "ureq",

@@ -120,6 +120,9 @@ mod sample {
             new_version: std::env::args()
                 .any(|argument| argument == "--new-version")
                 .then(|| "0.1.1".to_owned()),
+            restart_version: std::env::args()
+                .any(|argument| argument == "--restart-version")
+                .then(|| "0.1.1".to_owned()),
         }
     }
 
@@ -133,6 +136,7 @@ mod sample {
             Action::CopyText(text) => println!("  the app copies {text:?}"),
             Action::OpenSettings => println!("  the app opens settings"),
             Action::OpenAbout => println!("  the app opens settings on Om"),
+            Action::RestartToUpdate => println!("  the app restarts into the downloaded release"),
             Action::Quit => return true,
         }
         let connected = |id: &String| model.microphones.iter().any(|m| &m.id == id && m.connected);

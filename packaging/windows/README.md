@@ -77,7 +77,9 @@ dictation loop. The setup sends them to every window of each Skald that runs fro
 Skald by force that is still running 15 seconds later. Restart Manager, which the setup also runs, closes anything
 else that holds a file. The uninstaller has no Restart Manager, so it relies on the messages alone.
 
-A Skald the setup installed updates itself from the zip, as an unpacked one does (D-99). At every start it writes
+A Skald the setup installed updates itself from the zip, as an unpacked one does (D-99). The swap touches only the
+files the new build carries and the ggml and transcribe.cpp DLLs it no longer carries, so the uninstaller stays
+beside them; the uninstaller removes the whole folder, files an update added included. At every start Skald writes
 its version into the entry's `DisplayVersion` where another stands, so Settings › Apps and winget show the version
 that runs (`crates/skald/src/windows/apps_entry.rs`).
 

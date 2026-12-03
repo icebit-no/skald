@@ -418,6 +418,31 @@ mod tests {
     }
 
     #[test]
+    fn the_windows_setups_folder_updates_itself_with_its_stage_inside() {
+        let folder = "C:/Users/kari/AppData/Local/Programs/Skald";
+        let target = on("windows", &format!("{folder}/skald.exe"), anywhere).unwrap();
+        assert_eq!(target.installed(), Path::new(folder));
+        assert_eq!(target.stage, Path::new(folder).join(".skald-update"));
+    }
+
+    /// The setup installs for the user alone, into a folder of the user's own, which no rule for Program Files
+    /// or Windows' own folder keeps from being written.
+    #[test]
+    #[cfg(windows)]
+    fn the_windows_setups_folder_can_be_written() {
+        let local = std::env::var_os("LOCALAPPDATA").expect("LOCALAPPDATA is set on Windows");
+        let folder = Path::new(&local)
+            .join("Programs")
+            .join(format!("icebit-skald-test-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let answer = writable(&folder);
+        std::fs::remove_dir(&folder).unwrap();
+        assert!(answer, "{} can be written", folder.display());
+        let programs = std::env::var_os("ProgramFiles").expect("ProgramFiles is set on Windows");
+        assert!(!writable(Path::new(&programs)));
+    }
+
+    #[test]
     fn a_linux_tarball_updates_itself_under_the_binarys_prefix_but_never_under_usr() {
         let target = on("linux", "/home/kari/.local/bin/skald", anywhere).unwrap();
         assert_eq!(target.installed(), Path::new("/home/kari/.local"));

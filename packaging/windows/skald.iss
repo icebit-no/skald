@@ -103,11 +103,9 @@ Name: "{autodesktop}\Skald"; Filename: "{app}\skald.exe"; Tasks: desktopicon
 Filename: "{app}\skald.exe"; Description: "{cm:StartSkald}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-; Files Skald put here when it updated itself, which the uninstaller's log does not name.
-Type: filesandordirs; Name: "{app}\.skald-update"
-Type: files; Name: "{app}\ggml*.dll"
-Type: files; Name: "{app}\transcribe*.dll"
-Type: dirifempty; Name: "{app}"
+; The whole folder, which is Skald's alone: a Skald that updated itself (D-99) has replaced files and may have
+; added some, which the uninstaller's log does not name.
+Type: filesandordirs; Name: "{app}"
 
 [Code]
 const

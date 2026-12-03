@@ -62,18 +62,19 @@ staged and the old version's ggml and transcribe.cpp DLLs, since ggml loads ever
 newer version may carry fewer.
 
 **Uninstalling.** Inno's uninstaller has no Restart Manager, so it closes Skald the same way first. Then it removes
-the folder, with the files an update put there that its log does not name. It also removes the Start menu shortcut,
-the entry in Settings › Apps, and start at login where that names the installed exe (D-53). It leaves the
-settings in `%APPDATA%\Skald` and the models, the history and the state in `%LOCALAPPDATA%\Skald`. It says so when
-it asks, and again when it is done.
+the whole folder, which is Skald's alone, so the files an update replaced or added go too, though its log does not
+name them. It also removes the Start menu shortcut, the entry in Settings › Apps, and start at login where that
+names the installed exe (D-53). It leaves the settings in `%APPDATA%\Skald` and the models, the history and the
+state in `%LOCALAPPDATA%\Skald`. It says so when it asks, and again when it is done.
 
 **Updating itself (D-99).** No package manager installed a Skald the setup put there, and the user can write its
-folder, so it updates itself from the zip as an unpacked one does. Settings › Apps shows the entry's version, and
-winget reads it to tell which version is installed. The setup wrote its own version there, so after an update the
-entry would name the old one. So at every start Skald on Windows writes its own version into the setup's entry
-when the entry names Skald's folder and shows another version. A Skald from a zip, Scoop or winget finds no entry
-naming its folder and writes nothing. A setup run later writes its own version too. Scoop and winget still
-leave updating to themselves.
+folder, so it updates itself from the zip as an unpacked one does. The swap touches only the files the new build
+carries and the ggml and transcribe.cpp DLLs it no longer carries, so the uninstaller beside them stays and the
+entry still uninstalls the updated Skald. Settings › Apps shows the entry's version, and winget reads it to tell
+which version is installed. The setup wrote its own version there, so after an update the entry would name the old
+one. So at every start Skald on Windows writes its own version into the setup's entry when the entry names Skald's
+folder and shows another version. A Skald from a zip, Scoop or winget finds no entry naming its folder and writes
+nothing. A setup run later writes its own version too. Scoop and winget still leave updating to themselves.
 
 **Not signed.** The setup is not signed, as the zip's exe is not. The first time it runs, SmartScreen shows
 «Windows beskyttet PC-en»: «Mer informasjon» shows «Kjør likevel» («Run anyway» in English). SignPath Foundation is
@@ -252,6 +253,8 @@ one.
 - on a Mac, it runs from a bundle.
 
 The cask, Scoop, winget, skald-bin, builds from source, and installs the user cannot write to keep D-98's notice.
+D-103's Windows setup installs for the user alone, where the user can write, so a Skald it installed updates
+itself.
 Skald never asks for a password: on macOS 13 and later an administrator prompt through `osascript` runs Apple's
 own tool, which App Management refuses.
 

@@ -40,8 +40,9 @@ Nye versjoner
 Med «Se etter nye versjoner» på ser Skald én gang om dagen etter en ny versjon. Med
 «Oppdater Skald automatisk» på også, begge under «Om» i innstillingene, laster Skald den ned
 fra GitHub, sjekker signaturen og bytter til den nye når Skald starter på nytt, avsluttes
-eller ikke er i bruk. Det gjelder når mappen ligger der du kan skrive, ikke under
-Programfiler. Installert med Scoop eller winget oppdateres Skald der.
+eller ikke er i bruk. Det gjelder Skald installert med Skald-…-setup.exe, og en mappe pakket
+ut der du kan skrive, ikke under Programfiler. Installert med Scoop eller winget oppdateres
+Skald der.
 
 
 Kommandolinjen

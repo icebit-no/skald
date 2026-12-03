@@ -152,6 +152,8 @@ foreach ($file in $kept) {
 # A Windows where nothing has ever started at login has no Run key yet.
 if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
 Set-ItemProperty $run -Name Skald -Value "`"$exe`""
+# Files an update of Skald's own adds, which the uninstaller's log does not name.
+foreach ($file in 'ggml-cpu-added.dll', 'added-by-an-update.txt') { Set-Content (Join-Path $app $file) 'an update''s' }
 $skald = Start-Skald
 Invoke-Silently (Join-Path $app 'unins000.exe') (Join-Path $logs 'uninstall.log')
 # The uninstaller runs on from a copy of itself in the temporary folder, so its work may end after it does.

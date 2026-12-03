@@ -209,9 +209,12 @@ Design: [Site](design.md#site).
 - [ ] The Windows setup (D-103, Thomas, 2026-12-03): `Skald-X.Y.Z-setup.exe` beside the zip from 0.1.1, compiled
       with Inno Setup from the zip's files by `packaging/windows/setup.ps1`, installed, upgraded over a running
       Skald and uninstalled on the runner by `check-setup.ps1`, and in `SHA256SUMS`; for the user alone in
-      `%LOCALAPPDATA%\Programs\Skald`, with a Start menu shortcut and an entry in Settings › Apps whose version
-      follows a Skald that updated itself; the site's download for Windows. Ticked once Thomas has installed a
-      release's setup on the RTX PC, let it update itself, installed a newer setup over it and uninstalled it.
+      `%LOCALAPPDATA%\Programs\Skald`, with a Start menu shortcut, «Legg skald til i PATH» ticked, and an entry in
+      Settings › Apps whose version follows a Skald that updated itself; an uninstall that takes the folder off the
+      PATH, deletes the speech models and keeps the settings and the history (Thomas, 2026-12-03); the site's
+      download for Windows. Ticked once Thomas has installed a release's setup on the RTX PC, let it update itself,
+      installed a newer setup over it and uninstalled it, with `skald` found in a new terminal before and the
+      models gone after.
 - [x] Release check (D-98): while «Se etter nye versjoner» is on, Skald asks GitHub for its newest release 30
       seconds after it starts and then once a day, compares it with this build by semver, and tells of a newer
       one in Om (the package manager's command, or the release's page) with a gold dot on Om's tab and an entry

@@ -43,8 +43,10 @@ zip, for Windows a zip, and for Linux a tarball, with their checksums in `SHA256
 | Linux | The tarball from the releases page; the AUR package `skald-bin` comes later |
 
 The Windows setup and zip are not signed yet, so Windows warns the first time: «Windows beskyttet PC-en». Click
-«Mer informasjon», then «Kjør likevel» («More info» and «Run anyway» in English). The setup puts Skald in the
-Start menu and in Settings › Apps, where it is uninstalled; your settings, history and models stay.
+«Mer informasjon», then «Kjør likevel» («More info» and «Run anyway» in English). The setup puts Skald in the Start
+menu and in Settings › Apps, where it is uninstalled, and with «Legg skald til i PATH», ticked, puts the command
+`skald` on your PATH. Uninstalling deletes the downloaded speech models, which take gigabytes, and keeps your
+settings and history.
 
 The first start opens «Kom i gang med Skald». It downloads the speech model (3.1 GB, or 1.1 GB for NB-Whisper
 Large Q5), asks for the permissions Skald needs, and lets you try a dictation.

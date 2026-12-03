@@ -485,12 +485,13 @@ terminal says «Skald er oppdatert til 0.1.1.» on the first start of the new ve
 **The Windows setup (D-103).** From 0.1.1 Windows has a setup beside the zip, `Skald-X.Y.Z-setup.exe`, the site's
 download for Windows. It installs the zip's files for the user alone in `%LOCALAPPDATA%\Programs\Skald`, with no
 administrator prompt and no folder to choose, adds «Skald» to the Start menu (to the desktop only where the user
-ticks it) and an entry «Skald» to Settings › Apps, and ends with «Start Skald» ticked. It speaks bokmål, as Inno
-Setup's own Norwegian is. A newer setup installs in place, and closes a Skald that runs from that folder first by
-Skald's own quit. The uninstaller does the same, removes the folder, the shortcut, the entry and start at login,
-and says that the settings, the history and the models stay, in `%APPDATA%\Skald` and `%LOCALAPPDATA%\Skald`. A
-Skald the setup installed updates itself as one from the zip does, and at every start writes its version into the
-entry, so Settings › Apps shows the version that runs.
+ticks it) and an entry «Skald» to Settings › Apps, offers «Legg skald til i PATH», ticked, and ends with «Start
+Skald» ticked. It speaks bokmål, as Inno Setup's own Norwegian is. A newer setup installs in place, and closes a
+Skald that runs from that folder first by Skald's own quit. The uninstaller does the same, removes the folder, the
+shortcut, the entry, start at login and the folder on the PATH, and deletes the speech models in
+`%LOCALAPPDATA%\Skald\models`, which take gigabytes. It says so, and that the settings and the history stay, in
+`%APPDATA%\Skald` and `%LOCALAPPDATA%\Skald`. A Skald the setup installed updates itself as one from the zip does,
+and at every start writes its version into the entry, so Settings › Apps shows the version that runs.
 
 **Look: Linosnitt.** The settings window and the first-run window share the site's flat linocut print: the
 identity's colours (on Omarchy the theme's), Eczar for headings with the heading echoed in Younger Futhark

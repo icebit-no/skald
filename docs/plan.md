@@ -139,6 +139,13 @@ Design: [Audio in](design.md#audio-in).
       repository at the revision Skald pins, with what D-74 built (switching, «Last ned og bruk», `skald model
       use` and `model_use`, the first run); the F16 file stays the default and keeps its id, so nothing is
       downloaded again (D-97).
+- [ ] A test set of Thomas's own developer dictation, which is how he uses Skald (Thomas, 2026-12-03): about 40
+      of his real prompts, in nynorsk with English developer words left as they are (pull request, TypeScript,
+      feature flag, Claude Code) and English stems with nynorsk endings («merga», «pull-requesten»), read on his
+      iMac. A score per model: word errors per 100 words, and the English terms written right, with and without
+      Kenningar's words in the form said. Run with `skald bench` on every model in the model choice, on the
+      iMac, the M4 Pro and the RTX PC, with the time per 10 s of speech. Thomas wants this score on the site,
+      above the paper's FLEURS numbers and labelled as Skald's own (the models sketch, icebit-no/skald-site#24).
 
 ## M4 Windows
 

@@ -610,7 +610,8 @@ cuts the silence before and after the speech with a margin of one second. Beam s
 
 ## Site
 
-skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the language switch in the corner.
+skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the language switch in the corner. The page's
+title is «Skald – norsk diktering og tale til tekst med lokal AI», the same words in both languages.
 
 1. Hero: the longship concept, the wordmark, a line that says plainly what Skald is, «Norsk diktering som køyrer
    på di eiga maskin», the tagline «Du snakkar. Skalden skriv.» as the heading, the line «Hald inne ein tast,
@@ -639,13 +640,17 @@ skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the languag
 6. «Om Skald»: Thomas's own note, in his nynorsk on both pages, signed «Helsing Thomas» without a date, with a
    rock-carving figure beside it and a plain link to his page on Buy Me a Coffee. The README carries the same
    note.
-7. Install commands (Homebrew, Scoop, winget, AUR), with the release's files once one is out, the disk image
+7. «Spørsmål og svar»: six questions, each answered in a few sentences from what this document says: «Kostar
+   Skald noko?», «Verkar Skald utan nett?», «Kan Skald skrive nynorsk?», «Kva for maskiner verkar Skald på?»,
+   «Kva for talemodell brukar Skald?» and «Kan eg rette ord som Skald skriv feil?». Search engines get the same
+   questions as FAQPage data.
+8. Install commands (Homebrew, Scoop, winget, AUR), with the release's files once one is out, the disk image
    first for macOS and the setup first for Windows where the release has one; a package that is not there yet is
    marked «kjem seinare». Then «Sagaen», the changelog, from the releases that are not pre-releases, with no line
    under its heading.
 
-The site's texts do not call Skald's pill «overlegget»: they name Skald, or the theme. The site's own words say
-«KI», never «AI»; Thomas's note keeps his words as he wrote them, and «Nasjonalbiblioteket AI Lab» is a name.
+The site's texts do not call Skald's pill «overlegget»: they name Skald, or the theme. The site's own words say «AI»,
+never «KI» (Thomas, 2026-12-03).
 
 ## Identity
 

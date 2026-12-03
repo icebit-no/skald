@@ -11,15 +11,15 @@ use skald_core::paths::Paths;
 use crate::commands::{self, SettingKey};
 use crate::offline::Offline;
 use crate::protocol::{
-    Error, ErrorCode, HeardNothing, MicrophoneList, Output, Request, TakeKind, TakeState, Text,
-    Tokens, VocabularyList,
+    Error, ErrorCode, HeardNothing, HowToUpdate, MicrophoneList, Output, Request, TakeKind,
+    TakeState, Text, Tokens, VersionCheck, VocabularyList,
 };
 use crate::skald::Machine;
 use crate::skill::{self, Status};
 
 /// Every command with its arguments and what it does, for the help and for a command given the wrong
 /// arguments.
-pub(crate) const COMMANDS: [(&str, &str); 26] = [
+pub(crate) const COMMANDS: [(&str, &str); 27] = [
     ("last", "Den siste teksten"),
     (
         "history",
@@ -56,6 +56,10 @@ pub(crate) const COMMANDS: [(&str, &str); 26] = [
     ),
     ("model list", "Talemodellene, og hvilke som er lastet ned"),
     ("model use <id>", "Bytt talemodell"),
+    (
+        "version check",
+        "Spør GitHub nå om det er kommet en ny versjon av Skald",
+    ),
     (
         "transcribe <fil.wav>",
         "Skriv ut teksten i en lydfil, med rettingene brukt",
@@ -400,6 +404,8 @@ fn parse(args: &[OsString]) -> Result<Invocation, Error> {
         ["transcribe", file] => Request::Transcribe {
             path: PathBuf::from(file),
         },
+        ["version", "check"] => Request::VersionCheck,
+
         ["start"] => Request::Start { print },
         ["stop"] => Request::Stop { print },
         ["toggle"] => Request::Toggle { print },
@@ -593,11 +599,34 @@ fn render(output: &Output, request: &Request, running: bool) -> String {
             None => line(&heard_nothing_line(transcription.heard_nothing)),
         },
         Output::Take(state) => line(take_text(state)),
+        Output::VersionCheck(check) => text.push_str(&version_check_text(check)),
     }
     if changed && !running {
         text.push_str("Skald kjører ikke. Endringen gjelder når Skald starter.\n");
     }
     text
+}
+
+/// What Om says of the newest release, in bokmål, with the package manager's command or the release's page
+/// on a line of its own, so it can be copied as it stands (D-105).
+fn version_check_text(check: &VersionCheck) -> String {
+    let Some(newer) = &check.newer else {
+        return "Du har den nyeste versjonen.\n".to_owned();
+    };
+    let version = &newer.version;
+    match &newer.update {
+        HowToUpdate::Command { manager, command } => {
+            format!("Versjon {version} er ute. Oppdater med {manager}:\n{command}\n")
+        }
+        HowToUpdate::Page => format!(
+            "Versjon {version} er ute. Last ned fra GitHub:\n{}\n",
+            newer.page
+        ),
+        HowToUpdate::Downloading => format!("Versjon {version} er ute og lastes ned …\n"),
+        HowToUpdate::Ready => {
+            format!("Versjon {version} er klar og installeres når Skald starter på nytt.\n")
+        }
+    }
 }
 
 fn heard_nothing_line(reason: Option<HeardNothing>) -> String {
@@ -881,6 +910,43 @@ mod tests {
                 path: "opptak.wav".into()
             }
         );
+        assert_eq!(command(&["version", "check"]), Request::VersionCheck);
+    }
+
+    #[test]
+    fn the_version_check_says_what_om_says_in_bokmal() {
+        let check = |update: Option<HowToUpdate>| VersionCheck {
+            version: "0.1.2".into(),
+            newer: update.map(|update| crate::protocol::NewerRelease {
+                version: "0.1.3".into(),
+                page: "https://github.com/icebit-no/skald/releases/tag/v0.1.3".into(),
+                update,
+            }),
+        };
+        assert_eq!(
+            version_check_text(&check(None)),
+            "Du har den nyeste versjonen.\n"
+        );
+        assert_eq!(
+            version_check_text(&check(Some(HowToUpdate::Command {
+                manager: "Homebrew".into(),
+                command: "brew upgrade --cask skald".into(),
+            }))),
+            "Versjon 0.1.3 er ute. Oppdater med Homebrew:\nbrew upgrade --cask skald\n"
+        );
+        assert_eq!(
+            version_check_text(&check(Some(HowToUpdate::Page))),
+            "Versjon 0.1.3 er ute. Last ned fra GitHub:\n\
+             https://github.com/icebit-no/skald/releases/tag/v0.1.3\n"
+        );
+        assert_eq!(
+            version_check_text(&check(Some(HowToUpdate::Downloading))),
+            "Versjon 0.1.3 er ute og lastes ned …\n"
+        );
+        assert_eq!(
+            version_check_text(&check(Some(HowToUpdate::Ready))),
+            "Versjon 0.1.3 er klar og installeres når Skald starter på nytt.\n"
+        );
     }
 
     #[test]
@@ -950,6 +1016,7 @@ mod tests {
             usage_error(&["transcribe"]),
             "Bruk: skald transcribe <fil.wav>"
         );
+        assert_eq!(usage_error(&["version"]), "Bruk: skald version check");
     }
 
     #[test]

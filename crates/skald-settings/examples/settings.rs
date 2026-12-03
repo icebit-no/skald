@@ -29,6 +29,10 @@
 //! that package manager or by none, so Om tells of it and its tab carries the gold dot (D-98); nothing is
 //! asked of GitHub. `--updating idle|downloading|ready|failed` makes it a Skald that replaces itself, with
 //! «Oppdater Skald automatisk» in Om and that far with release 0.1.1 (D-99); nothing is downloaded.
+//! `--check asking|newest|newer|failed` opens with «Se etter ny versjon nå» that far: asking GitHub, or
+//! answered that this build is the newest, that 0.1.3 is out, or that no answer came (D-105). A click on
+//! the button pretends to ask for a second and a half and answers the same way, «newest» unless given;
+//! nothing is asked of GitHub.
 //! `--broken-config` shows the line above every tab that says the configuration file cannot be read (D-102).
 //! Agenter looks at
 //! this machine as the app does and installs the skill into the folder `skald skill install` uses, so give
@@ -48,8 +52,8 @@ use skald_core::vocabulary::Form;
 use skald_models::Status;
 use skald_release::{Install, Release};
 use skald_settings::{
-    Action, BrokenConfig, Change, Compute, HyprlandConfig, Microphones, ModelState, SettingsModel,
-    SettingsWindow, Tab, TokenCounter, Updating,
+    Action, BrokenConfig, Change, CheckByHand, Compute, HyprlandConfig, Microphones, ModelState,
+    SettingsModel, SettingsWindow, Tab, TokenCounter, Updating,
 };
 
 const WHISPER: &str = "nb-whisper-large";
@@ -121,6 +125,15 @@ fn main() {
                 _ => Updating::Idle,
             }
         });
+    let check = arguments
+        .iter()
+        .position(|argument| argument == "--check")
+        .map(|at| match arguments.get(at + 1).map(String::as_str) {
+            Some("asking") => CheckByHand::Asking,
+            Some("newer") => CheckByHand::Newer("0.1.3".parse().expect("a version")),
+            Some("failed") => CheckByHand::NoAnswer,
+            _ => CheckByHand::Newest,
+        });
     let compute = match arguments
         .iter()
         .position(|argument| argument == "--compute")
@@ -177,6 +190,14 @@ fn main() {
             });
             model.updating = Some(updating);
         }
+        if let Some(check) = &check {
+            if let CheckByHand::Newer(version) = check {
+                model.new_release = Some(Release {
+                    version: version.clone(),
+                });
+            }
+            model.checked_by_hand = Some(check.clone());
+        }
         if want_bokfink || ready {
             model
                 .models
@@ -209,6 +230,10 @@ fn main() {
             model: RefCell::new(model),
             window: RefCell::new(None),
             download: Cell::new(0),
+            answer: match check {
+                None | Some(CheckByHand::Asking) => CheckByHand::Newest,
+                Some(answer) => answer,
+            },
         });
         let acting = app.clone();
         let window = SettingsWindow::new(move |action, cx| acting.act(action, cx), cx);
@@ -227,6 +252,8 @@ struct Example {
     window: RefCell<Option<SettingsWindow>>,
     /// Counts the downloads started, so a stopped one's timer knows it is no longer wanted.
     download: Cell<u64>,
+    /// What «Se etter ny versjon nå» pretends GitHub answered.
+    answer: CheckByHand,
 }
 
 impl Example {
@@ -238,6 +265,13 @@ impl Example {
                     self.switch_to(id.clone(), cx);
                 }
                 let mut model = self.model.borrow_mut();
+                // Turned off, the app forgets the release it knows of (D-98, D-105).
+                if change == Change::CheckForNewVersions(false)
+                    && model.config.check_for_new_versions
+                {
+                    model.new_release = None;
+                    model.release_by_hand = false;
+                }
                 let changed = change.apply(&mut model.config);
                 // The app's pipeline lets the oldest texts go when the number is lowered.
                 let size = model.config.history_size;
@@ -275,6 +309,7 @@ impl Example {
                 println!("  {cleared} texts cleared");
             }
             Action::RestartToUpdate => println!("  the app restarts into the downloaded release"),
+            Action::CheckForNewVersion => self.check_for_new_version(cx),
             Action::CorrectHistory {
                 unix_ms,
                 before,
@@ -336,6 +371,31 @@ impl Example {
         if let Some(window) = self.window.borrow_mut().as_mut() {
             window.update(&self.model.borrow(), cx);
         }
+    }
+
+    /// Pretends to ask GitHub for a second and a half, then answers as `--check` said.
+    fn check_for_new_version(self: &Rc<Self>, cx: &mut App) {
+        self.model.borrow_mut().checked_by_hand = Some(CheckByHand::Asking);
+        let app = self.clone();
+        cx.spawn(async move |cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(1500))
+                .await;
+            let answer = app.answer.clone();
+            println!("  GitHub would have answered: {answer:?}");
+            {
+                let mut model = app.model.borrow_mut();
+                if let CheckByHand::Newer(version) = &answer {
+                    model.new_release = Some(Release {
+                        version: version.clone(),
+                    });
+                    model.release_by_hand = !model.config.check_for_new_versions;
+                }
+                model.checked_by_hand = Some(answer);
+            }
+            cx.update(|cx| app.show(cx));
+        })
+        .detach();
     }
 
     /// Pretends to fetch the model, a tenth of it each second, then to check it, and switches to it when
@@ -481,6 +541,8 @@ fn sample() -> SettingsModel {
         })),
         version: env!("CARGO_PKG_VERSION").to_owned(),
         new_release: None,
+        release_by_hand: false,
+        checked_by_hand: None,
         install: Install::Other,
         updating: None,
         compute: Some(Compute::Metal),

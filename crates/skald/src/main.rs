@@ -11,6 +11,7 @@
 
 #[cfg(any(target_os = "macos", target_os = "linux", windows))]
 mod app;
+mod check;
 mod cli;
 mod control;
 mod dictation;

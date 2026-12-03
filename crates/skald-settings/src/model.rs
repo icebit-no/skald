@@ -31,9 +31,16 @@ pub struct SettingsModel {
     pub tokens: Option<TokenCounter>,
     /// Skald's version, shown in Om.
     pub version: String,
-    /// A release newer than this build, which Om tells of and marks its tab for while «Se etter nye
-    /// versjoner» is on (D-98).
+    /// A release newer than this build, which Om tells of and marks its tab for (D-98). The app forgets it
+    /// when «Se etter nye versjoner» is turned off; a check by hand finds one with the switch off too
+    /// (D-105).
     pub new_release: Option<Release>,
+    /// The release was found by «Se etter ny versjon nå» while «Se etter nye versjoner» was off, so Om
+    /// tells of it all the same (D-105).
+    pub release_by_hand: bool,
+    /// What came of «Se etter ny versjon nå», which Om says beside the button until the window closes
+    /// (D-105).
+    pub checked_by_hand: Option<CheckByHand>,
     /// How this Skald was installed, which decides how Om says to update it.
     pub install: Install,
     /// How far Skald has come updating itself; `None` where it cannot replace itself, and Om says how to
@@ -126,6 +133,19 @@ impl fmt::Debug for TokenCounter {
             .field("form", &self.form)
             .finish_non_exhaustive()
     }
+}
+
+/// The check the user asked for with «Se etter ny versjon nå» (D-105).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CheckByHand {
+    /// GitHub has not answered yet.
+    Asking,
+    /// GitHub names no release newer than this build.
+    Newest,
+    /// A newer release, which Om also tells of under the version.
+    Newer(Version),
+    /// No answer, an error status, or an answer Skald could not read; the terminal says which.
+    NoAnswer,
 }
 
 /// Skald updating itself to a newer release, where it can replace itself (D-99).

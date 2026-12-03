@@ -90,6 +90,8 @@ pub enum Request {
         #[serde(default)]
         print: bool,
     },
+    /// Asks GitHub now whether a newer Skald is out, as «Se etter ny versjon nå» does (D-105).
+    VersionCheck,
 }
 
 impl Request {
@@ -143,6 +145,7 @@ pub enum Output {
     ModelUsed(ModelUsed),
     Transcription(Transcription),
     Take(TakeState),
+    VersionCheck(VersionCheck),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -341,6 +344,37 @@ pub enum TakeKind {
     /// The user holds the key: the take ends when it comes up.
     Held,
     HandsFree,
+}
+
+/// What came of asking GitHub for the newest release (D-105).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VersionCheck {
+    /// This build's version.
+    pub version: String,
+    /// The newest release, when it is newer than this build; `None` when this build is the newest.
+    pub newer: Option<NewerRelease>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewerRelease {
+    pub version: String,
+    /// The release's page on GitHub.
+    pub page: String,
+    pub update: HowToUpdate,
+}
+
+/// How this Skald gets the newer release, as Om says.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "how", rename_all = "snake_case")]
+pub enum HowToUpdate {
+    /// The package manager that installed Skald updates it with this command.
+    Command { manager: String, command: String },
+    /// Downloaded from the release's page.
+    Page,
+    /// Skald downloads it itself, and it takes this build's place when Skald restarts (D-99).
+    Downloading,
+    /// Downloaded and checked, and installed when Skald restarts.
+    Ready,
 }
 
 /// Why a take ended with «Hørte ingenting» (docs/design.md, Silence).

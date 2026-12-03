@@ -310,7 +310,7 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 | Talemodell | «Modell»: NB-Whisper Large, NB-Whisper Large Q5, NB-ASR Bokfink beta, Nordlyd 1.7B beta, each with its size, and a badge that says whether the graphics card does the work; Kenningar: the sentence, the words with the token meter; the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Agenter | What `skald`, the skill and the MCP server let the user and an AI agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; `skald mcp`, with Claude Code's line as an example; each command with «Kopier» |
 | Historikk | «Tekster Skald tar vare på» (Ingen, 3, 5, 10) and «Tøm historikken»; the latest texts, «Kopier», correct a word |
-| Om | Version, and under it a newer release with how to update to it while one is known, or that Skald is downloading it or has it ready with «Start på nytt»; models and engine with their licences, what the loaded model computes on by its interface (Metal or Vulkan), where a model's file comes from when that is not its model card's repository, source link; «Se etter nye versjoner», and «Oppdater Skald automatisk» where Skald can update itself |
+| Om | Version, and under it a newer release with how to update to it while one is known, or that Skald is downloading it or has it ready with «Start på nytt»; models and engine with their licences, what the loaded model computes on by its interface (Metal or Vulkan), where a model's file comes from when that is not its model card's repository, source link; «Se etter nye versjoner», «Oppdater Skald automatisk» where Skald can update itself, and «Se etter ny versjon nå» with its answer beside it (D-105) |
 
 The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Spill av lyd når
 opptaket starter og slutter», «Kopier også teksten til utklippstavlen», «Start Skald ved innlogging» and
@@ -324,7 +324,7 @@ opptaket starter og slutter» is a switch in a row like the other two; while it 
 choosing one, with the mouse or the keyboard, plays its start and then its end. Turned off, the sets are hidden
 and nothing plays; turned on, it brings back the set chosen before and plays it. Om opens with «Versjon 0.1.0»,
 the licence and the source link centred over the site's line in runes; the wordmark is in the band above, and
-«Se etter nye versjoner» stands at its foot (New versions, below). The
+«Se etter nye versjoner» stands at its foot with «Se etter ny versjon nå» under it (New versions, below). The
 window follows the system's light or dark mode and looks the same on every system but one: on Omarchy it takes
 the current Omarchy theme's colours, dark or light as the theme is, and changes with the theme while it is
 open ([Identity](#identity)).
@@ -334,7 +334,9 @@ settings «Tasten du held inne for å snakke», «Skriftspråk», «Mikrofonar»
 sluttar», «Kopier også teksten til utklippstavla», «Start Skald ved innlogging» and «Utsjånaden på overlegget»;
 Talemodell opens with «Vel talemodellen, og form han etter deg. Du kan òg be ein AI-agent om å gjere
 tilpassingar. Sjå Agentar.»; Om holds «Sjå etter nye versjonar» and «Oppdater Skald automatisk» under «Nye
-versjonar», says «Last ned frå GitHub:» where no package manager is named, and «Versjon 0.1.1 er ute og blir
+versjonar» and «Sjå etter ny versjon no», which answers «Spør GitHub …», «Du har den nyaste versjonen.»,
+«Versjon 0.1.1 er ute.» or «Fekk ikkje svar frå GitHub. Prøv igjen seinare.», says «Last ned frå GitHub:» where
+no package manager is named, and «Versjon 0.1.1 er ute og blir
 lasta ned …» and «Versjon 0.1.1 er klar og blir installert når Skald startar på nytt.» while it updates itself; Talemodell holds «Modell», «Kenningar» with
 «Setninga» and «Ord og namn», «Rettingar» and «Prøv på ein tekst»; the system's sound set is «Frå systemet», the
 themes are Usynleg, Runepinne, Smidd jern, Rund and System, and Modell's badge reads «Akselerert av
@@ -352,8 +354,10 @@ whole path, and without the line when the file could not be opened. It goes once
 Generelt shows whole without scrolling in the window as it opens, in light and dark mode, with five microphones
 listed and the sounds on: two columns, the hold key, Skriftspråk and the three switches, the sets under the
 sounds', on the left and the microphones on the right, then «Overleggets utseende» across the window (D-91). On
-Linux it shows whole the same way, with the hold key's lines folded. The window opens 792 pt tall and can be
-made no shorter, or as tall as a smaller screen leaves. When Generelt is taller than the window all the same,
+Linux it shows whole the same way, with the hold key's lines folded. The window opens 905 pt tall, so every tab
+shows whole in bokmål and nynorsk, Om too at its tallest, with a downloaded release waiting for a restart
+(D-105). It can be made no shorter. A screen that leaves less opens it shorter, with room for its title bar,
+and that is then its minimum. When Generelt is taller than the window all the same,
 with more microphones than fit or with the hold key's lines shown, it scrolls, and a thin scroll bar shows at
 the window's right edge; while it fits there is none, and the tab looks as it would without one (D-94). Every
 tab scrolls this way when it does not fit, and a tab opens at its top. Its
@@ -437,8 +441,30 @@ GitHub om det er kommet en ny versjon. GitHub ser spørsmålet og IP-adressen di
 the quiet colour of help. It stands in Om, by the version it is about, rather than in Generelt, which must show
 whole without scrolling. Turned off, Skald makes no request for it, and the line, the dots and the menu's entry
 go at once; turned on, Skald asks at once when a day has passed since it last asked. `skald config set
-check_for_new_versions` sets it too ([Command line](#command-line)). Only the app with its menu bar item asks;
-`skald --terminal` and the commands never do.
+check_for_new_versions` sets it too ([Command line](#command-line)). Only the app with its menu bar item asks
+by itself; `skald --terminal` and the commands never do, and `skald version check` asks once each time it is
+run (below).
+
+**Asking now (D-105).** «Se etter ny versjon nå» is a button under the switches, «Sjå etter ny versjon no» in
+nynorsk. It sends the daily check's request at once, to the same address with the same headers and nothing more,
+and it asks while «Se etter nye versjoner» is off too: the user asked this once, by hand, and the switch still
+means the daily check alone. While it asks, it is greyed and «Spør GitHub …» stands beside it. Then the answer
+stands there, quietly, until the window closes:
+
+- «Du har den nyeste versjonen.», in nynorsk «Du har den nyaste versjonen.», when GitHub names no newer release;
+- «Versjon 0.1.1 er ute.» for a newer one, which also gets the notice under the version, Om's dot and the menu's
+  entry as the daily check gives them. Where Skald updates itself, with both switches on, the download starts as
+  it would after the daily check. A release found while the switch is off is shown all the same, and nothing is
+  downloaded for it, since «Oppdater Skald automatisk» is greyed then;
+- «Fikk ikke svar fra GitHub. Prøv igjen senere.», in nynorsk «Fekk ikkje svar frå GitHub. Prøv igjen
+  seinare.», when no answer comes or Skald cannot read it, and the reason in the terminal.
+
+Nothing pops up and nothing sounds. The answer stands beside the button rather than under the version: on a
+screen that opens the window shorter, Om is taller than the window while a release is known, and the version is
+then out of sight from the button. A check by hand counts as the day's, so the daily one comes a day after it; one asked while a
+check is under way waits for that check's answer rather than sending a second request. The button has the
+keyboard, focus ring and screen-reader label of Om's other buttons. `skald version check` asks the same way
+([Command line](#command-line)).
 
 **Updating itself (D-99), from the release after 0.1.0.** Skald updates itself where it can:
 
@@ -623,6 +649,7 @@ terminal what is wrong and on which line, and `skald config set` refuses until t
 | `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, the sound set (`off`, `system`, `runepinne`, `smidd-jern`, `tromme`), how many texts are kept (`history_size`: 0, 3, 5, 10), whether to ask GitHub for a newer release (`check_for_new_versions`, D-98), whether Skald updates itself where it can (`update_automatically`, D-99) |
 | `skald mic list\|use\|order` | Microphones and their order |
 | `skald model list\|use` | Models, which are downloaded and which is a beta; `use` switches to a downloaded model, which a running Skald loads at once |
+| `skald version check` | Ask GitHub now whether a newer Skald is out, as «Se etter ny versjon nå» does, and print what came of it (D-105) |
 | `skald transcribe <file.wav>` | Transcribe a file, so an agent can try a correction |
 | `skald start`, `skald stop` | Start a take, and stop it so its text is inserted where the cursor is ([Recording](#recording)); `--print` gives the text back instead |
 | `skald toggle` | Start or stop a hands-free take; `--print` as for the one it does |
@@ -638,6 +665,13 @@ inserted; with `--json` it answers the take's transcription as `skald transcribe
 nothing. `skald start --print` waits until the take ends, by ⌃⌘X, `skald stop` or the cap, so one call takes
 the user's dictation, which is how an agent asks for it. The take otherwise runs as any, with the overlay, the
 sounds, the corrections and the history, and the clipboard is left alone (D-78).
+
+`skald version check` is «Se etter ny versjon nå» for an agent (D-105). While Skald runs it asks the running
+Skald, which checks as the button does: Om and the menu show what it finds, it counts as the day's check, and
+where Skald updates itself the download starts. While Skald does not run, the command sends the same request
+itself and downloads nothing. It prints the answer Om gives, in bokmål: «Du har den nyeste versjonen.», the
+notice's line with the package manager's command or the release's page, or that Skald is downloading the
+release or has it ready; and «Fikk ikke svar fra GitHub. Prøv igjen senere.» with the reason when it fails.
 
 The skill goes into Claude Code's own skills, `~/.claude/skills/skald`, or the folder named; an install replaces
 Skald's files and leaves anything else in the folder alone. Agenter in the settings window installs it the same

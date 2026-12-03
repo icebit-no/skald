@@ -1,5 +1,6 @@
 //! When a check is due: a while after Skald starts, so it never delays the start, then a day after the one
-//! before, and never while the switch is off.
+//! before, and never while the switch is off. A check the user asks for by hand is not the schedule's to
+//! allow, but counts as the day's (D-105).
 
 use std::time::{Duration, SystemTime};
 
@@ -36,7 +37,7 @@ impl Schedule {
             .map_or(true, |passed| passed >= wait)
     }
 
-    /// A check was asked at `at`; the next is due a day later.
+    /// A check was asked at `at`, when due or by hand; the next is due a day later.
     pub fn checked(&mut self, at: SystemTime) {
         self.last = Some(at);
     }
@@ -78,6 +79,37 @@ mod tests {
         assert!(
             schedule.due(at(10 * 24 * 3600), true),
             "turned on again, a check that has waited a day is due at once"
+        );
+    }
+
+    #[test]
+    fn a_check_by_hand_counts_as_the_days_with_the_switch_on_or_off() {
+        let mut schedule = Schedule::new(START);
+        schedule.checked(at(10));
+        assert!(
+            !schedule.due(at(30), true),
+            "asked by hand before the first, so the first waits a day"
+        );
+        assert!(schedule.due(at(10 + 24 * 3600), true));
+
+        let mut schedule = Schedule::new(START);
+        schedule.checked(at(30));
+        schedule.checked(at(5 * 3600));
+        assert!(
+            !schedule.due(at(30 + 24 * 3600), true),
+            "the day counts from the check by hand"
+        );
+        assert!(schedule.due(at(5 * 3600 + 24 * 3600), true));
+
+        let mut off = Schedule::new(START);
+        off.checked(at(100));
+        assert!(
+            !off.due(at(100 + 24 * 3600), false),
+            "the switch still rules the daily check"
+        );
+        assert!(
+            !off.due(at(200), true),
+            "turned on right after a check by hand, it does not ask again"
         );
     }
 

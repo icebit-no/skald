@@ -183,6 +183,20 @@ On Linux the desktop's key bindings run these commands for the keys, as in Hyprl
 There `start` and `stop` press and release the key under its rules: the take arms once the key has been down
 for 200 ms, and it is `held`.
 
+## New versions
+
+**`skald version check`** · tool `version_check`. Asks GitHub now whether a newer Skald is out, as «Se etter ny
+versjon nå» in the settings window does, with the request the daily check sends; GitHub sees it and the address
+it comes from, and nothing else is sent. It asks whether `check_for_new_versions` is on or off. `{"running",
+"version", "newer"}`: `version` is this build's, and `newer` is null when it is the newest, or
+`{"version", "page", "update"}`. `update` says how this Skald gets the release: `{"how": "command", "manager",
+"command"}` for the package manager that installed it, `{"how": "page"}` to download it from `page` by hand, or,
+where Skald updates itself, `{"how": "downloading"}` and `{"how": "ready"}`, when it installs on the next restart.
+A running Skald also shows the release in its settings window and menu, counts the check as the day's, and
+downloads the release where it updates itself; without a running Skald nothing is downloaded. With no answer
+from GitHub, or one Skald cannot read, it answers `failed`, «Fikk ikke svar fra GitHub. Prøv igjen senere.»,
+with the reason in brackets. Run it only when the user asks.
+
 ## Errors
 
 `{"error": {"code", "message"}}`, with the message in bokmål for the user. The exit code is 1, or 2 for

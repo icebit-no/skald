@@ -225,6 +225,12 @@ Design: [Site](design.md#site).
       seconds after it starts and then once a day, compares it with this build by semver, and tells of a newer
       one in Om (the package manager's command, or the release's page) with a gold dot on Om's tab and an entry
       in the menu. It never downloads or installs anything, and `skald config` sets the switch.
+- [x] «Se etter ny versjon nå» (D-105, Thomas, 2026-12-03): a button in Om that asks GitHub at once, with the
+      switch off too, greyed while it asks, and says beside it that this is the newest version, that a newer
+      one is out, or that GitHub gave no answer; a newer release gets Om's notice, the dot and the menu's entry,
+      and the download where Skald updates itself. `skald version check`, the MCP tool `version_check` and the
+      skill ask the same way. The settings window opens 905 pt tall, so every tab shows whole, and on a small
+      screen it leaves room for its title bar.
 - [x] Self-update for installs no package manager made, after 0.1.0, researched first (Thomas, 2026-12-02):
       [self-update.md](research/self-update.md). Thomas chose Skald's own updater on macOS, Windows and Linux,
       with «Oppdater Skald automatisk» as a setting of its own and an update at quit, on «Start på nytt» or

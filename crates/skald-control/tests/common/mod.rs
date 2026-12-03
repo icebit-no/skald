@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use serde_json::json;
-use skald_control::protocol::{TakeKind, Tokens};
+use skald_control::protocol::{HowToUpdate, NewerRelease, TakeKind, Tokens, VersionCheck};
 use skald_control::{Error, Machine, Microphones, Model, Skald, TakeCommand, Took, Transcribed};
 use skald_core::Config;
 use skald_core::corrections::Counts;
@@ -53,8 +53,9 @@ impl Drop for Folder {
 pub const BUILT_IN: &str = "MacBook Pro-mikrofon";
 pub const USB: &str = "Shure MV7";
 
-/// Two microphones connected, NB-Whisper downloaded and Bokfink not, and a model that writes «mercha»
-/// for «merget», or hears nothing in a file whose name says «stille».
+/// Two microphones connected, NB-Whisper downloaded and Bokfink not, a model that writes «mercha» for
+/// «merget», or hears nothing in a file whose name says «stille», and a GitHub that names 0.2.0 as the
+/// newest release of a Skald 0.1.0 no package manager installed.
 pub struct FakeMachine;
 
 impl Machine for FakeMachine {
@@ -93,6 +94,17 @@ impl Machine for FakeMachine {
         } else {
             Ok(Transcribed::Text("Vi mercha pull-requesten.".into()))
         }
+    }
+
+    fn check_for_new_version(&self) -> Result<VersionCheck, Error> {
+        Ok(VersionCheck {
+            version: "0.1.0".into(),
+            newer: Some(NewerRelease {
+                version: "0.2.0".into(),
+                page: "https://github.com/icebit-no/skald/releases/tag/v0.2.0".into(),
+                update: HowToUpdate::Page,
+            }),
+        })
     }
 }
 
@@ -193,6 +205,10 @@ impl Skald for FakeApp {
             heard: (print && changed)
                 .then(|| Transcribed::Text("Vi mercha pull-requesten.".into())),
         })
+    }
+
+    fn check_for_new_version(&self) -> Result<VersionCheck, Error> {
+        FakeMachine.check_for_new_version()
     }
 }
 
@@ -457,6 +473,13 @@ pub fn commands_and_json(folder: &Folder) -> Vec<(Vec<String>, serde_json::Value
         (
             vec!["config", "set", "history_size", "ingen"],
             json!({"running": false, "key": "history_size", "value": 0}),
+        ),
+        (
+            vec!["version", "check"],
+            json!({"running": false, "version": "0.1.0", "newer": {
+                "version": "0.2.0",
+                "page": "https://github.com/icebit-no/skald/releases/tag/v0.2.0",
+                "update": {"how": "page"}}}),
         ),
     ];
     cases

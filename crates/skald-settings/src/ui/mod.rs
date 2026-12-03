@@ -89,13 +89,27 @@ struct KeysBound;
 
 impl Global for KeysBound {}
 
-/// The window as it opens: Generelt shows whole, in two columns with its theme tiles under them, with
-/// five microphones listed and the sounds on, which needs 789 pt (D-77). With the title bar that is
-/// 824 pt, inside what a 13-inch MacBook Air leaves under the menu bar and the Dock.
-const WINDOW_SIZE: (f32, f32) = (720.0, 792.0);
-/// Narrower than this, the band's wordmark and tabs would not fit; shorter, Generelt would not. A screen
+/// The window as it opens: every tab shows whole, in bokmål and nynorsk, Om too at its tallest, in
+/// nynorsk with a downloaded release waiting for a restart: 843 pt of tab under the band's 62 (D-105).
+/// With the title bar that is 933 pt, inside what a 16-inch MacBook Pro leaves under the menu bar and
+/// the Dock; a smaller screen opens it shorter (below).
+const WINDOW_SIZE: (f32, f32) = (720.0, 905.0);
+/// Narrower than this, the band's wordmark and tabs would not fit; shorter, a tab would scroll. A screen
 /// shorter than that lowers it to what the window opens at there, so the window still fits.
 const MIN_SIZE: (f32, f32) = (680.0, WINDOW_SIZE.1);
+/// What the frame adds outside the window's size, which GPUI does not count when it fits the window to
+/// the screen: the Mac's title bar is 28 pt, and Windows' title bar and borders 39, half of them placed
+/// above the window and half below (D-105).
+const FRAME: f32 = 40.0;
+
+/// How tall the window opens on a screen that leaves `visible` pt under its menu bar, Dock or taskbar:
+/// [`WINDOW_SIZE`], or less where the window with its frame would not fit, so its title bar stays on the
+/// screen.
+fn opening_height(visible: Option<f32>) -> f32 {
+    visible.map_or(WINDOW_SIZE.1, |visible| {
+        WINDOW_SIZE.1.min(visible - FRAME).max(0.0)
+    })
+}
 
 impl SettingsWindow {
     /// `on_action` runs once the window's own update is done, so it may hand the window a new model
@@ -127,8 +141,12 @@ impl SettingsWindow {
                 return;
             }
         }
-        // Centred on the screen and no larger than what it leaves visible.
-        let bounds = Bounds::centered(None, size(px(WINDOW_SIZE.0), px(WINDOW_SIZE.1)), cx);
+        // Centred on the screen and no larger than what it leaves visible, its frame included.
+        let visible = cx
+            .primary_display()
+            .map(|display| f32::from(display.visible_bounds().size.height));
+        let height = opening_height(visible);
+        let bounds = Bounds::centered(None, size(px(WINDOW_SIZE.0), px(height)), cx);
         let options = WindowOptions {
             titlebar: Some(TitlebarOptions {
                 title: Some(window_title(model.config.language).into()),
@@ -193,5 +211,23 @@ mod tests {
         );
         assert_eq!(window_title(Language::Bokmal), "Innstillinger");
         assert_eq!(window_title(Language::Nynorsk), "Innstillingar");
+    }
+
+    #[test]
+    fn the_window_opens_whole_on_a_large_screen_and_with_its_title_bar_on_a_small_one() {
+        assert_eq!(opening_height(None), 905.0);
+        assert_eq!(opening_height(Some(1021.0)), 905.0, "a 16-inch MacBook Pro");
+        assert_eq!(
+            opening_height(Some(840.0)),
+            800.0,
+            "a 13-inch MacBook Air with the Dock shown"
+        );
+        assert_eq!(
+            opening_height(Some(720.0)),
+            680.0,
+            "1366×768 at 100 % under Windows 11's taskbar"
+        );
+        assert_eq!(opening_height(Some(816.0)), 776.0, "1920×1080 at 125 %");
+        assert_eq!(opening_height(Some(672.0)), 632.0, "1920×1080 at 150 %");
     }
 }

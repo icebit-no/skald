@@ -100,6 +100,7 @@ fn tool_calls(folder: &Folder) -> Vec<(&'static str, Value)> {
             "config_set",
             json!({"key": "history_size", "value": "ingen"}),
         ),
+        ("version_check", json!({})),
     ]
 }
 
@@ -194,6 +195,7 @@ fn every_command_is_a_tool_and_install_and_mcp_are_not() {
             "start",
             "stop",
             "toggle",
+            "version_check",
         ]
     );
     for tool in tools {
@@ -210,7 +212,12 @@ fn every_command_is_a_tool_and_install_and_mcp_are_not() {
         }
         assert!(!tool["description"].as_str().unwrap().is_empty(), "{tool}");
         assert!(!tool["title"].as_str().unwrap().is_empty(), "{tool}");
-        assert_eq!(tool["annotations"]["openWorldHint"], false, "{tool}");
+        // Only the version check asks something beyond the machine: GitHub.
+        assert_eq!(
+            tool["annotations"]["openWorldHint"],
+            tool["name"] == "version_check",
+            "{tool}"
+        );
     }
     let read_only = |name: &str| {
         tools.iter().find(|tool| tool["name"] == name).unwrap()["annotations"]["readOnlyHint"]

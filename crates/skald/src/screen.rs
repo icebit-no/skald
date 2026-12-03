@@ -7,13 +7,16 @@ use std::path::Path;
 use std::sync::Arc;
 
 use skald_audio::CaptureError;
+use skald_control::protocol::VersionCheck;
 use skald_core::Config;
 use skald_core::config::{HoldKey, Language, OverlayTheme};
 use skald_core::state::State;
 use skald_firstrun::{MicrophoneProblem, TestDictation, TestFailure};
 use skald_models::MODELS;
 use skald_release::{Install, Release, Version};
-use skald_settings::{Change, HyprlandConfig, ModelState, SettingsModel, TokenCounter, Updating};
+use skald_settings::{
+    Change, CheckByHand, HyprlandConfig, ModelState, SettingsModel, TokenCounter, Updating,
+};
 use skald_tray::{Action as TrayAction, Activity, Microphone, TrayModel};
 
 use crate::events::{Ending, Event, MicrophoneList};
@@ -81,8 +84,14 @@ pub(crate) struct Screen {
     /// How this Skald was installed, which Om's notice says how to update by.
     install: Install,
     /// A release newer than this build, which Om and the menu tell of, while «Se etter nye versjoner» is on
-    /// (D-98).
+    /// (D-98), or since the user found it by hand with the switch off (D-105).
     new_release: Option<Release>,
+    /// The release was found by hand while the switch was off, so Om and the menu tell of it all the same
+    /// until the switch is turned on and off (D-105).
+    release_by_hand: bool,
+    /// What came of «Se etter ny versjon nå», which Om says beside the button until the window closes
+    /// (D-105).
+    checked_by_hand: Option<CheckByHand>,
     /// How far Skald has come updating itself; `None` where it cannot replace itself (D-99).
     updating: Option<Updating>,
     /// The configuration file as last found, while it cannot be read; the settings window says so.
@@ -106,6 +115,8 @@ impl Default for Screen {
             build: env!("CARGO_PKG_VERSION").parse().ok(),
             install: Install::Other,
             new_release: None,
+            release_by_hand: false,
+            checked_by_hand: None,
             updating: None,
             broken_config: None,
         }
@@ -171,23 +182,67 @@ impl Screen {
         self.loading_model.is_some()
     }
 
-    /// Takes the newest release GitHub names. It is kept only when it is newer than this build and the
-    /// switch is on; otherwise none is known. Returns what changed, and whether it is a newer release not
-    /// known before, which the terminal tells of once.
-    pub(crate) fn release_found(&mut self, release: Release) -> (Changed, bool) {
-        let newer = self.config.check_for_new_versions
+    /// Takes the newest release GitHub names. It is kept only when it is newer than this build, and the
+    /// switch is on or the user asked `by_hand` (D-105); otherwise none is known. Returns what changed, and
+    /// whether it is a newer release not known before, which the terminal tells of once.
+    pub(crate) fn release_found(&mut self, release: Release, by_hand: bool) -> (Changed, bool) {
+        let newer = (self.config.check_for_new_versions || by_hand)
             && self
                 .build
                 .as_ref()
                 .is_some_and(|build| release.is_newer_than(build));
         let known = newer.then_some(release);
+        let found_by_hand = known.is_some() && !self.config.check_for_new_versions;
+        let news = known.is_some() && known != self.new_release;
         let changed = Changed {
-            settings: known != self.new_release,
+            settings: known != self.new_release || found_by_hand != self.release_by_hand,
             ..Changed::default()
         };
-        let news = known.is_some() && changed.settings;
         self.new_release = known;
+        self.release_by_hand = found_by_hand;
         (changed, news)
+    }
+
+    /// «Se etter ny versjon nå» was clicked, or `skald version check` run: greyed until GitHub answers.
+    pub(crate) fn asking_by_hand(&mut self) -> Changed {
+        self.answered_by_hand(CheckByHand::Asking)
+    }
+
+    /// What came of the check asked for by hand once GitHub has `answered` with a release Skald could
+    /// read, or not: the release [`Screen::release_found`] just kept, or none.
+    pub(crate) fn answered_by_hand_with(&mut self, answered: bool) -> Changed {
+        let answer = match (&self.new_release, answered) {
+            (_, false) => CheckByHand::NoAnswer,
+            (Some(release), true) => CheckByHand::Newer(release.version.clone()),
+            (None, true) => CheckByHand::Newest,
+        };
+        self.answered_by_hand(answer)
+    }
+
+    fn answered_by_hand(&mut self, answer: CheckByHand) -> Changed {
+        let changed = self.checked_by_hand.as_ref() != Some(&answer);
+        self.checked_by_hand = Some(answer);
+        Changed {
+            settings: changed,
+            ..Changed::default()
+        }
+    }
+
+    /// The settings window opens anew, without what the last check by hand said; one still asking stays.
+    pub(crate) fn forget_answer_by_hand(&mut self) {
+        if self.checked_by_hand != Some(CheckByHand::Asking) {
+            self.checked_by_hand = None;
+        }
+    }
+
+    /// What a check came to, as `skald version check` answers: the release known and how far Skald has come
+    /// downloading it.
+    pub(crate) fn version_check(&self) -> VersionCheck {
+        crate::check::answer(
+            self.new_release.as_ref(),
+            self.install,
+            self.updating.as_ref(),
+        )
     }
 
     pub(crate) fn theme(&self) -> &OverlayTheme {
@@ -298,9 +353,11 @@ impl Screen {
             self_update: config.check_for_new_versions != self.config.check_for_new_versions
                 || config.update_automatically != self.config.update_automatically,
         };
-        // Turned off, Om and the menu stop telling of a release at once.
-        if !config.check_for_new_versions {
+        // Turned off, Om and the menu stop telling of a release at once. One found by hand while the switch
+        // was off stays through other changes (D-105).
+        if changed.release_check && !config.check_for_new_versions {
             self.new_release = None;
+            self.release_by_hand = false;
         }
         self.config = config;
         changed
@@ -384,6 +441,8 @@ impl Screen {
             tokens: tokens.filter(|_| self.model_loaded),
             version: env!("CARGO_PKG_VERSION").to_owned(),
             new_release: self.new_release.clone(),
+            release_by_hand: self.release_by_hand,
+            checked_by_hand: self.checked_by_hand.clone(),
             install: self.install,
             updating: self.updating.clone(),
             compute: self.compute.map(|compute| match compute {
@@ -934,7 +993,7 @@ mod tests {
             install: Install::Homebrew,
             ..Screen::default()
         };
-        let (changed, news) = screen.release_found(release("0.1.0"));
+        let (changed, news) = screen.release_found(release("0.1.0"), false);
         assert!(
             changed.settings && news,
             "a pre-release build hears of its release"
@@ -944,14 +1003,14 @@ mod tests {
         assert_eq!(model.new_release, Some(release("0.1.0")));
         assert_eq!(model.install, Install::Homebrew);
 
-        let (changed, news) = screen.release_found(release("0.1.0"));
+        let (changed, news) = screen.release_found(release("0.1.0"), false);
         assert!(!changed.settings && !news, "the same release a day later");
 
         screen.build = Some("0.1.0".parse().unwrap());
-        let (changed, news) = screen.release_found(release("0.1.0"));
+        let (changed, news) = screen.release_found(release("0.1.0"), false);
         assert!(changed.settings && !news, "not offered to the same version");
         assert_eq!(screen.tray().new_version, None);
-        screen.release_found(release("0.0.9"));
+        screen.release_found(release("0.0.9"), false);
         assert_eq!(screen.tray().new_version, None, "nor to a newer build");
     }
 
@@ -1004,7 +1063,7 @@ mod tests {
             build: Some("0.1.0".parse().unwrap()),
             ..Screen::default()
         };
-        screen.release_found(release("0.1.1"));
+        screen.release_found(release("0.1.1"), false);
         let mut off = Config::default();
         off.check_for_new_versions = false;
         let changed = screen.set_config(Arc::new(off));
@@ -1016,7 +1075,7 @@ mod tests {
             None
         );
 
-        let (_, news) = screen.release_found(release("0.1.2"));
+        let (_, news) = screen.release_found(release("0.1.2"), false);
         assert!(
             !news,
             "an answer that arrives after the switch was turned off"
@@ -1025,6 +1084,97 @@ mod tests {
 
         let changed = screen.set_config(Arc::new(Config::default()));
         assert!(changed.release_check, "turned on again");
+    }
+
+    #[test]
+    fn a_check_by_hand_keeps_a_newer_release_with_the_switch_off_and_says_what_came_of_it() {
+        let mut screen = Screen {
+            build: Some("0.1.0".parse().unwrap()),
+            ..Screen::default()
+        };
+        let mut off = Config::default();
+        off.check_for_new_versions = false;
+        screen.set_config(Arc::new(off));
+
+        assert!(screen.asking_by_hand().settings);
+        assert_eq!(
+            screen.settings(BTreeMap::new(), None, None).checked_by_hand,
+            Some(CheckByHand::Asking)
+        );
+        let (changed, news) = screen.release_found(release("0.1.1"), true);
+        assert!(
+            changed.settings && news,
+            "found by hand with the switch off"
+        );
+        screen.answered_by_hand_with(true);
+        assert_eq!(screen.tray().new_version.as_deref(), Some("0.1.1"));
+        let model = screen.settings(BTreeMap::new(), None, None);
+        assert_eq!(model.new_release, Some(release("0.1.1")));
+        assert_eq!(
+            model.checked_by_hand,
+            Some(CheckByHand::Newer("0.1.1".parse().unwrap()))
+        );
+        assert!(!model.config.check_for_new_versions, "the switch stays off");
+        assert!(model.release_by_hand);
+        let mut other = (*screen.config).clone();
+        other.overlay_theme = OverlayTheme::Rund;
+        screen.set_config(Arc::new(other));
+        assert_eq!(
+            screen.tray().new_version.as_deref(),
+            Some("0.1.1"),
+            "kept through another change with the switch off"
+        );
+
+        screen.release_found(release("0.1.0"), true);
+        screen.answered_by_hand_with(true);
+        assert_eq!(
+            screen.settings(BTreeMap::new(), None, None).checked_by_hand,
+            Some(CheckByHand::Newest)
+        );
+        assert_eq!(screen.tray().new_version, None);
+
+        screen.answered_by_hand_with(false);
+        assert_eq!(
+            screen.settings(BTreeMap::new(), None, None).checked_by_hand,
+            Some(CheckByHand::NoAnswer)
+        );
+    }
+
+    #[test]
+    fn the_answer_by_hand_goes_when_the_window_opens_anew_unless_it_is_still_asking() {
+        let mut screen = Screen::default();
+        screen.asking_by_hand();
+        screen.forget_answer_by_hand();
+        assert_eq!(
+            screen.settings(BTreeMap::new(), None, None).checked_by_hand,
+            Some(CheckByHand::Asking)
+        );
+        screen.answered_by_hand_with(true);
+        screen.forget_answer_by_hand();
+        assert_eq!(
+            screen.settings(BTreeMap::new(), None, None).checked_by_hand,
+            None
+        );
+    }
+
+    #[test]
+    fn the_command_line_hears_what_om_shows() {
+        let mut screen = Screen {
+            build: Some("0.1.0".parse().unwrap()),
+            install: Install::Scoop,
+            ..Screen::default()
+        };
+        assert_eq!(screen.version_check().newer, None);
+        screen.release_found(release("0.1.1"), true);
+        let newer = screen.version_check().newer.unwrap();
+        assert_eq!(newer.version, "0.1.1");
+        assert_eq!(
+            newer.update,
+            skald_control::protocol::HowToUpdate::Command {
+                manager: "Scoop".into(),
+                command: "scoop update skald".into(),
+            }
+        );
     }
 
     #[test]

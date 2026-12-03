@@ -12,7 +12,7 @@ use skald_core::paths::Paths;
 use skald_core::state::State;
 use skald_core::vocabulary::Prompt;
 
-use crate::protocol::{Error, ErrorCode, Tokens};
+use crate::protocol::{Error, ErrorCode, Tokens, VersionCheck};
 use crate::skald::{Machine, Microphones, Model, Skald, TakeCommand, Took, Transcribed};
 
 /// Skald's files while no Skald is running: what `skald` works on when it finds no socket.
@@ -116,6 +116,11 @@ impl Skald for Offline<'_> {
     /// Only a running Skald takes dictation.
     fn take(&self, _command: TakeCommand, _print: bool) -> Result<Took, Error> {
         Err(not_running())
+    }
+
+    /// The user asked, so the command asks GitHub itself; with no Skald running, nothing is downloaded.
+    fn check_for_new_version(&self) -> Result<VersionCheck, Error> {
+        self.machine.check_for_new_version()
     }
 }
 

@@ -5686,7 +5686,12 @@ dependencies = [
 name = "skald-release"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
+ "core-foundation 0.10.1",
+ "libc",
+ "ring",
  "rustls",
+ "security-framework",
  "serde",
  "serde_json",
  "ureq",

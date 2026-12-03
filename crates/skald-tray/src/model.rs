@@ -21,6 +21,8 @@ pub struct TrayModel {
     pub latest_texts: Vec<String>,
     /// A release newer than this build, as «0.1.1», while one is known (D-98).
     pub new_version: Option<String>,
+    /// A release Skald has downloaded and staged, as «0.1.1», which a restart installs (D-99).
+    pub restart_version: Option<String>,
 }
 
 /// What a take is doing, shown as a dot beside the rune.
@@ -59,5 +61,7 @@ pub enum Action {
     OpenSettings,
     /// «Versjon 0.1.1 er ute …»: the settings window on Om, which says how to update (D-98).
     OpenAbout,
+    /// «Start på nytt med versjon 0.1.1»: restart into the downloaded release once no take runs (D-99).
+    RestartToUpdate,
     Quit,
 }

@@ -74,6 +74,7 @@ with the value as stored: a string, true or false, or a number.
 | `sound_set` | `off`, `system`, `runepinne`, `smidd-jern`, `tromme` |
 | `history_size` | `0`, `3`, `5`, `10` |
 | `check_for_new_versions` | `true`, `false` |
+| `update_automatically` | `true`, `false` |
 
 `usynlig` shows no overlay at all; the sounds and the menu bar item's dots still tell the state. `system`
 looks like the system it runs on (on Omarchy the current theme's colours), and `rund` is a capsule in the
@@ -83,7 +84,12 @@ system's material. The old names `kjedelig` and `gjennomsiktig` are still taken,
 lowering it lets the oldest go at once. It reads back as a number.
 `check_for_new_versions`, on unless the user turned it off, asks GitHub once a day whether a newer Skald is
 out, and Om and the menu say so; GitHub sees the request and the address, and nothing else is sent. Off, Skald
-makes no request for it. Skald never downloads or installs a new version itself.
+makes no request for it.
+`update_automatically`, on unless the user turned it off, lets a Skald installed from the zip or the tarball
+download the release the check finds, check its signature, and install it when Skald restarts, quits or is
+idle, never during a dictation. Off, or with `check_for_new_versions` off, Skald downloads nothing. Where
+Homebrew, Scoop, winget or the AUR installed Skald, the package manager updates it, and this key changes
+nothing.
 `true` and `false` are also taken as `ja` and `nei`, or `på` and `av`. A key may be written with hyphens.
 The rest of the configuration has commands of its own: the model `skald model use`, the microphones
 `skald mic`, Kenningar `skald vocab`, the corrections `skald fix`.

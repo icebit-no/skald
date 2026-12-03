@@ -454,8 +454,8 @@ fn not_found(message: impl Into<String>) -> Error {
 }
 
 /// The settings `skald config` reads and changes: those in the settings window's Generelt tab that have no
-/// command of their own, and Om's «Se etter nye versjoner». Each is named by its key in the configuration file and takes the values the file
-/// does.
+/// command of their own, and Om's «Se etter nye versjoner» and «Oppdater Skald automatisk». Each is named by
+/// its key in the configuration file and takes the values the file does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SettingKey {
     HoldKey,
@@ -466,6 +466,7 @@ pub(crate) enum SettingKey {
     SoundSet,
     HistorySize,
     CheckForNewVersions,
+    UpdateAutomatically,
 }
 
 /// The numbers of texts kept, as `skald config set history_size` takes them.
@@ -477,7 +478,7 @@ enum Choices {
 }
 
 impl SettingKey {
-    pub(crate) const ALL: [SettingKey; 8] = [
+    pub(crate) const ALL: [SettingKey; 9] = [
         SettingKey::HoldKey,
         SettingKey::Language,
         SettingKey::OverlayTheme,
@@ -486,6 +487,7 @@ impl SettingKey {
         SettingKey::SoundSet,
         SettingKey::HistorySize,
         SettingKey::CheckForNewVersions,
+        SettingKey::UpdateAutomatically,
     ];
 
     pub(crate) fn name(self) -> &'static str {
@@ -498,6 +500,7 @@ impl SettingKey {
             Self::SoundSet => "sound_set",
             Self::HistorySize => "history_size",
             Self::CheckForNewVersions => "check_for_new_versions",
+            Self::UpdateAutomatically => "update_automatically",
         }
     }
 
@@ -512,7 +515,10 @@ impl SettingKey {
                 Choices::Words(&["off", "system", "runepinne", "smidd-jern", "tromme"])
             }
             Self::HistorySize => Choices::Words(&HISTORY_SIZES),
-            Self::CopyToClipboard | Self::StartAtLogin | Self::CheckForNewVersions => Choices::Bool,
+            Self::CopyToClipboard
+            | Self::StartAtLogin
+            | Self::CheckForNewVersions
+            | Self::UpdateAutomatically => Choices::Bool,
         }
     }
 
@@ -590,6 +596,7 @@ impl SettingKey {
             Self::SoundSet => Value::Text(config.sound_set().into()),
             Self::HistorySize => Value::Number(config.history_size),
             Self::CheckForNewVersions => Value::Bool(config.check_for_new_versions),
+            Self::UpdateAutomatically => Value::Bool(config.update_automatically),
         }
     }
 
@@ -609,6 +616,7 @@ impl SettingKey {
                     Self::CopyToClipboard => config.copy_to_clipboard = value,
                     Self::StartAtLogin => config.start_at_login = value,
                     Self::CheckForNewVersions => config.check_for_new_versions = value,
+                    Self::UpdateAutomatically => config.update_automatically = value,
                     _ => unreachable!("only these keys take true or false"),
                 }
             }
@@ -685,6 +693,7 @@ mod tests {
         changed.copy_to_clipboard = true;
         changed.start_at_login = true;
         changed.check_for_new_versions = false;
+        changed.update_automatically = false;
         changed.set_sound_set(SoundSet::Off);
         changed.history_size = 0;
         for config in [Config::default(), changed] {

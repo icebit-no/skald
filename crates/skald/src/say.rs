@@ -131,6 +131,12 @@ pub(crate) enum Line {
     },
     /// Asking GitHub for the newest release failed; nothing is said in the windows.
     ReleaseCheckFailed(String),
+    /// A newer release is downloaded, checked and staged, and a restart installs it (D-99).
+    UpdateReady(String),
+    /// Downloading, checking or installing a newer release failed; Om says how to update by hand.
+    UpdateFailed(String),
+    /// The first start of a new version after Skald updated itself.
+    Updated(String),
     /// The loop the first run's test started stopped, and why.
     LoopStopped(String),
     Stopping,
@@ -355,6 +361,14 @@ impl fmt::Display for Line {
             Line::ReleaseCheckFailed(reason) => {
                 write!(f, "Fikk ikke sett etter nye versjoner: {reason}")
             }
+            Line::UpdateReady(version) => write!(
+                f,
+                "Skald {version} er lastet ned og installeres når Skald starter på nytt."
+            ),
+            Line::UpdateFailed(reason) => {
+                write!(f, "Skald kunne ikke oppdatere seg selv: {reason}")
+            }
+            Line::Updated(version) => write!(f, "Skald er oppdatert til {version}."),
             Line::LoopStopped(reason) => write!(f, "Dikteringen stoppet: {reason}"),
             Line::Stopping => f.write_str("Avslutter …"),
         }

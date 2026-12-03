@@ -431,6 +431,7 @@ mod tests {
             pinned: Some("airpods".to_owned()),
             latest_texts: vec!["Hei, dette er en prøve.".to_owned()],
             new_version: None,
+            restart_version: None,
         }
     }
 

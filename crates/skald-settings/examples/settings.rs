@@ -27,8 +27,10 @@
 //! two in the order, so a Generelt taller than the window can be seen to scroll (D-94).
 //! `--new-version homebrew|scoop|winget|page` knows of a release 0.1.1 newer than this build, installed by
 //! that package manager or by none, so Om tells of it and its tab carries the gold dot (D-98); nothing is
-//! asked of GitHub. `--broken-config` shows the line above every tab that says the configuration file
-//! cannot be read (D-102). Agenter looks at
+//! asked of GitHub. `--updating idle|downloading|ready|failed` makes it a Skald that replaces itself, with
+//! «Oppdater Skald automatisk» in Om and that far with release 0.1.1 (D-99); nothing is downloaded.
+//! `--broken-config` shows the line above every tab that says the configuration file cannot be read (D-102).
+//! Agenter looks at
 //! this machine as the app does and installs the skill into the folder `skald skill install` uses, so give
 //! it another one to try the button:
 //! `CLAUDE_CONFIG_DIR=/tmp/claude cargo run -p skald-settings --example settings -- --tab agenter`.
@@ -47,7 +49,7 @@ use skald_models::Status;
 use skald_release::{Install, Release};
 use skald_settings::{
     Action, BrokenConfig, Change, Compute, HyprlandConfig, Microphones, ModelState, SettingsModel,
-    SettingsWindow, Tab, TokenCounter,
+    SettingsWindow, Tab, TokenCounter, Updating,
 };
 
 const WHISPER: &str = "nb-whisper-large";
@@ -107,6 +109,18 @@ fn main() {
             Some("winget") => Install::Winget,
             _ => Install::Other,
         });
+    let updating = arguments
+        .iter()
+        .position(|argument| argument == "--updating")
+        .map(|at| {
+            let version: skald_release::Version = "0.1.1".parse().expect("a version");
+            match arguments.get(at + 1).map(String::as_str) {
+                Some("downloading") => Updating::Downloading(version),
+                Some("ready") => Updating::Ready(version),
+                Some("failed") => Updating::Failed(version),
+                _ => Updating::Idle,
+            }
+        });
     let compute = match arguments
         .iter()
         .position(|argument| argument == "--compute")
@@ -156,6 +170,12 @@ fn main() {
                 version: "0.1.1".parse().expect("a version"),
             });
             model.install = install;
+        }
+        if let Some(updating) = updating {
+            model.new_release = Some(Release {
+                version: "0.1.1".parse().expect("a version"),
+            });
+            model.updating = Some(updating);
         }
         if want_bokfink || ready {
             model
@@ -254,6 +274,7 @@ impl Example {
                 let cleared = self.model.borrow_mut().state.history.clear();
                 println!("  {cleared} texts cleared");
             }
+            Action::RestartToUpdate => println!("  the app restarts into the downloaded release"),
             Action::CorrectHistory {
                 unix_ms,
                 before,
@@ -461,6 +482,7 @@ fn sample() -> SettingsModel {
         version: env!("CARGO_PKG_VERSION").to_owned(),
         new_release: None,
         install: Install::Other,
+        updating: None,
         compute: Some(Compute::Metal),
         capturing_hold_key: false,
         desktop_holds_key: cfg!(target_os = "linux"),

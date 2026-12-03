@@ -46,6 +46,7 @@ use crate::say::{Exit, Line, Printer, report_lines};
 use crate::shell;
 use crate::signals;
 use crate::sounds::{Chime, Player};
+use crate::update::{self, AtStart};
 
 /// The longest the loop waits for a key before it looks at everything else.
 const TICK: Duration = Duration::from_millis(100);
@@ -184,6 +185,14 @@ fn run_app(options: Options) -> Result<(), Exit> {
         verbose: options.verbose,
     };
     let paths = files::paths(options.dir.as_deref())?;
+    // Only a Skald that runs alone touches its build; beside another, it stops at the loop's own lock.
+    let alone = files::lock(&paths.state_file().with_extension("lock"));
+    let target = match alone.as_ref().map(|_| update::at_start(&printer)) {
+        Ok(AtStart::Replaced) => return Ok(()),
+        Ok(AtStart::Updatable(target)) => Some(target),
+        Ok(AtStart::Fixed) | Err(_) => None,
+    };
+    drop(alone);
     let first_run = first_run(&options, &paths)?;
     let (events, inbox) = async_channel::unbounded();
     let launcher = Launcher {
@@ -202,7 +211,7 @@ fn run_app(options: Options) -> Result<(), Exit> {
             }
         }
     };
-    shell::run(start, launcher, inbox, paths, printer)
+    shell::run(start, launcher, inbox, paths, printer, target)
 }
 
 /// The first-run window's model when the configured model or a permission is missing (docs/design.md,
@@ -888,6 +897,8 @@ mod tests {
         HoldKeyHint,
         /// Asking GitHub for a newer release, started or stopped.
         ReleaseCheck,
+        /// Skald updating itself, started, or stopped with a staged build discarded.
+        SelfUpdate,
         /// What the next take reads from the settings it is given: its sounds, its language and the
         /// clipboard after it.
         NextTake,
@@ -895,7 +906,7 @@ mod tests {
 
     /// Every setting `skald config` knows, a value other than the one before it, and where it takes
     /// effect.
-    const SETTINGS: [(&str, &str, &[Part]); 8] = [
+    const SETTINGS: [(&str, &str, &[Part]); 9] = [
         ("hold_key", "f13", &[Part::Listener, Part::HoldKeyHint]),
         ("language", "nynorsk", &[Part::OverlayWords, Part::NextTake]),
         ("overlay_theme", "rund", &[Part::OverlayLook]),
@@ -903,7 +914,12 @@ mod tests {
         ("start_at_login", "true", &[Part::LoginItem]),
         ("sound_set", "tromme", &[Part::NextTake]),
         ("history_size", "3", &[Part::History]),
-        ("check_for_new_versions", "false", &[Part::ReleaseCheck]),
+        (
+            "check_for_new_versions",
+            "false",
+            &[Part::ReleaseCheck, Part::SelfUpdate],
+        ),
+        ("update_automatically", "false", &[Part::SelfUpdate]),
     ];
 
     /// Where taking in `taken` in place of `in_use` acts: the loop's own follow-ups, the screen's, and
@@ -928,6 +944,7 @@ mod tests {
             (shown.language, Part::OverlayWords),
             (shown.hold_key, Part::HoldKeyHint),
             (shown.release_check, Part::ReleaseCheck),
+            (shown.self_update, Part::SelfUpdate),
             (next_take, Part::NextTake),
         ]
         .into_iter()

@@ -15,7 +15,7 @@
 #[cfg(any(unix, windows))]
 use skald_control::{BindError, Server, Serving};
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
@@ -28,7 +28,7 @@ use skald_core::config::HoldKey as ConfigHoldKey;
 use skald_core::paths::Paths;
 use skald_core::state::State;
 use skald_engine::Engine;
-use skald_firstrun::{FirstRunModel, ModelCard};
+use skald_firstrun::{FirstRunModel, ModelCard, ModelOption, Welcome, proposed_language};
 use skald_input::{HoldKey, HoldListener, Inserter, ListenerEvent, Unavailable};
 use skald_models::Status;
 
@@ -181,7 +181,7 @@ pub(crate) enum Start {
 /// The first run, for a model or permission found missing.
 pub(crate) struct FirstRun {
     pub(crate) model: FirstRunModel,
-    /// The configured model, which the window downloads.
+    /// The configured model, which the window downloads; the user may choose another there.
     pub(crate) model_id: &'static str,
 }
 
@@ -229,12 +229,12 @@ fn first_run(options: &Options, paths: &Paths) -> Result<Option<FirstRun>, Exit>
     if options.model.is_some() {
         return Ok(None);
     }
-    let (_, config) = ConfigFile::open(paths.config_file()).map_err(Exit::Config)?;
+    let (file, config) = ConfigFile::open(paths.config_file()).map_err(Exit::Config)?;
     let Some(model) = skald_models::find(&config.model) else {
         return Ok(None);
     };
-    let (Some(card), Some(status)) = (ModelCard::of(model), model.status(&paths.models_dir()))
-    else {
+    let models_dir = paths.models_dir();
+    let (Some(card), Some(status)) = (ModelCard::of(model), model.status(&models_dir)) else {
         return Ok(None);
     };
     let needed = needs_first_run(
@@ -244,8 +244,13 @@ fn first_run(options: &Options, paths: &Paths) -> Result<Option<FirstRun>, Exit>
     );
     Ok(needed.then(|| {
         let mut first_run = FirstRunModel::new(card, status);
+        first_run.models = ModelOption::all(|model| model.status(&models_dir));
         first_run.hold_key = config.hold_key.clone();
         first_run.language = config.language;
+        if never_ran(file.exists(), &models_dir) {
+            first_run.welcome = Some(Welcome::default());
+            first_run.language = system_language();
+        }
         first_run.listed_as = permissions::listed_as();
         // Asking loads the backends, which the model would load anyway; a Mac always has Metal.
         first_run.no_vulkan = computes_on_vulkan() && !skald_engine::gpu_available();
@@ -254,6 +259,22 @@ fn first_run(options: &Options, paths: &Paths) -> Result<Option<FirstRun>, Exit>
             model_id: model.id,
         }
     }))
+}
+
+/// A user who has never run Skald: there is no configuration file, and nothing of any model in the models
+/// folder. Only they are welcomed with Skriftspråk and start at login (D-104); anyone upgrading has one
+/// or the other, and is not asked again.
+fn never_ran(config_exists: bool, models_dir: &Path) -> bool {
+    !config_exists
+        && skald_models::MODELS
+            .iter()
+            .all(|model| matches!(model.status(models_dir), None | Some(Status::Missing)))
+}
+
+/// The written standard the welcome proposes, from the system's preferred languages: nynorsk where
+/// Norwegian Nynorsk comes first among the Norwegian ones, bokmål otherwise.
+fn system_language() -> skald_core::config::Language {
+    proposed_language(sys_locale::get_locales())
 }
 
 /// Whether Skald cannot take dictation until the first run is done: the model is not in place and
@@ -1137,6 +1158,59 @@ mod tests {
             first_run(&Options::default(), &paths),
             Err(Exit::Config(_))
         ));
+    }
+
+    #[test]
+    fn only_a_user_who_never_ran_skald_is_welcomed() {
+        let scratch = crate::files::tests::Scratch::new("app-first-run-welcome");
+        let paths = Paths::in_one_folder(&scratch.0);
+        let models_dir = paths.models_dir();
+        assert!(never_ran(false, &models_dir), "nothing at all");
+        let first = first_run(&Options::default(), &paths).unwrap().unwrap();
+        assert_eq!(first.model.welcome, Some(Welcome::default()));
+        assert_eq!(first.model.language, system_language());
+        assert_eq!(first.model.models.len(), skald_models::MODELS.len());
+
+        // A configuration file, even one that names nothing, says Skald has run.
+        std::fs::write(paths.config_file(), "language = \"nynorsk\"\n").unwrap();
+        let first = first_run(&Options::default(), &paths).unwrap().unwrap();
+        assert_eq!(first.model.welcome, None);
+        assert_eq!(
+            first.model.language,
+            skald_core::config::Language::Nynorsk,
+            "the configuration's, not the system's"
+        );
+        std::fs::remove_file(paths.config_file()).unwrap();
+
+        // So does any model on disk, whole or not, chosen or not.
+        place(&models_dir, "nb-asr-bokfink", false);
+        assert!(!never_ran(false, &models_dir));
+        let first = first_run(&Options::default(), &paths).unwrap().unwrap();
+        assert_eq!(first.model.welcome, None);
+        let downloaded = |first: &FirstRun| -> Vec<_> {
+            first
+                .model
+                .models
+                .iter()
+                .filter(|option| option.downloaded)
+                .map(|option| option.id)
+                .collect()
+        };
+        assert!(
+            downloaded(&first).is_empty(),
+            "an unchecked file is not downloaded"
+        );
+        place(&models_dir, "nb-asr-bokfink", true);
+        let first = first_run(&Options::default(), &paths).unwrap().unwrap();
+        assert_eq!(
+            downloaded(&first),
+            ["nb-asr-bokfink"],
+            "the list says what is here"
+        );
+        assert_eq!(
+            first.model_id, "nb-whisper-large",
+            "and the configured model is chosen"
+        );
     }
 
     #[test]

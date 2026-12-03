@@ -1,6 +1,7 @@
 //! Opens the first-run window with pretend work behind it and prints each action it sends. Nothing is
-//! downloaded, no permission is asked for and no microphone is opened: «Last ned» runs a pretend download
-//! with a break in the connection along the way, «Gi tilgang» and «Åpne Systeminnstillinger» grant the
+//! downloaded, no permission is asked for, no setting is written and no microphone is opened: the welcome
+//! step's choices are printed as they would be written, «Last ned» runs a pretend download of the chosen
+//! model with a break in the connection along the way, «Gi tilgang» and «Åpne Systeminnstillinger» grant the
 //! permission after a moment, and «Start prøven» runs a pretend take whose text is typed into the test's
 //! field, standing in for the paste, so the clipboard is never touched. Closing the window ends it.
 //!
@@ -9,10 +10,14 @@
 //! cargo run -p skald-firstrun --example firstrun -- --partial --denied
 //! ```
 //!
-//! - `--bokfink`: NB-ASR Bokfink is the model to download, as when it is chosen and missing.
+//! - `--bokfink`, `--q5`, `--nordlyd`: that model is the one chosen, as when the configuration names it.
 //! - `--partial`: an earlier download stopped at 40 %.
 //! - `--unchecked`: a file of the right size is there, not yet checked.
+//! - `--downloaded`: the model is downloaded, so the window opens on the permissions.
 //! - `--ready`: the model is downloaded and the permissions granted, so the window opens on the test.
+//! - `--welcomed`: the welcome step is shown and done, as after «Neste» on it.
+//! - `--upgrade`: no welcome step, as for a user who has run Skald before. A model on disk (`--partial`,
+//!   `--unchecked`, `--downloaded`, `--ready`) says the same, as it does to the app, unless `--welcomed`.
 //! - `--denied`: the microphone was refused, so only System Settings can turn it on.
 //! - `--fail`: the first download ends with a file that does not match its SHA-256.
 //! - `--offline`: the first download cannot connect.
@@ -35,7 +40,7 @@ use gpui_kit::{App, AsyncApp, Keystroke, Modifiers, QuitMode};
 use skald_core::config::{HoldKey, Language};
 use skald_firstrun::{
     Access, Action, FirstRunModel, FirstRunWindow, ModelCard, Permission, PermissionChecks,
-    Platform, TestDictation,
+    Platform, TestDictation, Welcome,
 };
 use skald_models::{Error, Event, Status};
 
@@ -43,6 +48,7 @@ const TICK: Duration = Duration::from_millis(100);
 
 struct Options {
     status: Status,
+    welcome: Option<Welcome>,
     ready: bool,
     denied: bool,
     fail: bool,
@@ -67,7 +73,7 @@ fn options() -> Options {
             .cloned()
     };
     let size = card().size;
-    let status = if has("--ready") {
+    let status = if has("--ready") || has("--downloaded") {
         Status::Ready
     } else if has("--unchecked") {
         Status::Unchecked
@@ -81,8 +87,21 @@ fn options() -> Options {
     let megabytes: f64 = value("--speed")
         .and_then(|speed| speed.parse().ok())
         .unwrap_or(120.0);
+    let welcome = if has("--upgrade") {
+        None
+    } else if has("--welcomed") {
+        Some(Welcome {
+            done: true,
+            ..Welcome::default()
+        })
+    } else if status == Status::Missing {
+        Some(Welcome::default())
+    } else {
+        None
+    };
     Options {
         status,
+        welcome,
         ready: has("--ready"),
         denied: has("--denied"),
         fail: has("--fail"),
@@ -106,17 +125,27 @@ fn options() -> Options {
 }
 
 fn card() -> ModelCard {
-    let id = if std::env::args().any(|argument| argument == "--bokfink") {
+    let has = |flag: &str| std::env::args().any(|argument| argument == flag);
+    let id = if has("--bokfink") {
         "nb-asr-bokfink"
+    } else if has("--q5") {
+        "nb-whisper-large-q5"
+    } else if has("--nordlyd") {
+        "nordlyd"
     } else {
         "nb-whisper-large"
     };
+    card_of(id)
+}
+
+fn card_of(id: &str) -> ModelCard {
     ModelCard::of(skald_models::find(id).expect("in the registry")).expect("downloadable")
 }
 
 fn main() {
     let options = options();
     let mut model = FirstRunModel::new(card(), options.status);
+    model.welcome = options.welcome;
     model.platform = options.platform;
     model.language = options.language;
     model.hold_key = if options.platform == Platform::MacOs {
@@ -196,6 +225,26 @@ impl Example {
     fn act(self: &Rc<Self>, action: Action, cx: &mut App) {
         println!("{action:?}");
         match action {
+            Action::Language(language) => self.change(cx, |model| model.language = language),
+            Action::StartAtLogin(on) => self.change(cx, |model| {
+                if let Some(welcome) = &mut model.welcome {
+                    welcome.start_at_login = on;
+                }
+            }),
+            Action::WelcomeDone => self.change(cx, |model| {
+                if let Some(welcome) = &mut model.welcome {
+                    println!(
+                        "  would write language = {:?}, start_at_login = {}",
+                        model.language, welcome.start_at_login
+                    );
+                    welcome.done = true;
+                }
+            }),
+            Action::ChooseModel(id) => {
+                println!("  would write model = \"{id}\"");
+                // Nothing of another model is on disk here.
+                self.change(cx, |model| model.choose_model(card_of(id), Status::Missing));
+            }
             Action::StartDownload => self.start_download(cx),
             Action::CancelDownload => {
                 self.change(cx, |model| model.download.stopping());
@@ -253,7 +302,7 @@ impl Example {
     fn start_download(self: &Rc<Self>, cx: &mut App) {
         let generation = self.download.get() + 1;
         self.download.set(generation);
-        let size = card().size;
+        let size = self.model.borrow().model.size;
         self.change(cx, |model| model.download.start(size));
         let first_try = self.downloads_failed.get() == 0;
         let fail = first_try && self.options.fail;
@@ -325,14 +374,15 @@ impl Example {
             if !wanted(&example) {
                 return;
             }
+            let chosen = example.model.borrow().model.clone();
             let result = if fail {
                 example.downloads_failed.set(1);
                 Err(Error::HashMismatch {
-                    expected: card().sha256,
+                    expected: chosen.sha256,
                     actual: "9d1c".repeat(16),
                 })
             } else {
-                Ok(PathBuf::from("nb-whisper-large/ggml-model.bin"))
+                Ok(PathBuf::from(chosen.id))
             };
             cx.update(|cx| example.change(cx, |model| model.download.finish(&result)));
         })

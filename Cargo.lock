@@ -5560,6 +5560,7 @@ dependencies = [
  "skald-settings",
  "skald-tray",
  "skald-ui",
+ "sys-locale",
  "windows-sys 0.61.2",
 ]
 

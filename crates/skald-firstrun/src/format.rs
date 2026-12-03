@@ -23,6 +23,16 @@ pub fn bytes(count: u64) -> String {
     }
 }
 
+/// A model's size in gigabytes, to two figures under one, as Settings and the site give it: «3,1 GB»,
+/// «0,85 GB».
+pub fn size(count: u64) -> String {
+    let gigabytes = count as f64 / GB;
+    format!(
+        "{} GB",
+        decimal(gigabytes, if gigabytes >= 1.0 { 1 } else { 2 })
+    )
+}
+
 /// «1,2 av 3,1 GB», or «850 MB av 3,1 GB» while the two need different units.
 pub fn bytes_of(received: u64, total: u64) -> String {
     let (received_text, total_text) = (bytes(received), bytes(total));
@@ -112,6 +122,14 @@ mod tests {
         assert_eq!(bytes(850_400_000), "850 MB");
         assert_eq!(bytes(12_300), "12 kB");
         assert_eq!(bytes(512), "512 byte");
+    }
+
+    #[test]
+    fn a_models_size_is_in_gigabytes_as_settings_gives_it() {
+        assert_eq!(size(3_095_033_483), "3,1 GB");
+        assert_eq!(size(1_081_140_203), "1,1 GB");
+        assert_eq!(size(850_423_648), "0,85 GB");
+        assert_eq!(size(2_185_030_880), "2,2 GB");
     }
 
     #[test]

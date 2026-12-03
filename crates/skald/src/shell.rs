@@ -8,7 +8,9 @@
 //! The first run comes before the loop: the loop starts when the window's test asks for it, or when the
 //! window is done, and the menu bar item appears once the window is done and the loop is ready. A loop the
 //! test started that stops, as when the model will not load, says why in the window, which can start it
-//! again.
+//! again. What the window lets the user choose, Skriftspråk, start at login and the model, is written to the
+//! configuration file as `skald config set` writes it while no Skald runs, or through the running Skald once
+//! the test has started the loop; the loop applies it, start at login with it, when it starts (D-104).
 //!
 //! A little after start and then once a day, while «Se etter nye versjoner» is on, a thread asks GitHub for
 //! the newest release; one newer than this build shows in Om and the menu, and a failure is one line in the
@@ -27,11 +29,12 @@ use std::time::{Duration, Instant, SystemTime};
 
 use async_channel::Receiver;
 use gpui_kit::{ActivationPolicy, App, ClipboardItem, QuitMode};
-use skald_control::Skald;
+use skald_control::{Offline, Skald};
+use skald_core::config::Language;
 use skald_core::paths::Paths;
 use skald_firstrun::{
-    Action as FirstRunAction, Download as FirstRunDownload, FirstRunWindow, TestDictation,
-    TestFailure,
+    Action as FirstRunAction, Download as FirstRunDownload, FirstRunWindow, ModelCard,
+    TestDictation, TestFailure,
 };
 use skald_models::{Cancel, Downloader, Status};
 use skald_overlay::Overlay;
@@ -44,7 +47,7 @@ use skald_settings::{
 use skald_tray::{Action as TrayAction, Tray};
 
 use crate::app::{self, FirstRun, Launcher, LoopThread, Ready, Start};
-use crate::control::Control;
+use crate::control::{Control, LocalMachine};
 use crate::events::Event;
 use crate::permissions;
 use crate::pipeline::WorkerHandle;
@@ -652,6 +655,22 @@ impl Shell {
                 }
                 self.start_loop(cx);
             }
+            FirstRunAction::Language(language) => {
+                if let Some(window) = &mut self.first_run {
+                    window.first_run.model.language = language;
+                    window.window.update(&window.first_run.model, cx);
+                }
+            }
+            FirstRunAction::StartAtLogin(on) => {
+                if let Some(window) = &mut self.first_run
+                    && let Some(welcome) = &mut window.first_run.model.welcome
+                {
+                    welcome.start_at_login = on;
+                    window.window.update(&window.first_run.model, cx);
+                }
+            }
+            FirstRunAction::WelcomeDone => self.welcome_done(cx),
+            FirstRunAction::ChooseModel(id) => self.choose_first_run_model(id, cx),
             FirstRunAction::Done => self.first_run_done(cx),
             FirstRunAction::Closed => {
                 if self.can_take_dictation() {
@@ -660,6 +679,58 @@ impl Shell {
                     self.quit(cx);
                 }
             }
+        }
+    }
+
+    /// The user went on from the welcome step: its Skriftspråk and start at login are written, and the
+    /// step counts as done. Going back and on again writes them again.
+    fn welcome_done(&mut self, cx: &mut App) {
+        let Some(window) = &mut self.first_run else {
+            return;
+        };
+        let Some(welcome) = &mut window.first_run.model.welcome else {
+            return;
+        };
+        welcome.done = true;
+        let changes = welcome_changes(window.first_run.model.language, welcome.start_at_login);
+        window.window.update(&window.first_run.model, cx);
+        self.first_run_change(&changes, cx);
+    }
+
+    /// Another model was chosen in the first run: the configuration names it, and the window shows what of
+    /// it is on disk, so «Last ned» fetches it. Refused while a download runs, as the window refuses it.
+    fn choose_first_run_model(&mut self, id: &'static str, cx: &mut App) {
+        let Some(model) = skald_models::find(id) else {
+            return;
+        };
+        let (Some(card), Some(status)) =
+            (ModelCard::of(model), model.status(&self.paths.models_dir()))
+        else {
+            return;
+        };
+        let Some(window) = &mut self.first_run else {
+            return;
+        };
+        if window.first_run.model_id == model.id || !window.first_run.model.can_choose_model() {
+            return;
+        }
+        window.first_run.model_id = model.id;
+        window.first_run.model.choose_model(card, status);
+        window.window.update(&window.first_run.model, cx);
+        self.first_run_change(&[Change::Model(model.id.to_owned())], cx);
+    }
+
+    /// Writes what the first-run window chose: through the running Skald once the test has started it, as
+    /// the settings window does, and else to the file as `skald config set` does while no Skald runs. The
+    /// loop reads the file when it starts.
+    fn first_run_change(&mut self, changes: &[Change], cx: &mut App) {
+        if self.linked.is_some() {
+            self.change_all(changes, cx);
+            return;
+        }
+        let machine = LocalMachine::new(self.paths.clone());
+        if let Err(error) = apply_all(changes, &Offline::new(&self.paths, &machine)) {
+            self.printer.say(Line::SettingNotChanged(error.message));
         }
     }
 
@@ -803,14 +874,22 @@ impl Shell {
     /// Writes the change to the configuration file, only if it changes anything (D-19), and shows the
     /// result at once; the loop takes it in within a tenth of a second.
     fn change(&mut self, change: &Change, cx: &mut App) {
-        if let Change::Model(_) = change {
+        self.change_all(std::slice::from_ref(change), cx);
+    }
+
+    /// Writes the changes as one, as [`Shell::change`] writes one.
+    fn change_all(&mut self, changes: &[Change], cx: &mut App) {
+        if changes
+            .iter()
+            .any(|change| matches!(change, Change::Model(_)))
+        {
             self.wanted_model = None;
         }
         let Some(linked) = &self.linked else {
             return;
         };
         let control = linked.control.as_ref();
-        match apply(change, control).and_then(|()| control.config()) {
+        match apply_all(changes, control).and_then(|()| control.config()) {
             Ok(config) => {
                 let changed = self.screen.set_config(Arc::new(config));
                 self.carry_out(changed, cx);
@@ -959,11 +1038,28 @@ impl Download {
 }
 
 /// Applies a change from the menu or the settings window to the configuration file, as `skald` does.
+#[cfg(test)]
 fn apply(change: &Change, skald: &dyn Skald) -> Result<(), skald_control::Error> {
+    apply_all(std::slice::from_ref(change), skald)
+}
+
+/// Applies the changes to the configuration file in one write, as `skald` does, and only if they change
+/// anything (D-19).
+fn apply_all(changes: &[Change], skald: &dyn Skald) -> Result<(), skald_control::Error> {
     skald.change_config(&mut |config| {
-        change.apply(config);
+        for change in changes {
+            change.apply(config);
+        }
         Ok(())
     })
+}
+
+/// What going on from the first run's welcome step writes: the two settings Generelt holds them as.
+fn welcome_changes(language: Language, start_at_login: bool) -> [Change; 2] {
+    [
+        Change::Language(language),
+        Change::StartAtLogin(start_at_login),
+    ]
 }
 
 #[cfg(test)]
@@ -972,7 +1068,6 @@ mod tests {
     use std::sync::mpsc;
 
     use skald_core::Config;
-    use skald_core::config::Language;
     use skald_core::state::State;
     use skald_input::Inserted;
 
@@ -981,6 +1076,29 @@ mod tests {
     use crate::files::tests::Scratch;
     use crate::pipeline::Worker;
     use crate::pipeline::tests::{FakeInserter, FakeModel, quiet};
+
+    #[test]
+    fn the_welcome_writes_its_choices_as_skald_config_set_does_while_no_skald_runs() {
+        let scratch = Scratch::new("shell-welcome");
+        let paths = Paths::in_one_folder(&scratch.0);
+        let machine = LocalMachine::new(paths.clone());
+        let offline = Offline::new(&paths, &machine);
+
+        // The defaults change nothing, so no file is made (D-19).
+        apply_all(&welcome_changes(Language::Bokmal, false), &offline).unwrap();
+        assert!(!paths.config_file().exists());
+
+        apply_all(&welcome_changes(Language::Nynorsk, true), &offline).unwrap();
+        let config = crate::files::read_config(&paths.config_file()).unwrap();
+        assert_eq!(config.language, Language::Nynorsk);
+        assert!(config.start_at_login);
+        assert_eq!(config.model, skald_core::config::DEFAULT_MODEL);
+
+        apply_all(&[Change::Model("nb-asr-bokfink".into())], &offline).unwrap();
+        let config = crate::files::read_config(&paths.config_file()).unwrap();
+        assert_eq!(config.model, "nb-asr-bokfink");
+        assert_eq!(config.language, Language::Nynorsk, "kept");
+    }
 
     #[test]
     fn a_change_from_the_menu_or_the_window_writes_the_file_once_and_tells_the_loop() {

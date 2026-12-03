@@ -341,6 +341,14 @@ themes are Usynleg, Runepinne, Smidd jern, Rund and System, and Modell's badge r
 skjermkortet», «Brukar prosessoren» or «Ikkje lasta enno».
 Choosing Skriftspråk turns the whole window at once, its title and the empty fields' words with it.
 
+A setting changed here, in the menu, with `skald` or in the configuration file takes effect at once; one changed
+while a take runs takes effect when the take ends, so a take keeps the settings it started with. Nothing waits
+for a restart (D-102). While the file cannot be read, a line above every tab says so in the colour of a warning:
+«Skald kan ikke lese ~/Library/Application Support/Skald/config.toml, linje 4, så det som står der nå, er ikke
+tatt i bruk. Innstillingene fra før gjelder til filen er rettet.», in nynorsk «Skald kan ikkje lese …, linje 4,
+så det som står der no, er ikkje teke i bruk. Innstillingane frå før gjeld til fila er retta.», with the file's
+whole path, and without the line when the file could not be opened. It goes once the file reads again.
+
 Generelt shows whole without scrolling in the window as it opens, in light and dark mode, with five microphones
 listed and the sounds on: two columns, the hold key, Skriftspråk and the three switches, the sets under the
 sounds', on the left and the microphones on the right, then «Overleggets utseende» across the window (D-91). On
@@ -538,6 +546,11 @@ prints the same line when the model loads, and Om shows what the model computes 
 
 `skald` talks to the running app over a local socket only the user can open; when the app is not running it
 writes the configuration file directly. Every command takes `--json`.
+
+A change takes effect in the running Skald at once, or when the take under way ends, as one made in the settings
+window does; so does an edit of the configuration file by hand, which Skald looks for once a second between
+takes (D-102). A file that does not parse changes nothing: Skald keeps the settings it has and says in the
+terminal what is wrong and on which line, and `skald config set` refuses until the file is mended.
 
 | Command | Does |
 |---|---|

@@ -5,6 +5,61 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-102 — A setting takes effect at once, after the take under way; a file that does not parse changes nothing
+
+2026-12-02, Thomas (a change through `skald config set` must not wait for a restart; it may wait for the take
+under way); Claude (where each setting takes effect, how the file is watched, and what a broken file shows).
+
+**What held before.** No setting waited for a restart. The running Skald answered `skald config set`, MCP, the
+menu and the settings window by writing the file and telling its loop, which took the file in within a tenth of
+a second, and the loop looked at the file's modification time and length once a second for an edit by hand.
+Three things were wrong: the loop took a change in whenever it came, so a take could start with one sound set or
+language and end with another; it knew a change only by that stamp, which a file system that keeps whole
+seconds can leave the same for an edit of the same length; and a file that did not parse was one line in the
+terminal and nothing in the window.
+
+**What holds.** Every setting takes effect at once, wherever the change comes from: the command line, MCP, the
+menu, the settings window or an edit of the file. While a take runs the loop leaves the file alone, and takes
+the change in as soon as the take has ended, so one take runs with one set of settings from start to end. The
+settings window and the menu show a change they made themselves at once, also during a take. Once taken in:
+
+| Key | Takes effect in |
+|---|---|
+| `hold_key` | the key listener, started again on the new key, and the overlay's hint and the menu |
+| `language` | the overlay, the menu and the windows, and the next take's language |
+| `overlay_theme` | the overlay |
+| `copy_to_clipboard` | the next take |
+| `start_at_login` | the login item |
+| `sound_set` | the next take's sounds |
+| `history_size` | the history, cut at once to the new size |
+| `check_for_new_versions` | the release check, started or stopped (D-98) |
+
+The model, the microphones, Kenningar and the corrections, which have commands of their own, follow the same
+way; a model loads in place of the one in use as before (D-74). A test walks every key `skald config get` lists
+through the running Skald's socket and the file to the part that uses it, so a new key must say where it takes
+effect.
+
+**How the file is watched.** No crate in the tree tells Skald when a file changes, and one that does would watch
+FSEvents, inotify and ReadDirectoryChangesW for one small file Skald can look at itself. Between takes the loop
+asks for the file's modification time and length once a second, and reads the file only when they have
+changed. After a change Skald wrote itself, it reads the file whatever the stamp says.
+
+**A file that does not parse.** It changes nothing: Skald keeps the settings it has, says in the terminal what is
+wrong and where, and the settings window says above every tab, while it is open, that the file cannot be read,
+on which line, and that the settings from before hold until it is mended. A command that changes a setting
+refuses while the file is broken, as before, so it never writes over what the user is in the middle of. At
+start a broken file still stops Skald, since there are no settings from before to keep.
+
+**The finding in #57**, that `skald config set` did not reach `config.toml` on Windows while the app ran, is not
+explained by the code: the command goes over the pipe to the app, which writes the file with the same code as
+the menu, whose changes were saved in that test, and without the pipe the command writes the file itself.
+`config.toml` is in `%APPDATA%\Skald`, while the models, the state and the pipe's folder are in
+`%LOCALAPPDATA%\Skald`; and `skald.exe` is a windowed program, so PowerShell does not wait for it, and its
+answer or an error can be lost, unless its output is piped, as with `| Out-Host`. It is to be tried again on the
+PC.
+
+Changed: [design.md](design.md), [the skill](../packaging/skills/skald/commands.md).
+
 ## D-101 — Skald for macOS also ships as a DMG, the site's download for the Mac; the zip stays
 
 2026-12-02, Thomas (a DMG from `v0.1.0-rc.4`, the site's Mac download, the zip kept); Claude (what the image holds,

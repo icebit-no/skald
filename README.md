@@ -40,8 +40,12 @@ zip, for Windows a zip, and for Linux a tarball.
 | System | From 0.1.0 |
 |---|---|
 | macOS, Apple Silicon | `Skald-X.Y.Z.dmg` from the releases page: open it and drag Skald onto Applications. Or `brew install --cask icebit-no/tap/skald`, or the zip |
-| Windows | `scoop bucket add icebit https://github.com/icebit-no/scoop-bucket`, then `scoop install icebit/skald`, or the zip; winget comes later |
+| Windows | From 0.1.1, `Skald-X.Y.Z-setup.exe` from the releases page: run it, and it installs Skald for you alone, with no administrator prompt. Or `scoop bucket add icebit https://github.com/icebit-no/scoop-bucket`, then `scoop install icebit/skald`, or the zip; winget comes later |
 | Linux | The tarball from the releases page; the AUR package `skald-bin` comes later |
+
+The Windows setup and zip are not signed yet, so Windows warns the first time: «Windows beskyttet PC-en». Click
+«Mer informasjon», then «Kjør likevel» («More info» and «Run anyway» in English). The setup puts Skald in the
+Start menu and in Settings › Apps, where it is uninstalled; your settings, history and models stay.
 
 The first start opens «Kom i gang med Skald». It downloads the speech model (3.1 GB, or 1.1 GB for NB-Whisper
 Large Q5), asks for the permissions Skald needs, and lets you try a dictation.
@@ -53,10 +57,10 @@ whether a newer release is out, which Om in the settings window then tells you, 
 downloading that release where Skald updates itself. GitHub sees those requests and your IP address, and nothing
 else is sent. «Se etter nye versjoner» in Om, or `skald config set check_for_new_versions false`, turns the
 check off. Up to 0.1.0 Skald never downloads or installs a new version by itself. From the release after it, a
-Skald you installed from the disk image, the zip or the tarball downloads the new release, checks its signature,
-and installs it when Skald quits, restarts or is idle, never during a dictation; «Oppdater Skald automatisk», or
-`skald config set update_automatically false`, turns that off. Homebrew, Scoop, winget and the AUR package leave
-updating to the package manager, and Skald only tells you of the release.
+Skald you installed from the disk image, the Windows setup, the zip or the tarball downloads the new release,
+checks its signature, and installs it when Skald quits, restarts or is idle, never during a dictation; «Oppdater
+Skald automatisk», or `skald config set update_automatically false`, turns that off. Homebrew, Scoop, winget and
+the AUR package leave updating to the package manager, and Skald only tells you of the release.
 
 ## Om Skald
 

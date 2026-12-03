@@ -5,6 +5,90 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-103 — Skald for Windows also ships as a setup, the site's download for Windows; the zip stays
+
+2026-12-03, Thomas (a setup, `Skald-X.Y.Z-setup.exe`, from 0.1.1, beside the zip, which stays for Scoop, winget and
+the updater); Claude (Inno Setup, what the setup installs and where, how it closes Skald, the version in Settings ›
+Apps).
+
+**What held before.** D-51 shipped Windows as one zip and found an installer a second artifact to keep for no gain.
+The gain is the user's first minutes. A Windows user expects one file that puts Skald in the Start menu and in
+Settings › Apps, with an uninstaller. The zip leaves Skald wherever it was unpacked, often in Downloads, with no
+shortcut, and with no way to remove it but deleting the folder.
+
+**Why the zip stays.** Scoop and winget install the zip portable (D-51). The updater (D-99) downloads the zip and
+swaps its files in, also in the folder the setup made. Every release already out has only the zip.
+
+**Which tool.** Inno Setup 6. GitHub's `windows-latest` image carries it (6.7), so CI downloads nothing for it, and
+`setup.ps1` fails with a plain message where it is missing. It is free, with its source public. Its licence asks
+that its copyright notices stay where they are, and the setup's About box carries them. `THIRD-PARTY-NOTICES` lists
+what Skald's program is built from, and the setup's own program is Inno Setup's, so it is not listed there.
+
+- **An MSI** (WiX) owns the files it installed: a repair, which Windows can start by itself, would put back the
+  files the updater replaced. A per-user MSI is also the awkward case of Windows Installer.
+- **NSIS** works too, but has no Restart Manager of its own, and its scripts are harder to read than Inno's.
+- **MSIX** installs read-only files, so Skald could not update itself, and it needs a signature to install at all.
+- **Velopack** brings its own update model, which D-99 chose against.
+
+Inno Setup installs plain files, keeps a log of them for its uninstaller, and closes the programs that use them.
+
+**What it installs, and where.** The setup is compiled from the unpacked zip, so it installs exactly the zip's
+files. It installs them for the user alone, in `%LOCALAPPDATA%\Programs\Skald`, with no administrator prompt.
+
+- The user can write that folder, so Skald updates itself there as from an unpacked zip.
+- The setup asks no folder: the updater needs one the user can write.
+- It adds a shortcut «Skald» in the user's Start menu, and a desktop shortcut only where the user ticks it.
+- The last page has «Start Skald», ticked.
+- It adds an entry in Settings › Apps, named «Skald» with no version in the name, with Skald's icon and an
+  uninstaller.
+- It changes no PATH. Agenter in the settings window gives the line that puts the folder on the PATH, as it
+  does for an unpacked zip.
+
+**The language.** Inno Setup ships one Norwegian translation, `Norwegian.isl`, in bokmål. Its nynorsk translation
+is unofficial and does not come with it. So the setup speaks bokmål whatever Skriftspråk says, as the command
+line does. Its own words are «Start Skald» and what the uninstaller says of the user's files.
+
+**A newer setup.** A newer setup installs in place, since its `AppId` is fixed. It first closes a Skald that runs
+from the installed folder, by Skald's own quit:
+
+- it sends each of that Skald's windows `WM_QUERYENDSESSION` and then `WM_ENDSESSION` with `ENDSESSION_CLOSEAPP`,
+  as Windows' Restart Manager does when it closes a program to update it;
+- GPUI quits the app on that, and Skald's quit stops the dictation loop;
+- a Skald that has not ended after 15 seconds is ended by force;
+- Restart Manager, which the setup also runs, closes anything else that still holds a file.
+
+A Skald from anywhere else is left alone. Before it installs the new files, the setup deletes an update Skald has
+staged and the old version's ggml and transcribe.cpp DLLs, since ggml loads every CPU module beside the exe and a
+newer version may carry fewer.
+
+**Uninstalling.** Inno's uninstaller has no Restart Manager, so it closes Skald the same way first. Then it removes
+the folder, with the files an update put there that its log does not name. It also removes the Start menu shortcut,
+the entry in Settings › Apps, and start at login where that names the installed exe (D-53). It leaves the
+settings in `%APPDATA%\Skald` and the models, the history and the state in `%LOCALAPPDATA%\Skald`. It says so when
+it asks, and again when it is done.
+
+**Updating itself (D-99).** No package manager installed a Skald the setup put there, and the user can write its
+folder, so it updates itself from the zip as an unpacked one does. Settings › Apps shows the entry's version, and
+winget reads it to tell which version is installed. The setup wrote its own version there, so after an update the
+entry would name the old one. So at every start Skald on Windows writes its own version into the setup's entry
+when the entry names Skald's folder and shows another version. A Skald from a zip, Scoop or winget finds no entry
+naming its folder and writes nothing. A setup run later writes its own version, as before. Scoop and winget still
+leave updating to themselves.
+
+**Not signed.** The setup is not signed, as the zip's exe is not. The first time it runs, SmartScreen shows
+«Windows beskyttet PC-en»: «Mer informasjon» shows «Kjør likevel» («Run anyway» in English). SignPath Foundation is
+to sign the setup with the exe once Thomas's application is accepted (packaging/windows/README.md).
+
+**The release.** The `windows` job builds the setup after the zip, from the zip. Then it installs it on the runner,
+lets Skald write its version into the entry, installs it again while Skald runs, and uninstalls it while Skald
+runs, checking each step. The release publishes the setup beside the zip and lists it in `SHA256SUMS`, which D-99's
+signature covers. The dry run builds and tries it on every pull request that changes the release's files, and
+`windows-package` keeps it with the zip. The site offers the setup for Windows where a release has one, and the
+zip otherwise, as it offers the disk image for the Mac (D-101).
+
+Changed: [design.md](design.md), [plan.md](plan.md), [README.md](../README.md),
+[packaging/RELEASING.md](../packaging/RELEASING.md), [packaging/windows/README.md](../packaging/windows/README.md).
+
 ## D-102 — A setting takes effect at once, after the take under way; a file that does not parse changes nothing
 
 2026-12-02, Thomas (a change through `skald config set` must not wait for a restart; it may wait for the take
@@ -1742,6 +1826,8 @@ can be tried on Windows without building it; it shares the Vulkan SDK's installa
 
 Signing through SignPath Foundation (D-14) waits for Thomas's application; `packaging/windows/README.md` lists
 what SignPath asks for. Changed: [plan.md](plan.md) M4.
+
+D-103 adds a setup beside the zip, from 0.1.1, the site's download for Windows.
 
 ## D-50 — On Linux transcribe.cpp's Vulkan backend is linked in
 

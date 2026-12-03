@@ -3,6 +3,11 @@
 ; unpacked zip, so the setup and the zip hold the same files. Why it is built this way is D-103 in
 ; docs/decisions.md.
 
+; 6.6 brought the wizard's dark mode and 6.5.2 PNG wizard images, which this script uses. The preprocessor's
+; version is Inno Setup's.
+#if Ver < EncodeVer(6, 6, 0)
+  #error Inno Setup 6.6 or newer is needed.
+#endif
 #ifndef Version
   #error Version is not defined: setup.ps1 passes /DVersion=X.Y.Z.
 #endif

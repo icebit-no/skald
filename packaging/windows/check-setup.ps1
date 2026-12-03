@@ -149,6 +149,8 @@ foreach ($file in $kept) {
     New-Item -ItemType Directory -Path (Split-Path $file) -Force | Out-Null
     Set-Content $file 'the user''s own'
 }
+# A Windows where nothing has ever started at login has no Run key yet.
+if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
 Set-ItemProperty $run -Name Skald -Value "`"$exe`""
 $skald = Start-Skald
 Invoke-Silently (Join-Path $app 'unins000.exe') (Join-Path $logs 'uninstall.log')

@@ -104,7 +104,8 @@ impl Default for Config {
 
 impl Config {
     pub fn from_toml(text: &str) -> Result<Self, TomlError> {
-        let mut config: Self = toml::from_str(text).map_err(TomlError::new)?;
+        let mut config: Self =
+            toml::from_str(text).map_err(|error| TomlError::reading(&error, text))?;
         config.sound_set = Some(config.sound_set());
         Ok(config)
     }
@@ -841,5 +842,15 @@ mod tests {
                 .silence
                 .is_known_phrase("Den satt.", Duration::from_millis(300))
         );
+    }
+
+    #[test]
+    fn a_file_that_does_not_parse_names_the_line_it_stopped_at() {
+        let text = "language = \"nynorsk\"\n\noverlay_theme = \"rund\"\nhold_key = \n";
+        let error = Config::from_toml(text).unwrap_err();
+        assert_eq!(error.line(), Some(4), "{error}");
+        let error = Config::from_toml("language = \"svensk\"\n").unwrap_err();
+        assert_eq!(error.line(), Some(1), "{error}");
+        assert_eq!(Config::default().to_toml().err(), None);
     }
 }

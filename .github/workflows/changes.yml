@@ -1,0 +1,36 @@
+name: changes
+
+# Whether a pull request changes a file outside Markdown and docs/, the paths a push to main leaves out of rust,
+# linux, windows and notices. Those four start on every pull request, because a required check whose workflow
+# never starts holds the pull request for good, and they skip their own job when this says no: a skipped job
+# counts as passed.
+on:
+  workflow_call:
+    outputs:
+      code:
+        description: "'true' when the pull request changes a file outside **.md and docs/**, 'false' when not."
+        value: ${{ jobs.diff.outputs.code }}
+
+permissions:
+  contents: read
+
+jobs:
+  diff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      # The pull request's merge commit with its parents; the first parent is the base it merges into.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # A rename is listed as the file removed and the file added, so a file moved into docs/ still counts
+      # where it came from.
+      - id: diff
+        run: |
+          git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/changed"
+          if grep -qvE '\.md$|^docs/' "$RUNNER_TEMP/changed"; then code=true; else code=false; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "A file outside Markdown and docs/ changed: $code"

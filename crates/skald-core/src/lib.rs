@@ -29,13 +29,33 @@ pub use config::Config;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TomlError {
     message: String,
+    line: Option<usize>,
 }
 
 impl TomlError {
     fn new(error: impl fmt::Display) -> Self {
         Self {
             message: error.to_string(),
+            line: None,
         }
+    }
+
+    /// The reason `text` could not be read, with the line the parser stopped at.
+    fn reading(error: &toml::de::Error, text: &str) -> Self {
+        let line = error.span().map(|span| {
+            text.get(..span.start)
+                .map_or(0, |before| before.matches('\n').count())
+                + 1
+        });
+        Self {
+            message: error.to_string(),
+            line,
+        }
+    }
+
+    /// The line, counted from 1, where reading stopped; `None` when writing, or when the parser names none.
+    pub fn line(&self) -> Option<usize> {
+        self.line
     }
 }
 

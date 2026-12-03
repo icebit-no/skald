@@ -196,6 +196,9 @@ Design: [Site](design.md#site).
       account, the keys and the secrets) and the first tag is released. `v0.1.0-rc.1` and `v0.1.0-rc.2` went
       through it, notarized; pre-releases skip the tap and the bucket, so their first push comes with
       `v0.1.0`. Only the three deploy keys reach the publish job's runner (#125).
+- [ ] The Mac's disk image (D-101): `Skald-X.Y.Z.dmg` beside the zip, made from the stapled bundle by
+      `packaging/macos/dmg.sh`, signed, notarized and stapled itself, and in `SHA256SUMS`; the site's download for
+      the Mac. Ticked when `v0.1.0-rc.4` carries one.
 - [x] Release check (D-98): while «Se etter nye versjoner» is on, Skald asks GitHub for its newest release 30
       seconds after it starts and then once a day, compares it with this build by semver, and tells of a newer
       one in Om (the package manager's command, or the release's page) with a gold dot on Om's tab and an entry

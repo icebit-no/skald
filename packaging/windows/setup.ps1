@@ -48,16 +48,32 @@ if (-not $Iscc) {
     }
 }
 if (-not (Test-Path $Iscc)) { throw "No $Iscc." }
-# Inno Setup 6.6 brought the wizard's dark mode and 6.5.2 PNG wizard images, which skald.iss uses.
-$info = (Get-Item $Iscc).VersionInfo
-if ("$($info.ProductVersion) $($info.FileVersion)" -notmatch '(\d+\.\d+(\.\d+)?)') {
-    throw "$Iscc carries no version number."
+$inno = Split-Path $Iscc
+# Inno Setup 6.6 brought the wizard's dark mode and 6.5.2 PNG wizard images, which skald.iss uses. ISCC.exe
+# itself carries 0.0.0 as its version, so the compiler's library and the setup's stub are asked too.
+function Get-InnoVersion {
+    foreach ($file in 'ISCC.exe', 'ISCmplr.dll', 'Setup.e32') {
+        $path = Join-Path $inno $file
+        if (-not (Test-Path $path)) { continue }
+        $info = (Get-Item $path).VersionInfo
+        Write-Host "$file`: product $($info.ProductVersion), file $($info.FileVersion)"
+        foreach ($text in $info.ProductVersion, $info.FileVersion) {
+            if ("$text" -match '^\s*(\d+\.\d+(\.\d+)?)' -and [version]$Matches[1] -gt [version]'0.0') {
+                return [version]$Matches[1]
+            }
+        }
+    }
+    return $null
 }
-$innoVersion = [version]$Matches[1]
-if ($innoVersion -lt [version]'6.6') { throw "$Iscc is Inno Setup $innoVersion; skald.iss needs 6.6 or newer." }
-$messages = Join-Path (Split-Path $Iscc) 'Languages\Norwegian.isl'
-if (-not (Test-Path $messages)) { throw "Inno Setup at $(Split-Path $Iscc) has no Norwegian.isl, which skald.iss uses." }
-Write-Output "Inno Setup $innoVersion at $Iscc"
+$innoVersion = Get-InnoVersion
+if (-not $innoVersion) {
+    Write-Warning "No file of Inno Setup at $inno names its version; skald.iss needs 6.6 or newer."
+} elseif ($innoVersion -lt [version]'6.6') {
+    throw "$inno holds Inno Setup $innoVersion; skald.iss needs 6.6 or newer."
+}
+$messages = Join-Path $inno 'Languages\Norwegian.isl'
+if (-not (Test-Path $messages)) { throw "Inno Setup at $inno has no Norwegian.isl, which skald.iss uses." }
+Write-Output "Inno Setup $innoVersion at $inno, with $((Get-ChildItem (Join-Path $inno 'Languages') -Filter *.isl).BaseName -join ', ')"
 
 $work = Join-Path $out 'setup'
 if (Test-Path $work) { Remove-Item $work -Recurse -Force }

@@ -5647,6 +5647,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "rustix",
  "wayland-client",
+ "wayland-protocols",
  "wayland-protocols-wlr",
  "windows-sys 0.61.2",
 ]

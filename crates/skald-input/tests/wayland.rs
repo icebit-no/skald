@@ -1,6 +1,7 @@
-//! Insertion on a real Wayland compositor: the clipboard through data-control and Ctrl+V through wtype.
-//! The test needs a session with both protocols, and wl-clipboard, wtype and wev to look with; CI runs it on
-//! a headless sway (`.github/workflows/linux.yml`).
+//! Insertion on a real Wayland compositor: the clipboard through data-control and Ctrl+V through wtype; and
+//! how long the seat has had no input, through ext-idle-notify.
+//! The tests need a session with these protocols, and wl-clipboard, wtype and wev to look with; CI runs them
+//! on a headless sway (`.github/workflows/linux.yml`).
 
 #![cfg(target_os = "linux")]
 
@@ -127,6 +128,12 @@ impl Drop for KeyWindow {
 }
 
 // One test, since every part shares the session's one clipboard.
+#[test]
+#[ignore = "needs a Wayland compositor with ext-idle-notify"]
+fn the_compositor_tells_how_long_the_seat_has_had_no_input() {
+    assert!(skald_input::since_input().is_some());
+}
+
 #[test]
 #[ignore = "needs a Wayland compositor with data-control and a virtual keyboard, wl-clipboard, wtype and wev"]
 fn text_is_pasted_with_ctrl_v_and_the_previous_clipboard_put_back() {

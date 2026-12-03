@@ -9,6 +9,7 @@
 //! way. Nothing else is contacted.
 
 mod download;
+mod folder;
 mod idle;
 mod install;
 mod keys;

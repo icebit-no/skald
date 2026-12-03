@@ -182,10 +182,16 @@ How it is swapped in:
 
 - **macOS.** The staged bundle lies beside the installed one, and one `renamex_np` swap exchanges them.
 - **Windows.** Each file is renamed aside and the new one renamed in. A record of the renames lets a start finish
-  or undo a swap cut short, and the old files are deleted at the next start.
-- **Linux.** Each file the tarball carries is renamed over the old one, under the prefix the binary lies in.
+  or undo a swap cut short, and the old files are deleted at the next start. A ggml or transcribe module the new
+  build no longer carries is renamed aside too, since ggml loads every CPU module it finds beside the exe.
+- **Linux.** The same, under the prefix the binary lies in: `~/.local` for `~/.local/bin/skald`, the tarball's
+  own `usr` where it is run in place. A file of the tarball takes part only where the prefix has it already, the
+  binary always, so a binary copied alone into `~/.local/bin` stays alone and nothing is added to the user's
+  `~/.local/share`.
 
-The old build is kept until the new one has started once.
+The old build is kept until the new one has started once. Windows and Linux stage the update inside the
+installed folder, the one place the user is known to write; macOS stages it beside the bundle, which must hold
+only its own signed files.
 
 **Idle.** Skald restarts by itself into a staged update when all of these hold:
 
@@ -207,6 +213,10 @@ by itself once per staged update. The three numbers are Claude's proposal, liste
 - its item in the menu bar or the notification area;
 - no window that was not open: none is, for an idle restart, and «Start på nytt» opens none;
 - start at login unchanged: SMAppService and the Run key (D-53) name the same bundle or exe, at the same path.
+
+It also gets the arguments the old one had. The old Skald holds the instance lock until it has ended, so on
+macOS a shell waits for it and then opens the bundle, and on Windows and Linux the new build is started at once
+and waits for the lock itself.
 
 **The setting.** «Oppdater Skald automatisk», the same words in nynorsk. It is on by default and stands under «Se
 etter nye versjoner» in Om. It is shown only where Skald can update itself, and greyed while the check is off.

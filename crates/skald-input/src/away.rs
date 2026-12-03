@@ -17,17 +17,41 @@ pub fn since_input() -> Option<Duration> {
     (seconds.is_finite() && seconds >= 0.0).then(|| Duration::from_secs_f64(seconds))
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+pub fn since_input() -> Option<Duration> {
+    use windows_sys::Win32::System::SystemInformation::GetTickCount;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+    let mut last = LASTINPUTINFO {
+        cbSize: size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    // SAFETY: a LASTINPUTINFO with its size set, as the call requires.
+    if unsafe { GetLastInputInfo(&mut last) } == 0 {
+        return None;
+    }
+    // SAFETY: no arguments. Both count milliseconds since the system started, in 32 bits that wrap after
+    // 49.7 days, so the difference is taken with the wrap.
+    let now = unsafe { GetTickCount() };
+    Some(Duration::from_millis(now.wrapping_sub(last.dwTime).into()))
+}
+
+/// On Wayland from ext-idle-notify; `None` on a compositor without it, which gets no idle restart (D-99).
+#[cfg(target_os = "linux")]
+pub fn since_input() -> Option<Duration> {
+    crate::linux::idle::since_input()
+}
+
+#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
 pub fn since_input() -> Option<Duration> {
     None
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(test, any(target_os = "macos", windows)))]
 mod tests {
     use super::*;
 
     #[test]
-    fn the_mac_tells_how_long_since_the_last_input() {
+    fn the_system_tells_how_long_since_the_last_input() {
         assert!(since_input().is_some());
     }
 }

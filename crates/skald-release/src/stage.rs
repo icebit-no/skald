@@ -1,11 +1,13 @@
 //! Turning a checked archive into a staged build, and the swap that puts it in the installed build's place
 //! (D-99). On macOS, ditto unpacks `Skald.app`, Security.framework checks its code signature against Skald's
 //! identifier and team, and one `renamex_np` exchanges it with the installed bundle, so the swap is whole or
-//! not at all. The old bundle is left where the staged one was until the new build has started.
+//! not at all. The old bundle is left where the staged one was until the new build has started. Windows and
+//! Linux builds are folders of files, updated file by file (`folder`).
 
 use std::fs;
 use std::path::Path;
 
+use crate::folder;
 use crate::place::Target;
 #[cfg(target_os = "macos")]
 use crate::update::disk;
@@ -18,8 +20,15 @@ use crate::version::Version;
 const REQUIREMENT: &str = r#"identifier "app.icebit.skald" and anchor apple generic and certificate leaf[subject.OU] = "Q4LJS2JYGD""#;
 
 /// Unpacks `archive` beside the installed build, checks what it holds, and stages it.
-#[cfg(target_os = "macos")]
 pub(crate) fn unpack(target: &Target, archive: &Path, version: &Version) -> Result<Staged, Error> {
+    match target.os {
+        "macos" => unpack_bundle(target, archive, version),
+        _ => folder::unpack(target, archive, version, folder::version_said),
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn unpack_bundle(target: &Target, archive: &Path, version: &Version) -> Result<Staged, Error> {
     let unpacked = target.unpacked();
     let _ = fs::remove_dir_all(&unpacked);
     fs::create_dir_all(&unpacked).map_err(disk(&unpacked))?;
@@ -66,23 +75,37 @@ pub(crate) fn unpack(target: &Target, archive: &Path, version: &Version) -> Resu
 }
 
 #[cfg(not(target_os = "macos"))]
-pub(crate) fn unpack(_: &Target, _: &Path, _: &Version) -> Result<Staged, Error> {
-    Err(Error::Unpack(
-        "Skald does not update itself on this system".into(),
-    ))
+fn unpack_bundle(_: &Target, _: &Path, _: &Version) -> Result<Staged, Error> {
+    Err(not_here())
 }
 
-/// The build staged beside the installed one, where it is newer than `running`.
+/// A Mac bundle on another system.
+#[cfg(not(target_os = "macos"))]
+fn not_here() -> Error {
+    Error::Unpack("a Mac bundle is updated on a Mac alone".into())
+}
+
+/// The staged build, where it is newer than `running`, or on Windows and Linux where its swap was cut short.
 pub fn pending(target: &Target, running: &Version) -> Option<Staged> {
+    if target.os != "macos" {
+        return folder::pending(target, running);
+    }
     let path = target.staged();
     let version: Version = bundle_version(&path)?.parse().ok()?;
     (version > *running).then_some(Staged { version, path })
 }
 
-/// Puts the staged build in the installed one's place, after checking its version and code signature once
-/// more, and keeps the old build where the staged one was.
-#[cfg(target_os = "macos")]
+/// Puts the staged build in the installed one's place, after checking its version once more and, on macOS,
+/// its code signature, and keeps the old build until the new one has started.
 pub fn swap(target: &Target, staged: &Staged) -> Result<(), Error> {
+    match target.os {
+        "macos" => swap_bundle(target, staged),
+        _ => folder::swap(target, staged),
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn swap_bundle(target: &Target, staged: &Staged) -> Result<(), Error> {
     still_staged(staged)?;
     check_code(&staged.path, REQUIREMENT)?;
     exchange(&staged.path, &target.installed)
@@ -103,30 +126,34 @@ fn still_staged(staged: &Staged) -> Result<(), Error> {
 }
 
 #[cfg(not(target_os = "macos"))]
-pub fn swap(_: &Target, _: &Staged) -> Result<(), Error> {
-    Err(Error::Unpack(
-        "Skald does not update itself on this system".into(),
-    ))
+fn swap_bundle(_: &Target, _: &Staged) -> Result<(), Error> {
+    Err(not_here())
 }
 
 /// Deletes what an earlier update left beside the installed build: the build it replaced, and a download
-/// or an unpacking cut short. A staged build newer than `running` is kept. Returns the replaced build's
-/// version, so the first start of the new one can say that Skald was updated.
-pub fn tidy(target: &Target, running: &Version) -> Option<Version> {
+/// or an unpacking cut short. A staged build newer than `running` is kept. Whether a build replaced by an
+/// update was found, so the first start of the new one can say that Skald was updated.
+pub fn tidy(target: &Target, running: &Version) -> bool {
+    if target.os != "macos" {
+        return folder::tidy(target, running);
+    }
     let _ = fs::remove_dir_all(target.downloads());
     let _ = fs::remove_dir_all(target.unpacked());
     let path = target.staged();
     let found: Option<Version> = bundle_version(&path).and_then(|version| version.parse().ok());
     if found.as_ref().is_some_and(|version| version > running) {
-        return None;
+        return false;
     }
     let _ = fs::remove_dir_all(&path);
     let _ = fs::remove_dir(&target.stage);
-    found.filter(|version| version < running)
+    found.is_some_and(|version| version < *running)
 }
 
 /// Deletes the staged build: the user turned updating off, or the check, after it was downloaded.
 pub fn discard(target: &Target) {
+    if target.os != "macos" {
+        return folder::discard(target);
+    }
     let _ = fs::remove_dir_all(target.staged());
     let _ = fs::remove_dir(&target.stage);
 }
@@ -233,7 +260,7 @@ mod tests {
             pending(&target, &v("0.1.1")).map(|staged| staged.version),
             Some(v("0.1.2"))
         );
-        assert_eq!(tidy(&target, &v("0.1.1")), None, "kept for the swap");
+        assert!(!tidy(&target, &v("0.1.1")), "kept for the swap");
         assert!(target.staged().exists());
 
         assert_eq!(
@@ -241,7 +268,7 @@ mod tests {
             None,
             "the same version is nothing to install"
         );
-        assert_eq!(tidy(&target, &v("0.1.2")), None);
+        assert!(!tidy(&target, &v("0.1.2")));
         assert!(!target.staged().exists());
         assert!(!target.stage.exists(), "the empty stage goes too");
         assert!(target.installed.exists());
@@ -254,7 +281,7 @@ mod tests {
         bundle(&target.staged(), "0.1.1", "old");
         fs::create_dir_all(target.downloads()).unwrap();
         fs::write(target.downloads().join("Skald-0.1.3.zip"), "cut short").unwrap();
-        assert_eq!(tidy(&target, &v("0.1.2")), Some(v("0.1.1")));
+        assert!(tidy(&target, &v("0.1.2")));
         assert!(!target.stage.exists());
         assert_eq!(mark(&target.installed), "installed");
     }
@@ -272,7 +299,7 @@ mod tests {
             "installed",
             "the old build is kept beside it"
         );
-        assert_eq!(tidy(&target, &v("0.1.2")), Some(v("0.1.1")));
+        assert!(tidy(&target, &v("0.1.2")));
         assert_eq!(mark(&target.installed), "staged");
     }
 

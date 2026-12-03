@@ -52,13 +52,13 @@ $inno = Split-Path $Iscc
 # Inno Setup 6.6 brought the wizard's dark mode and 6.5.2 PNG wizard images, which skald.iss uses. ISCC.exe
 # itself carries 0.0.0 as its version, so the compiler's library and the setup's stub are asked too.
 function Get-InnoVersion {
-    foreach ($file in 'ISCC.exe', 'ISCmplr.dll', 'Setup.e32') {
+    foreach ($file in 'ISCC.exe', 'ISCmplr.dll', 'Setup.e32', 'Compil32.exe') {
         $path = Join-Path $inno $file
         if (-not (Test-Path $path)) { continue }
         $info = (Get-Item $path).VersionInfo
         Write-Host "$file`: product $($info.ProductVersion), file $($info.FileVersion)"
         foreach ($text in $info.ProductVersion, $info.FileVersion) {
-            if ("$text" -match '^\s*(\d+\.\d+(\.\d+)?)' -and [version]$Matches[1] -gt [version]'0.0') {
+            if ("$text" -match '^\s*(\d+\.\d+(\.\d+)?)' -and ([version]$Matches[1]).Major -gt 0) {
                 return [version]$Matches[1]
             }
         }

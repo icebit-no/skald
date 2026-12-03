@@ -72,7 +72,7 @@ folder, so it updates itself from the zip as an unpacked one does. Settings › 
 winget reads it to tell which version is installed. The setup wrote its own version there, so after an update the
 entry would name the old one. So at every start Skald on Windows writes its own version into the setup's entry
 when the entry names Skald's folder and shows another version. A Skald from a zip, Scoop or winget finds no entry
-naming its folder and writes nothing. A setup run later writes its own version, as before. Scoop and winget still
+naming its folder and writes nothing. A setup run later writes its own version too. Scoop and winget still
 leave updating to themselves.
 
 **Not signed.** The setup is not signed, as the zip's exe is not. The first time it runs, SmartScreen shows

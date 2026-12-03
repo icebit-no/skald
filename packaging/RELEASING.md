@@ -14,8 +14,10 @@ An annotated tag `vX.Y.Z` pushed to GitHub starts the workflow:
 2. **version** requires the tag to be `v` and the workspace's version in `Cargo.toml`, and takes the release notes
    from the tag's annotation. A release with the wrong tag stops here, before any build.
 3. **macos**, **windows** and **linux** build at once on GitHub's runners, with no secret: `packaging/macos/bundle.sh`
-   (signed ad hoc), `packaging/windows/package.ps1` and `manifests.ps1`, and `packaging/linux/tarball.sh` with
-   skald-bin built, installed and run on Arch by `packaging/arch/container.sh`.
+   (signed ad hoc); `packaging/windows/package.ps1`, `setup.ps1`, which compiles the setup from the zip with the
+   runner's Inno Setup, `check-setup.ps1`, which installs, upgrades and uninstalls it on the runner, and
+   `manifests.ps1`; and `packaging/linux/tarball.sh` with skald-bin built, installed and run on Arch by
+   `packaging/arch/container.sh`.
 4. **macos-sign** requires the five Mac secrets below, with a certificate that is team `Q4LJS2JYGD`'s Developer
    ID Application certificate and in date. Then it signs the bundle with the Developer ID in a keychain of its own
    (`packaging/macos/sign.sh`), and notarizes, staples and packs it (`notarize.sh`). Then it makes the disk image
@@ -36,10 +38,11 @@ An annotated tag `vX.Y.Z` pushed to GitHub starts the workflow:
 |---|---|
 | `Skald-X.Y.Z.dmg` | The same Skald.app in a disk image with a link to `/Applications`, itself signed, notarized and stapled; the site's download for the Mac (D-101) |
 | `Skald-X.Y.Z.zip` | Skald.app for Apple Silicon, signed, notarized and stapled; the Homebrew cask and the updater (D-99) take it |
-| `skald-X.Y.Z-windows-x86_64.zip` | The Windows zip (D-51), not signed until SignPath Foundation signs it |
+| `Skald-X.Y.Z-setup.exe` | The Windows setup made from the zip's files, for the user alone, with a Start menu shortcut and an uninstaller; the site's download for Windows (D-103), not signed until SignPath Foundation signs it |
+| `skald-X.Y.Z-windows-x86_64.zip` | The Windows zip (D-51), not signed until SignPath Foundation signs it; Scoop, winget and the updater (D-99) take it |
 | `skald-X.Y.Z-windows-x86_64.zip.sha256` | Its SHA-256, which Scoop's `autoupdate` reads |
 | `skald-X.Y.Z-linux-x86_64.tar.gz` | The Linux tarball (D-52), which skald-bin installs |
-| `SHA256SUMS` | The SHA-256 of the disk image and the three archives |
+| `SHA256SUMS` | The SHA-256 of the disk image, the setup and the three archives |
 | `SHA256SUMS.sig` | The Ed25519 signature of `SHA256SUMS`, which a Skald that updates itself checks (D-99); left out while `update-keys.txt` lists no key or `UPDATE_SIGNING_KEY` is not set |
 
 A tag with a pre-release part, as `v0.2.0-rc.1`, becomes a GitHub pre-release and goes to no tap, bucket or AUR.
@@ -97,7 +100,7 @@ gh api -X POST repos/icebit-no/skald/actions/runs/RUN_ID/pending_deployments \
 A dry run builds and packs everything a release would, rehearses the Mac signing of the bundle and the disk image
 with a self-signed identity made on the runner and thrown away, signs `SHA256SUMS` with a key made the same way,
 and keeps what a release would publish as the run's artifacts: `release` (the files above), `macos` (the zip, the
-disk image and `homebrew/skald.rb`), `windows` (the zip and `manifests/scoop/skald.json`),
+disk image and `homebrew/skald.rb`), `windows` (the setup, the zip and `manifests/scoop/skald.json`),
 `winget`, `linux` (the tarball and `aur/`) and `notes`. It uses no environment, asks for no approval, reads no
 secret, signs nothing with the Developer ID and publishes nothing. It runs on every pull request that changes the
 packaging or the workflow, and by hand on any branch:
@@ -312,7 +315,8 @@ tag is never used twice. Then set the version to `0.1.0` and release it as below
 
 4. Approve the release ([above](#approving-a-release)).
 5. Watch the run: `gh run watch -R icebit-no/skald` and pick the release run.
-6. Check the Mac's files ([below](#checking-the-macs-files)).
+6. Check the Mac's files ([below](#checking-the-macs-files)) and the Windows setup
+   ([below](#checking-the-windows-setup)).
 7. Send the winget manifests (below).
 
 A tag is never moved or used twice; the ruleset refuses both to everyone but an admin. A job that failed is run again with «Re-run
@@ -340,6 +344,15 @@ hdiutil detach /Volumes/Skald
 ```
 
 Opened in Finder, the image shows a window with Skald.app and Applications and nothing else.
+
+## Checking the Windows setup
+
+The run has installed, upgraded and uninstalled the setup on its runner already. On a Windows machine, download
+`Skald-X.Y.Z-setup.exe` from the release's page with Edge, so it carries the mark a user's download does, and run
+it. SmartScreen shows «Windows beskyttet PC-en» while the setup is not signed: «Mer informasjon», then «Kjør
+likevel». The setup asks for no administrator, installs into `%LOCALAPPDATA%\Programs\Skald`, and ends with
+«Start Skald» ticked. Settings › Apps lists Skald with the version, and its uninstaller says that the settings,
+the history and the models stay.
 
 ## winget
 

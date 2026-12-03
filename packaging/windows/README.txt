@@ -7,8 +7,8 @@ Ingenting sendes fra maskinen.
 
 Kom i gang
 
-1. Start skald.exe. Første gang åpner «Kom i gang med Skald», som laster ned talemodellen
-   (3,1 GB) og lar deg prøve.
+1. Start Skald fra Start-menyen, eller skald.exe i mappen. Første gang åpner «Kom i gang med
+   Skald», som laster ned talemodellen (3,1 GB) og lar deg prøve.
 2. Hold høyre Ctrl, snakk, og slipp. Ctrl+Win+X starter og stopper et håndfritt opptak.
 3. ᚨ i systemstatusfeltet har menyen: mikrofon, siste tekster, skriftspråk og innstillinger.
    Kenningar ligger under Talemodell i innstillingene.
@@ -40,8 +40,9 @@ Nye versjoner
 Med «Se etter nye versjoner» på ser Skald én gang om dagen etter en ny versjon. Med
 «Oppdater Skald automatisk» på også, begge under «Om» i innstillingene, laster Skald den ned
 fra GitHub, sjekker signaturen og bytter til den nye når Skald starter på nytt, avsluttes
-eller ikke er i bruk. Det gjelder når mappen ligger der du kan skrive, ikke under
-Programfiler. Installert med Scoop eller winget oppdateres Skald der.
+eller ikke er i bruk. Det gjelder Skald installert med Skald-…-setup.exe, og en mappe pakket
+ut der du kan skrive, ikke under Programfiler. Installert med Scoop eller winget oppdateres
+Skald der.
 
 
 Kommandolinjen
@@ -51,8 +52,9 @@ skald.exe er også kommandolinjen, for deg og for KI-agenter. skald --help viser
 
 Avinstallere
 
-Slett mappen. Innstillingene ligger i %APPDATA%\Skald, og talemodellen og historikken i
-%LOCALAPPDATA%\Skald.
+Installert med Skald-…-setup.exe: velg Skald under Innstillinger › Apper, og Avinstaller.
+Pakket ut fra zip-filen: slett mappen. Innstillingene ligger i %APPDATA%\Skald, og
+talemodellen og historikken i %LOCALAPPDATA%\Skald. De blir liggende til du sletter dem.
 
 
 Lisens

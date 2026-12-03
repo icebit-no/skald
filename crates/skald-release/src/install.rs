@@ -16,7 +16,8 @@ pub enum Install {
     Scoop,
     /// winget's portable install, in a folder of its own under `WinGet\Packages`.
     Winget,
-    /// The zip or the tarball unpacked by hand, skald-bin from the AUR, or a build from the source.
+    /// The zip or the tarball unpacked by hand, the Windows setup, skald-bin from the AUR, or a build from the
+    /// source.
     #[default]
     Other,
 }
@@ -113,6 +114,12 @@ mod tests {
         assert_eq!(Install::of(machine, "windows", nothing), Install::Winget);
         let unpacked = Path::new(r"C:\Users\kari\Downloads\skald-0.1.0-windows-x86_64\skald.exe");
         assert_eq!(Install::of(unpacked, "windows", nothing), Install::Other);
+        let setup = Path::new(r"C:\Users\kari\AppData\Local\Programs\Skald\skald.exe");
+        assert_eq!(
+            Install::of(setup, "windows", nothing),
+            Install::Other,
+            "the setup's folder, where Skald updates itself"
+        );
     }
 
     #[test]

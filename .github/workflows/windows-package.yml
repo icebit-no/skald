@@ -1,8 +1,8 @@
 name: windows-package
 
-# Builds the Windows release zip and fills its Scoop and winget manifests, and keeps them as the run's
-# artifact for two weeks, so the newest main can be tried on a Windows machine without building it. Nothing is
-# published or signed; the release pipeline is M6's.
+# Builds the Windows release zip and the setup made from it, fills the zip's Scoop and winget manifests, and
+# keeps them as the run's artifact for two weeks, so the newest main can be tried on a Windows machine without
+# building it. Nothing is published or signed; the release pipeline is M6's.
 on:
   push:
     branches: [main]
@@ -35,6 +35,8 @@ jobs:
       - uses: ./.github/actions/vulkan-sdk
       # A release build, the zip, and a start of the exe from the unpacked zip.
       - run: ./packaging/windows/package.ps1
+      # The setup, around the files of that zip (D-103).
+      - run: ./packaging/windows/setup.ps1
       - name: Fill the manifests
         run: |
           $zip = Get-Item target/package/skald-*-windows-x86_64.zip
@@ -45,6 +47,7 @@ jobs:
         with:
           name: skald-windows
           path: |
+            target/package/*-setup.exe
             target/package/*.zip
             target/package/*.zip.sha256
             target/package/manifests/

@@ -1,12 +1,15 @@
 # Skald for Windows
 
-How Skald is packed for Windows, and how the manifests for Scoop and winget are made. Why it is packed this way
-is in [D-51](../../docs/decisions.md); how the release workflow publishes the zip and the manifests is in
-[RELEASING.md](../RELEASING.md).
+How Skald is packed for Windows: the zip, the setup made from it, and the manifests for Scoop and winget. Why it
+is packed this way is in [D-51](../../docs/decisions.md) for the zip and D-103 for the setup; how the release
+workflow publishes them is in [RELEASING.md](../RELEASING.md).
 
 | File | Does |
 |---|---|
 | `package.ps1` | Builds `skald` in release mode, packs `target\package\skald-<version>-windows-x86_64.zip`, checks it and writes its SHA-256 |
+| `setup.ps1` | Compiles `skald.iss` with Inno Setup around the zip's files into `target\package\Skald-<version>-setup.exe` |
+| `skald.iss` | The setup's script for Inno Setup 6 |
+| `check-setup.ps1` | Installs the setup, installs it again over a running Skald and uninstalls it, checking each step; for CI and a test machine |
 | `manifests.ps1` | Fills the Scoop and winget manifests from a version and the zip's SHA-256 |
 | `README.txt` | The README in the zip, for the user, in bokmål |
 | `scoop/skald.json` | The Scoop manifest for `icebit-no/scoop-bucket` (D-14), with placeholders |
@@ -43,7 +46,59 @@ The exe and the DLLs need Microsoft's Visual C++ runtime (2015–2022, x64), whi
 It is not put in the zip; winget installs it as a dependency, Scoop suggests it, and the README says where to
 get it.
 
-## 2. Fill the manifests
+## 2. Build the setup
+
+```powershell
+pwsh packaging/windows/setup.ps1
+```
+
+It needs the zip from step 1 and Inno Setup 6.6 or newer, which GitHub's `windows-latest` image carries. The
+script looks for `ISCC.exe` where Inno Setup's installer puts it, for the machine or for the user, and on the
+PATH; `-Iscc` names another. It installs nothing: where Inno Setup is missing, it says so and stops. Elsewhere,
+Inno Setup is at https://jrsoftware.org/isdl.php, or `winget install JRSoftware.InnoSetup`.
+
+It unpacks the zip into `target\package\setup\files`, makes the setup's icon from the PNG files in
+[assets/icon](../../assets/icon/README.md) as the exe's build script does, and compiles `skald.iss` around those
+files into `target\package\Skald-<version>-setup.exe`. The setup holds what the zip holds and nothing more.
+
+| The setup | Does |
+|---|---|
+| Where | `%LOCALAPPDATA%\Programs\Skald`, for the user alone, with no administrator prompt, and no folder to choose: the updater (D-99) needs one the user can write |
+| Start menu | A shortcut «Skald»; a desktop shortcut only where the user ticks it; «Start Skald» ticked on the last page |
+| Settings › Apps | An entry named «Skald», under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{D25FBA40-26D9-4E42-A5FF-06EAE068CAA5}_is1`, with the version, Skald's icon and the uninstaller |
+| A newer setup | Installs in place, by the fixed `AppId`. It closes a Skald that runs from the folder first, by Skald's own quit, deletes an update Skald has staged and the old version's ggml and transcribe.cpp DLLs, and installs the new files |
+| Uninstalling | Closes Skald the same way, removes the folder, the shortcut, the entry and start at login where that names the installed exe, and leaves `%APPDATA%\Skald` (the settings) and `%LOCALAPPDATA%\Skald` (the models, the history and the state), as it tells the user |
+| Language | Inno Setup's own Norwegian, `Norwegian.isl`, which is bokmål; Inno Setup ships no nynorsk |
+| Not signed | SmartScreen shows «Windows beskyttet PC-en» the first time: «Mer informasjon», then «Kjør likevel» («Run anyway» in English) |
+
+Skald closes on the messages Windows' Restart Manager sends a program it closes to update it, `WM_QUERYENDSESSION`
+and then `WM_ENDSESSION` with `ENDSESSION_CLOSEAPP`: GPUI quits the app on them, and Skald's quit stops the
+dictation loop. The setup sends them to every window of each Skald that runs from the installed folder, and ends a
+Skald by force that is still running 15 seconds later. Restart Manager, which the setup also runs, closes anything
+else that holds a file. The uninstaller has no Restart Manager, so it relies on the messages alone.
+
+A Skald the setup installed updates itself from the zip, as an unpacked one does (D-99). The swap touches only the
+files the new build carries and the ggml and transcribe.cpp DLLs it no longer carries, so the uninstaller stays
+beside them; the uninstaller removes the whole folder, files an update added included. At every start Skald writes
+its version into the entry's `DisplayVersion` where another stands, so Settings › Apps and winget show the version
+that runs (`crates/skald/src/windows/apps_entry.rs`).
+
+```powershell
+pwsh packaging/windows/check-setup.ps1 -Setup target\package\Skald-<version>-setup.exe `
+  -Zip target\package\skald-<version>-windows-x86_64.zip -Version <version>
+```
+
+It installs the setup silently and checks the files, `skald.exe --version`, the entry and the shortcut. It lets
+Skald write its version into the entry, installs the setup again while Skald runs, and uninstalls it while Skald
+runs, checking that Skald quit by itself each time and that the user's folders are left. The release's `windows`
+job runs it. It refuses where the setup's Skald is installed already or a Skald runs, since it installs into the
+user's own folder and removes it again.
+
+Moving from the zip to the setup: quit the Skald from the zip, from «Avslutt» in its menu, before installing, and
+delete its folder afterwards. The setup closes only a Skald in its own folder, and only one Skald takes dictation
+at a time.
+
+## 3. Fill the manifests
 
 ```powershell
 pwsh packaging/windows/manifests.ps1 -Version 0.1.0 -Sha256 <the zip's SHA-256>
@@ -62,11 +117,11 @@ refuses a version, hash, date or address that is not one, and checks that no pla
   schema 1.28.0 and the locale nb-NO, and were checked against winget's JSON schemas. Before the first release,
   `winget validate` and a local `winget install --manifest` on a Windows machine are worth running.
 
-The `windows-package` workflow runs both scripts for every change to main and keeps the zip, its hash and the
-manifests as the run's artifact for two weeks, so the newest build can be tried on a Windows machine without
-building it.
+The `windows-package` workflow runs `package.ps1`, `setup.ps1` and `manifests.ps1` for every change to main and
+keeps the zip, its hash, the setup and the manifests as the run's artifact for two weeks, so the newest build can
+be tried on a Windows machine without building it.
 
-## 3. Sign (not yet)
+## 4. Sign (not yet)
 
 Windows builds are to be signed through [SignPath Foundation](https://signpath.org) (D-14), which signs
 open-source projects for free with a certificate issued to SignPath Foundation; Windows and SmartScreen then show
@@ -88,4 +143,5 @@ SignPath's conditions as they stood on 2026-11-28:
 Once the application is accepted, SignPath gives an organisation id, a project and a signing policy, and an API
 token for CI. The token goes into 1Password and from there into the repository's secrets; the workflow signs
 `skald.exe` and every DLL inside the zip before it is published, and a signed zip gets a new SHA-256, so the
-manifests are filled after signing.
+manifests are filled after signing. The setup is then compiled from the signed files and signed itself, with its
+uninstaller, through Inno Setup's `SignTool` directive.

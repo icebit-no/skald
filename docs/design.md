@@ -426,9 +426,9 @@ A release newer than this build puts a line under «Versjon 0.1.0», after a gol
 Oppdater med Homebrew:» and the command in a box with «Kopier», as Agenter's are, where Skald can tell which
 package manager installed it: Homebrew's cask by its Caskroom, with `brew upgrade --cask skald`; Scoop by its
 folder, with `scoop update skald`; winget by its folder, with `winget upgrade --id Icebit.Skald`. Elsewhere,
-the disk image, the zip or the tarball installed by hand, skald-bin or a build from the source, it says «Versjon
-0.1.1 er ute. Last ned fra GitHub:» and links the release's page. Om's tab carries a gold dot after its name
-while the release is known, and VoiceOver reads the tab «Om · ny versjon»; the menu has its entry
+the disk image, the Windows setup, the zip or the tarball installed by hand, skald-bin or a build from the source,
+it says «Versjon 0.1.1 er ute. Last ned fra GitHub:» and links the release's page. Om's tab carries a gold dot
+after its name while the release is known, and VoiceOver reads the tab «Om · ny versjon»; the menu has its entry
 ([Menu](#menu)).
 Nothing pops up: no window, no notification, no sound, and a take is never interrupted.
 
@@ -448,11 +448,12 @@ check_for_new_versions` sets it too ([Command line](#command-line)). Only the ap
 - the user can write where it lies;
 - on a Mac, it runs from `Skald.app`.
 
-That is Skald.app dragged from the disk image, the zip or the tarball unpacked by hand; a Skald started from the
-mounted image lies on a read-only volume. Elsewhere Om shows the notice above, and Skald never asks for a
-password. «Oppdater Skald automatisk» («Oppdater Skald automatisk» in nynorsk too) is a switch under «Se etter
-nye versjoner», on by default and shown only where Skald can update itself. It is greyed while the check is off,
-since then nothing is found. Under it, in the quiet colour of help: «Skald laster ned nye versjoner fra GitHub,
+That is Skald.app dragged from the disk image, the Windows setup's folder, the zip or the tarball unpacked by hand;
+a Skald started from the mounted image lies on a read-only volume. Elsewhere Om shows the notice above, and Skald
+never asks for a password. «Oppdater Skald automatisk» («Oppdater Skald automatisk» in nynorsk too) is a switch
+under «Se etter nye versjoner», on by default and shown only where Skald can update itself. It is greyed while the
+check is off, since then nothing is found.
+Under it, in the quiet colour of help: «Skald laster ned nye versjoner fra GitHub,
 sjekker signaturen og bytter til den nye når Skald starter på nytt, avsluttes eller ikke er i bruk. Ingenting
 annet sendes.», in nynorsk «Skald lastar ned nye versjonar frå GitHub, sjekkar signaturen og byter til den nye
 når Skald startar på nytt, blir avslutta eller ikkje er i bruk. Ingenting anna blir sendt.» Turned off, Skald
@@ -480,6 +481,16 @@ The new version takes the old one's place, never while a take runs:
 A Linux desktop that cannot tell how long its user has been away gets no idle restart. Skald comes back as it
 was: its item in the menu bar or notification area, no window opened, and start at login unchanged. The
 terminal says «Skald er oppdatert til 0.1.1.» on the first start of the new version.
+
+**The Windows setup (D-103).** From 0.1.1 Windows has a setup beside the zip, `Skald-X.Y.Z-setup.exe`, the site's
+download for Windows. It installs the zip's files for the user alone in `%LOCALAPPDATA%\Programs\Skald`, with no
+administrator prompt and no folder to choose, adds «Skald» to the Start menu (to the desktop only where the user
+ticks it) and an entry «Skald» to Settings › Apps, and ends with «Start Skald» ticked. It speaks bokmål, as Inno
+Setup's own Norwegian is. A newer setup installs in place, and closes a Skald that runs from that folder first by
+Skald's own quit. The uninstaller does the same, removes the folder, the shortcut, the entry and start at login,
+and says that the settings, the history and the models stay, in `%APPDATA%\Skald` and `%LOCALAPPDATA%\Skald`. A
+Skald the setup installed updates itself as one from the zip does, and at every start writes its version into the
+entry, so Settings › Apps shows the version that runs.
 
 **Look: Linosnitt.** The settings window and the first-run window share the site's flat linocut print: the
 identity's colours (on Omarchy the theme's), Eczar for headings with the heading echoed in Younger Futhark
@@ -605,7 +616,7 @@ skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the languag
    snakk, slepp. Teksten står der markøren er. Gratis og open kjeldekode.», and the download button for the
    visitor's system: while Skald has only pre-releases it says the first version is coming and leads to the
    install commands; once a release is out it is that release's file for the system, on a Mac the disk image
-   where the release has one (D-101).
+   where the release has one (D-101), on Windows the setup where the release has one (D-103).
 2. «Slik verkar det»: one take from holding the key to the text being inserted, drawn on the page and running
    on its own, with its four steps under it: «Hald inne tasten», «Snakk», «Slepp», «Teksten står der». The key
    is the visitor's system's. Four stills where reduced motion is asked for.
@@ -628,8 +639,9 @@ skald.icebit.app, static Astro. Nynorsk at `/`, bokmål under `/nb`, the languag
    rock-carving figure beside it and a plain link to his page on Buy Me a Coffee. The README carries the same
    note.
 7. Install commands (Homebrew, Scoop, winget, AUR), with the release's files once one is out, the disk image
-   first for macOS where the release has one; a package that is not there yet is marked «kjem seinare». Then «Sagaen», the changelog, from the releases that are not
-   pre-releases, with no line under its heading.
+   first for macOS and the setup first for Windows where the release has one; a package that is not there yet is
+   marked «kjem seinare». Then «Sagaen», the changelog, from the releases that are not pre-releases, with no line
+   under its heading.
 
 The site's texts do not call Skald's pill «overlegget»: they name Skald, or the theme. The site's own words say
 «KI», never «AI»; Thomas's note keeps his words as he wrote them, and «Nasjonalbiblioteket AI Lab» is a name.

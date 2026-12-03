@@ -66,6 +66,13 @@ const MICROPHONES_EVERY: Duration = Duration::from_secs(3);
 const FIRST_KEY_EVENT_WITHIN: Duration = Duration::from_secs(2);
 
 pub(crate) fn run(options: Options) -> Result<(), Exit> {
+    #[cfg(windows)]
+    if let Some(line) = crate::windows::apps_entry::follow() {
+        Printer {
+            verbose: options.verbose,
+        }
+        .say(line);
+    }
     let result = if shows_screen(&options) {
         run_app(options)
     } else {

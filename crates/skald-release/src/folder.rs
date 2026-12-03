@@ -549,6 +549,24 @@ mod tests {
         assert_eq!(read(&installed.join("notes.txt")), "the user's");
     }
 
+    /// The setup's uninstaller lies in the folder it installed, beside files an update replaces.
+    #[test]
+    fn a_folder_the_setup_installed_keeps_its_uninstaller() {
+        let scratch = Scratch::new("setup-swap");
+        let (target, staged) = windows(&scratch);
+        let installed = target.installed.clone();
+        for file in ["unins000.exe", "unins000.dat"] {
+            write(&installed.join(file), &format!("{file} of the setup"));
+        }
+        swap(&target, &staged).unwrap();
+        assert_eq!(read(&installed.join("skald.exe")), "skald.exe 0.1.2");
+        assert!(tidy(&target, &v("0.1.2")));
+        assert!(!target.stage.exists());
+        for file in ["unins000.exe", "unins000.dat"] {
+            assert_eq!(read(&installed.join(file)), format!("{file} of the setup"));
+        }
+    }
+
     #[test]
     fn the_program_is_swapped_last() {
         let scratch = Scratch::new("order");

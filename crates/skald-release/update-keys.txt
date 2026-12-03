@@ -4,3 +4,6 @@
 # packaging/update/sign.sh signs a release with one of them, and packaging/update/new-key.sh adds the key it makes.
 # A new key is used for signing only from the release after the first one that carries it, since every installed
 # Skald trusts only the keys it was built with.
+
+# Made 2026-12-03 by packaging/update/new-key.sh; the private half is «Skald - Update signing key» in 1Password.
+b8jfIseLEmScij3XDmUPtaRrqAJoZflaWjcNoDkWy0U=

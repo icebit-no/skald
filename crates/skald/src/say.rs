@@ -117,6 +117,9 @@ pub(crate) enum Line {
     LoginItemOn,
     LoginItemOff,
     LoginItemFailed(String),
+    /// The version could not be written into the setup's entry in Settings › Apps.
+    #[cfg(windows)]
+    AppsEntryFailed(String),
     NoMenuBarItem(String),
     SettingNotChanged(String),
     DownloadFailed {
@@ -340,6 +343,10 @@ impl fmt::Display for Line {
             Line::LoginItemOff => f.write_str("Skald starter ikke ved innlogging."),
             Line::LoginItemFailed(reason) => {
                 write!(f, "Kunne ikke endre start ved innlogging: {reason}")
+            }
+            #[cfg(windows)]
+            Line::AppsEntryFailed(reason) => {
+                write!(f, "Kunne ikke skrive versjonen i Innstillinger › Apper: {reason}")
             }
             Line::NoMenuBarItem(reason) => write!(f, "Skald fikk ikke plass i {TRAY_PLACE}: {reason}."),
             Line::SettingNotChanged(reason) => {

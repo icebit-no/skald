@@ -1,9 +1,9 @@
 # The release pipeline. On a tag vX.Y.Z it waits for the release to be approved, builds Skald on all three
 # systems with the packaging scripts, signs the Mac bundle and its disk image with the Developer ID, notarizes and
-# staples both, and creates the GitHub release with the archives, SHA256SUMS and the tag's annotation as its
-# notes. Then it commits the cask to the Homebrew tap and the manifest to the Scoop bucket and pushes skald-bin to
-# the AUR, each skipped with a notice while its key is not set; the winget manifests are kept as the run's
-# artifact for a pull request to winget-pkgs by hand.
+# staples both, builds and tries the Windows setup, and creates the GitHub release with the archives, the disk
+# image, the setup, SHA256SUMS and the tag's annotation as its notes. Then it commits the cask to the Homebrew
+# tap and the manifest to the Scoop bucket and pushes skald-bin to the AUR, each skipped with a notice while its
+# key is not set; the winget manifests are kept as the run's artifact for a pull request to winget-pkgs by hand.
 #
 # Two GitHub environments guard a release, and both admit only v* tags. The environment release holds no secret;
 # its reviewer approves the run once, before anything is built. The environment release-keys holds every secret
@@ -456,8 +456,9 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  # The Windows zip and its Scoop and winget manifests, as the windows-package workflow builds them. No secret
-  # reaches this job, and nothing signs the zip until SignPath Foundation does (packaging/windows/README.md).
+  # The Windows zip and its Scoop and winget manifests, as the windows-package workflow builds them, and the setup
+  # built from that zip's files (D-103). No secret reaches this job, and nothing signs the zip or the setup until
+  # SignPath Foundation does (packaging/windows/README.md).
   windows:
     needs: version
     if: ${{ !cancelled() && needs.version.result == 'success' }}
@@ -477,6 +478,16 @@ jobs:
       # A release build, the zip, and a start of the exe from the unpacked zip.
       - run: ./packaging/windows/package.ps1
 
+      # The setup, compiled with the Inno Setup the runner's image carries, around the files of that zip.
+      - run: ./packaging/windows/setup.ps1
+
+      # Installed on the runner, installed again over a running Skald, and uninstalled while Skald runs.
+      - name: Try the setup
+        run: >-
+          ./packaging/windows/check-setup.ps1 -Version $env:VERSION
+          -Setup "target/package/Skald-$env:VERSION-setup.exe"
+          -Zip "target/package/skald-$env:VERSION-windows-x86_64.zip"
+
       - name: Fill the manifests
         run: |
           $zip = "target/package/skald-$env:VERSION-windows-x86_64.zip"
@@ -488,6 +499,7 @@ jobs:
         with:
           name: windows
           path: |
+            target/package/Skald-${{ needs.version.outputs.version }}-setup.exe
             target/package/skald-${{ needs.version.outputs.version }}-windows-x86_64.zip
             target/package/skald-${{ needs.version.outputs.version }}-windows-x86_64.zip.sha256
             target/package/manifests/scoop/
@@ -547,9 +559,9 @@ jobs:
           include-hidden-files: true
           compression-level: 0
 
-  # The GitHub release: the Mac's zip and disk image, the Windows zip, the Linux tarball, the Windows zip's
-  # .sha256, which Scoop's autoupdate reads, and SHA256SUMS, made as a draft and published once every file is on
-  # it. A dry run keeps the same files as its artifact release.
+  # The GitHub release: the Mac's zip and disk image, the Windows setup and zip, the Linux tarball, the Windows
+  # zip's .sha256, which Scoop's autoupdate reads, and SHA256SUMS, made as a draft and published once every file
+  # is on it. A dry run keeps the same files as its artifact release.
   release:
     needs: [version, macos-cask, windows, linux]
     if: >-
@@ -577,14 +589,15 @@ jobs:
           in="$RUNNER_TEMP/in"
           dist="$RUNNER_TEMP/dist"
           mkdir "$dist"
+          setup="Skald-$VERSION-setup.exe"
           windows="skald-$VERSION-windows-x86_64.zip"
           linux="skald-$VERSION-linux-x86_64.tar.gz"
           # Each .sha256 the packaging scripts wrote has to name the bytes that are here.
           (cd "$in/windows" && sha256sum --check --strict "$windows.sha256")
           (cd "$in/linux" && sha256sum --check --strict "$linux.sha256")
-          cp "$in/macos/Skald-$VERSION.zip" "$in/macos/Skald-$VERSION.dmg" "$in/windows/$windows" \
-            "$in/windows/$windows.sha256" "$in/linux/$linux" "$dist/"
-          (cd "$dist" && sha256sum "Skald-$VERSION.zip" "Skald-$VERSION.dmg" "$windows" "$linux" > SHA256SUMS)
+          cp "$in/macos/Skald-$VERSION.zip" "$in/macos/Skald-$VERSION.dmg" "$in/windows/$setup" \
+            "$in/windows/$windows" "$in/windows/$windows.sha256" "$in/linux/$linux" "$dist/"
+          (cd "$dist" && sha256sum "Skald-$VERSION.zip" "Skald-$VERSION.dmg" "$setup" "$windows" "$linux" > SHA256SUMS)
           {
             echo "### The release's files"
             echo '```'

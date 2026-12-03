@@ -29,6 +29,7 @@
 //! that package manager or by none, so Om tells of it and its tab carries the gold dot (D-98); nothing is
 //! asked of GitHub. `--updating idle|downloading|ready|failed` makes it a Skald that replaces itself, with
 //! «Oppdater Skald automatisk» in Om and that far with release 0.1.1 (D-99); nothing is downloaded.
+//! `--broken-config` shows the line above every tab that says the configuration file cannot be read (D-102).
 //! Agenter looks at
 //! this machine as the app does and installs the skill into the folder `skald skill install` uses, so give
 //! it another one to try the button:
@@ -47,7 +48,7 @@ use skald_core::vocabulary::Form;
 use skald_models::Status;
 use skald_release::{Install, Release};
 use skald_settings::{
-    Action, Change, Compute, HyprlandConfig, Microphones, ModelState, SettingsModel,
+    Action, BrokenConfig, Change, Compute, HyprlandConfig, Microphones, ModelState, SettingsModel,
     SettingsWindow, Tab, TokenCounter, Updating,
 };
 
@@ -91,6 +92,9 @@ fn main() {
     let held = arguments.iter().any(|argument| argument == "--held");
     let omarchy = arguments.iter().any(|argument| argument == "--omarchy");
     let linux = arguments.iter().any(|argument| argument == "--linux");
+    let broken_config = arguments
+        .iter()
+        .any(|argument| argument == "--broken-config");
     let microphones: Option<usize> = arguments
         .iter()
         .position(|argument| argument == "--microphones")
@@ -137,6 +141,12 @@ fn main() {
         }
         if omarchy {
             model.hyprland = HyprlandConfig::OmarchyLua;
+        }
+        if broken_config {
+            model.broken_config = Some(BrokenConfig {
+                path: "/Users/kari/Library/Application Support/Skald/config.toml".into(),
+                line: Some(4),
+            });
         }
         if linux {
             // Linux's own hold key, right Ctrl, named as this system's keyboard names it.
@@ -477,6 +487,7 @@ fn sample() -> SettingsModel {
         capturing_hold_key: false,
         desktop_holds_key: cfg!(target_os = "linux"),
         hyprland: HyprlandConfig::Hyprlang,
+        broken_config: None,
     }
 }
 

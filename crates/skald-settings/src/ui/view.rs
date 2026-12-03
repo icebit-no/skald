@@ -505,11 +505,24 @@ impl Render for SettingsView {
             Tab::History => self.render_history(&palette, window, cx),
             Tab::About => self.render_about(&palette, cx),
         };
+        let broken = self
+            .model
+            .broken_config
+            .as_ref()
+            .map(|broken| broken.notice(self.model.config.language));
         look::window(&palette)
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus)
             .on_action(|_: &CloseWindow, window, _| window.remove_window())
             .child(self.tab_bar(&palette, cx))
+            .when_some(broken, |window, notice| {
+                window.child(
+                    div()
+                        .px(px(look::GUTTER))
+                        .pt(px(10.0))
+                        .child(look::warning(notice, &palette)),
+                )
+            })
             .child(
                 // A tab taller than the window scrolls, with a scroll bar at its right edge that shows
                 // only then; a tab that fits shows none and looks as it did (D-94). The bar lies over the

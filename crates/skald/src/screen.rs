@@ -17,6 +17,7 @@ use skald_settings::{Change, HyprlandConfig, ModelState, SettingsModel, TokenCou
 use skald_tray::{Action as TrayAction, Activity, Microphone, TrayModel};
 
 use crate::events::{Ending, Event, MicrophoneList};
+use crate::files::ConfigError;
 
 /// One call to skald-overlay's `Overlay`.
 #[derive(Debug, Clone, PartialEq)]
@@ -84,6 +85,8 @@ pub(crate) struct Screen {
     new_release: Option<Release>,
     /// How far Skald has come updating itself; `None` where it cannot replace itself (D-99).
     updating: Option<Updating>,
+    /// The configuration file as last found, while it cannot be read; the settings window says so.
+    broken_config: Option<ConfigError>,
 }
 
 impl Default for Screen {
@@ -104,6 +107,7 @@ impl Default for Screen {
             install: Install::Other,
             new_release: None,
             updating: None,
+            broken_config: None,
         }
     }
 }
@@ -267,6 +271,10 @@ impl Screen {
                 changed.settings = true;
             }
             Event::Settings(config) => return self.set_config(config),
+            Event::ConfigBroken(error) => {
+                changed.settings = self.broken_config.as_ref() != Some(&error);
+                self.broken_config = Some(error);
+            }
             Event::HoldKeyCaptured(_) => {
                 self.capturing_hold_key = false;
                 changed.settings = true;
@@ -276,14 +284,16 @@ impl Screen {
         changed
     }
 
-    /// Takes the settings in use, as read by the loop or as just written by the app.
+    /// Takes the settings in use, as read by the loop or as just written by the app; either way the file
+    /// was read, so the settings window stops saying it cannot be.
     pub(crate) fn set_config(&mut self, config: Arc<Config>) -> Changed {
+        let mended = self.broken_config.take().is_some();
         let changed = Changed {
             pills: Vec::new(),
             theme: config.overlay_theme != self.config.overlay_theme,
             hold_key: config.hold_key != self.config.hold_key,
             language: config.language != self.config.language,
-            settings: config != self.config,
+            settings: config != self.config || mended,
             release_check: config.check_for_new_versions != self.config.check_for_new_versions,
             self_update: config.check_for_new_versions != self.config.check_for_new_versions
                 || config.update_automatically != self.config.update_automatically,
@@ -384,6 +394,13 @@ impl Screen {
             capturing_hold_key: self.capturing_hold_key,
             desktop_holds_key: cfg!(target_os = "linux"),
             hyprland: self.hyprland,
+            broken_config: self
+                .broken_config
+                .as_ref()
+                .map(|error| skald_settings::BrokenConfig {
+                    path: error.path.clone(),
+                    line: error.line,
+                }),
         }
     }
 
@@ -448,6 +465,7 @@ pub(crate) fn test_dictation(event: &Event) -> Option<TestDictation> {
         | Event::Microphones(_)
         | Event::State(_)
         | Event::Settings(_)
+        | Event::ConfigBroken(_)
         | Event::HoldKeyCaptured(_)
         | Event::Stopped => return None,
     })
@@ -780,6 +798,43 @@ mod tests {
             screen
                 .apply(Event::ModelLoaded(skald_engine::Compute::Metal))
                 .settings
+        );
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_shown_until_a_good_one_is_taken_in() {
+        let mut screen = Screen::default();
+        let broken = ConfigError {
+            path: "/Users/kari/Library/Application Support/Skald/config.toml".into(),
+            reason: "TOML parse error at line 4".into(),
+            line: Some(4),
+        };
+        let changed = screen.apply(Event::ConfigBroken(broken.clone()));
+        assert!(changed.settings && !changed.theme && !changed.language);
+        let shown = screen.settings(BTreeMap::new(), None, None).broken_config;
+        assert_eq!(
+            shown,
+            Some(skald_settings::BrokenConfig {
+                path: broken.path.clone(),
+                line: Some(4),
+            })
+        );
+        assert_eq!(
+            screen.settings(BTreeMap::new(), None, None).config,
+            Config::default(),
+            "the settings from before stay"
+        );
+        assert!(
+            !screen.apply(Event::ConfigBroken(broken)).settings,
+            "the same again"
+        );
+
+        // Mended, even to the settings in use, the window stops saying so.
+        let changed = screen.apply(Event::Settings(Arc::new(Config::default())));
+        assert!(changed.settings);
+        assert_eq!(
+            screen.settings(BTreeMap::new(), None, None).broken_config,
+            None
         );
     }
 

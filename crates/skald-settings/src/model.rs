@@ -10,6 +10,8 @@ use skald_core::vocabulary::Form;
 use skald_models::Status;
 use skald_release::{Install, Release, Version};
 
+use crate::config_file::BrokenConfig;
+
 /// Everything the window shows. The app builds it from its own state and hands it over whenever any part
 /// changes; the window keeps no setting of its own.
 #[derive(Clone, Default)]
@@ -49,6 +51,9 @@ pub struct SettingsModel {
     /// The language Hyprland's configuration is written in on this desktop, which decides the lines the
     /// hold key's field shows where the desktop holds the key (D-84). The app reads it once at start.
     pub hyprland: HyprlandConfig,
+    /// The configuration file as Skald last found it, while it cannot read it; the window says so above
+    /// every tab.
+    pub broken_config: Option<BrokenConfig>,
 }
 
 /// The language a Linux desktop's Hyprland configuration is written in, and so the lines that bind the hold

@@ -54,6 +54,8 @@ const TICK: Duration = Duration::from_millis(100);
 /// The same while a take records, so each level reading reaches the overlay soon after it is taken.
 const TICK_WHILE_RECORDING: Duration = Duration::from_millis(20);
 
+/// How often, between takes, the configuration file's modification time and length are looked at for an
+/// edit made by hand; the file is read only when they have changed.
 const CONFIG_EVERY: Duration = Duration::from_secs(1);
 
 /// How often the microphones connected are listed for the menu and the settings window. The system tells
@@ -404,7 +406,6 @@ fn dictate(options: Options, link: Option<Link>) -> Result<(), Exit> {
         loading: Some(loading),
         loaded_once: false,
         waiting_for: None,
-        start_at_login: config.start_at_login,
         listed: None,
         next_listing: Instant::now(),
         ended_at_paste: None,
@@ -490,8 +491,6 @@ struct Running<'w> {
     loaded_once: bool,
     /// The model the configuration names that cannot be loaded yet, once that has been said.
     waiting_for: Option<String>,
-    /// The setting the login item was last brought to.
-    start_at_login: bool,
     /// The microphones last shown on the screen.
     listed: Option<MicrophoneList>,
     next_listing: Instant,
@@ -543,12 +542,19 @@ impl Running<'_> {
             for event in worker_events {
                 self.on_worker_event(event)?;
             }
-            if self.settings.take_written() || Instant::now() >= next_config_look {
-                next_config_look = Instant::now() + CONFIG_EVERY;
-                if let Some(key) = self.look_at_config() {
-                    wanted_key = key;
+            // A take runs to its end with the settings it started with; a change waits for it.
+            if self.dictation.is_idle() {
+                if self.settings.take_written() {
+                    self.config_file.look_again();
+                    next_config_look = Instant::now();
                 }
-                self.follow_model();
+                if Instant::now() >= next_config_look {
+                    next_config_look = Instant::now() + CONFIG_EVERY;
+                    if let Some(key) = self.look_at_config() {
+                        wanted_key = key;
+                    }
+                    self.follow_model();
+                }
             }
             if microphone_changed || Instant::now() >= self.next_listing {
                 self.list_microphones();
@@ -662,29 +668,33 @@ impl Running<'_> {
         Ok(())
     }
 
-    /// Takes a changed configuration; returns the hold key it asks for.
+    /// Takes in a changed configuration; returns the hold key it asks for when that has changed. A file
+    /// that cannot be read changes nothing: the settings in use stay, and the screen says why.
     fn look_at_config(&mut self) -> Option<HoldKey> {
         let config = match self.config_file.changed()? {
             Ok(config) => config,
             Err(error) => {
-                self.out.say(Line::ConfigBroken(error));
+                self.out.say(Line::ConfigBroken(error.clone()));
+                self.out.show(Event::ConfigBroken(error));
                 return None;
             }
         };
         self.out.say(Line::ConfigReloaded);
-        if config.start_at_login != self.start_at_login {
-            self.start_at_login = config.start_at_login;
-            if let Some(line) = login::apply(config.start_at_login) {
-                self.out.say(line);
-            }
+        let follows = LoopFollows::between(self.dictation.config(), &config);
+        if let Some(wanted) = follows.start_at_login
+            && let Some(line) = login::apply(wanted)
+        {
+            self.out.say(line);
         }
-        let key = hold_key(&config.hold_key, &self.out);
-        self.worker.keep_history(config.history_size);
+        if let Some(size) = follows.history_size {
+            self.worker.keep_history(size);
+        }
+        let key = follows.hold_key.map(|key| hold_key(&key, &self.out));
         let config = Arc::new(config);
         self.settings.set(Arc::clone(&config));
         self.dictation.set_config(Arc::clone(&config));
         self.out.show(Event::Settings(config));
-        Some(key)
+        key
     }
 
     /// Asks for the model the configuration names in place of the one in use, once it is downloaded and
@@ -754,6 +764,30 @@ impl Running<'_> {
         if self.listed.as_ref() != Some(&list) {
             self.listed = Some(list.clone());
             self.out.show(Event::Microphones(list));
+        }
+    }
+}
+
+/// What the loop does itself when it takes in a configuration, beside handing it to the screen (the
+/// overlay, the menu, the settings window and the release check) and to the next take (its sounds,
+/// language, clipboard, microphone, Kenningar and corrections). The model follows on its own.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct LoopFollows {
+    /// The login item is brought to this.
+    start_at_login: Option<bool>,
+    /// The key listener starts again on this key; the loop is between takes when it takes the change in.
+    hold_key: Option<ConfigHoldKey>,
+    /// The history keeps at most this many texts from now on.
+    history_size: Option<u32>,
+}
+
+impl LoopFollows {
+    fn between(in_use: &skald_core::Config, taken: &skald_core::Config) -> Self {
+        Self {
+            start_at_login: (taken.start_at_login != in_use.start_at_login)
+                .then_some(taken.start_at_login),
+            hold_key: (taken.hold_key != in_use.hold_key).then(|| taken.hold_key.clone()),
+            history_size: (taken.history_size != in_use.history_size).then_some(taken.history_size),
         }
     }
 }
@@ -836,10 +870,168 @@ fn hold_key(key: &ConfigHoldKey, out: &Out) -> HoldKey {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
     use std::path::Path;
 
+    use skald_core::Config;
+    use skald_input::Inserted;
+
     use super::*;
+    use crate::control::LocalMachine;
+    use crate::files::tests::Scratch;
     use crate::models::ModelWait;
+    use crate::pipeline::tests::{FakeInserter, FakeModel, quiet};
+    use crate::screen::Screen;
+
+    /// Where a setting takes effect in the running Skald once the loop has taken it in.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    enum Part {
+        /// The key listener, started again on the new key.
+        Listener,
+        LoginItem,
+        /// The history, cut to its new size.
+        History,
+        /// The overlay's look.
+        OverlayLook,
+        /// The overlay's words and the first-run window, in the written standard.
+        OverlayWords,
+        /// The overlay's hint, which names the hold key.
+        HoldKeyHint,
+        /// Asking GitHub for a newer release, started or stopped.
+        ReleaseCheck,
+        /// Skald updating itself, started, or stopped with a staged build discarded.
+        SelfUpdate,
+        /// What the next take reads from the settings it is given: its sounds, its language and the
+        /// clipboard after it.
+        NextTake,
+    }
+
+    /// Every setting `skald config` knows, a value other than the one before it, and where it takes
+    /// effect.
+    const SETTINGS: [(&str, &str, &[Part]); 9] = [
+        ("hold_key", "f13", &[Part::Listener, Part::HoldKeyHint]),
+        ("language", "nynorsk", &[Part::OverlayWords, Part::NextTake]),
+        ("overlay_theme", "rund", &[Part::OverlayLook]),
+        ("copy_to_clipboard", "true", &[Part::NextTake]),
+        ("start_at_login", "true", &[Part::LoginItem]),
+        ("sound_set", "tromme", &[Part::NextTake]),
+        ("history_size", "3", &[Part::History]),
+        (
+            "check_for_new_versions",
+            "false",
+            &[Part::ReleaseCheck, Part::SelfUpdate],
+        ),
+        ("update_automatically", "false", &[Part::SelfUpdate]),
+    ];
+
+    /// Where taking in `taken` in place of `in_use` acts: the loop's own follow-ups, the screen's, and
+    /// what the next take reads.
+    fn parts(in_use: &Config, taken: &Config) -> BTreeSet<Part> {
+        let follows = LoopFollows::between(in_use, taken);
+        let mut screen = Screen::default();
+        screen.set_config(Arc::new(in_use.clone()));
+        let shown = screen.set_config(Arc::new(taken.clone()));
+        assert!(
+            shown.settings,
+            "the settings window and the menu show every setting"
+        );
+        let next_take = taken.language != in_use.language
+            || taken.copy_to_clipboard != in_use.copy_to_clipboard
+            || taken.played_sound_set() != in_use.played_sound_set();
+        [
+            (follows.hold_key.is_some(), Part::Listener),
+            (follows.start_at_login.is_some(), Part::LoginItem),
+            (follows.history_size.is_some(), Part::History),
+            (shown.theme, Part::OverlayLook),
+            (shown.language, Part::OverlayWords),
+            (shown.hold_key, Part::HoldKeyHint),
+            (shown.release_check, Part::ReleaseCheck),
+            (shown.self_update, Part::SelfUpdate),
+            (next_take, Part::NextTake),
+        ]
+        .into_iter()
+        .filter_map(|(acts, part)| acts.then_some(part))
+        .collect()
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn every_setting_skald_config_knows_takes_effect_in_the_running_skald() {
+        let scratch = Scratch::new("app-keys");
+        let paths = Paths::in_one_folder(&scratch.0);
+        let (events, _) = mpsc::channel();
+        let worker = Worker::spawn(
+            "fake".into(),
+            |_: &str| Ok(FakeModel::new([])),
+            FakeInserter::answering(Ok(Inserted::PreviousRestored)),
+            quiet(),
+            State::default(),
+            paths.state_file(),
+            events,
+        )
+        .unwrap();
+        let settings = Arc::new(Settings::new(Arc::new(Config::default())));
+        let control = Control::new(paths.clone(), Arc::clone(&settings), worker.handle(), true);
+        let serving = Server::bind(&paths.socket())
+            .unwrap()
+            .serve(Arc::new(control));
+        let machine = LocalMachine::new(paths.clone());
+        let skald = |args: &[&str]| {
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let args = args.iter().map(std::ffi::OsString::from);
+            let code = skald_control::run_with(args, &paths, &machine, &mut out, &mut err);
+            let out = String::from_utf8(out).unwrap();
+            assert_eq!(code, 0, "{out} {}", String::from_utf8_lossy(&err));
+            out
+        };
+
+        let listed: BTreeSet<String> = skald(&["config", "get"])
+            .lines()
+            .filter_map(|line| line.split_once(" = ").map(|(key, _)| key.to_owned()))
+            .collect();
+        let covered: BTreeSet<String> =
+            SETTINGS.iter().map(|(key, ..)| (*key).to_owned()).collect();
+        assert_eq!(listed, covered, "each setting says where it takes effect");
+
+        let (mut file, mut in_use) = ConfigFile::open(paths.config_file()).unwrap();
+        for (key, value, expected) in SETTINGS {
+            let answer = skald(&["config", "set", key, value, "--json"]);
+            assert!(answer.contains("\"running\":true"), "{answer}");
+            assert!(settings.take_written(), "{key}: the loop is told");
+            // The loop reads the file as it does after an edit by hand.
+            file.look_again();
+            let taken = file.changed().unwrap().unwrap();
+            assert_eq!(
+                parts(&in_use, &taken),
+                expected.iter().copied().collect(),
+                "{key}"
+            );
+            in_use = taken;
+        }
+        serving.stop();
+        worker.finish();
+    }
+
+    #[test]
+    fn the_loop_follows_only_what_changed() {
+        let config = Config::default();
+        assert_eq!(
+            LoopFollows::between(&config, &config),
+            LoopFollows::default()
+        );
+        let mut taken = config.clone();
+        taken.start_at_login = true;
+        taken.hold_key = ConfigHoldKey::from("f13".to_owned());
+        taken.history_size = 0;
+        assert_eq!(
+            LoopFollows::between(&config, &taken),
+            LoopFollows {
+                start_at_login: Some(true),
+                hold_key: Some(ConfigHoldKey::from("f13".to_owned())),
+                history_size: Some(0),
+            }
+        );
+    }
 
     #[test]
     fn skald_runs_with_its_screen_on_every_system_unless_asked_for_the_terminal() {

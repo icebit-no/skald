@@ -26,6 +26,9 @@ pub(crate) fn paths(dir: Option<&Path>) -> Result<Paths, Exit> {
 pub(crate) struct ConfigError {
     pub(crate) path: PathBuf,
     pub(crate) reason: String,
+    /// The line, counted from 1, where the text stopped making sense; `None` when the file could not be
+    /// opened.
+    pub(crate) line: Option<usize>,
 }
 
 impl fmt::Display for ConfigError {
@@ -65,6 +68,13 @@ impl ConfigFile {
         self.text.is_some()
     }
 
+    /// Reads the file at the next look whatever its modification time and length say, for a change Skald
+    /// wrote itself: a file system that keeps the time in whole seconds can give an edit of the same
+    /// length the stamp it had.
+    pub(crate) fn look_again(&mut self) {
+        self.stamp = None;
+    }
+
     /// The configuration again when the file has changed since it was last read. A file that disappears
     /// keeps the settings in use, as an editor may remove a file for a moment while saving it.
     pub(crate) fn changed(&mut self) -> Option<Result<Config, ConfigError>> {
@@ -86,7 +96,10 @@ impl ConfigFile {
         if self.text.as_deref() == Some(text.as_str()) {
             return None;
         }
-        let config = Config::from_toml(&text).map_err(|error| self.error(error));
+        let config = Config::from_toml(&text).map_err(|error| ConfigError {
+            line: error.line(),
+            ..self.error(error)
+        });
         // A broken text is remembered too, so it is reported once rather than at every look.
         self.text = Some(text);
         Some(config)
@@ -96,20 +109,22 @@ impl ConfigFile {
         ConfigError {
             path: self.path.clone(),
             reason: reason.to_string(),
+            line: None,
         }
     }
 }
 
 /// The configuration in the file as it is now; a missing file is the default.
 pub(crate) fn read_config(path: &Path) -> Result<Config, ConfigError> {
-    let error = |reason: &dyn fmt::Display| ConfigError {
+    let error = |reason: &dyn fmt::Display, line| ConfigError {
         path: path.to_owned(),
         reason: reason.to_string(),
+        line,
     };
     match fs::read_to_string(path) {
-        Ok(text) => Config::from_toml(&text).map_err(|reason| error(&reason)),
+        Ok(text) => Config::from_toml(&text).map_err(|reason| error(&reason, reason.line())),
         Err(reason) if reason.kind() == ErrorKind::NotFound => Ok(Config::default()),
-        Err(reason) => Err(error(&reason)),
+        Err(reason) => Err(error(&reason, None)),
     }
 }
 
@@ -235,6 +250,7 @@ pub(crate) mod tests {
         fs::write(&path, "language = \"nynorsk\"\nsounds = \"ja\"\n").unwrap();
         let error = ConfigFile::open(path.clone()).unwrap_err();
         assert_eq!(error.path, path);
+        assert_eq!(error.line, Some(2));
         let shown = error.to_string();
         assert!(shown.starts_with("Feil i "), "{shown}");
         assert!(shown.contains("line 2"), "{shown}");
@@ -273,6 +289,29 @@ pub(crate) mod tests {
 
         fs::write(&path, "language = \"nynorsk\"\n").unwrap();
         assert_eq!(file.changed().unwrap().unwrap().language, Language::Nynorsk);
+    }
+
+    #[test]
+    fn a_change_skald_wrote_is_read_even_when_its_stamp_looks_the_same() {
+        let scratch = Scratch::new("config-same-stamp");
+        let path = scratch.0.join("config.toml");
+        fs::write(&path, "hold_key = \"f13\"\n").unwrap();
+        let (mut file, _) = ConfigFile::open(path.clone()).unwrap();
+        let modified = fs::metadata(&path).unwrap().modified().unwrap();
+
+        // As a file system that keeps whole seconds shows an edit of the same length within that second.
+        fs::write(&path, "hold_key = \"f14\"\n").unwrap();
+        File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_modified(modified)
+            .unwrap();
+        assert!(file.changed().is_none(), "the stamp alone hides it");
+        file.look_again();
+        let config = file.changed().unwrap().unwrap();
+        assert_eq!(String::from(config.hold_key), "f14");
+        assert!(file.changed().is_none(), "read once");
     }
 
     #[test]

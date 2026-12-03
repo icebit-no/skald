@@ -76,13 +76,17 @@ ShowLanguageDialog=no
 Name: "nb"; MessagesFile: "compiler:Languages\Norwegian.isl"
 
 [Messages]
-nb.ConfirmUninstall=Vil du fjerne Skald fra maskinen?%n%nInnstillingene, historikken og talemodellene blir liggende, så de er der om du installerer Skald igjen.
-nb.UninstalledAll=Skald er fjernet fra maskinen.%n%nInnstillingene, historikken og talemodellene ligger igjen i mappene Skald under AppData\Roaming og AppData\Local i brukermappen din. Slett dem om du vil fjerne dem også.
+nb.ConfirmUninstall=Vil du fjerne Skald fra maskinen?%n%nTalemodellene Skald har lastet ned, slettes også. Innstillingene og historikken blir liggende, så de er der om du installerer Skald igjen.
+nb.UninstalledAll=Skald og talemodellene er fjernet fra maskinen.%n%nInnstillingene og historikken ligger igjen i mappene Skald under AppData\Roaming og AppData\Local i brukermappen din. Slett dem om du vil fjerne dem også.
 
 [CustomMessages]
 nb.StartSkald=Start Skald
+nb.CommandLine=Kommandolinjen:
+nb.AddToPath=Legg skald til i PATH
 
 [Tasks]
+; The installed folder on the user's PATH, so a terminal and an AI agent find the command skald (AddToPath below).
+Name: "addtopath"; Description: "{cm:AddToPath}"; GroupDescription: "{cm:CommandLine}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [InstallDelete]
@@ -121,12 +125,17 @@ const
   ANSWER_MS = 5000;
   QUIT_MS = 15000;
   RUN_KEY = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  ENVIRONMENT_KEY = 'Environment';
+  WM_SETTINGCHANGE = $001A;
 
 function EnumWindows(Callback: LongWord; Param: Longint): Longint;
   external 'EnumWindows@user32.dll stdcall';
 function GetWindowThreadProcessId(Wnd: HWND; var ProcessId: LongWord): LongWord;
   external 'GetWindowThreadProcessId@user32.dll stdcall';
 function SendMessageTimeout(Wnd: HWND; Msg: LongWord; WParam: LongWord; LParam: Longint; Flags: LongWord;
+  Timeout: LongWord; var Answer: LongWord): Longint;
+  external 'SendMessageTimeoutW@user32.dll stdcall';
+function BroadcastSetting(Wnd: HWND; Msg: LongWord; WParam: LongWord; Area: String; Flags: LongWord;
   Timeout: LongWord; var Answer: LongWord): Longint;
   external 'SendMessageTimeoutW@user32.dll stdcall';
 function OpenProcess(Access: LongWord; Inherit: Longint; ProcessId: LongWord): LongWord;
@@ -253,10 +262,172 @@ begin
     RegDeleteValue(HKCU, RUN_KEY, 'Skald');
 end;
 
+// The user's PATH without each entry that is Folder, in any case and with or without a closing backslash.
+// Every other entry is kept as it stands, empty ones and the PATH's closing semicolon included, so taking out
+// what AddToPath put in gives back the PATH it found. Found says whether there was such an entry.
+function PathWithout(const Path, Folder: String; var Found: Boolean): String;
+var
+  Rest, Entry: String;
+  Separator: Integer;
+  First: Boolean;
+begin
+  Result := '';
+  Found := False;
+  First := True;
+  Rest := Path;
+  repeat
+    Separator := Pos(';', Rest);
+    if Separator = 0 then
+    begin
+      Entry := Rest;
+      Rest := '';
+    end
+    else
+    begin
+      Entry := Copy(Rest, 1, Separator - 1);
+      Delete(Rest, 1, Separator);
+    end;
+    if (Trim(Entry) <> '') and
+      (CompareText(RemoveBackslashUnlessRoot(Trim(Entry)), RemoveBackslashUnlessRoot(Folder)) = 0) then
+      Found := True
+    else
+    begin
+      if not First then
+        Result := Result + ';';
+      Result := Result + Entry;
+      First := False;
+    end;
+  until Separator = 0;
+end;
+
+// Tells running programs, Explorer among them, to read the environment again, so a terminal opened from it
+// sees the PATH as it now is.
+procedure AnnounceEnvironment();
+var
+  Answer: LongWord;
+begin
+  BroadcastSetting(HWND_BROADCAST, WM_SETTINGCHANGE, 0, ENVIRONMENT_KEY, SMTO_ABORTIFHUNG, ANSWER_MS, Answer);
+end;
+
+// The installed folder at the end of the user's PATH, unless it is there already. The PATH's own form is
+// kept: one that ends in a semicolon gets the folder and then a semicolon, so PathWithout gives it back whole.
+procedure AddToPath();
+var
+  Path, Folder: String;
+  Found: Boolean;
+begin
+  Folder := ExpandConstant('{app}');
+  if not RegQueryStringValue(HKCU, ENVIRONMENT_KEY, 'Path', Path) then
+    Path := '';
+  PathWithout(Path, Folder, Found);
+  if Found then
+  begin
+    Log(Format('%s is on the user''s PATH already.', [Folder]));
+    exit;
+  end;
+  if Path = '' then
+    Path := Folder
+  else if Path[Length(Path)] = ';' then
+    Path := Path + Folder + ';'
+  else
+    Path := Path + ';' + Folder;
+  if RegWriteExpandStringValue(HKCU, ENVIRONMENT_KEY, 'Path', Path) then
+  begin
+    Log(Format('Added %s to the user''s PATH.', [Folder]));
+    AnnounceEnvironment();
+  end
+  else
+    Log(Format('Could not add %s to the user''s PATH.', [Folder]));
+end;
+
+procedure RemoveFromPath();
+var
+  Path, Rest, Folder: String;
+  Found, Written: Boolean;
+begin
+  Folder := ExpandConstant('{app}');
+  if not RegQueryStringValue(HKCU, ENVIRONMENT_KEY, 'Path', Path) then
+    exit;
+  Rest := PathWithout(Path, Folder, Found);
+  if not Found then
+    exit;
+  if Rest = '' then
+    Written := RegDeleteValue(HKCU, ENVIRONMENT_KEY, 'Path')
+  else
+    Written := RegWriteExpandStringValue(HKCU, ENVIRONMENT_KEY, 'Path', Rest);
+  if Written then
+  begin
+    Log(Format('Took %s out of the user''s PATH.', [Folder]));
+    AnnounceEnvironment();
+  end
+  else
+    Log(Format('Could not take %s out of the user''s PATH.', [Folder]));
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    if WizardIsTaskSelected('addtopath') then
+      AddToPath()
+    else
+      RemoveFromPath();
+end;
+
+// Deletes a file, or a folder with everything in it. A link, to a file or to a folder, is removed as a link:
+// what it leads to is never entered, so nothing outside the folder being removed is touched.
+procedure RemoveEntry(const Path: String; Attributes: LongWord);
+var
+  Found: TFindRec;
+begin
+  if Attributes and FILE_ATTRIBUTE_DIRECTORY = 0 then
+  begin
+    if not DeleteFile(Path) then
+      Log('Could not delete ' + Path);
+    exit;
+  end;
+  // Nested rather than joined with and, so a link's folder is never listed whatever the script's evaluation.
+  if Attributes and FILE_ATTRIBUTE_REPARSE_POINT = 0 then
+  begin
+    if FindFirst(AddBackslash(Path) + '*', Found) then
+    begin
+      try
+        repeat
+          if (Found.Name <> '.') and (Found.Name <> '..') then
+            RemoveEntry(AddBackslash(Path) + Found.Name, Found.Attributes);
+        until not FindNext(Found);
+      finally
+        FindClose(Found);
+      end;
+    end;
+  end;
+  if not RemoveDir(Path) then
+    Log('Could not remove ' + Path);
+end;
+
+// The speech models Skald downloaded, which take gigabytes: the folder models in Skald's own folder under
+// AppData\Local (crates/skald-core/src/paths.rs), and nothing beside it, so the history and the state stay.
+procedure RemoveModels();
+var
+  Models: String;
+  Found: TFindRec;
+begin
+  Models := ExpandConstant('{localappdata}\Skald\models');
+  if not FindFirst(Models, Found) then
+    exit;
+  FindClose(Found);
+  Log('Removing the speech models in ' + Models + '.');
+  RemoveEntry(Models, Found.Attributes);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   case CurUninstallStep of
     usUninstall: CloseSkald();
-    usPostUninstall: ForgetLoginItem();
+    usPostUninstall:
+      begin
+        ForgetLoginItem();
+        RemoveFromPath();
+        RemoveModels();
+      end;
   end;
 end;

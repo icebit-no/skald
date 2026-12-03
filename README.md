@@ -33,11 +33,10 @@ the cursor is, in bokmål or nynorsk. For macOS, Windows and Linux. Free and ope
 
 ## Install
 
-0.1.0 is the first release. Until it is out, its pre-releases are on the
-[releases page](https://github.com/icebit-no/skald/releases): for macOS a disk image (from `v0.1.0-rc.4`) and a
-zip, for Windows a zip, and for Linux a tarball.
+The files are on the [releases page](https://github.com/icebit-no/skald/releases): for macOS a disk image and a
+zip, for Windows a zip, and for Linux a tarball, with their checksums in `SHA256SUMS`.
 
-| System | From 0.1.0 |
+| System | How |
 |---|---|
 | macOS, Apple Silicon | `Skald-X.Y.Z.dmg` from the releases page: open it and drag Skald onto Applications. Or `brew install --cask icebit-no/tap/skald`, or the zip |
 | Windows | `scoop bucket add icebit https://github.com/icebit-no/scoop-bucket`, then `scoop install icebit/skald`, or the zip; winget comes later |
@@ -78,11 +77,10 @@ Helsing Thomas
 
 ## Status
 
-Pre-release: 0.1.0, the first release, follows the pre-releases on the
-[releases page](https://github.com/icebit-no/skald/releases). Thomas has dictated with Skald on macOS every day
+0.1.0 is the first release, after five pre-releases. Thomas has dictated with Skald on macOS every day
 since 28 November 2026, and it is tried on Omarchy 4.5 and on Windows 11 with an NVIDIA RTX GPU, where a few points
 are still to be seen ([#57](https://github.com/icebit-no/skald/issues/57)). From the release after 0.1.0, Skald
-updates itself where no package manager installed it ([D-99](docs/decisions.md)). [docs/plan.md](docs/plan.md)
+updates itself where no package manager installed it ([D-99](docs/decisions.md)), and Windows gets an installer. [docs/plan.md](docs/plan.md)
 has the details.
 
 ## Build from source

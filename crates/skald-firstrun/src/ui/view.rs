@@ -4,24 +4,27 @@
 use std::rc::Rc;
 use std::time::Duration;
 
+use gpui_kit::base::RadioGroup;
 use gpui_kit::base::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, Div, Entity, FocusHandle, FontWeight, Render, Subscription,
-    Task, Window, div, px, relative,
+    AnyElement, Axis, ClickEvent, Context, Div, Entity, FocusHandle, FontWeight, Render,
+    Subscription, Task, Window, div, px, relative,
 };
 use skald_ui::Palette;
-use skald_ui::look;
+use skald_ui::look::{self, focus_ring};
 
-use super::controls::{self, OnClick, SMALL_SIZE, TEXT_SIZE};
+use super::controls::{self, OnChoose, OnClick, SMALL_SIZE, TEXT_SIZE};
 use super::{CloseWindow, OnAction};
 use crate::action::{Action, Permission};
 use crate::download::DownloadView;
 use crate::format;
 use crate::model::{FirstRunModel, PermissionChecks, Permissions, Platform, TestDictation};
+use crate::model_list::{self, ModelRow};
 use crate::permissions::{self, PermissionRow};
-use crate::steps::{Footer, Step};
+use crate::steps::{self, Footer, Step};
 use crate::test_step::{TestView, field_placeholder};
+use crate::welcome;
 
 pub(super) const KEY_CONTEXT: &str = "SkaldFirstRun";
 
@@ -198,6 +201,10 @@ impl FirstRunView {
 
     fn go_to(&self, step: Step, cx: &Context<Self>) -> OnClick {
         self.on_click(cx, move |view, window, cx| {
+            // Going on from the welcome step, by any way, is what writes its choices.
+            if view.step == Step::Welcome && step != Step::Welcome {
+                view.send(Action::WelcomeDone, cx);
+            }
             view.step = step;
             view.focus_field_for_test(window, cx);
             cx.notify();
@@ -237,29 +244,22 @@ impl FirstRunView {
                     .text_color(p.text)
                     .child(say.pick("Velkommen til Skald", "Velkomen til Skald")),
             )
-            .child(controls::quiet(
-                say.pick(
-                    "Tre steg, så er Skald klar: last ned talemodellen, gi tilgang og prøv.",
-                    "Tre steg, så er Skald klar: last ned talemodellen, gi tilgang og prøv.",
-                ),
-                p,
-            ))
+            .child(controls::quiet(steps::intro(&self.model), p))
     }
 
-    /// The band along the top: the wordmark, and the three steps as tabs.
+    /// The band along the top: the wordmark, and the steps as tabs.
     fn step_bar(&self, p: &Palette, cx: &Context<Self>) -> Div {
         let say = self.model.language;
         let mut steps = div().flex().gap(px(2.0));
-        for (index, step) in Step::ALL.into_iter().enumerate() {
+        for (index, step) in Step::shown(&self.model).into_iter().enumerate() {
             let current = step == self.step;
-            // The same in nynorsk.
-            let label = format!("Steg {} av 3: {}", step.number(), step.label(say));
+            let label = steps::spoken(step, &self.model);
             let go = self.go_to(step, cx);
             steps = steps.child(
                 controls::step_tab(
                     ("step", index),
                     controls::step_marker(
-                        step.number(),
+                        step.number(&self.model),
                         step.is_done(&self.model, &self.permissions),
                         current,
                         p,
@@ -275,7 +275,155 @@ impl FirstRunView {
         look::band(p).child(steps)
     }
 
-    fn model_step(&self, p: &Palette, cx: &Context<Self>) -> Vec<AnyElement> {
+    fn welcome_step(&self, p: &Palette, cx: &Context<Self>) -> Vec<AnyElement> {
+        let say = self.model.language;
+        let start_at_login = self
+            .model
+            .welcome
+            .is_none_or(|welcome| welcome.start_at_login);
+        let languages = controls::segmented(
+            "language",
+            welcome::LANGUAGES.map(|(language, label)| (label, language == say)),
+            p,
+            |index| {
+                let (language, _) = welcome::LANGUAGES[index];
+                self.sending(Action::Language(language), cx)
+            },
+        );
+        let login = controls::checkbox_row(
+            "start-at-login",
+            welcome::login_label(say),
+            start_at_login,
+            p,
+            self.sending(Action::StartAtLogin(!start_at_login), cx),
+        );
+        vec![
+            controls::heading(welcome::language_heading(say), p).into_any_element(),
+            controls::quiet(welcome::language_help(say), p).into_any_element(),
+            languages.into_any_element(),
+            controls::heading(welcome::login_heading(say), p)
+                .pt(px(8.0))
+                .into_any_element(),
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.0))
+                .child(login)
+                .child(controls::quiet(welcome::login_help(say), p).pl(px(24.0)))
+                .into_any_element(),
+            controls::note(welcome::later(say), p)
+                .mt(px(8.0))
+                .into_any_element(),
+        ]
+    }
+
+    /// The models to choose between, as a radio group: the arrow keys move the choice, Tab stops at the
+    /// chosen one. While a download runs none can be chosen.
+    fn model_list(&self, p: &Palette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let say = self.model.language;
+        let rows = model_list::rows(&self.model);
+        let size = rows.len();
+        let focus = controls::focus_handles("model-choice", size, window, cx);
+        let ids: Vec<&'static str> = rows.iter().map(|row| row.id).collect();
+        let choose: OnChoose = {
+            let send = cx.listener(move |view, index: &usize, _, cx| {
+                if let Some(id) = ids.get(*index)
+                    && *id != view.model.model.id
+                    && view.model.can_choose_model()
+                {
+                    view.send(Action::ChooseModel(id), cx);
+                }
+            });
+            std::rc::Rc::new(move |index, window, cx| send(&index, window, cx))
+        };
+        let group = RadioGroup::new("model-choice")
+            .axis(Axis::Vertical)
+            .aria_label(say.pick("Talemodell", "Talemodell"))
+            .flex()
+            .flex_col()
+            .rounded(px(5.0))
+            .border_1()
+            .border_color(p.line)
+            .bg(p.surface)
+            .children(
+                rows.iter()
+                    .enumerate()
+                    .map(|(index, row)| self.model_option(index, size, row, &focus, &choose, p)),
+            );
+        let mut list = div().flex().flex_col().gap(px(6.0)).child(group);
+        if !self.model.can_choose_model() {
+            list = list.child(controls::quiet(model_list::locked_note(say), p));
+        }
+        list.into_any_element()
+    }
+
+    fn model_option(
+        &self,
+        index: usize,
+        size: usize,
+        row: &ModelRow,
+        focus: &std::rc::Rc<[FocusHandle]>,
+        choose: &OnChoose,
+        p: &Palette,
+    ) -> impl IntoElement {
+        let pp = *p;
+        let label = format!("{}, {}", row.name, row.line);
+        let colour = if row.enabled || row.selected {
+            p.text
+        } else {
+            p.faint
+        };
+        controls::radio_option(
+            "model-choice",
+            index,
+            size,
+            row.selected,
+            row.enabled,
+            label,
+            focus,
+            choose,
+        )
+        .flex()
+        .items_center()
+        .gap(px(10.0))
+        .min_h(px(44.0))
+        .px(px(12.0))
+        .py(px(5.0))
+        .when(index > 0, |option| option.border_t_1().border_color(p.line))
+        .when(row.enabled && !row.selected, |option| {
+            option.cursor_pointer()
+        })
+        .focus_visible(move |style| style.shadow(focus_ring(&pp)))
+        .child(look::radio(row.selected, row.enabled, p))
+        .child(
+            div()
+                .flex_1()
+                .min_w(px(0.0))
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.0))
+                        .child(div().text_color(colour).child(row.name))
+                        .when(row.beta, |name| name.child(controls::tag("beta", p))),
+                )
+                .child(
+                    div()
+                        .text_size(px(SMALL_SIZE))
+                        .text_color(p.quiet)
+                        .child(row.line.clone()),
+                ),
+        )
+    }
+
+    fn model_step(
+        &self,
+        p: &Palette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let say = self.model.language;
         let card_info = &self.model.model;
         let view = DownloadView::of(&self.model.download, card_info, say);
@@ -293,7 +441,7 @@ impl FirstRunView {
                     )
                     .child(controls::tag(card_info.licence, p))
                     .child(div().flex_1())
-                    .child(controls::quiet(format::bytes(card_info.size), p)),
+                    .child(controls::quiet(format::size(card_info.size), p)),
             )
             .child(controls::quiet(card_info.credit_in(say), p));
 
@@ -342,17 +490,14 @@ impl FirstRunView {
 
         let intro = say.pick(
             "Skald gjenkjenner talen din her på maskinen. Modellen lastes ned én gang, og ingenting \
-             sendes fra maskinen.",
+             sendes fra maskinen. Du kan bytte senere under Innstillinger › Talemodell.",
             "Skald kjenner att talen din her på maskina. Modellen blir lasta ned éin gong, og \
-             ingenting blir sendt frå maskina.",
+             ingenting blir sendt frå maskina. Du kan byte seinare under Innstillingar › Talemodell.",
         );
         let mut elements = vec![
-            controls::heading(
-                say.pick("Last ned talemodellen", "Last ned talemodellen"),
-                p,
-            )
-            .into_any_element(),
+            controls::heading(say.pick("Velg talemodell", "Vel talemodell"), p).into_any_element(),
             controls::quiet(intro, p).into_any_element(),
+            self.model_list(p, window, cx),
             card.into_any_element(),
             controls::quiet(card_info.origin_in(say), p).into_any_element(),
         ];
@@ -606,7 +751,7 @@ impl FirstRunView {
         let say = self.model.language;
         let footer = Footer::of(self.step, &self.model, &self.permissions);
         let mut buttons = div().flex().gap(px(8.0));
-        if let Some(previous) = self.step.previous() {
+        if let Some(previous) = self.step.previous(&self.model) {
             buttons = buttons.child(controls::button(
                 "back",
                 say.pick("Tilbake", "Tilbake"),
@@ -616,7 +761,7 @@ impl FirstRunView {
                 self.go_to(previous, cx),
             ));
         }
-        if let Some(next) = self.step.next() {
+        if let Some(next) = self.step.next(&self.model) {
             buttons = buttons.child(controls::button(
                 "next",
                 say.pick("Neste", "Neste"),
@@ -664,7 +809,8 @@ impl Render for FirstRunView {
         let p = Palette::for_window(window, cx);
         self.style_field(&p, cx);
         let content = match self.step {
-            Step::Model => self.model_step(&p, cx),
+            Step::Welcome => self.welcome_step(&p, cx),
+            Step::Model => self.model_step(&p, window, cx),
             Step::Permissions => self.permissions_step(&p, cx),
             Step::Test => self.test_step(&p, window, cx),
         };

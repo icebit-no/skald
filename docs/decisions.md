@@ -5,6 +5,88 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-104 — The first run lets a new user choose Skriftspråk, start at login and the model; login is ticked there
+
+2026-12-03, Thomas (choosing the model, bokmål or nynorsk and start at login in the first run, after installing
+0.1.1 on Windows); Claude (the welcome step, who sees it, when its choices are written, the login box ticked in the
+window only, the model list's words, and how the system's language is read), from the lead's brief.
+
+**What.** The first-run window gets a step before «Talemodell», «Velkommen», with «Skriftspråk» (Bokmål, Nynorsk)
+and «Start Skald ved innlogging». «Talemodell» lists the four models Settings lists, in its order, so a user can
+take a smaller one before anything downloads. NB-Whisper Large stays chosen unless the configuration names another.
+Each row gives the size and a plain word for speed and one for how the model hears. Choosing one writes `model`,
+and «Last ned» fetches it.
+
+**Who sees the welcome.** Only a user who has never run Skald: no configuration file, and nothing of any model in
+the models folder, whole, partial or unchecked. Anyone upgrading has one or the other, so they see the three
+steps as before and are not asked what they already set. The check is made at start, before the window opens; it
+needs no marker file of its own.
+
+**When the welcome's choices are written.** When the user goes on from the step, by «Neste» or by another step in
+the band, both are written in one write, through the same code `skald config set` runs while no Skald runs
+(`skald_control::Offline`). Once the test has started the loop, they go through the running Skald as Generelt's
+do. Until then they are the window's: the window's words switch to the language picked at once. Each click is
+not written as it comes, as Settings writes it:
+
+- the box is ticked by default, so the window would otherwise show a choice the file did not hold until the user
+  touched it;
+- a user who quits on the first step has chosen nothing, and leaves nothing behind;
+- the step is a page in a sequence, and going on is where a choice is made.
+
+The model is written as it is chosen, since what the step shows and «Last ned» fetches follow from it. Going back
+to the welcome and on again writes it again. Choices equal to what the file holds write nothing (D-19), so a user
+who keeps bokmål and unticks the box may meet the welcome once more if they quit before any model is on disk.
+
+**Start at login, ticked in the window only.** Someone who installs a dictation tool and goes through its setup
+wants it there when they log in, so the box is ticked. A user who never sees the window, because they set Skald up
+through `skald` or a file, keeps the configuration's default, off, so nothing registers a login item without a
+person having seen the choice. The setting takes effect as Generelt's does: the loop applies `start_at_login` when
+it starts, which is when the test asks for it or the window is done. On a Mac that registers Skald.app as its own
+login item (SMAppService), and a `skald` outside an app bundle says it cannot. On Windows it writes the Run key,
+and on Linux its autostart entry.
+
+**Which language is proposed.** Nynorsk when the system's preferred languages name Norwegian Nynorsk (`nn`) before
+any other Norwegian (`nb`, `no`), bokmål otherwise. Norwegian is all Skald writes, so a Mac set to English with
+nynorsk further down its list gets nynorsk. The list comes from `sys-locale` 0.3.2, one call (`get_locales`). It
+reads CoreFoundation's preferred languages on a Mac, `GetUserPreferredUILanguages` on Windows and the locale
+variables on Linux, and needs only libc. It was in the tree on Linux already through GPUI's text layout. On macOS
+and Windows it is the one crate added. Reading the three systems by hand would have meant two new sets of
+bindings for one list.
+
+**The model list's words.** The site and Settings have Skald's measurement of all four models on one nynorsk set:
+
+| Model | ms per second of speech, M4 Pro | Word errors | Download |
+|---|---|---|---|
+| NB-Whisper Large | 147 | 12.8 % | 3.1 GB |
+| NB-Whisper Large Q5 | 137 | 12.8 % | 1.1 GB |
+| NB-ASR Bokfink | 29 | 10.8 % | 0.85 GB |
+| Nordlyd 1.7B | 56 | 8.8 % | 2.19 GB |
+
+The download is the same on every machine, so it is shown as a number, «3,1 GB», as Settings and the site give it.
+The milliseconds were measured on one Mac's graphics card. A PC on its processor may take ten times as long, so
+only their order is said: «tar lengst tid», «raskest», «rask». No processor has been measured. The order is the one
+to expect there too, since Bokfink is the smallest model and NB-Whisper works through a whole 30-second window for
+every take. The word errors do not depend on the machine, but they are one person's voice through three
+microphones. A user who reads «12,8 %» beside the default reads a promise, so they are said in words that claim
+no more than Settings and the decisions do. NB-Whisper Large is «best på engelske lånord» (D-95), Q5 «hører like
+godt» (D-97), Bokfink «hører godt» (fewer word errors than NB-Whisper on the set) and Nordlyd «best på avstand»
+(D-95). Nordlyd's overall lead is not claimed, as Settings does not claim it.
+
+**The window.** It is 680 pt wide, from 620, so the band holds the wordmark and four steps; it can be made no
+narrower than 640. The list is a radio group with Settings' behaviour: the arrow keys move the choice, Tab stops
+at the chosen row, and a screen reader reads each row by its name and its line. While a download runs no other
+model can be chosen, and a line under the list says to stop the download first, so nothing is fetched for a model
+no longer chosen. The welcome's segments and checkbox are the settings window's controls. Every text is a bokmål
+and nynorsk pair (D-66).
+
+Evidence: the tests in `crates/skald-firstrun/src/welcome.rs`, `model_list.rs`, `model.rs`, `steps.rs`,
+`format.rs` and `ui/controls.rs`, `crates/skald/src/app.rs` (who is welcomed, and what the list says is on disk)
+and `shell.rs` (the welcome's choices written as `skald config set` writes them, and nothing for the defaults). The
+example `cargo run -p skald-firstrun --example firstrun` shows the welcome, and `--welcomed`, `--upgrade` and
+`--downloaded` the other steps. A debug Skald in a scratch folder with only `hold_key = "f13"` in its
+configuration opened on «Talemodell» with three steps and the list. Changed: [design.md](design.md) (First run),
+[plan.md](plan.md) M2.
+
 ## D-103 — Skald for Windows also ships as a setup, the site's download for Windows; the zip stays
 
 2026-12-03, Thomas (a setup, `Skald-X.Y.Z-setup.exe`, from 0.1.1, beside the zip, which stays for Scoop, winget and

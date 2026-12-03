@@ -1,23 +1,28 @@
 //! The window's controls in the windows' shared look (skald-ui, Linosnitt): gpui-kit's headless button,
-//! progress bar and text input, the steps' markers and the boxes a step is laid out in.
+//! checkbox, radio button, progress bar and text input, the steps' markers and the boxes a step is laid out
+//! in.
 
+use std::rc::Rc;
 use std::time::Duration;
 
 use gpui_kit::base::input::{Input, InputState};
-use gpui_kit::base::{Button, Progress};
+use gpui_kit::base::{Button, Checkbox, Progress, Radio};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Animation, AnimationExt, App, ClickEvent, Div, ElementId, Entity, Focusable, FontWeight,
-    SharedString, Window, div, px, relative,
+    Animation, AnimationExt, App, ClickEvent, Div, ElementId, Entity, FocusHandle, Focusable,
+    FontWeight, KeyDownEvent, SharedString, Window, div, px, relative,
 };
 
 use crate::button::ButtonSpec;
 use skald_ui::Palette;
-use skald_ui::look::{self, Kind};
+use skald_ui::look::{self, Kind, focus_ring};
 
 pub(crate) use skald_ui::look::{SMALL_SIZE, TEXT_SIZE, heading, tag, warning};
 
 pub(crate) type OnClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+/// Choosing an option of a radio group, by its place among the options.
+pub(crate) type OnChoose = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
 pub(crate) fn button(
     id: impl Into<ElementId>,
@@ -169,4 +174,140 @@ pub(crate) fn step_tab(
     palette: &Palette,
 ) -> Button {
     look::tab(id, marker, label, selected, palette).accessibility_label(accessibility)
+}
+
+/// A choice of several as a row of segments, the chosen one gold, as Skriftspråk is in Settings. Each is a
+/// button: Tab reaches it, and Space or Enter chooses it.
+pub(crate) fn segmented(
+    id: &'static str,
+    options: impl IntoIterator<Item = (&'static str, bool)>,
+    palette: &Palette,
+    on_choose: impl Fn(usize) -> OnClick,
+) -> Div {
+    div().flex().child(
+        look::segments(palette).children(options.into_iter().enumerate().map(
+            |(index, (label, selected))| {
+                let on_click = on_choose(index);
+                look::segment((id, index), label, selected, index == 0, palette)
+                    .on_click(move |event, window, cx| on_click(event, window, cx))
+            },
+        )),
+    )
+}
+
+/// A checkbox with its label; Space toggles it, and the label is what a screen reader reads.
+pub(crate) fn checkbox_row(
+    id: impl Into<ElementId>,
+    label: &'static str,
+    checked: bool,
+    palette: &Palette,
+    on_click: OnClick,
+) -> Checkbox {
+    let p = *palette;
+    Checkbox::new(id)
+        .checked(checked)
+        .accessibility_label(label)
+        .on_change(move |_, event, window, cx| on_click(event, window, cx))
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .py(px(2.0))
+        .rounded(px(3.0))
+        .cursor_pointer()
+        .focus_visible(move |style| style.shadow(focus_ring(&p)))
+        .child(look::check_box(checked, palette))
+        .child(div().text_color(palette.text).child(label))
+}
+
+/// Where an arrow key moves the choice in a radio group of `size` options: Down and Right to the next, Up
+/// and Left to the previous, round from the last to the first, as in Settings.
+pub(crate) fn arrow_step(key: &str, index: usize, size: usize) -> Option<usize> {
+    if size == 0 {
+        return None;
+    }
+    match key {
+        "down" | "right" => Some((index + 1) % size),
+        "up" | "left" => Some((index + size - 1) % size),
+        _ => None,
+    }
+}
+
+/// A focus handle for each option of the radio group `id`, kept from frame to frame, so the arrow keys can
+/// take the focus to the option they choose.
+pub(crate) fn focus_handles(
+    id: &'static str,
+    size: usize,
+    window: &mut Window,
+    cx: &mut App,
+) -> Rc<[FocusHandle]> {
+    (0..size)
+        .map(|index| {
+            window
+                .use_keyed_state(
+                    ElementId::named_usize(format!("{id}-focus"), index),
+                    cx,
+                    |_, cx| cx.focus_handle(),
+                )
+                .read(cx)
+                .clone()
+        })
+        .collect()
+}
+
+/// One option of a radio group with the group's behaviour, as Settings' radio groups have it: a click,
+/// Space or Enter chooses it; an arrow key chooses the next or the previous and takes the focus there; Tab
+/// stops only at the chosen one. A screen reader reads `label` with its place among the options. While
+/// `enabled` is false nothing chooses it.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn radio_option(
+    id: &'static str,
+    index: usize,
+    size: usize,
+    selected: bool,
+    enabled: bool,
+    label: impl Into<SharedString>,
+    focus: &Rc<[FocusHandle]>,
+    on_choose: &OnChoose,
+) -> Radio {
+    let click = on_choose.clone();
+    let step = on_choose.clone();
+    let handles = focus.clone();
+    Radio::new((id, index))
+        .checked(selected)
+        .disabled(!enabled)
+        .set_position(index + 1, size)
+        .accessibility_label(label)
+        .track_focus(&focus[index])
+        .tab_stop(selected)
+        .on_change(move |_, _, window, cx| {
+            if enabled {
+                click(index, window, cx);
+            }
+        })
+        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            let held = &event.keystroke.modifiers;
+            if !enabled || held.control || held.alt || held.platform || held.shift {
+                return;
+            }
+            if let Some(next) = arrow_step(&event.keystroke.key, index, size) {
+                cx.stop_propagation();
+                window.focus(&handles[next], cx);
+                step(next, window, cx);
+            }
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_arrows_walk_a_radio_group_round() {
+        assert_eq!(arrow_step("down", 0, 4), Some(1));
+        assert_eq!(arrow_step("down", 3, 4), Some(0));
+        assert_eq!(arrow_step("up", 0, 4), Some(3));
+        assert_eq!(arrow_step("left", 2, 4), Some(1));
+        assert_eq!(arrow_step("space", 2, 4), None);
+        assert_eq!(arrow_step("down", 0, 0), None);
+    }
 }

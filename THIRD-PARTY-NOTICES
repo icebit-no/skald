@@ -980,7 +980,7 @@ MIT License: 465 crates
       Copyright (c) 2020 Chad Brokaw
   syn 3.0.10 [Linux], offered under MIT OR Apache-2.0
       by David Tolnay
-  sys-locale 0.3.2 [Linux], offered under MIT OR Apache-2.0
+  sys-locale 0.3.2, offered under MIT OR Apache-2.0
       Copyright (c) 2021 1Password
   sysinfo 0.31.4 [Windows, Linux]
       Copyright (c) 2015 Guillaume Gomez

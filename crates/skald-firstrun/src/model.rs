@@ -4,10 +4,11 @@
 use std::fmt;
 
 use skald_core::config::{HoldKey, Language};
-use skald_models::{Model, Status};
+use skald_models::{MODELS, Model, Status};
 
 use crate::download::Download;
 use crate::format;
+use crate::welcome::Welcome;
 
 /// What the window shows of the app's work. The app keeps one, changes it as the download and the test
 /// move on, and hands it to the window each time.
@@ -18,6 +19,12 @@ pub struct FirstRunModel {
     /// app hands the model again when it changes, and the window is drawn in it at once.
     pub language: Language,
     pub hold_key: HoldKey,
+    /// The step before the model, with Skriftspråk and start at login, for a user who has never run Skald;
+    /// `None` for one who has, so they are not asked again (D-104).
+    pub welcome: Option<Welcome>,
+    /// The models the model step offers, in the registry's order.
+    pub models: Vec<ModelOption>,
+    /// The chosen model, which the configuration names and «Last ned» fetches.
     pub model: ModelCard,
     pub download: Download,
     pub test: TestDictation,
@@ -49,12 +56,16 @@ pub fn no_vulkan(say: Language) -> &'static str {
 }
 
 impl FirstRunModel {
-    /// For this machine, with the default hold key.
+    /// For this machine, with the default hold key, offering every model Skald can download, none of them
+    /// downloaded but `model` as `status` says.
     pub fn new(model: ModelCard, status: Status) -> Self {
+        let models = ModelOption::all(|option| (option.id == model.id).then_some(status));
         Self {
             platform: Platform::CURRENT,
             language: Language::default(),
             hold_key: HoldKey::default(),
+            welcome: None,
+            models,
             model,
             download: Download::from_status(status),
             test: TestDictation::NotStarted,
@@ -66,6 +77,61 @@ impl FirstRunModel {
     /// The model is in place and checked, and every permission is granted: Skald can take dictation.
     pub fn ready(&self, permissions: &Permissions) -> bool {
         self.download == Download::Ready && permissions.granted(self.platform)
+    }
+
+    /// The user chose another model in the model step: its card, and its download as `status`, what the
+    /// models folder holds of it, says. The model chosen before keeps whether it is downloaded.
+    pub fn choose_model(&mut self, model: ModelCard, status: Status) {
+        let ready = self.download == Download::Ready;
+        let (before, now) = (self.model.id, model.id);
+        for option in &mut self.models {
+            if option.id == before {
+                option.downloaded = ready;
+            }
+            if option.id == now {
+                option.downloaded = status == Status::Ready;
+            }
+        }
+        self.model = model;
+        self.download = Download::from_status(status);
+    }
+
+    /// Another model can be chosen: none is being downloaded, so nothing is fetched for a model no longer
+    /// chosen.
+    pub fn can_choose_model(&self) -> bool {
+        !self.download.is_running()
+    }
+}
+
+/// A model the model step offers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelOption {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub size: u64,
+    /// Shown as «beta» beside its name, as in Settings.
+    pub beta: bool,
+    /// In place and checked.
+    pub downloaded: bool,
+}
+
+impl ModelOption {
+    /// Every model Skald can download, in the registry's order, with what the models folder holds of each
+    /// as `status` says; `None` counts as nothing.
+    pub fn all(status: impl Fn(&Model) -> Option<Status>) -> Vec<Self> {
+        MODELS
+            .iter()
+            .filter_map(|model| {
+                let file = model.file()?;
+                Some(Self {
+                    id: model.id,
+                    name: model.name,
+                    size: file.size,
+                    beta: model.beta,
+                    downloaded: status(model) == Some(Status::Ready),
+                })
+            })
+            .collect()
     }
 }
 
@@ -163,9 +229,11 @@ impl Permissions {
     }
 }
 
-/// The model as step one presents it.
+/// The chosen model as the model step presents it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelCard {
+    /// What the configuration names it by.
+    pub id: &'static str,
     pub name: &'static str,
     /// In bytes.
     pub size: u64,
@@ -184,6 +252,7 @@ impl ModelCard {
     pub fn of(model: &Model) -> Option<Self> {
         let file = model.file()?;
         Some(Self {
+            id: model.id,
             name: model.name,
             size: file.size,
             licence: model.licence,
@@ -288,6 +357,7 @@ mod tests {
     #[test]
     fn the_card_carries_the_registrys_name_size_licence_and_credit() {
         let card = whisper();
+        assert_eq!(card.id, "nb-whisper-large");
         assert_eq!(card.name, "NB-Whisper Large");
         assert_eq!(card.size, 3_095_033_483);
         assert_eq!(card.licence, "Apache-2.0");
@@ -342,6 +412,57 @@ mod tests {
             skald_core::nynorsk_check::assert_nynorsk(&card.origin_in(Language::Nynorsk));
             skald_core::nynorsk_check::assert_nynorsk(card.credit_in(Language::Nynorsk));
         }
+    }
+
+    #[test]
+    fn every_model_skald_downloads_is_offered_and_the_chosen_one_says_what_is_here() {
+        let model = FirstRunModel::new(whisper(), Status::Ready);
+        let offered: Vec<_> = model
+            .models
+            .iter()
+            .map(|option| (option.id, option.beta, option.downloaded))
+            .collect();
+        assert_eq!(
+            offered,
+            [
+                ("nb-whisper-large", false, true),
+                ("nb-whisper-large-q5", false, false),
+                ("nb-asr-bokfink", true, false),
+                ("nordlyd", true, false),
+            ]
+        );
+        assert_eq!(model.models[2].size, 850_423_648);
+        assert!(model.welcome.is_none(), "asked for only by the app");
+    }
+
+    #[test]
+    fn choosing_another_model_takes_its_card_and_what_of_it_is_here() {
+        let mut model = FirstRunModel::new(whisper(), Status::Ready);
+        let q5 = ModelCard::of(skald_models::find("nb-whisper-large-q5").unwrap()).unwrap();
+        model.choose_model(q5, Status::Partial { received: 40 });
+        assert_eq!(model.model.id, "nb-whisper-large-q5");
+        assert_eq!(model.download, Download::Stopped { received: 40 });
+        assert!(
+            model.models[0].downloaded,
+            "the model chosen before stays downloaded"
+        );
+        assert!(!model.models[1].downloaded);
+
+        model.choose_model(whisper(), Status::Ready);
+        assert_eq!(model.download, Download::Ready);
+        assert!(!model.models[1].downloaded, "a stopped download is not one");
+    }
+
+    #[test]
+    fn no_other_model_can_be_chosen_while_one_downloads() {
+        let mut model = FirstRunModel::new(whisper(), Status::Missing);
+        assert!(model.can_choose_model());
+        model.download.start(model.model.size);
+        assert!(!model.can_choose_model());
+        model.download.stopping();
+        assert!(!model.can_choose_model(), "until the download has stopped");
+        model.download = Download::Stopped { received: 10 };
+        assert!(model.can_choose_model());
     }
 
     #[test]

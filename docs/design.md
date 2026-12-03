@@ -520,21 +520,71 @@ overlay's hint, the menu and the first run's test name the key set: ⌘ drawn, a
 
 ## First run
 
-1. Download the chosen model at a pinned revision, with size, progress and SHA-256: NB-Whisper Large, NbAiLab's
-   own `ggml-model.bin`, unless the configuration names another. NB-Whisper Large Q5 is NbAiLab's own
-   `ggml-model-q5_0.bin` from the same repository; NB-ASR Bokfink and Nordlyd 1.7B are GGUFs converted from
-   NbAiLab's weights and kept in `icebit-app/nb-asr-bokfink02-gguf` and
+1. For a user who has never run Skald, a welcome: Skriftspråk and start at login (D-104).
+2. Choose the model and download it at a pinned revision, with size, progress and SHA-256: NB-Whisper Large,
+   NbAiLab's own `ggml-model.bin`, unless the configuration names another or the user chooses another.
+   NB-Whisper Large Q5 is NbAiLab's own `ggml-model-q5_0.bin` from the same repository; NB-ASR Bokfink and
+   Nordlyd 1.7B are GGUFs converted from NbAiLab's weights and kept in `icebit-app/nb-asr-bokfink02-gguf` and
    `icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf` on Hugging Face. Silero VAD (MIT, 1.2 MB) ships inside the app and is credited with the other notices; it is not downloaded.
-2. Permissions: Microphone, and on macOS Accessibility «for tasten og innsettingen». macOS asks for the
+3. Permissions: Microphone, and on macOS Accessibility «for tasten og innsettingen». macOS asks for the
    microphone with Skald's reason: «Skald tar opp det du sier mens du dikterer, og gjør det om til tekst på
    maskinen. Ingenting sendes fra maskinen.»
-3. A test: «Hold høyre ⌘ og si "Hei, dette er en prøve"».
+4. A test: «Hold høyre ⌘ og si "Hei, dette er en prøve"».
 
-The window, «Kom i gang med Skald», shows the steps as «Talemodell», «Tilganger» and «Prøv» and opens on the
-first one not done, so on «Talemodell» whenever the chosen model is missing at start. The user may go on while the
-model downloads. The model shows its name, size, licence and credit, where its file is downloaded from and the
-SHA-256 it is checked against, then «Last ned», the progress with speed and time left and «Avbryt», «Fortsett» after a stop, and a
-plain reason with «Prøv igjen» after an error. Each permission shows its state, with «Gi tilgang» while the
+The window, «Kom i gang med Skald», shows the steps as «Velkommen», «Talemodell», «Tilganger» and «Prøv», and
+opens on the first one not done, so on «Talemodell» whenever the chosen model is missing at start. «Velkommen»
+is there only for a user who has never run Skald: one with no configuration file and nothing of any model in the
+models folder. Anyone upgrading has one or the other, sees the three other steps as before, and is never asked
+again. Over every step stands «Velkommen til Skald» and a line that counts the steps: «Fire steg, så er Skald
+klar: velg skriftspråk, last ned talemodellen, gi tilgang og prøv.», or «Tre steg …» without the welcome. The
+window is wide enough for the band to hold the wordmark and four steps.
+
+«Velkommen» holds «Skriftspråk», with «Det du dikterer, blir skrevet på bokmål eller nynorsk, og Skald bruker det
+samme i menyen og vinduene.» and Bokmål and Nynorsk as segments, as in Generelt. Nynorsk is chosen when the
+system's preferred languages name Norwegian Nynorsk (`nn`) before any other Norwegian, so a system in English
+with nynorsk further down its list gets nynorsk too; bokmål otherwise. Picking one turns the window's words at
+once, its title with them. Under «Oppstart», «Start Skald ved innlogging» is a checkbox with «Da er Skald klar når
+du har logget inn.» under it. It is ticked in this window, while the configuration's default stays off for a user
+who never sees it. Last comes «Begge kan endres senere under Innstillinger › Generelt.» The two choices are the
+window's until the user goes on from the step, by «Neste» or by another step in the band. Then both are written
+to the configuration in one write, as Generelt and `skald config set` write them. Going back and on again writes
+them again; closing the window on the step writes nothing. Start at login takes effect when the loop starts, as
+the setting does, and on a Mac only for Skald.app. The segments are buttons Tab reaches, and the checkbox
+toggles with Space; a screen reader reads each by its words. In nynorsk the step is «Velkomen»: «Fire steg, så
+er Skald klar: vel skriftspråk, …», «Det du dikterer, blir skrive på bokmål eller nynorsk, og Skald brukar det
+same i menyen og vindauga.», «Då er Skald klar når du har logga inn.» and «Begge kan endrast seinare under
+Innstillingar › Generelt.»
+
+«Talemodell» is headed «Velg talemodell» and opens with «Skald gjenkjenner talen din her på maskinen. Modellen
+lastes ned én gang, og ingenting sendes fra maskinen. Du kan bytte senere under Innstillinger › Talemodell.» It
+lists the models Settings' Talemodell lists, in the same order, as a radio group: NB-Whisper Large, chosen unless
+the configuration names another, NB-Whisper Large Q5, and NB-ASR Bokfink and Nordlyd 1.7B, each marked «beta».
+Each row's quiet line gives the model's size, then a plain word for its speed and one for how it hears:
+
+| Model | Line |
+|---|---|
+| NB-Whisper Large | «3,1 GB · tar lengst tid · best på engelske lånord» |
+| NB-Whisper Large Q5 | «1,1 GB · tar lengst tid · hører like godt» |
+| NB-ASR Bokfink | «0,85 GB · raskest · hører godt» |
+| Nordlyd 1.7B | «2,2 GB · rask · best på avstand» |
+
+Once a model is here its line says «lastet ned» after the size. The words come from Skald's own measurement of
+the four on one nynorsk set (research/nordlyd.md, research/nb-whisper-quant.md) and claim no more than Settings'
+rows do. The milliseconds per second of speech were measured on one Mac's graphics card, and the word errors
+belong to one person's voice. Shown as numbers, either would read as a promise for every machine, so only their
+order is said. In nynorsk the lines read «tek lengst tid», «høyrer like godt», «raskast», «høyrer godt» and «lasta
+ned».
+
+Choosing a model, with the mouse, Space or the arrow keys, writes it to the configuration at once, as `skald
+config set model` would, and the step then shows that model: what of it is on disk, and «Last ned» for it. Tab
+stops at the chosen row, and a screen reader reads each row by its name and its line. While a download runs no
+other model can be chosen, and «Avbryt nedlastingen for å velge en annen modell.» («Avbryt nedlastinga for å
+velje ein annan modell.») stands under the list; a model downloaded before stays on disk when another is chosen.
+Under the list the chosen model shows its name, size, licence and credit, then «Last ned», the progress with
+speed and time left and «Avbryt», «Fortsett» after a stop, and a plain reason with «Prøv igjen» after an error.
+Under that box comes where its file is downloaded from and the SHA-256 it is checked against.
+
+The user may go on while the model downloads. Each permission shows its state, with «Gi tilgang» while the
 system can still ask and «Åpne Systeminnstillinger» once it has refused, and is read again when the window
 comes back to the front and each second while one is missing. Skald has no Dock icon and is not in the app
 switcher, so the window comes back to the front by itself when a permission is granted and when the system's

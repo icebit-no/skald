@@ -89,6 +89,11 @@ The binary joins them.
       window while the model or a permission is missing; Silero VAD inside the binary; start at login through
       SMAppService; `skald bench`. Built in #26; in Thomas's daily use since 2026-11-28 (#22).
 - [x] First run: model download with progress (pinned revision, SHA-256), permissions, a test dictation.
+- [ ] First run's choices (D-104, Thomas, 2026-12-03): a welcome step for a user who has never run Skald, with
+      Skriftspråk, nynorsk proposed where the system names Norwegian Nynorsk first, and «Start Skald ved
+      innlogging», ticked there; the model step lists the four models with size and a word for speed and one
+      for how each hears, and the one chosen is written and downloaded. Built in the pull request that adds
+      D-104; ticked once Thomas has gone through it from a fresh install on Windows.
 - [x] `skald` command line over a local socket only the user can open; `--json` on every command; writes the
       configuration file directly when the app is not running.
 - [x] Claude skill in `packaging/skills/skald/`, installed with `skald skill install`; `skald mcp`.

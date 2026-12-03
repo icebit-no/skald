@@ -37,8 +37,9 @@ fn window_title(say: Language) -> &'static str {
     say.pick("Kom i gang med Skald", "Kom i gang med Skald")
 }
 
-const WINDOW_SIZE: (f32, f32) = (620.0, 620.0);
-const MIN_SIZE: (f32, f32) = (540.0, 540.0);
+/// Wide enough for the band to hold the wordmark and four steps, the welcome among them (D-104).
+const WINDOW_SIZE: (f32, f32) = (680.0, 640.0);
+const MIN_SIZE: (f32, f32) = (640.0, 540.0);
 
 impl FirstRunWindow {
     /// `on_action` runs once the window's own update is done, so it may hand the window a new model at

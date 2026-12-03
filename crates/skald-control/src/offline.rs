@@ -15,13 +15,14 @@ use skald_core::vocabulary::Prompt;
 use crate::protocol::{Error, ErrorCode, Tokens};
 use crate::skald::{Machine, Microphones, Model, Skald, TakeCommand, Took, Transcribed};
 
-pub(crate) struct Offline<'a> {
+/// Skald's files while no Skald is running: what `skald` works on when it finds no socket.
+pub struct Offline<'a> {
     paths: &'a Paths,
     machine: &'a dyn Machine,
 }
 
 impl<'a> Offline<'a> {
-    pub(crate) fn new(paths: &'a Paths, machine: &'a dyn Machine) -> Self {
+    pub fn new(paths: &'a Paths, machine: &'a dyn Machine) -> Self {
         Self { paths, machine }
     }
 

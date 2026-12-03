@@ -32,6 +32,7 @@
 pub mod about;
 mod action;
 pub mod agents;
+mod config_file;
 pub mod general;
 pub mod history;
 mod model;
@@ -41,5 +42,6 @@ pub mod vocabulary;
 mod words;
 
 pub use action::{Action, Change};
+pub use config_file::BrokenConfig;
 pub use model::{Compute, HyprlandConfig, Microphones, ModelState, SettingsModel, TokenCounter};
 pub use ui::{SettingsWindow, Tab};

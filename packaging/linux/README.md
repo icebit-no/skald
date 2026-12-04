@@ -44,8 +44,11 @@ gives the `curl` line when it is missing.
 «Start Skald ved innlogging» (`skald config set start_at_login true`) writes an autostart entry,
 `~/.config/autostart/skald.desktop`, which desktops that follow the autostart specification start at login,
 as Hyprland does when uwsm runs it. A compositor that ignores autostart entries starts Skald from its own
-configuration instead; for Hyprland that is `exec-once = skald`, and in Omarchy's Lua configuration
-`o.launch_on_start("skald")` in `~/.config/hypr/autostart.lua`, as Omarchy's template there shows.
+configuration instead; for Hyprland that is `exec-once = skald --login`, and in Omarchy's Lua configuration
+`o.launch_on_start("skald --login")` in `~/.config/hypr/autostart.lua`, as Omarchy's template there shows.
+`--login` tells Skald that the desktop started it, so it shows only its item in the panel; started from a
+launcher or a terminal without it, Skald opens its settings window, and started again while it runs, it brings
+that window forward (D-106).
 
 A Skald from the release tarball updates itself where its binary lies in a `bin` folder you can write,
 outside `/usr`: `~/.local/bin/skald`, or the unpacked tarball's own `usr/bin/skald`. With «Oppdater Skald

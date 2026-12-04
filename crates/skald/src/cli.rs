@@ -5,6 +5,8 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use crate::start::Started;
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Options {
     /// Every file in this one folder instead of the system's own (`Paths::in_one_folder`), as for tests.
@@ -15,6 +17,9 @@ pub(crate) struct Options {
     pub(crate) verbose: bool,
     /// Dictation in the terminal alone, without the overlay and the menu bar item, as for debugging.
     pub(crate) terminal: bool,
+    /// Who started the app, as an argument Skald gives itself says: `--login` from what starts it at login,
+    /// `--restarted` or `--updated` from its own restart (D-106). They are left out of the help.
+    pub(crate) started: Started,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,6 +55,10 @@ pub(crate) fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Invocati
         let Some(flag) = arg.to_str() else {
             return Err(format!("Forstår ikke argumentet {}.", arg.display()));
         };
+        if let Some(started) = Started::from_argument(flag) {
+            options.started = started;
+            continue;
+        }
         let mut path = |name: &str| {
             args.next()
                 .map(PathBuf::from)
@@ -209,6 +218,7 @@ mod tests {
             vad: Some(PathBuf::from("v.gguf")),
             verbose: true,
             terminal: true,
+            started: Started::AtLogin,
         };
         let args = [
             "--dir",
@@ -216,6 +226,7 @@ mod tests {
             "--model",
             "m.bin",
             "-v",
+            "--login",
             "--terminal",
             "--vad",
             "v.gguf",
@@ -227,6 +238,32 @@ mod tests {
                 verbose: true,
                 ..Options::default()
             }))
+        );
+    }
+
+    #[test]
+    fn the_arguments_skald_gives_itself_say_who_started_it_and_stay_out_of_the_help() {
+        for (argument, started) in [
+            ("--login", Started::AtLogin),
+            ("--restarted", Started::ByItself),
+            ("--updated", Started::ToUpdate),
+        ] {
+            assert_eq!(
+                parse(&[argument]),
+                Ok(Invocation::Dictate(Options {
+                    started,
+                    ..Options::default()
+                }))
+            );
+            assert!(!help("F13", None).contains(argument), "{argument}");
+        }
+        assert_eq!(
+            parse(&[]),
+            Ok(Invocation::Dictate(Options {
+                started: Started::ByUser,
+                ..Options::default()
+            })),
+            "a start with none is the user's"
         );
     }
 

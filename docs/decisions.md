@@ -88,6 +88,86 @@ skald-settings --example settings -- --tab om --updating idle --switch-off` show
 «Oppdater nå». No test touches the network. Changed: [design.md](design.md) (Settings, New versions, Command
 line), [plan.md](plan.md) M6, the skill, the README.
 
+## D-106 — Skald shows the settings window when the user starts it, and stays quiet when the system does
+
+2026-12-04, Thomas (on Windows he started Skald from the Start menu and «nothing happened»: only the tray icon
+came, and he did not see it; the user's start should show, the system's start at login should not, a second
+start should bring the window forward, and «Start på nytt» should come back on Om); Claude (how each system's
+start is told, the arguments, the second start's hand-over), from the lead's brief.
+
+**What.** The user's start opens the settings window on Generelt as the item appears: the Start menu, a
+shortcut, Finder, Launchpad, Spotlight, a launcher, `skald` in a terminal without `--terminal`, and the Windows
+setup's «Start Skald». The first-run window, when that start needs it, opens in the settings window's place and
+is not followed by it. The system's start at login shows only the item, as before. Started again while it runs,
+the running Skald opens its settings window, or brings it forward on the tab it shows, or brings the first-run
+window forward while that is open; the second process ends with exit status 0. A Mac does the same when Skald.app
+is opened while it runs. After «Start på nytt» Skald comes back on Om; after the restart it makes by itself when
+idle it comes back quiet. A start that cannot be told counts as the user's. This is how Dropbox, Slack and
+Discord behave on Windows, and most menu bar apps on a Mac.
+
+**Telling the system's start.**
+
+- *Windows.* Skald writes its own Run value, so it gives itself an argument there: `"…\skald.exe" --login`.
+  At every start the loop compares the value with the one it would write and writes it again when they differ
+  (already so for an exe that moved), so a value 0.1.x wrote without the argument gets it at the first start of
+  this version while start at login is on, and a login start before that shows the window once. The setup
+  (D-103) writes no Run value: start at login is Skald's setting alone. Its uninstaller deleted the value only
+  when it named the installed exe exactly, so it now takes the value with or without ` --login`, and
+  `check-setup.ps1` plants the new form.
+- *Linux.* The autostart entry's `Exec` ends in ` --login`, and an entry written before is rewritten at start
+  the same way. The README gives `exec-once = skald --login` and `o.launch_on_start("skald --login")` for a
+  compositor that ignores autostart. A user who wrote those lines before has no argument there and sees the
+  window at login until they add it; Skald does not edit the compositor's configuration.
+- *macOS.* SMAppService's `mainAppService` registers the app itself and takes no arguments, and a LaunchAgent
+  would put Skald under «Allow in the Background» instead of «Open at Login». macOS opens a login item with an
+  open-application Apple event whose `keyAEPropData` parameter is the enumeration `keyAELaunchedAsLogInItem`
+  (AERegistry.h); Finder, the Dock, Spotlight and `open` send the event without it. GPUI runs Skald's start inside
+  `applicationDidFinishLaunching:`, where that event is still the current one: measured on this Mac (macOS 26)
+  with a probe app opened by `open`, whose current event there was `aevt`/`oapp` with no property. Whether a
+  login launch through `SMAppService.mainApp` carries the mark is reported both ways. RoamRun checked it by hand
+  with a real logout and login on 2026-11-25 (https://github.com/mh-mobile/RoamRun/pull/270) and found the mark;
+  TokenTracker's report of no event at all (https://github.com/xiufengsun/TokenTracker/issues/989) read the mark
+  as an attribute (`attributeDescriptor(forKeyword:)`), where it is a parameter, so its check never matched any
+  launch. Skald reads the parameter. No login item was registered on this Mac to try it; Thomas's first login
+  with this build tells, and if the mark is missing, Skald shows the window at login, the side the brief chose
+  for a start it cannot tell.
+
+**Skald's own restart.** It gives the new build its own arguments without how the old one was started, and adds
+`--updated` after «Start på nytt», which opens Om, or `--restarted` after an idle restart, which shows nothing. A
+staged build that a quit missed and that takes this one's place at start is given this start's own: `--login`
+stays a login start. On a Mac such a start has not read its launch event yet (that comes once AppKit runs), so a
+login start that swaps a missed update at start comes back showing Generelt, once; it needs a quit that failed
+to swap and a login before the next start. The three arguments are left out of `skald --help`, as Skald's own.
+
+**The second start.** The instance lock says another Skald runs. The second process then sends one new request on
+the socket, `{"command":"show"}`, and ends; no command or MCP tool sends it, since showing a window is not a
+setting. The running app shows its window on the main thread. `skald --terminal` has no window, so it answers
+`not_running` and the second start says «Skald kjører allerede …» as before, with exit status 1; so does a
+Skald running 0.1.x, which does not know the request, and one whose socket is not up yet in the first second of
+its start. A quiet second start, `--login` or `--restarted`, asks nothing. On Windows the foreground belongs to
+the process the user just started, so the second process calls `AllowSetForegroundWindow(ASFW_ANY)` before it
+asks; GPUI's own activation then brings the window forward. On a Mac opening Skald.app while it runs does not
+start a second process: LaunchServices sends the running one a reopen event, which GPUI passes on while no
+window of the app shows. A probe app measured that the menu bar item's own windows do not count there
+(`hasVisibleWindows` false with two `NSStatusBarWindow`s showing), and the overlay removes its window between
+takes, so a reopen with no settings window open reaches Skald.
+
+**Left as it was.** While the first-run window is open and its test has not started the loop, neither the
+instance lock nor the socket is held, so a second start then opens a second first-run window, as before this
+change.
+
+Evidence: the tests in `crates/skald/src/start.rs` (what each start shows, the arguments a restart gives),
+`cli.rs` (the arguments read, and kept out of the help), `login.rs` (an open event built with and without the mark,
+a service item and a reopen event), `windows/login.rs` and `linux/login.rs` (`--login` written, a 0.1.x entry
+written again), `app.rs` (the second start shows the running Skald's window through its socket, a quiet start
+asks nothing, a Skald in the terminal or gone refuses), `shell.rs` (the tab each start opens) and
+`crates/skald-control/src/protocol.rs` (the request's line). On this Mac with a test Skald in a folder of its
+own: a start from the terminal opened Generelt, `--login` opened nothing, a second start opened the window and
+brought it in front of another app's, `--updated` opened Om, and a test bundle opened with `open` read as the
+user's start and showed the first-run window alone; screenshots in `~/skald-sketches/2026-12-04/start/`.
+Changed: [design.md](design.md) (Menu, Updating itself, the Windows setup), [plan.md](plan.md) M2,
+`packaging/linux/README.md`, `packaging/windows/skald.iss` and `check-setup.ps1`.
+
 ## D-105 — «Se etter ny versjon nå» asks GitHub at once, with the switch off too; the settings window opens taller
 
 2026-12-03, Thomas (a button in Om that checks for a new version at once and says what came of it; the settings

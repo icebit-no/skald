@@ -2,12 +2,15 @@
 //! folder, which desktops that follow the autostart specification start at login, as Hyprland does when
 //! uwsm runs it. A compositor that ignores autostart starts Skald from its own configuration instead, as
 //! with Hyprland's `exec-once` (packaging/linux). The entry names the binary that wrote it, so one left by a
-//! binary that has since moved is written again at the next start.
+//! binary that has since moved is written again at the next start. The binary is given `--login`, so a Skald
+//! the desktop starts at login stays quiet (D-106). An entry without it, as older Skalds wrote, is written
+//! again with it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::say::Line;
+use crate::start;
 
 const ENTRY: &str = "skald.desktop";
 
@@ -60,9 +63,10 @@ fn apply_in(folder: &Path, executable: &Path, wanted: bool) -> Option<Line> {
 
 fn entry(executable: &Path) -> String {
     format!(
-        "[Desktop Entry]\nType=Application\nName=Skald\nComment=Norsk tale til tekst\nExec={}\n\
+        "[Desktop Entry]\nType=Application\nName=Skald\nComment=Norsk tale til tekst\nExec={} {}\n\
          Terminal=false\nNoDisplay=true\n{MARK}\n",
-        exec_argument(&executable.to_string_lossy())
+        exec_argument(&executable.to_string_lossy()),
+        start::LOGIN
     )
 }
 
@@ -107,7 +111,7 @@ mod tests {
         assert_eq!(apply_in(&folder, skald, true), Some(Line::LoginItemOn));
         let entry = fs::read_to_string(folder.join(ENTRY)).unwrap();
         assert!(entry.starts_with("[Desktop Entry]\n"), "{entry}");
-        assert!(entry.contains("\nExec=/usr/bin/skald\n"), "{entry}");
+        assert!(entry.contains("\nExec=/usr/bin/skald --login\n"), "{entry}");
         assert_eq!(
             apply_in(&folder, skald, true),
             None,
@@ -125,6 +129,28 @@ mod tests {
         assert_eq!(apply_in(&folder, skald, false), Some(Line::LoginItemOff));
         assert!(!folder.join(ENTRY).exists());
         assert_eq!(apply_in(&folder, skald, false), None);
+    }
+
+    #[test]
+    fn an_entry_skald_0_1_wrote_without_the_argument_is_written_again_with_it() {
+        let scratch = Scratch::new("login-before");
+        let folder = scratch.0.join("autostart");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(
+            folder.join(ENTRY),
+            format!(
+                "[Desktop Entry]\nType=Application\nName=Skald\nComment=Norsk tale til tekst\n\
+                 Exec=/usr/bin/skald\nTerminal=false\nNoDisplay=true\n{MARK}\n"
+            ),
+        )
+        .unwrap();
+        let skald = Path::new("/usr/bin/skald");
+        assert_eq!(apply_in(&folder, skald, true), Some(Line::LoginItemOn));
+        assert!(
+            fs::read_to_string(folder.join(ENTRY))
+                .unwrap()
+                .contains("\nExec=/usr/bin/skald --login\n")
+        );
     }
 
     #[test]

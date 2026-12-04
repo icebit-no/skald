@@ -175,7 +175,8 @@ foreach ($file in $kept) {
 }
 # A Windows where nothing has ever started at login has no Run key yet.
 if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
-Set-ItemProperty $run -Name Skald -Value "`"$exe`""
+# As Skald writes it (crates/skald/src/windows/login.rs, D-106).
+Set-ItemProperty $run -Name Skald -Value "`"$exe`" --login"
 # Files an update of Skald's own adds, which the uninstaller's log does not name.
 foreach ($file in 'ggml-cpu-added.dll', 'added-by-an-update.txt') { Set-Content (Join-Path $app $file) 'an update''s' }
 # The settings and the history, which stay; made here only where Skald has not written them, and then empty.

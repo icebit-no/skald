@@ -302,6 +302,23 @@ On Linux the item is a StatusNotifierItem, which Waybar shows: the rune in bone,
 desktops have, with the same dots. A click on it opens the menu. The pinned microphone is marked «festet» in
 words, since the menu there has no pin, and the menu has no shortcuts and no tooltips.
 
+**Starting (D-106).** Skald shows that it started when the user starts it. Opened from the Start menu, a
+shortcut, Finder, Launchpad, Spotlight or a launcher, or as `skald` in a terminal without `--terminal`, it opens
+the settings window on Generelt as its item appears. When the first-run window opens on that start, it opens in
+the settings window's place, not beside it, and the settings window does not follow it. When the system starts
+Skald at login, only the item appears. Started again while it runs, the running Skald opens its settings window
+on Generelt, or brings it to the front on the tab it shows, and brings the first-run window to the front instead
+while that is open. The second start then ends, and says «Skald kjører allerede, og innstillingene er åpnet
+der.» in its terminal. On a Mac, opening Skald.app while it runs does the same. A start Skald cannot tell counts
+as the user's, so nobody is left wondering whether Skald started.
+
+Skald tells the system's start by what started it. On Windows the Run entry it writes for start at login runs
+`skald.exe --login`, and on Linux the autostart entry's `Exec` gives `--login`; an entry Skald wrote before,
+without it, is written again with it at the next start while start at login is on. Hyprland's `exec-once` and
+Omarchy's `o.launch_on_start` give `skald --login` the same way (packaging/linux). A Mac's login item takes no
+arguments, so there Skald reads the mark macOS gives the launch event of a login item (`keyAELaunchedAsLogInItem`)
+as it finishes launching. `--login` is Skald's own argument and is left out of `skald --help`.
+
 ## Settings
 
 | Tab | Holds |
@@ -535,15 +552,18 @@ The new version takes the old one's place, never while a take runs:
   - no keyboard or mouse input to the machine for 10 minutes;
   - no Skald window open, no model downloading or loading, and the overlay not showing.
 
-A Linux desktop that cannot tell how long its user has been away gets no idle restart. Skald comes back as it
-was: its item in the menu bar or notification area, no window opened, and start at login unchanged. The
-terminal says «Skald er oppdatert til 0.1.1.» on the first start of the new version.
+A Linux desktop that cannot tell how long its user has been away gets no idle restart. After «Start på nytt»,
+in Om or the menu, Skald comes back with the settings window open on Om, so the user sees the new version
+(D-106). After the restart it makes by itself when idle, it comes back as it was: its item in the menu bar or
+notification area, and no window opened. A swap at the next start keeps what that start shows ([Menu](#menu),
+Starting). Start at login stays as it was. The terminal says «Skald er oppdatert til 0.1.1.» on the first start
+of the new version.
 
 **The Windows setup (D-103).** From 0.1.1 Windows has a setup beside the zip, `Skald-X.Y.Z-setup.exe`, the site's
 download for Windows. It installs the zip's files for the user alone in `%LOCALAPPDATA%\Programs\Skald`, with no
 administrator prompt and no folder to choose, adds «Skald» to the Start menu (to the desktop only where the user
 ticks it) and an entry «Skald» to Settings › Apps, offers «Legg skald til i PATH», ticked, and ends with «Start
-Skald» ticked. It speaks bokmål, as Inno Setup's own Norwegian is. A newer setup installs in place, and closes a
+Skald» ticked, which is the user's start ([Menu](#menu), Starting). It speaks bokmål, as Inno Setup's own Norwegian is. A newer setup installs in place, and closes a
 Skald that runs from that folder first by Skald's own quit. The uninstaller does the same, removes the folder, the
 shortcut, the entry, start at login and the folder on the PATH, and deletes the speech models in
 `%LOCALAPPDATA%\Skald\models`, which take gigabytes. It says so, and that the settings and the history stay, in

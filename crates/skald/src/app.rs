@@ -11,9 +11,13 @@
 //! settings window, the command line or the file, that model loads the same way in place of the one in use,
 //! once it is downloaded and checked; until then the one in use stays. The command line's socket answers
 //! for as long as the loop runs.
+//!
+//! Who started Skald decides whether the settings window opens as the screen appears (D-106): it does for the
+//! user's start, and the system's start at login leaves only the item. A Skald started while another runs
+//! asks that one, over its socket, to show its window, and ends.
 
 #[cfg(any(unix, windows))]
-use skald_control::{BindError, Server, Serving};
+use skald_control::{BindError, Client, Request, Server, Serving};
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -36,7 +40,7 @@ use crate::cli::Options;
 use crate::control::{Control, Settings, computes_on_vulkan};
 use crate::dictation::{Dictation, Microphones, SystemMicrophones, microphone_order};
 use crate::events::{Ending, Event, MicrophoneList};
-use crate::files::{self, ConfigFile};
+use crate::files::{self, ConfigFile, LockError};
 use crate::keys;
 use crate::login;
 use crate::models::{self, ModelFiles};
@@ -46,6 +50,7 @@ use crate::say::{Exit, Line, Printer, report_lines};
 use crate::shell;
 use crate::signals;
 use crate::sounds::{Chime, Player};
+use crate::start::{Shows, Started};
 use crate::update::{self, AtStart};
 
 /// The longest the loop waits for a key before it looks at everything else.
@@ -194,15 +199,22 @@ fn run_app(options: Options) -> Result<(), Exit> {
     let paths = files::paths(options.dir.as_deref())?;
     let lock = paths.state_file().with_extension("lock");
     update::wait_for_the_one_before(&lock);
-    // Only a Skald that runs alone touches its build; beside another, it stops at the loop's own lock.
-    let alone = files::lock(&lock);
-    let target = match alone.as_ref().map(|_| update::at_start(&printer)) {
+    // Only a Skald that runs alone touches its build; beside another, it hands over to that one.
+    let alone = match files::lock(&lock) {
+        Err(LockError::Held) => return hand_over(&paths, options.started, &printer),
+        alone => alone,
+    };
+    let target = match alone
+        .as_ref()
+        .map(|_| update::at_start(&printer, options.started))
+    {
         Ok(AtStart::Replaced) => return Ok(()),
         Ok(AtStart::Updatable(target)) => Some(target),
         Ok(AtStart::Fixed) | Err(_) => None,
     };
     drop(alone);
     let first_run = first_run(&options, &paths)?;
+    let started = options.started;
     let (events, inbox) = async_channel::unbounded();
     let launcher = Launcher {
         options,
@@ -220,7 +232,29 @@ fn run_app(options: Options) -> Result<(), Exit> {
             }
         }
     };
-    shell::run(start, launcher, inbox, paths, printer, target)
+    shell::run(start, launcher, inbox, paths, printer, target, started)
+}
+
+/// Skald was started while another Skald runs (D-106). A start the user made asks the running one to show
+/// its window, says so in the terminal and ends; a quiet start, as at login, asks nothing. Where the running
+/// Skald shows no window, as one in a terminal, or does not answer on its socket yet, it says that Skald
+/// runs already.
+fn hand_over(paths: &Paths, started: Started, printer: &Printer) -> Result<(), Exit> {
+    if started.shows() == Shows::Nothing {
+        return Err(Exit::AlreadyRunning);
+    }
+    // This process was started by the user, so Windows lets it give the running Skald the foreground.
+    #[cfg(windows)]
+    crate::windows::foreground::allow_others();
+    let shown = Client::connect(&paths.socket())
+        .ok()
+        .flatten()
+        .is_some_and(|mut running| running.send(&Request::Show).is_ok());
+    if !shown {
+        return Err(Exit::AlreadyRunning);
+    }
+    printer.say(Line::ShownByRunning);
+    Ok(())
 }
 
 /// The first-run window's model when the configured model or a permission is missing (docs/design.md,
@@ -1033,6 +1067,78 @@ mod tests {
             );
             in_use = taken;
         }
+        serving.stop();
+        worker.finish();
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn a_second_start_by_the_user_has_the_running_skald_show_its_window() {
+        use std::sync::atomic::AtomicUsize;
+
+        let scratch = Scratch::new("app-second-start");
+        let paths = Paths::in_one_folder(&scratch.0);
+        let printer = Printer { verbose: false };
+        assert!(
+            matches!(
+                hand_over(&paths, Started::ByUser, &printer),
+                Err(Exit::AlreadyRunning)
+            ),
+            "a Skald that does not answer on its socket yet"
+        );
+
+        let (events, _) = mpsc::channel();
+        let worker = Worker::spawn(
+            "fake".into(),
+            |_: &str| Ok(FakeModel::new([])),
+            FakeInserter::answering(Ok(Inserted::PreviousRestored)),
+            quiet(),
+            State::default(),
+            paths.state_file(),
+            events,
+        )
+        .unwrap();
+        let settings = Arc::new(Settings::new(Arc::new(Config::default())));
+        let control = Arc::new(Control::new(paths.clone(), settings, worker.handle(), true));
+        let serving = Server::bind(&paths.socket())
+            .unwrap()
+            .serve(control.clone());
+        assert!(
+            matches!(
+                hand_over(&paths, Started::ByUser, &printer),
+                Err(Exit::AlreadyRunning)
+            ),
+            "a Skald in the terminal, with no window to show"
+        );
+
+        let shown = Arc::new(AtomicUsize::new(0));
+        let showing = Arc::clone(&shown);
+        control.show_through(move || {
+            showing.fetch_add(1, Ordering::SeqCst);
+            true
+        });
+        assert!(hand_over(&paths, Started::ByUser, &printer).is_ok());
+        assert_eq!(shown.load(Ordering::SeqCst), 1);
+        for quiet in [Started::AtLogin, Started::ByItself] {
+            assert!(matches!(
+                hand_over(&paths, quiet, &printer),
+                Err(Exit::AlreadyRunning)
+            ));
+        }
+        assert_eq!(
+            shown.load(Ordering::SeqCst),
+            1,
+            "a quiet start asks nothing"
+        );
+
+        control.show_through(|| false);
+        assert!(
+            matches!(
+                hand_over(&paths, Started::ByUser, &printer),
+                Err(Exit::AlreadyRunning)
+            ),
+            "an app that has gone"
+        );
         serving.stop();
         worker.finish();
     }

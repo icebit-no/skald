@@ -94,6 +94,12 @@ The binary joins them.
       innlogging», ticked there; the model step lists the four models with size and a word for speed and one
       for how each hears, and the one chosen is written and downloaded. Built in the pull request that adds
       D-104; ticked once Thomas has gone through it from a fresh install on Windows.
+- [ ] Skald shows that it started (D-106, Thomas, 2026-12-04): the user's start opens the settings window on
+      Generelt, or the first-run window in its place; the system's start at login shows only the item, told by
+      `--login` in the Run entry and the autostart entry and by the login item's mark on a Mac; a second start
+      brings the running Skald's window forward and ends; «Start på nytt» comes back on Om, an idle restart
+      quietly. Built in the pull request that adds D-106; ticked once Thomas has checked it on the Windows PC
+      and on Omarchy, and a login on the Mac has stayed quiet.
 - [x] `skald` command line over a local socket only the user can open; `--json` on every command; writes the
       configuration file directly when the app is not running.
 - [x] Claude skill in `packaging/skills/skald/`, installed with `skald skill install`; `skald mcp`.

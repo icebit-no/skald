@@ -15,6 +15,7 @@ use skald_models::Model;
 use crate::files::{ConfigError, LockError};
 use crate::models::ModelWait;
 use crate::pipeline::{Outcome, Report, Timings};
+use crate::start::Started;
 
 const SETTINGS: &str = "Systeminnstillinger › Personvern og sikkerhet";
 
@@ -142,6 +143,10 @@ pub(crate) enum Line {
     Updated(String),
     /// The loop the first run's test started stopped, and why.
     LoopStopped(String),
+    /// Who started Skald, which decides whether its settings window opens (D-106).
+    Started(Started),
+    /// A second start of Skald had the running one show its window, and ends (D-106).
+    ShownByRunning,
     Stopping,
 }
 
@@ -160,6 +165,7 @@ impl Line {
                 | Line::Seen(_)
                 | Line::Hold(_)
                 | Line::Shortcuts(Shortcuts::Registered { .. } | Shortcuts::NoPortal(_))
+                | Line::Started(_)
         )
     }
 }
@@ -377,6 +383,17 @@ impl fmt::Display for Line {
             }
             Line::Updated(version) => write!(f, "Skald er oppdatert til {version}."),
             Line::LoopStopped(reason) => write!(f, "Dikteringen stoppet: {reason}"),
+            Line::Started(Started::ByUser) => f.write_str("Startet av brukeren."),
+            Line::Started(Started::AtLogin) => f.write_str("Startet ved innlogging."),
+            Line::Started(Started::ByItself) => {
+                f.write_str("Startet på nytt av seg selv med en ny versjon.")
+            }
+            Line::Started(Started::ToUpdate) => {
+                f.write_str("Startet på nytt med en ny versjon fordi du ba om det.")
+            }
+            Line::ShownByRunning => {
+                f.write_str("Skald kjører allerede, og innstillingene er åpnet der.")
+            }
             Line::Stopping => f.write_str("Avslutter …"),
         }
     }

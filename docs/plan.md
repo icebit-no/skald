@@ -171,15 +171,16 @@ left is ticked in #57.
       recording and carving, light and dark, the menu, and the icon back after Explorer restarts.
 - [x] Paste with Ctrl+V, the clipboard put back as it was: seen on the RTX PC (#57), with formatted text, an
       image, a file, Win+V's history and a password manager.
-- [ ] The overlay as a topmost window that takes no focus; a window running as administrator cannot receive the
+- [x] The overlay as a topmost window that takes no focus; a window running as administrator cannot receive the
       paste, and Skald says so; start at login. The pill is drawn on the RTX PC (#43, D-81), and Skald started at
-      login after a restart there (2026-12-02); left for #57: the focus stays and a click reaches the window
-      under the pill, two monitors, «Animation effects» off, and the administrator window.
+      login after a restart there (2026-12-02); the focus staying, a click reaching the window under the pill, two
+      monitors, «Animation effects» off and the administrator window were seen in #57, which closed on 2026-12-02
+      with every check ticked.
 - [ ] Zip and manifest in `icebit-no/scoop-bucket`, a winget manifest, signing through SignPath Foundation.
       The zip and the manifests' templates are in `packaging/windows/` (D-51) and `winget validate` passes
       (#57); the bucket gets its first manifest with `v0.1.0`, and signing waits for Thomas's application to
       SignPath Foundation.
-- [ ] Tested on a real Windows machine with an NVIDIA RTX GPU: most of #57 is seen; ticked when #57 closes.
+- [x] Tested on a real Windows machine with an NVIDIA RTX GPU: #57 closed on 2026-12-02 with every check ticked.
 - [ ] The overlay's System looks like Windows 11: a flyout in acrylic with 8 px corners, Segoe UI Variable,
       key caps in the hint, carving in the system's accent colour (D-92, #98). Built and seen in light mode
       on the RTX PC by Claude; ticked once Thomas has seen it in light and dark mode there.
@@ -226,7 +227,8 @@ Design: [Site](design.md#site).
       PATH, deletes the speech models and keeps the settings and the history (Thomas, 2026-12-03); the site's
       download for Windows. Ticked once Thomas has installed a release's setup on the RTX PC, let it update itself,
       installed a newer setup over it and uninstalled it, with `skald` found in a new terminal before and the
-      models gone after.
+      models gone after. Seen so far (2026-12-04): `Skald-0.1.1-setup.exe` installed on the RTX PC, and that
+      Skald updated itself to 0.1.2.
 - [x] Release check (D-98): while «Se etter nye versjoner» is on, Skald asks GitHub for its newest release 30
       seconds after it starts and then once a day, compares it with this build by semver, and tells of a newer
       one in Om (the package manager's command, or the release's page) with a gold dot on Om's tab and an entry
@@ -250,9 +252,13 @@ Design: [Site](design.md#site).
       the code signature checked, the update staged and swapped in at quit, at the next start, on «Start på
       nytt» or when idle; Om's lines and «Start på nytt», the menu's entry, «Oppdater Skald automatisk» with
       `skald config`, MCP and the skill. Ticked once Thomas has installed Skald from the zip on his Mac,
-      granted it, let it update itself and dictated with its grants intact.
+      granted it, let it update itself and dictated with its grants intact. Seen so far (2026-12-04): 0.1.1 from
+      the disk image found 0.1.2 30 s after a start and staged it beside the bundle; the swap and the grants
+      after it are left.
 - [ ] The swap on Windows and Linux (D-99): the portable folder with its DLLs, and the tarball's files under
-      the binary's prefix. Ticked once Thomas has run the steps on the RTX PC and on Omarchy.
+      the binary's prefix. Ticked once Thomas has run the steps on the RTX PC and on Omarchy. The RTX PC is done:
+      the setup's 0.1.1 found 0.1.2, staged it, and was 0.1.2 after «Start på nytt» (2026-12-04). Omarchy is
+      left.
 - [x] `icebit-no/skald-site`: Astro on Cloudflare Pages, deployed from the site's repository by GitHub Actions
       (D-96). skald.icebit.app answers from Pages since 2026-12-02, with the same pages and headers as
       skald-site.pages.dev. On a 404 Cloudflare adds its bot-detection script, which the content security policy

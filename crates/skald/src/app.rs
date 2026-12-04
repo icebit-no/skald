@@ -238,7 +238,7 @@ fn run_app(options: Options) -> Result<(), Exit> {
 /// Skald was started while another Skald runs (D-106). A start the user made asks the running one to show
 /// its window, says so in the terminal and ends; a quiet start, as at login, asks nothing. Where the running
 /// Skald shows no window, as one in a terminal, or does not answer on its socket yet, it says that Skald
-/// runs already, as before.
+/// runs already.
 fn hand_over(paths: &Paths, started: Started, printer: &Printer) -> Result<(), Exit> {
     if started.shows() == Shows::Nothing {
         return Err(Exit::AlreadyRunning);

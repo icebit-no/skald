@@ -149,7 +149,6 @@ pub enum Output {
     Transcription(Transcription),
     Take(TakeState),
     VersionCheck(VersionCheck),
-    /// The running Skald shows its window.
     Shown,
 }
 

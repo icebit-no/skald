@@ -2,8 +2,8 @@
 //! starts at login and Task Manager lists among the start-up apps. The value names the exe that wrote it, so
 //! one left by an exe that has since moved, as an unpacked zip moved elsewhere, is written again at the next
 //! start. Scoop starts Skald from its `current` folder and winget from one folder per package, so an update
-//! keeps the path. The exe is given `--login`, so a Skald Windows starts at login stays quiet (D-106); a
-//! value written before, without it, is written again the same way.
+//! keeps the path. The exe is given `--login`, so a Skald Windows starts at login stays quiet (D-106). A
+//! value without it, as older Skalds wrote, is written again with it.
 
 use std::ptr::null_mut;
 
@@ -160,12 +160,12 @@ mod tests {
     #[test]
     fn a_value_skald_0_1_wrote_without_the_argument_is_written_again_with_it() {
         let exe = Path::new(r"C:\Users\A\AppData\Local\Programs\Skald\skald.exe");
-        let before = r#""C:\Users\A\AppData\Local\Programs\Skald\skald.exe""#;
+        let without_argument = r#""C:\Users\A\AppData\Local\Programs\Skald\skald.exe""#;
         let command = command_for(exe);
         assert_eq!(
-            step(true, Some(before), &command),
+            step(true, Some(without_argument), &command),
             Step::Write(command.clone())
         );
-        assert_eq!(step(false, Some(before), &command), Step::Remove);
+        assert_eq!(step(false, Some(without_argument), &command), Step::Remove);
     }
 }

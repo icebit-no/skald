@@ -208,7 +208,7 @@ impl Control {
         }
     }
 
-    /// From now on a second start of Skald has the app show its window through `show` (D-106).
+    /// Once given, a second start of Skald has the app show its window through it (D-106).
     pub(crate) fn show_through(&self, show: impl Fn() -> bool + Send + 'static) {
         *self.shows.lock().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(show));
     }

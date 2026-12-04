@@ -4,9 +4,9 @@
 //! never left wondering whether Skald started.
 //!
 //! The system's start is told by an argument Skald writes into what starts it at login: `--login` in the Run
-//! entry on Windows and in the autostart entry on Linux. A Mac's login item takes no arguments; there the launch
-//! event's mark tells it (`login::launched_as_login_item`). Skald's own restart into an update gives the new
-//! build `--updated` when the user asked for it and `--restarted` when it restarted by itself.
+//! entry on Windows and in the autostart entry on Linux. A Mac's login item takes no arguments; there the mark
+//! macOS gives a login item's launch event tells it. Skald's own restart into an update gives the new build
+//! `--updated` when the user asked for it and `--restarted` when it restarted by itself.
 
 use std::ffi::OsString;
 
@@ -17,7 +17,6 @@ pub(crate) enum Started {
     /// start that cannot be told.
     #[default]
     ByUser,
-    /// The system started it at login.
     AtLogin,
     /// Skald restarted itself into a downloaded update while nobody used it (D-99).
     ByItself,
@@ -53,7 +52,6 @@ impl Started {
         }
     }
 
-    /// The start an argument names, if it names one.
     pub(crate) fn from_argument(argument: &str) -> Option<Self> {
         Self::ALL
             .into_iter()

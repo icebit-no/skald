@@ -3,7 +3,8 @@
 //! uwsm runs it. A compositor that ignores autostart starts Skald from its own configuration instead, as
 //! with Hyprland's `exec-once` (packaging/linux). The entry names the binary that wrote it, so one left by a
 //! binary that has since moved is written again at the next start. The binary is given `--login`, so a Skald
-//! the desktop starts at login stays quiet (D-106); an entry written before, without it, is written again.
+//! the desktop starts at login stays quiet (D-106). An entry without it, as older Skalds wrote, is written
+//! again with it.
 
 use std::fs;
 use std::path::{Path, PathBuf};

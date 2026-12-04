@@ -252,8 +252,8 @@ begin
 end;
 
 // Start at login is a value under the user's Run key naming the exe that wrote it, followed by --login, or
-// alone as Skald wrote it before D-106 (crates/skald/src/windows/login.rs); the one naming the installed exe
-// goes with it.
+// alone, as older Skalds wrote it (crates/skald/src/windows/login.rs, D-106); the one naming the installed
+// exe goes with it.
 procedure ForgetLoginItem();
 var
   Command, Exe: String;

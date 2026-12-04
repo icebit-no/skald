@@ -1,6 +1,7 @@
 //! Om: the version, a newer release and how to update to it or how far Skald has come updating itself, the
-//! models and the engine with their licences and who made them, the source, «Se etter nye versjoner» with
-//! «Oppdater Skald automatisk», and «Se etter ny versjon nå» with what came of it (docs/design.md, Settings).
+//! models and the engine with their licences and who made them, the source, one switch for new versions,
+//! «Oppdater Skald automatisk» where Skald updates itself and «Se etter nye versjoner» elsewhere (D-107), and
+//! «Se etter ny versjon nå» with what came of it (docs/design.md, Settings).
 
 use skald_core::config::Language;
 use skald_models::{MODELS, ModelFile};
@@ -23,10 +24,8 @@ pub struct AboutTab {
     pub version: String,
     /// Under the version, while a newer release is known and the switch is on (D-98).
     pub new_version: Option<NewVersion>,
-    /// «Se etter nye versjoner».
-    pub check_for_new_versions: bool,
-    /// «Oppdater Skald automatisk», shown only where Skald can replace itself (D-99).
-    pub update_automatically: Option<bool>,
+    /// The one switch under «Nye versjoner» (D-107).
+    pub switch: Switch,
     /// «Se etter ny versjon nå» is greyed while GitHub has not answered it (D-105).
     pub asking: bool,
     /// Beside «Se etter ny versjon nå»: what came of it, until the window closes.
@@ -49,6 +48,19 @@ pub struct Credit {
     pub file: Option<&'static str>,
 }
 
+/// The one switch under «Nye versjoner»: the one that rules the daily check for how this Skald was installed
+/// (D-107).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Switch {
+    /// «Oppdater Skald automatisk» where Skald updates itself, «Se etter nye versjoner» elsewhere.
+    pub label: &'static str,
+    /// Under it, in the quiet colour of help: what goes on the network, and when.
+    pub help: &'static str,
+    pub on: bool,
+    /// What a click changes: the key that rules the daily check here, turned the other way.
+    pub toggle: Change,
+}
+
 /// What Om says of a release newer than this build (D-98).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewVersion {
@@ -63,6 +75,9 @@ pub enum Update {
     Command(&'static str),
     /// The release's page on GitHub, where Skald cannot tell that a package manager installed it.
     Page(String),
+    /// «Oppdater nå», where Skald updates itself and has not started downloading the release: the switch is
+    /// off, and the user found it by hand (D-107).
+    Now,
     /// Nothing to do while Skald downloads the release.
     Wait,
     /// «Start på nytt», once the release is downloaded and staged.
@@ -74,33 +89,47 @@ pub fn new_versions_heading(say: Language) -> &'static str {
     say.pick("Nye versjoner", "Nye versjonar")
 }
 
-/// Under the heading, in the quiet colour of help: what the check sends, and to whom.
-pub fn new_versions_help(say: Language) -> &'static str {
-    say.pick(
-        "Én gang om dagen spør Skald GitHub om det er kommet en ny versjon. GitHub ser spørsmålet og \
-         IP-adressen din; ingenting annet sendes.",
-        "Ein gong om dagen spør Skald GitHub om det har kome ein ny versjon. GitHub ser spørsmålet og \
-         IP-adressa di; ingenting anna blir sendt.",
-    )
-}
-
+/// The switch where Skald does not update itself, because a package manager does or it cannot replace
+/// itself.
 pub fn check_label(say: Language) -> &'static str {
     say.pick("Se etter nye versjoner", "Sjå etter nye versjonar")
 }
 
+/// Under «Se etter nye versjoner», in the quiet colour of help: what goes on the network and when, on and off.
+pub fn check_help(say: Language) -> &'static str {
+    say.pick(
+        "Én gang om dagen spør Skald GitHub om det er kommet en ny versjon, og sier fra her og i menyen, \
+         men laster ikke ned noe. Slått av går Skald aldri på nettet av seg selv, bare når du trykker «Se \
+         etter ny versjon nå». GitHub ser spørsmålet og IP-adressen din; ingenting annet sendes.",
+        "Ein gong om dagen spør Skald GitHub om det har kome ein ny versjon, og seier frå her og i menyen, \
+         men lastar ikkje ned noko. Slått av går Skald aldri på nettet av seg sjølv, berre når du trykkjer \
+         «Sjå etter ny versjon no». GitHub ser spørsmålet og IP-adressa di; ingenting anna blir sendt.",
+    )
+}
+
+/// The switch where Skald updates itself.
 pub fn update_label(say: Language) -> &'static str {
     say.pick("Oppdater Skald automatisk", "Oppdater Skald automatisk")
 }
 
-/// Under «Oppdater Skald automatisk», in the quiet colour of help: what it downloads, from where, and when
-/// the new version takes the old one's place.
+/// Under «Oppdater Skald automatisk», in the quiet colour of help: what goes on the network and when, on and
+/// off, and when the new version takes the old one's place.
 pub fn update_help(say: Language) -> &'static str {
     say.pick(
-        "Skald laster ned nye versjoner fra GitHub, sjekker signaturen og bytter til den nye når Skald \
-         starter på nytt, avsluttes eller ikke er i bruk. Ingenting annet sendes.",
-        "Skald lastar ned nye versjonar frå GitHub, sjekkar signaturen og byter til den nye når Skald \
-         startar på nytt, blir avslutta eller ikkje er i bruk. Ingenting anna blir sendt.",
+        "Én gang om dagen spør Skald GitHub om det er kommet en ny versjon, laster den ned, sjekker \
+         signaturen og bytter til den nye når Skald starter på nytt, avsluttes eller ikke er i bruk. Slått \
+         av går Skald aldri på nettet av seg selv, bare når du trykker «Se etter ny versjon nå» eller \
+         «Oppdater nå». GitHub ser spørsmålet, nedlastingen og IP-adressen din; ingenting annet sendes.",
+        "Ein gong om dagen spør Skald GitHub om det har kome ein ny versjon, lastar han ned, sjekkar \
+         signaturen og byter til den nye når Skald startar på nytt, blir avslutta eller ikkje er i bruk. \
+         Slått av går Skald aldri på nettet av seg sjølv, berre når du trykkjer «Sjå etter ny versjon no» \
+         eller «Oppdater no». GitHub ser spørsmålet, nedlastinga og IP-adressa di; ingenting anna blir sendt.",
     )
+}
+
+/// Under a release found while «Oppdater Skald automatisk» is off: download it now (D-107).
+pub fn update_now_label(say: Language) -> &'static str {
+    say.pick("Oppdater nå", "Oppdater no")
 }
 
 /// The button that asks GitHub at once, with the switch on or off (D-105).
@@ -135,7 +164,35 @@ pub fn check_answer(check: &CheckByHand, say: Language) -> String {
 /// hand with the check off (D-105). The window turns the switch before the app forgets the release, so a
 /// release the daily check found goes the moment the switch is turned off.
 fn tells_of_release(model: &SettingsModel) -> bool {
-    model.config.check_for_new_versions || model.release_by_hand
+    model.config.checks_daily(model.updating.is_some()) || model.release_by_hand
+}
+
+/// Whether Skald downloads a newer release it knows of: it can replace itself, and «Oppdater Skald
+/// automatisk» is on or «Oppdater nå» was clicked (D-107).
+fn downloads(model: &SettingsModel) -> bool {
+    model.updating.is_some() && (model.config.updates_by_itself() || model.update_by_hand)
+}
+
+/// The switch that rules the daily check for how this Skald was installed (D-107).
+fn switch(model: &SettingsModel) -> Switch {
+    let say = model.config.language;
+    if model.updating.is_some() {
+        let on = model.config.updates_by_itself();
+        Switch {
+            label: update_label(say),
+            help: update_help(say),
+            on,
+            toggle: Change::UpdateAutomatically(!on),
+        }
+    } else {
+        let on = model.config.check_for_new_versions;
+        Switch {
+            label: check_label(say),
+            help: check_help(say),
+            on,
+            toggle: Change::CheckForNewVersions(!on),
+        }
+    }
 }
 
 pub fn restart_label(say: Language) -> &'static str {
@@ -193,7 +250,7 @@ impl AboutTab {
     /// In the interface's language (D-66).
     pub fn of(model: &SettingsModel) -> Self {
         let say = model.config.language;
-        let checking = model.config.check_for_new_versions;
+        let downloading = downloads(model);
         let new_version = match &model.updating {
             Some(Updating::Ready(version)) => Some(NewVersion {
                 line: say.pick(
@@ -202,14 +259,14 @@ impl AboutTab {
                 ),
                 update: Update::Restart,
             }),
-            Some(Updating::Downloading(version)) if checking => Some(NewVersion {
+            Some(Updating::Downloading(version)) if downloading => Some(NewVersion {
                 line: say.pick(
                     format!("Versjon {version} er ute og lastes ned …"),
                     format!("Versjon {version} er ute og blir lasta ned …"),
                 ),
                 update: Update::Wait,
             }),
-            Some(Updating::Failed(version)) if checking => Some(NewVersion {
+            Some(Updating::Failed(version)) if downloading => Some(NewVersion {
                 line: say.pick(
                     format!("Versjon {version} kunne ikke installeres automatisk. Last ned fra GitHub:"),
                     format!("Versjon {version} kunne ikkje installerast automatisk. Last ned frå GitHub:"),
@@ -233,6 +290,13 @@ impl AboutTab {
                             ),
                             update: Update::Command(command),
                         },
+                        None if model.updating.is_some() => NewVersion {
+                            line: say.pick(
+                                format!("Versjon {version} er ute."),
+                                format!("Versjon {version} er ute."),
+                            ),
+                            update: Update::Now,
+                        },
                         None => NewVersion {
                             line: say.pick(
                                 format!("Versjon {version} er ute. Last ned fra GitHub:"),
@@ -246,11 +310,7 @@ impl AboutTab {
         Self {
             version: format!("Versjon {}", model.version),
             new_version,
-            check_for_new_versions: checking,
-            update_automatically: model
-                .updating
-                .as_ref()
-                .map(|_| model.config.update_automatically),
+            switch: switch(model),
             asking: model.checked_by_hand == Some(CheckByHand::Asking),
             answer: model
                 .checked_by_hand
@@ -274,20 +334,17 @@ impl AboutTab {
         }
     }
 
-    /// The switch flipped.
-    pub fn toggle_check(&self) -> Change {
-        Change::CheckForNewVersions(!self.check_for_new_versions)
-    }
-
-    /// «Oppdater Skald automatisk» flipped; `None` where it is not shown.
-    pub fn toggle_update(&self) -> Option<Change> {
-        self.update_automatically
-            .map(|on| Change::UpdateAutomatically(!on))
-    }
-
     /// «Se etter ny versjon nå» clicked; `None` while it is greyed, waiting for GitHub's answer.
     pub fn check_now(&self) -> Option<Action> {
         (!self.asking).then_some(Action::CheckForNewVersion)
+    }
+
+    /// «Oppdater nå» clicked; `None` while Om does not offer it.
+    pub fn update_now(&self) -> Option<Action> {
+        self.new_version
+            .as_ref()
+            .filter(|new_version| new_version.update == Update::Now)
+            .map(|_| Action::UpdateNow)
     }
 
     /// Whether the tab carries the gold dot: a newer release is known while the switch is on or since the
@@ -375,16 +432,16 @@ mod tests {
     #[test]
     fn the_switch_turned_off_hides_the_notice_and_the_dot_and_flips_back_on() {
         let mut model = with_release(Install::Homebrew, Language::Bokmal);
-        model.config.check_for_new_versions = false;
+        model.config.set_check_for_new_versions(false);
         let tab = AboutTab::of(&model);
         assert_eq!(tab.new_version, None);
         assert!(!AboutTab::is_marked(&model));
-        assert_eq!(tab.toggle_check(), Change::CheckForNewVersions(true));
+        assert_eq!(tab.switch.toggle, Change::CheckForNewVersions(true));
 
         let fresh = SettingsModel::default();
-        assert!(AboutTab::of(&fresh).check_for_new_versions, "on by default");
+        assert!(AboutTab::of(&fresh).switch.on, "on by default");
         assert_eq!(
-            AboutTab::of(&fresh).toggle_check(),
+            AboutTab::of(&fresh).switch.toggle,
             Change::CheckForNewVersions(false)
         );
         assert_eq!(AboutTab::of(&fresh).new_version, None, "none known");
@@ -392,14 +449,49 @@ mod tests {
     }
 
     #[test]
-    fn the_switch_and_its_section_are_worded_in_both_standards() {
+    fn where_a_package_manager_updates_skald_the_one_switch_is_the_check() {
+        for install in [
+            Install::Homebrew,
+            Install::Scoop,
+            Install::Winget,
+            Install::Other,
+        ] {
+            for say in [Language::Bokmal, Language::Nynorsk] {
+                let mut model = with_release(install, say);
+                let tab = AboutTab::of(&model);
+                assert_eq!(tab.switch.label, check_label(say));
+                assert_eq!(tab.switch.help, check_help(say));
+                assert!(tab.switch.on);
+                model.config.set_update_automatically(false);
+                assert!(
+                    AboutTab::of(&model).switch.on,
+                    "«Oppdater Skald automatisk» changes nothing where it is not shown"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_check_and_its_section_are_worded_in_both_standards() {
         assert_eq!(check_label(Language::Bokmal), "Se etter nye versjoner");
         assert_eq!(check_label(Language::Nynorsk), "Sjå etter nye versjonar");
         assert_eq!(new_versions_heading(Language::Nynorsk), "Nye versjonar");
-        for say in [Language::Bokmal, Language::Nynorsk] {
-            assert!(new_versions_help(say).contains("GitHub"));
-            assert!(new_versions_help(say).contains("IP-adress"));
-        }
+        assert_eq!(
+            check_help(Language::Bokmal),
+            "Én gang om dagen spør Skald GitHub om det er kommet en ny versjon, og sier fra her og i \
+             menyen, men laster ikke ned noe. Slått av går Skald aldri på nettet av seg selv, bare når du \
+             trykker «Se etter ny versjon nå». GitHub ser spørsmålet og IP-adressen din; ingenting annet \
+             sendes."
+        );
+        assert_eq!(
+            check_help(Language::Nynorsk),
+            "Ein gong om dagen spør Skald GitHub om det har kome ein ny versjon, og seier frå her og i \
+             menyen, men lastar ikkje ned noko. Slått av går Skald aldri på nettet av seg sjølv, berre når \
+             du trykkjer «Sjå etter ny versjon no». GitHub ser spørsmålet og IP-adressa di; ingenting anna \
+             blir sendt."
+        );
+        skald_core::nynorsk_check::assert_nynorsk(check_help(Language::Nynorsk));
+        skald_core::nynorsk_check::assert_nynorsk(check_label(Language::Nynorsk));
     }
 
     fn updating(state: Updating, say: Language) -> SettingsModel {
@@ -464,34 +556,127 @@ mod tests {
         let tab = AboutTab::of(&updating(Updating::Idle, Language::Bokmal));
         assert_eq!(
             tab.new_version.unwrap().update,
-            Update::Page("https://github.com/icebit-no/skald/releases/tag/v0.1.1".into()),
-            "turned off, it is D-98's notice"
+            Update::Now,
+            "known and not downloading: «Oppdater nå»"
         );
     }
 
     #[test]
-    fn the_update_switch_shows_only_where_skald_can_replace_itself() {
+    fn where_skald_updates_itself_the_one_switch_is_oppdater_skald_automatisk() {
+        for say in [Language::Bokmal, Language::Nynorsk] {
+            let mut model = updating(Updating::Idle, say);
+            let tab = AboutTab::of(&model);
+            assert_eq!(tab.switch.label, "Oppdater Skald automatisk");
+            assert_eq!(tab.switch.help, update_help(say));
+            assert!(tab.switch.on, "on by default");
+            assert_eq!(tab.switch.toggle, Change::UpdateAutomatically(false));
+
+            model.config.set_update_automatically(false);
+            let tab = AboutTab::of(&model);
+            assert!(!tab.switch.on);
+            assert_eq!(tab.switch.toggle, Change::UpdateAutomatically(true));
+
+            let mut model = updating(Updating::Idle, say);
+            model.config.set_check_for_new_versions(false);
+            assert!(
+                !AboutTab::of(&model).switch.on,
+                "the check off, set by an agent or an older Skald's file, shows it off"
+            );
+        }
+    }
+
+    #[test]
+    fn with_the_switch_off_a_release_found_by_hand_offers_oppdater_naa() {
+        for (say, label) in [
+            (Language::Bokmal, "Oppdater nå"),
+            (Language::Nynorsk, "Oppdater no"),
+        ] {
+            let mut model = updating(Updating::Idle, say);
+            model.config.set_update_automatically(false);
+            model.release_by_hand = true;
+            model.checked_by_hand = Some(CheckByHand::Newer(v("0.1.1")));
+            let tab = AboutTab::of(&model);
+            assert_eq!(
+                tab.new_version,
+                Some(NewVersion {
+                    line: "Versjon 0.1.1 er ute.".into(),
+                    update: Update::Now,
+                })
+            );
+            assert!(AboutTab::is_marked(&model));
+            assert!(!tab.switch.on, "the switch stays off");
+            assert_eq!(update_now_label(say), label);
+            assert_eq!(tab.update_now(), Some(Action::UpdateNow));
+        }
+        skald_core::nynorsk_check::assert_nynorsk(update_now_label(Language::Nynorsk));
+
         let mut model = updating(Updating::Idle, Language::Bokmal);
-        let tab = AboutTab::of(&model);
-        assert_eq!(tab.update_automatically, Some(true), "on by default");
+        model.config.set_update_automatically(false);
         assert_eq!(
-            tab.toggle_update(),
-            Some(Change::UpdateAutomatically(false))
+            AboutTab::of(&model).new_version,
+            None,
+            "a release the daily check found goes with the switch"
         );
-        model.config.update_automatically = false;
-        assert_eq!(
-            AboutTab::of(&model).toggle_update(),
-            Some(Change::UpdateAutomatically(true))
-        );
-        let homebrew = with_release(Install::Homebrew, Language::Bokmal);
-        assert_eq!(AboutTab::of(&homebrew).update_automatically, None);
-        assert_eq!(AboutTab::of(&homebrew).toggle_update(), None);
     }
 
     #[test]
-    fn a_downloaded_release_waits_for_its_restart_with_the_check_off() {
+    fn oppdater_naa_is_followed_by_the_download_and_start_paa_nytt_with_the_switch_off() {
+        let mut model = updating(Updating::Downloading(v("0.1.1")), Language::Bokmal);
+        model.config.set_update_automatically(false);
+        assert_eq!(
+            AboutTab::of(&model).new_version,
+            None,
+            "a download the switch started goes the moment the switch is turned off"
+        );
+
+        model.release_by_hand = true;
+        model.update_by_hand = true;
+        assert_eq!(
+            AboutTab::of(&model).new_version,
+            Some(NewVersion {
+                line: "Versjon 0.1.1 er ute og lastes ned …".into(),
+                update: Update::Wait,
+            }),
+            "one the user asked for goes on"
+        );
+        assert_eq!(AboutTab::of(&model).update_now(), None);
+
+        model.updating = Some(Updating::Ready(v("0.1.1")));
+        assert_eq!(
+            AboutTab::of(&model).new_version.unwrap().update,
+            Update::Restart
+        );
+
+        model.updating = Some(Updating::Failed(v("0.1.1")));
+        assert_eq!(
+            AboutTab::of(&model).new_version.unwrap().update,
+            Update::Page("https://github.com/icebit-no/skald/releases/tag/v0.1.1".into()),
+            "a download that failed leaves the page, as the switch's does"
+        );
+    }
+
+    #[test]
+    fn oppdater_naa_stands_only_where_skald_updates_itself() {
+        let mut homebrew = with_release(Install::Homebrew, Language::Bokmal);
+        homebrew.config.set_check_for_new_versions(false);
+        homebrew.release_by_hand = true;
+        assert_eq!(
+            AboutTab::of(&homebrew).new_version.unwrap().update,
+            Update::Command("brew upgrade --cask skald")
+        );
+        assert_eq!(AboutTab::of(&homebrew).update_now(), None);
+        let mut page = with_release(Install::Other, Language::Bokmal);
+        page.release_by_hand = true;
+        assert!(matches!(
+            AboutTab::of(&page).new_version.unwrap().update,
+            Update::Page(_)
+        ));
+    }
+
+    #[test]
+    fn a_downloaded_release_waits_for_its_restart_with_the_switch_off() {
         let mut model = updating(Updating::Ready(v("0.1.1")), Language::Bokmal);
-        model.config.check_for_new_versions = false;
+        model.config.set_update_automatically(false);
         assert_eq!(
             AboutTab::of(&model).new_version.unwrap().update,
             Update::Restart
@@ -504,15 +689,23 @@ mod tests {
     fn the_update_switch_is_worded_in_both_standards() {
         assert_eq!(update_label(Language::Nynorsk), "Oppdater Skald automatisk");
         assert_eq!(restart_label(Language::Nynorsk), "Start på nytt");
-        assert!(
-            update_help(Language::Bokmal).starts_with("Skald laster ned nye versjoner fra GitHub")
+        assert_eq!(
+            update_help(Language::Bokmal),
+            "Én gang om dagen spør Skald GitHub om det er kommet en ny versjon, laster den ned, sjekker \
+             signaturen og bytter til den nye når Skald starter på nytt, avsluttes eller ikke er i bruk. \
+             Slått av går Skald aldri på nettet av seg selv, bare når du trykker «Se etter ny versjon nå» \
+             eller «Oppdater nå». GitHub ser spørsmålet, nedlastingen og IP-adressen din; ingenting annet \
+             sendes."
         );
-        assert!(
-            update_help(Language::Nynorsk).starts_with("Skald lastar ned nye versjonar frå GitHub")
+        assert_eq!(
+            update_help(Language::Nynorsk),
+            "Ein gong om dagen spør Skald GitHub om det har kome ein ny versjon, lastar han ned, sjekkar \
+             signaturen og byter til den nye når Skald startar på nytt, blir avslutta eller ikkje er i bruk. \
+             Slått av går Skald aldri på nettet av seg sjølv, berre når du trykkjer «Sjå etter ny versjon \
+             no» eller «Oppdater no». GitHub ser spørsmålet, nedlastinga og IP-adressa di; ingenting anna \
+             blir sendt."
         );
-        for say in [Language::Bokmal, Language::Nynorsk] {
-            assert!(update_help(say).contains("signaturen"));
-        }
+        skald_core::nynorsk_check::assert_nynorsk(update_help(Language::Nynorsk));
     }
 
     #[test]
@@ -585,7 +778,7 @@ mod tests {
     #[test]
     fn a_release_found_by_hand_with_the_switch_off_is_told_of_as_the_daily_checks_is() {
         let mut model = with_release(Install::Homebrew, Language::Bokmal);
-        model.config.check_for_new_versions = false;
+        model.config.set_check_for_new_versions(false);
         model.release_by_hand = true;
         model.checked_by_hand = Some(CheckByHand::Newer(v("0.1.1")));
         let tab = AboutTab::of(&model);
@@ -597,7 +790,7 @@ mod tests {
             })
         );
         assert!(AboutTab::is_marked(&model));
-        assert!(!tab.check_for_new_versions, "the switch stays off");
+        assert!(!tab.switch.on, "the switch stays off");
 
         model.checked_by_hand = None;
         assert!(

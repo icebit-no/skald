@@ -944,12 +944,9 @@ mod tests {
         ("start_at_login", "true", &[Part::LoginItem]),
         ("sound_set", "tromme", &[Part::NextTake]),
         ("history_size", "3", &[Part::History]),
-        (
-            "check_for_new_versions",
-            "false",
-            &[Part::ReleaseCheck, Part::SelfUpdate],
-        ),
+        // Updating off first: the check off would turn it off too (D-107), and leave nothing to change.
         ("update_automatically", "false", &[Part::SelfUpdate]),
+        ("check_for_new_versions", "false", &[Part::ReleaseCheck]),
     ];
 
     /// Where taking in `taken` in place of `in_use` acts: the loop's own follow-ups, the screen's, and

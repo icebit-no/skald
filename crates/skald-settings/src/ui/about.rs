@@ -1,7 +1,7 @@
 //! Om, drawn: the version with a newer release under it while one is known, the licence and the source,
-//! centred over the site's line in runes as a colophon, the credits in two columns, and «Se etter nye
-//! versjoner» with «Oppdater Skald automatisk» and «Se etter ny versjon nå» under them. The wordmark stands
-//! in the band above, so the tab has none.
+//! centred over the site's line in runes as a colophon, the credits in two columns, and «Nye versjoner» with
+//! its one switch, its help and «Se etter ny versjon nå» (D-107). The wordmark stands in the band above, so the
+//! tab has none.
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, FontWeight, div, px, relative};
@@ -10,8 +10,8 @@ use super::controls::{Kind, SMALL_SIZE, button, disabled, link, list, section, s
 use super::general::tab_column;
 use super::view::SettingsView;
 use crate::about::{
-    AboutTab, Credit, NewVersion, SOURCE, Update, check_label, check_now_label, file_label,
-    licence, new_versions_heading, new_versions_help, restart_label, update_help, update_label,
+    AboutTab, Credit, NewVersion, SOURCE, Update, check_now_label, file_label, licence,
+    new_versions_heading, restart_label, update_now_label,
 };
 use crate::action::Action;
 use crate::agents::Command;
@@ -34,37 +34,22 @@ impl SettingsView {
             .new_version
             .as_ref()
             .map(|new_version| self.new_version(new_version, p, cx));
-        let toggle = tab.toggle_check();
-        let check = switch_row(
-            "check-for-new-versions",
-            check_label(say),
-            tab.check_for_new_versions,
-            p,
-            self.on_click(cx, move |view, _, cx| view.change(Some(toggle.clone()), cx)),
-        );
-        // Greyed while the check is off, since then no release is found to download.
-        let update = tab.update_automatically.map(|on| {
-            let toggle = tab.toggle_update();
-            let row = switch_row(
-                "update-automatically",
-                update_label(say),
-                on,
+        // The one switch, the one that rules the daily check for how this Skald was installed, with what
+        // goes on the network under it (D-107).
+        let toggle = tab.switch.toggle.clone();
+        let switch = div()
+            .flex()
+            .flex_col()
+            .gap(px(3.0))
+            .child(switch_row(
+                "new-versions-switch",
+                tab.switch.label,
+                tab.switch.on,
                 p,
-                self.on_click(cx, move |view, _, cx| view.change(toggle.clone(), cx)),
-            );
-            let row = if tab.check_for_new_versions {
-                row.into_any_element()
-            } else {
-                row.disabled(true).opacity(0.4).into_any_element()
-            };
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(3.0))
-                .child(row)
-                .child(look::help(update_help(say), p))
-                .into_any_element()
-        });
+                self.on_click(cx, move |view, _, cx| view.change(Some(toggle.clone()), cx)),
+            ))
+            .child(look::help(tab.switch.help, p))
+            .into_any_element();
         let check_now = self.check_now(&tab, p, cx);
         let colophon = div()
             .flex()
@@ -108,11 +93,9 @@ impl SettingsView {
             ))
             .child(section(
                 new_versions_heading(say),
-                Some(new_versions_help(say)),
+                None,
                 p,
-                std::iter::once(check.into_any_element())
-                    .chain(update)
-                    .chain(std::iter::once(check_now)),
+                [switch, check_now],
             ))
             .into_any_element()
     }
@@ -152,8 +135,9 @@ impl SettingsView {
     }
 
     /// Under the version: a gold dot, as on the tab, with the line that names the release, then the package
-    /// manager's command with «Kopier» or the release's page (D-98), nothing while Skald downloads it, or
-    /// «Start på nytt» once it is downloaded (D-99).
+    /// manager's command with «Kopier» or the release's page (D-98), «Oppdater nå» where Skald updates itself
+    /// with its switch off (D-107), nothing while Skald downloads it, or «Start på nytt» once it is downloaded
+    /// (D-99).
     fn new_version(
         &self,
         new_version: &NewVersion,
@@ -171,6 +155,14 @@ impl SettingsView {
                 .max_w_full()
                 .child(link("release-page", page.clone(), 13.5, p))
                 .into_any_element(),
+            Update::Now => {
+                let label = update_now_label(self.model.config.language);
+                let on_click = self.on_click(cx, |view, _, cx| view.send(Action::UpdateNow, cx));
+                button("update-now", label, Kind::Primary, p)
+                    .accessibility_label(label)
+                    .on_click(move |event, window, cx| on_click(event, window, cx))
+                    .into_any_element()
+            }
             Update::Wait => div().into_any_element(),
             Update::Restart => {
                 let on_click =

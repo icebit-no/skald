@@ -233,6 +233,13 @@ Design: [Site](design.md#site).
       and the download where Skald updates itself. `skald version check`, the MCP tool `version_check` and the
       skill ask the same way. The settings window opens 905 pt tall, so every tab shows whole, and on a small
       screen it leaves room for its title bar.
+- [x] One switch for new versions (D-107, Thomas, 2026-12-04): Om's «Nye versjoner» holds one switch and the
+      button. Where Skald updates itself it is «Oppdater Skald automatisk», and off, Skald never goes on the
+      network by itself: a release found by hand gets «Oppdater nå», which downloads, checks and stages it for
+      «Start på nytt». Elsewhere it is «Se etter nye versjoner». Help under the switch says what goes on the
+      network and when. Both keys stay; updating by itself needs the check, so a file with the check turned off
+      keeps Skald off the network. `skald config`, MCP, `skald version check` (`button`) and the skill say what
+      the window says.
 - [x] Self-update for installs no package manager made, after 0.1.0, researched first (Thomas, 2026-12-02):
       [self-update.md](research/self-update.md). Thomas chose Skald's own updater on macOS, Windows and Linux,
       with «Oppdater Skald automatisk» as a setting of its own and an update at quit, on «Start på nytt» or

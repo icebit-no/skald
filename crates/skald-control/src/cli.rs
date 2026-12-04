@@ -622,6 +622,11 @@ fn version_check_text(check: &VersionCheck) -> String {
             "Versjon {version} er ute. Last ned fra GitHub:\n{}\n",
             newer.page
         ),
+        HowToUpdate::Button => format!(
+            "Versjon {version} er ute. Trykk «Oppdater nå» under Om i innstillingene, eller last ned fra \
+             GitHub:\n{}\n",
+            newer.page
+        ),
         HowToUpdate::Downloading => format!("Versjon {version} er ute og lastes ned …\n"),
         HowToUpdate::Ready => {
             format!("Versjon {version} er klar og installeres når Skald starter på nytt.\n")
@@ -938,6 +943,11 @@ mod tests {
             version_check_text(&check(Some(HowToUpdate::Page))),
             "Versjon 0.1.3 er ute. Last ned fra GitHub:\n\
              https://github.com/icebit-no/skald/releases/tag/v0.1.3\n"
+        );
+        assert_eq!(
+            version_check_text(&check(Some(HowToUpdate::Button))),
+            "Versjon 0.1.3 er ute. Trykk «Oppdater nå» under Om i innstillingene, eller last ned fra \
+             GitHub:\nhttps://github.com/icebit-no/skald/releases/tag/v0.1.3\n"
         );
         assert_eq!(
             version_check_text(&check(Some(HowToUpdate::Downloading))),

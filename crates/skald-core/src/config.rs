@@ -15,6 +15,9 @@
 //! - **A hold key, theme, sound set or model this version does not know is kept as written**, for the same
 //!   reason: [`HoldKey::Unknown`], [`OverlayTheme::Unknown`], [`SoundSet::Unknown`], and the model's id as a
 //!   string. So is a number of texts to keep that the window does not offer.
+//! - **Updating by itself needs the release check** (D-107): a file read with `check_for_new_versions` off
+//!   has `update_automatically` off, whatever it says, so a file an older Skald wrote with the check turned
+//!   off keeps every Skald off the network.
 //! - **A key keeps its type for good.** A setting that needs another type gets a new key, so a value of the
 //!   wrong type is a mistake in the file: loading fails and says which key, rather than putting a default
 //!   in place of what the user chose.
@@ -49,12 +52,15 @@ pub struct Config {
     /// putting the previous clipboard back (D-9).
     pub copy_to_clipboard: bool,
     pub start_at_login: bool,
-    /// «Se etter nye versjoner»: ask GitHub once a day whether a newer release is out, and say so in Om and
-    /// the menu (D-98). Off, Skald makes no request for it.
+    /// «Se etter nye versjoner», Om's switch where Skald does not update itself: ask GitHub once a day
+    /// whether a newer release is out, and say so in Om and the menu (D-98, D-107). Off, Skald makes no
+    /// request by itself, and does not update itself either. Set it with
+    /// [`Config::set_check_for_new_versions`].
     pub check_for_new_versions: bool,
-    /// «Oppdater Skald automatisk»: where Skald can replace itself, download a newer release the check finds
-    /// and install it when Skald restarts, quits or is idle (D-99). Off, or with the check off, Skald
-    /// downloads nothing and only says that the release is out.
+    /// «Oppdater Skald automatisk», Om's switch where Skald can replace itself: ask GitHub once a day, download
+    /// a newer release and install it when Skald restarts, quits or is idle (D-99, D-107). Off, such a Skald
+    /// makes no request by itself. Never on while `check_for_new_versions` is off; set it with
+    /// [`Config::set_update_automatically`].
     pub update_automatically: bool,
     /// The key the sounds had before `sound_set`: written from it, true unless the set is off, so an older
     /// Skald honours off, and read only from a file without `sound_set` (D-64). Set with
@@ -112,7 +118,38 @@ impl Config {
         let mut config: Self =
             toml::from_str(text).map_err(|error| TomlError::reading(&error, text))?;
         config.sound_set = Some(config.sound_set());
+        config.update_automatically &= config.check_for_new_versions;
         Ok(config)
+    }
+
+    /// Turns «Se etter nye versjoner» on or off. Off turns `update_automatically` off too, since updating by
+    /// itself needs the check (D-107).
+    pub fn set_check_for_new_versions(&mut self, on: bool) {
+        self.check_for_new_versions = on;
+        self.update_automatically &= on;
+    }
+
+    /// Turns «Oppdater Skald automatisk» on or off. On turns `check_for_new_versions` on too, since updating
+    /// by itself needs the check (D-107).
+    pub fn set_update_automatically(&mut self, on: bool) {
+        self.update_automatically = on;
+        self.check_for_new_versions |= on;
+    }
+
+    /// Whether Skald asks GitHub once a day by itself (D-107). Where it `updates_itself`, that is «Oppdater
+    /// Skald automatisk», Om's switch there; elsewhere «Se etter nye versjoner», Om's switch there.
+    pub fn checks_daily(&self, updates_itself: bool) -> bool {
+        if updates_itself {
+            self.updates_by_itself()
+        } else {
+            self.check_for_new_versions
+        }
+    }
+
+    /// Whether a Skald that can replace itself downloads the release its daily check finds (D-99): both keys
+    /// on, which reading the file and the setters keep in step.
+    pub fn updates_by_itself(&self) -> bool {
+        self.update_automatically && self.check_for_new_versions
     }
 
     /// The sound set chosen, as written: a set only a newer Skald knows stays [`SoundSet::Unknown`]. A file
@@ -599,6 +636,102 @@ mod tests {
         assert_eq!(config.vocabulary.words, ["PostgreSQL"]);
         assert_eq!(config.corrections.rules[0].to, "merget");
         assert_eq!(config.silence, Silence::default());
+    }
+
+    #[test]
+    fn the_daily_check_follows_the_switch_om_shows_for_how_skald_was_installed() {
+        let mut config = Config::default();
+        assert!(
+            config.checks_daily(true),
+            "on by default where Skald updates itself"
+        );
+        assert!(
+            config.checks_daily(false),
+            "and where a package manager does"
+        );
+        assert!(config.updates_by_itself());
+
+        config.set_update_automatically(false);
+        assert!(
+            !config.checks_daily(true),
+            "«Oppdater Skald automatisk» off: never on the network by itself"
+        );
+        assert!(
+            config.checks_daily(false),
+            "a package manager's Skald goes by «Se etter nye versjoner» alone"
+        );
+        assert!(config.check_for_new_versions);
+
+        let mut config = Config::default();
+        config.set_check_for_new_versions(false);
+        assert!(!config.checks_daily(false));
+        assert!(
+            !config.checks_daily(true),
+            "the check off keeps a Skald that updates itself off the network too"
+        );
+        assert!(!config.updates_by_itself());
+    }
+
+    #[test]
+    fn updating_by_itself_needs_the_check_so_the_two_keys_move_together_one_way() {
+        let mut config = Config::default();
+        config.set_check_for_new_versions(false);
+        assert!(
+            !config.update_automatically,
+            "the check off turns updating off"
+        );
+        config.set_check_for_new_versions(true);
+        assert!(
+            !config.update_automatically,
+            "the check on leaves updating as it is"
+        );
+        config.set_update_automatically(true);
+        assert!(config.update_automatically && config.check_for_new_versions);
+        assert!(config.checks_daily(true));
+
+        let mut config = Config::default();
+        config.set_check_for_new_versions(false);
+        config.set_update_automatically(true);
+        assert!(
+            config.check_for_new_versions,
+            "updating on turns the check on, so the switch Om shows reads on"
+        );
+        config.set_update_automatically(false);
+        assert!(
+            config.check_for_new_versions,
+            "updating off leaves the check as it is"
+        );
+    }
+
+    #[test]
+    fn a_file_with_the_check_off_keeps_skald_off_the_network_whatever_it_says_of_updating() {
+        // As 0.1.3 wrote it after «Se etter nye versjoner» was turned off: «Oppdater Skald automatisk» was
+        // greyed and stayed on.
+        let config =
+            Config::from_toml("check_for_new_versions = false\nupdate_automatically = true\n")
+                .unwrap();
+        assert!(
+            !config.update_automatically,
+            "reads as Om's switch shows it"
+        );
+        assert!(!config.checks_daily(true));
+        assert!(!config.checks_daily(false));
+        let written = config.to_toml().unwrap();
+        assert!(
+            written
+                .lines()
+                .any(|line| line == "update_automatically = false"),
+            "{written}"
+        );
+
+        let on = Config::from_toml("check_for_new_versions = true\nupdate_automatically = false\n")
+            .unwrap();
+        assert!(
+            !on.update_automatically && on.check_for_new_versions,
+            "updating turned off with the check on is kept"
+        );
+        assert!(!on.checks_daily(true));
+        assert!(on.checks_daily(false));
     }
 
     #[test]

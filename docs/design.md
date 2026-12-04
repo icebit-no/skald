@@ -310,7 +310,7 @@ words, since the menu there has no pin, and the menu has no shortcuts and no too
 | Talemodell | «Modell»: NB-Whisper Large, NB-Whisper Large Q5, NB-ASR Bokfink beta, Nordlyd 1.7B beta, each with its size, and a badge that says whether the graphics card does the work; Kenningar: the sentence, the words with the token meter; the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Agenter | What `skald`, the skill and the MCP server let the user and an AI agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; `skald mcp`, with Claude Code's line as an example; each command with «Kopier» |
 | Historikk | «Tekster Skald tar vare på» (Ingen, 3, 5, 10) and «Tøm historikken»; the latest texts, «Kopier», correct a word |
-| Om | Version, and under it a newer release with how to update to it while one is known, or that Skald is downloading it or has it ready with «Start på nytt»; models and engine with their licences, what the loaded model computes on by its interface (Metal or Vulkan), where a model's file comes from when that is not its model card's repository, source link; «Se etter nye versjoner», «Oppdater Skald automatisk» where Skald can update itself, and «Se etter ny versjon nå» with its answer beside it (D-105) |
+| Om | Version, and under it a newer release with how to update to it while one is known, or that Skald is downloading it or has it ready with «Start på nytt»; models and engine with their licences, what the loaded model computes on by its interface (Metal or Vulkan), where a model's file comes from when that is not its model card's repository, source link; one switch, «Oppdater Skald automatisk» where Skald updates itself and «Se etter nye versjoner» elsewhere, and «Se etter ny versjon nå» with its answer beside it (D-105, D-107) |
 
 The settings are named «Tasten du holder inne for å snakke», «Skriftspråk», «Mikrofoner», «Spill av lyd når
 opptaket starter og slutter», «Kopier også teksten til utklippstavlen», «Start Skald ved innlogging» and
@@ -324,7 +324,8 @@ opptaket starter og slutter» is a switch in a row like the other two; while it 
 choosing one, with the mouse or the keyboard, plays its start and then its end. Turned off, the sets are hidden
 and nothing plays; turned on, it brings back the set chosen before and plays it. Om opens with «Versjon 0.1.0»,
 the licence and the source link centred over the site's line in runes; the wordmark is in the band above, and
-«Se etter nye versjoner» stands at its foot with «Se etter ny versjon nå» under it (New versions, below). The
+«Nye versjoner» stands at its foot, with its one switch and «Se etter ny versjon nå» under it (New versions,
+below). The
 window follows the system's light or dark mode and looks the same on every system but one: on Omarchy it takes
 the current Omarchy theme's colours, dark or light as the theme is, and changes with the theme while it is
 open ([Identity](#identity)).
@@ -333,10 +334,10 @@ In nynorsk (D-66) the window is «Innstillingar», its tabs Generelt, Talemodell
 settings «Tasten du held inne for å snakke», «Skriftspråk», «Mikrofonar», «Spel av lyd når opptaket startar og
 sluttar», «Kopier også teksten til utklippstavla», «Start Skald ved innlogging» and «Utsjånaden på overlegget»;
 Talemodell opens with «Vel talemodellen, og form han etter deg. Du kan òg be ein AI-agent om å gjere
-tilpassingar. Sjå Agentar.»; Om holds «Sjå etter nye versjonar» and «Oppdater Skald automatisk» under «Nye
-versjonar» and «Sjå etter ny versjon no», which answers «Spør GitHub …», «Du har den nyaste versjonen.»,
+tilpassingar. Sjå Agentar.»; Om holds «Oppdater Skald automatisk», or «Sjå etter nye versjonar» where Skald does
+not update itself, under «Nye versjonar» and «Sjå etter ny versjon no», which answers «Spør GitHub …», «Du har den nyaste versjonen.»,
 «Versjon 0.1.1 er ute.» or «Fekk ikkje svar frå GitHub. Prøv igjen seinare.», says «Last ned frå GitHub:» where
-no package manager is named, and «Versjon 0.1.1 er ute og blir
+no package manager is named, and «Versjon 0.1.1 er ute.» with «Oppdater no», «Versjon 0.1.1 er ute og blir
 lasta ned …» and «Versjon 0.1.1 er klar og blir installert når Skald startar på nytt.» while it updates itself; Talemodell holds «Modell», «Kenningar» with
 «Setninga» and «Ord og namn», «Rettingar» and «Prøv på ein tekst»; the system's sound set is «Frå systemet», the
 themes are Usynleg, Runepinne, Smidd jern, Rund and System, and Modell's badge reads «Akselerert av
@@ -414,48 +415,77 @@ The tab looks again each time it is chosen and when the window comes to the fron
 without scrolling in the window as it opens. Nothing on it is a setting: an agent does all of it through
 `skald` already.
 
-**New versions (D-98).** While «Se etter nye versjoner» is on, as it is until the user turns it off, Skald asks
-GitHub for its newest release 30 seconds after it starts, so the check never delays the start, and then once a
-day while it runs, by the clock, so a machine that slept through the day asks when it wakes. It is one request,
+**New versions (D-98, D-107).** «Nye versjoner», at the foot of Om, holds one switch and the button «Se etter ny
+versjon nå». The switch is the one that rules the daily check for how this Skald was installed:
+
+- **Where Skald updates itself** (below): «Oppdater Skald automatisk». On, Skald asks GitHub once a day, and
+  downloads, checks and swaps in a newer release it finds. Off, Skald never goes on the network by itself: it
+  asks when the user clicks «Se etter ny versjon nå», and downloads a release it found when the user clicks
+  «Oppdater nå».
+- **Elsewhere**, where Homebrew, Scoop, winget, the AUR or anything under `/usr` installed it, or Skald cannot
+  replace itself: «Se etter nye versjoner». On, Skald asks GitHub once a day and tells of a newer release with
+  how to get it; it never downloads one. Off, it asks only when the user clicks the button.
+
+The switch is on until the user turns it off. While it is on, Skald asks GitHub for its newest release 30 seconds
+after it starts, so the check never delays the start, and then once a day while it runs, by the clock, so a
+machine that slept through the day asks when it wakes. It is one request,
 `GET https://api.github.com/repos/icebit-no/skald/releases/latest`, with `User-Agent: Skald/<version>` and the
 two headers GitHub's API asks for, its media type and its version. GitHub sees the request and the IP address
 it comes from; nothing else is sent: no identifier, no setting, no cookie. The endpoint leaves out drafts and
 pre-releases. Its release is compared with this build by semver, so a pre-release build, as 0.1.0-rc.2, hears
 of 0.1.0, and a build of the same version or newer hears of nothing. A check that fails is one line in the
-terminal and nothing in the windows, and the next comes a day later. Where a package manager installed Skald,
-Skald never downloads or installs a release; where none did, it updates itself while «Oppdater Skald
-automatisk» is on (below).
+terminal and nothing in the windows, and the next comes a day later.
 
 A release newer than this build puts a line under «Versjon 0.1.0», after a gold dot: «Versjon 0.1.1 er ute.
 Oppdater med Homebrew:» and the command in a box with «Kopier», as Agenter's are, where Skald can tell which
 package manager installed it: Homebrew's cask by its Caskroom, with `brew upgrade --cask skald`; Scoop by its
-folder, with `scoop update skald`; winget by its folder, with `winget upgrade --id Icebit.Skald`. Elsewhere,
-the disk image, the Windows setup, the zip or the tarball installed by hand, skald-bin or a build from the source,
-it says «Versjon 0.1.1 er ute. Last ned fra GitHub:» and links the release's page. Om's tab carries a gold dot
-after its name while the release is known, and VoiceOver reads the tab «Om · ny versjon»; the menu has its entry
-([Menu](#menu)).
+folder, with `scoop update skald`; winget by its folder, with `winget upgrade --id Icebit.Skald`. Where Skald
+updates itself and has not started downloading the release, the line is «Versjon 0.1.1 er ute.» with «Oppdater
+nå», «Oppdater no» in nynorsk, under it. Elsewhere, skald-bin, a build from the source, or a copy Skald cannot
+replace, it says «Versjon 0.1.1 er ute. Last ned fra GitHub:» and links the release's page. Om's tab carries a
+gold dot after its name while the release is known, and VoiceOver reads the tab «Om · ny versjon»; the menu has
+its entry ([Menu](#menu)).
 Nothing pops up: no window, no notification, no sound, and a take is never interrupted.
 
-«Se etter nye versjoner» is a switch at the foot of Om, under «Nye versjoner», with «Én gang om dagen spør Skald
-GitHub om det er kommet en ny versjon. GitHub ser spørsmålet og IP-adressen din; ingenting annet sendes.» in
-the quiet colour of help. It stands in Om, by the version it is about, rather than in Generelt, which must show
-whole without scrolling. Turned off, Skald makes no request for it, and the line, the dots and the menu's entry
-go at once; turned on, Skald asks at once when a day has passed since it last asked. `skald config set
-check_for_new_versions` sets it too ([Command line](#command-line)). Only the app with its menu bar item asks
-by itself; `skald --terminal` and the commands never do, and `skald version check` asks once each time it is
-run (below).
+The switch stands in Om, by the version it is about, rather than in Generelt, which must show whole without
+scrolling. Under it, in the quiet colour of help, Om says what goes on the network and when. Where Skald updates
+itself: «Én gang om dagen spør Skald GitHub om det er kommet en ny versjon, laster den ned, sjekker signaturen og
+bytter til den nye når Skald starter på nytt, avsluttes eller ikke er i bruk. Slått av går Skald aldri på nettet
+av seg selv, bare når du trykker «Se etter ny versjon nå» eller «Oppdater nå». GitHub ser spørsmålet, nedlastingen
+og IP-adressen din; ingenting annet sendes.», in nynorsk «Ein gong om dagen spør Skald GitHub om det har kome ein
+ny versjon, lastar han ned, sjekkar signaturen og byter til den nye når Skald startar på nytt, blir avslutta eller
+ikkje er i bruk. Slått av går Skald aldri på nettet av seg sjølv, berre når du trykkjer «Sjå etter ny versjon no»
+eller «Oppdater no». GitHub ser spørsmålet, nedlastinga og IP-adressa di; ingenting anna blir sendt.» Elsewhere:
+«Én gang om dagen spør Skald GitHub om det er kommet en ny versjon, og sier fra her og i menyen, men laster ikke
+ned noe. Slått av går Skald aldri på nettet av seg selv, bare når du trykker «Se etter ny versjon nå». GitHub ser
+spørsmålet og IP-adressen din; ingenting annet sendes.», in nynorsk «Ein gong om dagen spør Skald GitHub om det har
+kome ein ny versjon, og seier frå her og i menyen, men lastar ikkje ned noko. Slått av går Skald aldri på nettet av
+seg sjølv, berre når du trykkjer «Sjå etter ny versjon no». GitHub ser spørsmålet og IP-adressa di; ingenting anna
+blir sendt.»
 
-**Asking now (D-105).** «Se etter ny versjon nå» is a button under the switches, «Sjå etter ny versjon no» in
+Turned off, Skald makes no request by itself, and the line, the dots and the menu's entry for a release the daily
+check found go at once; a download the switch started stops and is deleted. Turned on, Skald asks at once when a
+day has passed since it last asked, and where it updates itself downloads a release it knows of.
+
+In the configuration the two switches are two keys, `update_automatically` and `check_for_new_versions`, and
+`skald config set` sets either ([Command line](#command-line)). Where Skald updates itself, the daily check runs
+while `update_automatically` is on; elsewhere while `check_for_new_versions` is on. Updating by itself needs the
+check, so the two move together one way: turning `update_automatically` on turns `check_for_new_versions` on,
+turning `check_for_new_versions` off turns `update_automatically` off, and a file read with the check off has
+updating off. So `check_for_new_versions = false` keeps every Skald off the network, as it did before there was one
+switch, and each key reads as Om's switch shows. Only the app with its menu bar item asks by itself; `skald
+--terminal` and the commands never do, and `skald version check` asks once each time it is run (below).
+
+**Asking now (D-105).** «Se etter ny versjon nå» is a button under the switch, «Sjå etter ny versjon no» in
 nynorsk. It sends the daily check's request at once, to the same address with the same headers and nothing more,
-and it asks while «Se etter nye versjoner» is off too: the user asked this once, by hand, and the switch still
-means the daily check alone. While it asks, it is greyed and «Spør GitHub …» stands beside it. Then the answer
-stands there, quietly, until the window closes:
+and it asks while the switch is off too: the user asked this once, by hand, and the switch still means the daily
+check alone. While it asks, it is greyed and «Spør GitHub …» stands beside it. Then the answer stands there,
+quietly, until the window closes:
 
 - «Du har den nyeste versjonen.», in nynorsk «Du har den nyaste versjonen.», when GitHub names no newer release;
 - «Versjon 0.1.1 er ute.» for a newer one, which also gets the notice under the version, Om's dot and the menu's
-  entry as the daily check gives them. Where Skald updates itself, with both switches on, the download starts as
-  it would after the daily check. A release found while the switch is off is shown all the same, and nothing is
-  downloaded for it, since «Oppdater Skald automatisk» is greyed then;
+  entry as the daily check gives them. Where Skald updates itself with the switch on, the download starts as it
+  would after the daily check; with the switch off, the notice offers «Oppdater nå» (D-107);
 - «Fikk ikke svar fra GitHub. Prøv igjen senere.», in nynorsk «Fekk ikkje svar frå GitHub. Prøv igjen
   seinare.», when no answer comes or Skald cannot read it, and the reason in the terminal.
 
@@ -476,22 +506,23 @@ keyboard, focus ring and screen-reader label of Om's other buttons. `skald versi
 
 That is Skald.app dragged from the disk image, the Windows setup's folder, the zip or the tarball unpacked by hand;
 a Skald started from the mounted image lies on a read-only volume. Elsewhere Om shows the notice above, and Skald
-never asks for a password. «Oppdater Skald automatisk» («Oppdater Skald automatisk» in nynorsk too) is a switch
-under «Se etter nye versjoner», on by default and shown only where Skald can update itself. It is greyed while the
-check is off, since then nothing is found.
-Under it, in the quiet colour of help: «Skald laster ned nye versjoner fra GitHub,
-sjekker signaturen og bytter til den nye når Skald starter på nytt, avsluttes eller ikke er i bruk. Ingenting
-annet sendes.», in nynorsk «Skald lastar ned nye versjonar frå GitHub, sjekkar signaturen og byter til den nye
-når Skald startar på nytt, blir avslutta eller ikkje er i bruk. Ingenting anna blir sendt.» Turned off, Skald
-shows the notice and downloads nothing. `skald config set update_automatically` sets it too.
+never asks for a password. There Om's switch is «Oppdater Skald automatisk», the same words in nynorsk (above).
 
-When the check finds a newer release, Skald downloads three files from that release on GitHub: `SHA256SUMS`, its
+**«Oppdater nå» (D-107).** With the switch off, a release found by «Se etter ny versjon nå» or `skald version
+check` stands as «Versjon 0.1.1 er ute.» with «Oppdater nå» under it, a primary button with the keyboard, focus
+ring and screen-reader label of Om's other buttons. A click downloads the release exactly as the switch would, and
+the same lines follow: «… er ute og lastes ned …», then «… er klar …» with «Start på nytt». The switch stays off,
+and turning it on and off again does not stop a download the user asked for.
+
+When the check finds a newer release with the switch on, or the user clicks «Oppdater nå», Skald downloads three
+files from that release on GitHub: `SHA256SUMS`, its
 signature `SHA256SUMS.sig`, and its own archive. It checks the signature against the key built into it and the
 archive against the signed checksum, unpacks the archive away from the installed copy, and on a Mac checks the
 new bundle's Developer ID and team. Meanwhile Om's line reads «Versjon 0.1.1 er ute og lastes ned …»; then
 «Versjon 0.1.1 er klar og installeres når Skald starter på nytt.», with «Start på nytt» beside it, and the
 menu's entry becomes «Start på nytt med versjon 0.1.1». A download or a check that fails is one line in the
-terminal, Om shows the notice with the release's page, and the next daily check tries again. Nothing pops up and
+terminal, Om shows the notice with the release's page, and the next daily check tries again, or with the switch
+off the next «Se etter ny versjon nå» after «Oppdater nå». Nothing pops up and
 nothing sounds.
 
 The new version takes the old one's place, never while a take runs:
@@ -646,7 +677,7 @@ terminal what is wrong and on which line, and `skald config set` refuses until t
 | `skald history clear` | Empty the history, as «Tøm historikken» does |
 | `skald fix list\|add\|remove` | Corrections |
 | `skald vocab list\|add\|remove\|sentence` | Kenningar: the words, with the token count while Skald runs, and the sentence at the start |
-| `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, the sound set (`off`, `system`, `runepinne`, `smidd-jern`, `tromme`), how many texts are kept (`history_size`: 0, 3, 5, 10), whether to ask GitHub for a newer release (`check_for_new_versions`, D-98), whether Skald updates itself where it can (`update_automatically`, D-99) |
+| `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, the sound set (`off`, `system`, `runepinne`, `smidd-jern`, `tromme`), how many texts are kept (`history_size`: 0, 3, 5, 10), whether to ask GitHub for a newer release (`check_for_new_versions`, D-98), whether Skald updates itself where it can (`update_automatically`, D-99); which of the two Om's switch shows and how they move together is in [New versions](#settings) (D-107) |
 | `skald mic list\|use\|order` | Microphones and their order |
 | `skald model list\|use` | Models, which are downloaded and which is a beta; `use` switches to a downloaded model, which a running Skald loads at once |
 | `skald version check` | Ask GitHub now whether a newer Skald is out, as «Se etter ny versjon nå» does, and print what came of it (D-105) |
@@ -668,10 +699,12 @@ sounds, the corrections and the history, and the clipboard is left alone (D-78).
 
 `skald version check` is «Se etter ny versjon nå» for an agent (D-105). While Skald runs it asks the running
 Skald, which checks as the button does: Om and the menu show what it finds, it counts as the day's check, and
-where Skald updates itself the download starts. While Skald does not run, the command sends the same request
-itself and downloads nothing. It prints the answer Om gives, in bokmål: «Du har den nyeste versjonen.», the
-notice's line with the package manager's command or the release's page, or that Skald is downloading the
-release or has it ready; and «Fikk ikke svar fra GitHub. Prøv igjen senere.» with the reason when it fails.
+where Skald updates itself with its switch on the download starts. While Skald does not run, the command sends
+the same request itself and downloads nothing. It prints the answer Om gives, in bokmål: «Du har den nyeste
+versjonen.», the notice's line with the package manager's command or the release's page, «Versjon 0.1.1 er ute.
+Trykk «Oppdater nå» under Om i innstillingene, eller last ned fra GitHub:» with the page where Om offers «Oppdater
+nå» (D-107), or that Skald is downloading the release or has it ready; and «Fikk ikke svar fra GitHub. Prøv igjen
+senere.» with the reason when it fails.
 
 The skill goes into Claude Code's own skills, `~/.claude/skills/skald`, or the folder named; an install replaces
 Skald's files and leaves anything else in the folder alone. Agenter in the settings window installs it the same

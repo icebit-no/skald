@@ -12,7 +12,8 @@ use skald_settings::Updating;
 pub(crate) const BUILD: &str = env!("CARGO_PKG_VERSION");
 
 /// What came of a check: `newer` is the release GitHub named, when it is newer than this build, and
-/// `updating` how far Skald has come downloading it, where it updates itself.
+/// `updating` how far Skald has come downloading it, where it updates itself. Where it updates itself and has
+/// not started, Om offers «Oppdater nå» (D-107).
 pub(crate) fn answer(
     newer: Option<&Release>,
     install: Install,
@@ -28,6 +29,7 @@ pub(crate) fn answer(
                     HowToUpdate::Downloading
                 }
                 Some(Updating::Ready(version)) if *version == release.version => HowToUpdate::Ready,
+                Some(Updating::Idle) => HowToUpdate::Button,
                 _ => match install.update() {
                     Some((manager, command)) => HowToUpdate::Command {
                         manager: manager.to_owned(),
@@ -111,8 +113,8 @@ mod tests {
         assert_eq!(how(Install::Other, None), HowToUpdate::Page);
         assert_eq!(
             how(Install::Other, Some(Updating::Idle)),
-            HowToUpdate::Page,
-            "updating itself turned off, or the daily check off"
+            HowToUpdate::Button,
+            "updating itself turned off: Om offers «Oppdater nå»"
         );
         assert_eq!(
             how(

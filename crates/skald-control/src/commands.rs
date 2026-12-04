@@ -455,8 +455,9 @@ fn not_found(message: impl Into<String>) -> Error {
 }
 
 /// The settings `skald config` reads and changes: those in the settings window's Generelt tab that have no
-/// command of their own, and Om's «Se etter nye versjoner» and «Oppdater Skald automatisk». Each is named by
-/// its key in the configuration file and takes the values the file does.
+/// command of their own, and the two keys behind Om's one switch for new versions, «Se etter nye versjoner»
+/// and «Oppdater Skald automatisk» (D-107). Each is named by its key in the configuration file and takes the
+/// values the file does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SettingKey {
     HoldKey,
@@ -616,8 +617,9 @@ impl SettingKey {
                 match self {
                     Self::CopyToClipboard => config.copy_to_clipboard = value,
                     Self::StartAtLogin => config.start_at_login = value,
-                    Self::CheckForNewVersions => config.check_for_new_versions = value,
-                    Self::UpdateAutomatically => config.update_automatically = value,
+                    // The two move together one way, as Om's switch moves them (D-107).
+                    Self::CheckForNewVersions => config.set_check_for_new_versions(value),
+                    Self::UpdateAutomatically => config.set_update_automatically(value),
                     _ => unreachable!("only these keys take true or false"),
                 }
             }
@@ -799,6 +801,37 @@ mod tests {
             "«nordlys» er ikke en verdi for overlay_theme. Velg runepinne, smidd-jern, rund, system \
              eller usynlig."
         );
+    }
+
+    #[test]
+    fn the_update_keys_move_together_as_oms_switch_moves_them() {
+        let mut config = Config::default();
+        SettingKey::CheckForNewVersions
+            .set(&mut config, "false")
+            .unwrap();
+        assert_eq!(
+            SettingKey::UpdateAutomatically.get(&config),
+            Value::Bool(false),
+            "the check off keeps every Skald off the network"
+        );
+        SettingKey::UpdateAutomatically
+            .set(&mut config, "true")
+            .unwrap();
+        assert_eq!(
+            SettingKey::CheckForNewVersions.get(&config),
+            Value::Bool(true),
+            "updating by itself turns the check it needs on"
+        );
+        SettingKey::UpdateAutomatically
+            .set(&mut config, "false")
+            .unwrap();
+        assert_eq!(
+            SettingKey::CheckForNewVersions.get(&config),
+            Value::Bool(true),
+            "updating off leaves a package manager's Skald checking"
+        );
+        assert!(!config.checks_daily(true));
+        assert!(config.checks_daily(false));
     }
 
     #[test]

@@ -52,9 +52,10 @@ pub(crate) struct Changed {
     pub(crate) language: bool,
     /// Anything the settings window shows.
     pub(crate) settings: bool,
-    /// «Se etter nye versjoner» was turned on or off (D-98).
+    /// The daily check was turned on or off: Om's one switch, «Oppdater Skald automatisk» where Skald updates
+    /// itself and «Se etter nye versjoner» elsewhere (D-98, D-107).
     pub(crate) release_check: bool,
-    /// «Se etter nye versjoner» or «Oppdater Skald automatisk» was turned on or off (D-99).
+    /// Updating by itself was turned on or off (D-99).
     pub(crate) self_update: bool,
 }
 
@@ -83,7 +84,7 @@ pub(crate) struct Screen {
     build: Option<Version>,
     /// How this Skald was installed, which Om's notice says how to update by.
     install: Install,
-    /// A release newer than this build, which Om and the menu tell of, while «Se etter nye versjoner» is on
+    /// A release newer than this build, which Om and the menu tell of, while the daily check is on
     /// (D-98), or since the user found it by hand with the switch off (D-105).
     new_release: Option<Release>,
     /// The release was found by hand while the switch was off, so Om and the menu tell of it all the same
@@ -94,6 +95,9 @@ pub(crate) struct Screen {
     checked_by_hand: Option<CheckByHand>,
     /// How far Skald has come updating itself; `None` where it cannot replace itself (D-99).
     updating: Option<Updating>,
+    /// «Oppdater nå» was clicked, so Skald downloads the release it knows of with the switch off, until it
+    /// quits (D-107).
+    update_by_hand: bool,
     /// The configuration file as last found, while it cannot be read; the settings window says so.
     broken_config: Option<ConfigError>,
 }
@@ -118,6 +122,7 @@ impl Default for Screen {
             release_by_hand: false,
             checked_by_hand: None,
             updating: None,
+            update_by_hand: false,
             broken_config: None,
         }
     }
@@ -135,8 +140,9 @@ impl Screen {
         }
     }
 
-    pub(crate) fn checks_for_new_versions(&self) -> bool {
-        self.config.check_for_new_versions
+    /// Skald asks GitHub once a day by itself: Om's one switch is on, the one that rules here (D-107).
+    pub(crate) fn checks_daily(&self) -> bool {
+        self.config.checks_daily(self.updating.is_some())
     }
 
     /// This Skald can replace itself where it lies (D-99).
@@ -162,11 +168,21 @@ impl Screen {
         }
     }
 
-    /// Skald downloads the newer release the check finds: it can replace itself, and both switches are on.
-    pub(crate) fn updates_itself(&self) -> bool {
-        self.updating.is_some()
-            && self.config.check_for_new_versions
-            && self.config.update_automatically
+    /// Skald downloads the newer release it knows of: it can replace itself, and «Oppdater Skald automatisk»
+    /// is on or «Oppdater nå» was clicked (D-99, D-107).
+    pub(crate) fn downloads(&self) -> bool {
+        self.updating.is_some() && (self.config.updates_by_itself() || self.update_by_hand)
+    }
+
+    /// «Oppdater nå» was clicked: the release known is downloaded with the switch off, and a turn of the
+    /// switch does not stop it (D-107). Nothing where Skald cannot replace itself.
+    pub(crate) fn update_now(&mut self) -> Changed {
+        let changed = self.updating.is_some() && !self.update_by_hand;
+        self.update_by_hand |= self.updating.is_some();
+        Changed {
+            settings: changed,
+            ..Changed::default()
+        }
     }
 
     pub(crate) fn new_release(&self) -> Option<&Release> {
@@ -186,13 +202,13 @@ impl Screen {
     /// switch is on or the user asked `by_hand` (D-105); otherwise none is known. Returns what changed, and
     /// whether it is a newer release not known before, which the terminal tells of once.
     pub(crate) fn release_found(&mut self, release: Release, by_hand: bool) -> (Changed, bool) {
-        let newer = (self.config.check_for_new_versions || by_hand)
+        let newer = (self.checks_daily() || by_hand)
             && self
                 .build
                 .as_ref()
                 .is_some_and(|build| release.is_newer_than(build));
         let known = newer.then_some(release);
-        let found_by_hand = known.is_some() && !self.config.check_for_new_versions;
+        let found_by_hand = known.is_some() && !self.checks_daily();
         let news = known.is_some() && known != self.new_release;
         let changed = Changed {
             settings: known != self.new_release || found_by_hand != self.release_by_hand,
@@ -343,19 +359,20 @@ impl Screen {
     /// was read, so the settings window stops saying it cannot be.
     pub(crate) fn set_config(&mut self, config: Arc<Config>) -> Changed {
         let mended = self.broken_config.take().is_some();
+        let updates_itself = self.updating.is_some();
+        let checks_daily = config.checks_daily(updates_itself);
         let changed = Changed {
             pills: Vec::new(),
             theme: config.overlay_theme != self.config.overlay_theme,
             hold_key: config.hold_key != self.config.hold_key,
             language: config.language != self.config.language,
             settings: config != self.config || mended,
-            release_check: config.check_for_new_versions != self.config.check_for_new_versions,
-            self_update: config.check_for_new_versions != self.config.check_for_new_versions
-                || config.update_automatically != self.config.update_automatically,
+            release_check: checks_daily != self.config.checks_daily(updates_itself),
+            self_update: config.updates_by_itself() != self.config.updates_by_itself(),
         };
         // Turned off, Om and the menu stop telling of a release at once. One found by hand while the switch
         // was off stays through other changes (D-105).
-        if changed.release_check && !config.check_for_new_versions {
+        if changed.release_check && !checks_daily {
             self.new_release = None;
             self.release_by_hand = false;
         }
@@ -445,6 +462,7 @@ impl Screen {
             checked_by_hand: self.checked_by_hand.clone(),
             install: self.install,
             updating: self.updating.clone(),
+            update_by_hand: self.update_by_hand,
             compute: self.compute.map(|compute| match compute {
                 skald_engine::Compute::Metal => skald_settings::Compute::Metal,
                 skald_engine::Compute::Vulkan => skald_settings::Compute::Vulkan,
@@ -1015,30 +1033,140 @@ mod tests {
     }
 
     #[test]
-    fn skald_updates_itself_only_where_it_can_and_both_switches_are_on() {
+    fn skald_downloads_only_where_it_can_and_its_switch_is_on() {
         let mut screen = Screen::default();
-        assert!(
-            !screen.updates_itself(),
-            "a build that cannot replace itself"
-        );
+        assert!(!screen.downloads(), "a build that cannot replace itself");
         assert_eq!(
             screen.set_updating(Updating::Ready("0.1.1".parse().unwrap())),
             Changed::default(),
             "nothing to show where it cannot"
         );
+        assert_eq!(
+            screen.update_now(),
+            Changed::default(),
+            "nor «Oppdater nå» to click"
+        );
+        assert!(!screen.downloads());
         screen.can_update_itself();
-        assert!(screen.updates_itself());
+        assert!(screen.downloads());
         let mut off = (*screen.config).clone();
-        off.update_automatically = false;
+        off.set_update_automatically(false);
         let changed = screen.set_config(Arc::new(off.clone()));
-        assert!(changed.self_update && !changed.release_check);
-        assert!(!screen.updates_itself());
+        assert!(
+            changed.self_update && changed.release_check,
+            "the one switch rules the daily check too"
+        );
+        assert!(!screen.downloads());
+        // As an agent's `config set` or an old file could leave them, past the setters.
         off.update_automatically = true;
         off.check_for_new_versions = false;
         screen.set_config(Arc::new(off));
+        assert!(!screen.downloads(), "with the check off nothing is found");
+    }
+
+    #[test]
+    fn the_daily_check_follows_the_switch_om_shows_for_how_skald_was_installed() {
+        let mut updating_off = Config::default();
+        updating_off.set_update_automatically(false);
+        let mut homebrew = Screen {
+            install: Install::Homebrew,
+            ..Screen::default()
+        };
+        homebrew.set_config(Arc::new(updating_off.clone()));
         assert!(
-            !screen.updates_itself(),
-            "with the check off nothing is found"
+            homebrew.checks_daily(),
+            "a package manager's Skald goes by «Se etter nye versjoner»"
+        );
+
+        let mut itself = Screen::default();
+        itself.can_update_itself();
+        assert!(itself.checks_daily(), "on by default");
+        let changed = itself.set_config(Arc::new(updating_off));
+        assert!(changed.release_check);
+        assert!(
+            !itself.checks_daily(),
+            "«Oppdater Skald automatisk» off: never on the network by itself"
+        );
+
+        // Written by 0.1.3 after «Se etter nye versjoner» was turned off.
+        let old =
+            Config::from_toml("check_for_new_versions = false\nupdate_automatically = true\n")
+                .unwrap();
+        let mut itself = Screen::default();
+        itself.can_update_itself();
+        itself.set_config(Arc::new(old));
+        assert!(
+            !itself.checks_daily() && !itself.downloads(),
+            "the check turned off before one switch keeps Skald off the network"
+        );
+        assert!(
+            !itself
+                .settings(BTreeMap::new(), None, None)
+                .config
+                .update_automatically
+        );
+    }
+
+    #[test]
+    fn turning_oppdater_skald_automatisk_off_forgets_the_release_the_daily_check_found() {
+        let mut screen = Screen {
+            build: Some("0.1.0".parse().unwrap()),
+            ..Screen::default()
+        };
+        screen.can_update_itself();
+        screen.release_found(release("0.1.1"), false);
+        assert_eq!(screen.tray().new_version.as_deref(), Some("0.1.1"));
+        let mut off = Config::default();
+        off.set_update_automatically(false);
+        screen.set_config(Arc::new(off));
+        assert_eq!(screen.tray().new_version, None);
+        let (_, news) = screen.release_found(release("0.1.1"), false);
+        assert!(
+            !news,
+            "an answer on its way after the switch was turned off"
+        );
+    }
+
+    #[test]
+    fn oppdater_naa_downloads_with_the_switch_off_and_goes_on_through_a_turn_of_it() {
+        let mut screen = Screen {
+            build: Some("0.1.0".parse().unwrap()),
+            ..Screen::default()
+        };
+        screen.can_update_itself();
+        let mut off = Config::default();
+        off.set_update_automatically(false);
+        screen.set_config(Arc::new(off.clone()));
+        screen.asking_by_hand();
+        screen.release_found(release("0.1.1"), true);
+        screen.answered_by_hand_with(true);
+        assert!(!screen.downloads(), "found by hand, nothing downloaded yet");
+        let model = screen.settings(BTreeMap::new(), None, None);
+        assert!(model.release_by_hand && !model.update_by_hand);
+
+        assert!(screen.update_now().settings);
+        assert!(
+            screen.downloads(),
+            "«Oppdater nå» downloads with the switch off"
+        );
+        assert!(
+            !screen.update_now().settings,
+            "a second click changes nothing"
+        );
+        assert!(screen.settings(BTreeMap::new(), None, None).update_by_hand);
+        assert_eq!(
+            screen.version_check().newer.unwrap().update,
+            skald_control::protocol::HowToUpdate::Button,
+            "until the download has started"
+        );
+        screen.set_updating(Updating::Downloading("0.1.1".parse().unwrap()));
+
+        screen.set_config(Arc::new(Config::default()));
+        let changed = screen.set_config(Arc::new(off));
+        assert!(changed.self_update);
+        assert!(
+            screen.downloads(),
+            "turned on and off, the switch leaves a download the user asked for"
         );
     }
 
@@ -1068,7 +1196,7 @@ mod tests {
         off.check_for_new_versions = false;
         let changed = screen.set_config(Arc::new(off));
         assert!(changed.release_check && changed.settings);
-        assert!(!screen.checks_for_new_versions());
+        assert!(!screen.checks_daily());
         assert_eq!(screen.tray().new_version, None);
         assert_eq!(
             screen.settings(BTreeMap::new(), None, None).new_release,

@@ -32,10 +32,10 @@ pub struct SettingsModel {
     /// Skald's version, shown in Om.
     pub version: String,
     /// A release newer than this build, which Om tells of and marks its tab for (D-98). The app forgets it
-    /// when «Se etter nye versjoner» is turned off; a check by hand finds one with the switch off too
+    /// when Om's switch is turned off (D-107); a check by hand finds one with the switch off too
     /// (D-105).
     pub new_release: Option<Release>,
-    /// The release was found by «Se etter ny versjon nå» while «Se etter nye versjoner» was off, so Om
+    /// The release was found by «Se etter ny versjon nå» while Om's switch was off, so Om
     /// tells of it all the same (D-105).
     pub release_by_hand: bool,
     /// What came of «Se etter ny versjon nå», which Om says beside the button until the window closes
@@ -46,6 +46,9 @@ pub struct SettingsModel {
     /// How far Skald has come updating itself; `None` where it cannot replace itself, and Om says how to
     /// update it by hand (D-99).
     pub updating: Option<Updating>,
+    /// «Oppdater nå» was clicked, so Skald downloads the release with «Oppdater Skald automatisk» off, and
+    /// goes on when the switch is turned on and off (D-107).
+    pub update_by_hand: bool,
     /// What the loaded model computes on, shown as a badge on Talemodell's «Modell» and named in Om (D-83,
     /// D-91); `None` until a model has loaded.
     pub compute: Option<Compute>,
@@ -151,7 +154,8 @@ pub enum CheckByHand {
 /// Skald updating itself to a newer release, where it can replace itself (D-99).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum Updating {
-    /// Nothing downloaded: no newer release known, or «Oppdater Skald automatisk» or the check off.
+    /// Nothing downloaded: no newer release known, or «Oppdater Skald automatisk» off and «Oppdater nå» not
+    /// clicked.
     #[default]
     Idle,
     Downloading(Version),

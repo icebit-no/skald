@@ -29,6 +29,10 @@
 //! that package manager or by none, so Om tells of it and its tab carries the gold dot (D-98); nothing is
 //! asked of GitHub. `--updating idle|downloading|ready|failed` makes it a Skald that replaces itself, with
 //! «Oppdater Skald automatisk» in Om and that far with release 0.1.1 (D-99); nothing is downloaded.
+//! `--updating none` makes it one that knows of no release.
+//! `--switch-off` turns Om's one switch off, and a release known is then one the user found by hand; with
+//! `--updating idle` Om offers «Oppdater nå», and a click pretends to download for three seconds and then has
+//! the release ready with «Start på nytt» (D-107).
 //! `--check asking|newest|newer|failed` opens with «Se etter ny versjon nå» that far: asking GitHub, or
 //! answered that this build is the newest, that 0.1.3 is out, or that no answer came (D-105). A click on
 //! the button pretends to ask for a second and a half and answers the same way, «newest» unless given;
@@ -94,6 +98,7 @@ fn main() {
         .and_then(|at| arguments.get(at + 1))
         .and_then(|size| size.parse().ok());
     let held = arguments.iter().any(|argument| argument == "--held");
+    let switch_off = arguments.iter().any(|argument| argument == "--switch-off");
     let omarchy = arguments.iter().any(|argument| argument == "--omarchy");
     let linux = arguments.iter().any(|argument| argument == "--linux");
     let broken_config = arguments
@@ -119,10 +124,11 @@ fn main() {
         .map(|at| {
             let version: skald_release::Version = "0.1.1".parse().expect("a version");
             match arguments.get(at + 1).map(String::as_str) {
-                Some("downloading") => Updating::Downloading(version),
-                Some("ready") => Updating::Ready(version),
-                Some("failed") => Updating::Failed(version),
-                _ => Updating::Idle,
+                Some("downloading") => (Updating::Downloading(version), true),
+                Some("ready") => (Updating::Ready(version), true),
+                Some("failed") => (Updating::Failed(version), true),
+                Some("none") => (Updating::Idle, false),
+                _ => (Updating::Idle, true),
             }
         });
     let check = arguments
@@ -184,10 +190,12 @@ fn main() {
             });
             model.install = install;
         }
-        if let Some(updating) = updating {
-            model.new_release = Some(Release {
-                version: "0.1.1".parse().expect("a version"),
-            });
+        if let Some((updating, known)) = updating {
+            if known {
+                model.new_release = Some(Release {
+                    version: "0.1.1".parse().expect("a version"),
+                });
+            }
             model.updating = Some(updating);
         }
         if let Some(check) = &check {
@@ -197,6 +205,15 @@ fn main() {
                 });
             }
             model.checked_by_hand = Some(check.clone());
+        }
+        if switch_off {
+            // The switch Om shows for this install (D-107); a release known was found by hand.
+            if model.updating.is_some() {
+                model.config.set_update_automatically(false);
+            } else {
+                model.config.set_check_for_new_versions(false);
+            }
+            model.release_by_hand = model.new_release.is_some();
         }
         if want_bokfink || ready {
             model
@@ -265,14 +282,23 @@ impl Example {
                     self.switch_to(id.clone(), cx);
                 }
                 let mut model = self.model.borrow_mut();
-                // Turned off, the app forgets the release it knows of (D-98, D-105).
-                if change == Change::CheckForNewVersions(false)
-                    && model.config.check_for_new_versions
-                {
+                let updates_itself = model.updating.is_some();
+                let checked_daily = model.config.checks_daily(updates_itself);
+                let changed = change.apply(&mut model.config);
+                // Turned off, the app forgets the release the daily check found, and stops a download the
+                // switch started (D-98, D-105, D-107).
+                if checked_daily && !model.config.checks_daily(updates_itself) {
                     model.new_release = None;
                     model.release_by_hand = false;
+                    if !model.update_by_hand
+                        && matches!(
+                            model.updating,
+                            Some(Updating::Downloading(_) | Updating::Failed(_))
+                        )
+                    {
+                        model.updating = Some(Updating::Idle);
+                    }
                 }
-                let changed = change.apply(&mut model.config);
                 // The app's pipeline lets the oldest texts go when the number is lowered.
                 let size = model.config.history_size;
                 model.state.history.keep(size);
@@ -309,6 +335,7 @@ impl Example {
                 println!("  {cleared} texts cleared");
             }
             Action::RestartToUpdate => println!("  the app restarts into the downloaded release"),
+            Action::UpdateNow => self.update_now(cx),
             Action::CheckForNewVersion => self.check_for_new_version(cx),
             Action::CorrectHistory {
                 unix_ms,
@@ -389,10 +416,37 @@ impl Example {
                     model.new_release = Some(Release {
                         version: version.clone(),
                     });
-                    model.release_by_hand = !model.config.check_for_new_versions;
+                    model.release_by_hand = !model.config.checks_daily(model.updating.is_some());
                 }
                 model.checked_by_hand = Some(answer);
             }
+            cx.update(|cx| app.show(cx));
+        })
+        .detach();
+    }
+
+    /// «Oppdater nå»: pretends to download, check and stage the release for three seconds, then has it ready
+    /// for «Start på nytt».
+    fn update_now(self: &Rc<Self>, cx: &mut App) {
+        let Some(version) = self
+            .model
+            .borrow()
+            .new_release
+            .as_ref()
+            .map(|release| release.version.clone())
+        else {
+            return;
+        };
+        {
+            let mut model = self.model.borrow_mut();
+            model.update_by_hand = true;
+            model.updating = Some(Updating::Downloading(version.clone()));
+        }
+        let app = self.clone();
+        cx.spawn(async move |cx| {
+            cx.background_executor().timer(Duration::from_secs(3)).await;
+            println!("  {version} would be downloaded, checked and staged");
+            app.model.borrow_mut().updating = Some(Updating::Ready(version));
             cx.update(|cx| app.show(cx));
         })
         .detach();
@@ -545,6 +599,7 @@ fn sample() -> SettingsModel {
         checked_by_hand: None,
         install: Install::Other,
         updating: None,
+        update_by_hand: false,
         compute: Some(Compute::Metal),
         capturing_hold_key: false,
         desktop_holds_key: cfg!(target_os = "linux"),

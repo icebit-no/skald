@@ -16,8 +16,8 @@
 //!   reason: [`HoldKey::Unknown`], [`OverlayTheme::Unknown`], [`SoundSet::Unknown`], and the model's id as a
 //!   string. So is a number of texts to keep that the window does not offer.
 //! - **Updating by itself needs the release check** (D-107): a file read with `check_for_new_versions` off
-//!   has `update_automatically` off, whatever it says, so a file written before Om had one switch, with the
-//!   check turned off, keeps every Skald off the network.
+//!   has `update_automatically` off, whatever it says, so a file an older Skald wrote with the check turned
+//!   off keeps every Skald off the network.
 //! - **A key keeps its type for good.** A setting that needs another type gets a new key, so a value of the
 //!   wrong type is a mistake in the file: loading fails and says which key, rather than putting a default
 //!   in place of what the user chose.
@@ -704,7 +704,7 @@ mod tests {
     }
 
     #[test]
-    fn a_file_from_before_one_switch_with_the_check_off_keeps_skald_off_the_network() {
+    fn a_file_with_the_check_off_keeps_skald_off_the_network_whatever_it_says_of_updating() {
         // As 0.1.3 wrote it after «Se etter nye versjoner» was turned off: «Oppdater Skald automatisk» was
         // greyed and stayed on.
         let config =

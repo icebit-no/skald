@@ -580,7 +580,7 @@ mod tests {
             model.config.set_check_for_new_versions(false);
             assert!(
                 !AboutTab::of(&model).switch.on,
-                "the check off, set by an agent or a file from before one switch, shows it off"
+                "the check off, set by an agent or an older Skald's file, shows it off"
             );
         }
     }

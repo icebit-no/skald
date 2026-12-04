@@ -1097,7 +1097,7 @@ mod tests {
         itself.set_config(Arc::new(old));
         assert!(
             !itself.checks_daily() && !itself.downloads(),
-            "the check turned off before one switch keeps Skald off the network"
+            "a file with the check turned off keeps Skald off the network"
         );
         assert!(
             !itself

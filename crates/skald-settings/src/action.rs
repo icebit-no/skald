@@ -33,7 +33,12 @@ pub enum Action {
     ClearHistory,
     /// «Start på nytt» under a downloaded release: Skald restarts into it once no take is running (D-99).
     RestartToUpdate,
-    /// «Se etter ny versjon nå»: ask GitHub for the newest release at once, with «Se etter nye versjoner»
+    /// «Oppdater nå» under a release found with «Oppdater Skald automatisk» off: download, check and stage
+    /// it as the switch would, which the app hands back as
+    /// [`SettingsModel::update_by_hand`](crate::SettingsModel::update_by_hand) and
+    /// [`SettingsModel::updating`](crate::SettingsModel::updating) (D-107).
+    UpdateNow,
+    /// «Se etter ny versjon nå»: ask GitHub for the newest release at once, with Om's switch
     /// on or off, and hand back what came of it as
     /// [`SettingsModel::checked_by_hand`](crate::SettingsModel::checked_by_hand) (D-105).
     CheckForNewVersion,
@@ -53,9 +58,11 @@ pub enum Change {
     OverlayTheme(OverlayTheme),
     CopyToClipboard(bool),
     StartAtLogin(bool),
-    /// «Se etter nye versjoner» in Om (D-98).
+    /// «Se etter nye versjoner», Om's switch where Skald does not update itself (D-98, D-107). Off turns
+    /// `update_automatically` off too.
     CheckForNewVersions(bool),
-    /// «Oppdater Skald automatisk» in Om (D-99).
+    /// «Oppdater Skald automatisk», Om's switch where Skald updates itself (D-99, D-107). On turns
+    /// `check_for_new_versions` on too.
     UpdateAutomatically(bool),
     /// «Lyd når opptaket starter og slutter» (D-64).
     SoundSet(SoundSet),
@@ -97,8 +104,8 @@ impl Change {
             Self::OverlayTheme(theme) => config.overlay_theme = theme.clone(),
             Self::CopyToClipboard(on) => config.copy_to_clipboard = *on,
             Self::StartAtLogin(on) => config.start_at_login = *on,
-            Self::CheckForNewVersions(on) => config.check_for_new_versions = *on,
-            Self::UpdateAutomatically(on) => config.update_automatically = *on,
+            Self::CheckForNewVersions(on) => config.set_check_for_new_versions(*on),
+            Self::UpdateAutomatically(on) => config.set_update_automatically(*on),
             Self::SoundSet(set) => config.set_sound_set(set.clone()),
             Self::HistorySize(size) => config.history_size = *size,
             Self::Sentence(sentence) => config.vocabulary.sentence = sentence.trim().to_owned(),

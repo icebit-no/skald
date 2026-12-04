@@ -391,7 +391,9 @@ pub(crate) const TOOLS: [Tool; 22] = [
         name: "config_set",
         title: "Endre en innstilling",
         about: "Changes one of Skald's settings. The model, the microphones, Kenningar and the \
-                corrections have tools of their own.",
+                corrections have tools of their own. Updating by itself needs the release check, so \
+                `update_automatically` true turns `check_for_new_versions` on, and \
+                `check_for_new_versions` false turns `update_automatically` off.",
         params: &[
             Param {
                 name: "key",
@@ -543,10 +545,12 @@ pub(crate) const TOOLS: [Tool; 22] = [
                 comes from, and nothing else is sent. `version` is this build's. `newer` is null when this \
                 build is the newest; else it has the release's `version`, its `page`, and `update`, how \
                 this Skald gets it: `{\"how\": \"command\", \"manager\", \"command\"}` for the package \
-                manager that installed it, `page` to download it by hand, or `downloading` and `ready` where \
-                Skald updates itself and installs it when it restarts. A running Skald also shows the \
-                release in its settings window and menu, and downloads it where it updates itself. With \
-                no answer from GitHub the error is `failed`. Only when the user asks.",
+                manager that installed it, `page` to download it by hand, `button` where Skald updates \
+                itself with `update_automatically` off and the user clicks «Oppdater nå» in Om, or \
+                `downloading` and `ready` where Skald updates itself and installs it when it restarts. A \
+                running Skald also shows the release in its settings window and menu, and downloads it \
+                where it updates itself with `update_automatically` on. With no answer from GitHub the \
+                error is `failed`. Only when the user asks.",
         params: &[],
         read_only: false,
         destructive: false,

@@ -5,6 +5,89 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-107 — Om has one switch for new versions: «Oppdater Skald automatisk» where Skald updates itself
+
+2026-12-04, Thomas (one switch and the button in place of two switches; off means Skald never goes on the network
+by itself; «Oppdater nå» for a release found by hand); Claude (how the two keys map onto one switch, the help
+texts, the command line's answer), from the lead's brief.
+
+**What.** «Nye versjoner» in Om had «Se etter nye versjoner», «Oppdater Skald automatisk» under it where Skald
+updates itself, and «Se etter ny versjon nå». Thomas found two switches too many. It now has one switch and the
+button:
+
+- **Where Skald updates itself** (D-99: the disk image, the Windows setup, the zip or the tarball by hand), the
+  switch is «Oppdater Skald automatisk», on by default. On, Skald asks GitHub once a day and downloads, checks and
+  swaps in a newer release, as before. Off, Skald never goes on the network by itself. «Se etter ny versjon nå»
+  asks when the user wants; a newer release then stands under the version as «Versjon 0.1.1 er ute.» with
+  «Oppdater nå» («Oppdater no»), which downloads it, checks the signature and stages it, and then offers «Start på
+  nytt» as before.
+- **Where a package manager installed Skald**, or Skald cannot replace itself, the switch is «Se etter nye
+  versjoner». On, it gives the daily check and the notice with the command or the page, as before. The button
+  stays.
+
+Under the switch, in the quiet colour of help, Om says what goes on the network and when, for each kind, in
+bokmål and nynorsk ([design.md](design.md), New versions). The heading's help line goes, since the switch's own
+says it.
+
+**The configuration.** Both keys stay, and each switch writes its own:
+
+- a Skald that updates itself checks daily while `update_automatically` is on;
+- any other Skald checks daily while `check_for_new_versions` is on.
+
+Updating by itself needs the check, so the keys move together one way: `update_automatically` on turns
+`check_for_new_versions` on, `check_for_new_versions` off turns `update_automatically` off, and a file read with the
+check off has updating off. The window, `skald config set`, MCP's `config_set` and a hand-edited file all go
+through that rule, in `Config`.
+
+Why this mapping:
+
+- **Each key reads as the window shows.** `skald config get update_automatically` says what the switch says where
+  Skald updates itself, and `check_for_new_versions` says it elsewhere. An agent never reads a key that is on
+  while the switch it rules is off.
+- **No one starts going on the network.** Someone who turned «Se etter nye versjoner» off before this release has
+  `check_for_new_versions = false` and, as the file was written then, `update_automatically = true`. Read now, that
+  file has updating off, so a Skald that updates itself shows its switch off and asks nothing, as before. The rule
+  that does this is the one that runs every day, so no marker or one-time step is needed, and an older Skald
+  reading the file afterwards still sees the check off.
+- **One command per wish, on every install.** `check_for_new_versions false` keeps any Skald off the network.
+  `update_automatically true` turns the daily check on everywhere, and updating where Skald can. `update_automatically
+  false` stops a Skald that updates itself from going on the network by itself, and changes nothing where a
+  package manager updates it.
+
+The rejected alternative was a rule over both keys with nothing tying them, `check && update` where Skald updates
+itself: it needs no step at reading, but then `update_automatically` could read `true` beside a switch that shows
+off.
+
+**What it changes in D-98.** «Se etter nye versjoner» is shown only where Skald does not update itself. Where it
+does, «Oppdater Skald automatisk» rules the daily check. Turning the switch off still makes the line, the dots and
+the menu's entry for a release the daily check found go at once.
+
+**What it changes in D-99.** «Oppdater Skald automatisk» no longer stands under «Se etter nye versjoner», greyed
+while the check is off; it is the one switch, and off it stops the daily check too, not only the download. The
+earlier mix, a daily notice with the page and no download, is no longer offered where Skald updates itself: the
+help text tells the user what off means, and «Oppdater nå» updates when asked. A download asked for with «Oppdater
+nå» goes on when the switch is turned on and off; one the switch started stops and is deleted when it is turned
+off, as before. A failed download is retried by the next daily check, or with the switch off by the next check by
+hand after «Oppdater nå».
+
+**What it changes in D-105.** The button stands under one switch, and a release it finds with the switch off gets
+«Oppdater nå» where Skald updates itself, in place of the release's page. `skald version check` says so in bokmål,
+«Versjon 0.1.1 er ute. Trykk «Oppdater nå» under Om i innstillingene, eller last ned fra GitHub:» with the page,
+and `--json` gives `update` as `{"how": "button"}`. There is no command for «Oppdater nå» itself: it is an action,
+as «Start på nytt» is, not a setting.
+
+**Network.** Nothing new goes out. CLAUDE.md's three uses stand: «Oppdater nå» is D-99's download, asked for by
+hand.
+
+Evidence: the tests in `crates/skald-core/src/config.rs` (the rule per install, the keys moving together, the
+file from before with the check off), `crates/skald-settings/src/about.rs` (the switch and its help per install,
+«Oppdater nå» and what follows it), `crates/skald/src/screen.rs` (the daily check per install, a release kept
+by hand, «Oppdater nå» with the switch off and through a turn of it), `crates/skald/src/check.rs` and
+`crates/skald-control` (`button`, its text, `config set` through the rule). The example `cargo run -p
+skald-settings --example settings -- --tab om --updating idle --switch-off` shows Om with the switch off and
+«Oppdater nå». No test touches the network. Changed: [design.md](design.md) (Settings, New versions, Command
+line), [plan.md](plan.md) M6, the skill, the README.
+
 ## D-106 — Skald shows the settings window when the user starts it, and stays quiet when the system does
 
 2026-12-04, Thomas (on Windows he started Skald from the Start menu and «nothing happened»: only the tray icon
@@ -194,6 +277,9 @@ release found by hand with the switch off), `crates/skald-settings/src/ui/mod.rs
 `cargo run -p skald-settings --example settings -- --tab om --check asking|newest|newer|failed` shows each answer,
 and a click pretends to ask. No test touches the network. Changed: [design.md](design.md) (Settings, New
 versions, Command line), [plan.md](plan.md) M6, [the skill](../packaging/skills/skald/commands.md).
+
+D-107 puts the button under one switch, and where Skald updates itself, a release it finds with the switch off gets
+«Oppdater nå» in place of the page.
 
 ## D-104 — The first run lets a new user choose Skriftspråk, start at login and the model; login is ticked there
 
@@ -618,6 +704,9 @@ installing from the zip, granting, updating and dictating on his Mac, and the sa
 Changed: CLAUDE.md, [design.md](design.md) (Menu, Settings, New versions, Command line), [plan.md](plan.md) M6,
 the README.
 
+D-107 makes «Oppdater Skald automatisk» the one switch where Skald updates itself: it rules the daily check too,
+and «Oppdater nå» downloads a release found by hand while it is off.
+
 ## D-98 — Skald asks GitHub for a newer release once a day and tells of it in Om; self-update comes after 0.1.0
 
 2026-12-02, Thomas (0.1.0 gets a release check and a notice; self-update later); Claude (how), from the lead's
@@ -686,6 +775,8 @@ touches the network.
 
 D-99 lets Skald download and install a newer release itself, where no package manager installed it. D-105 adds
 «Se etter ny versjon nå» and `skald version check`, which ask when the user does, with the switch off too.
+D-107 shows this switch only where Skald does not update itself; there «Oppdater Skald automatisk» rules the
+daily check.
 
 ## D-97 — NB-Whisper Large Q5, NbAiLab's own Q5_0 file, is a choice beside the F16 file, which stays the default
 

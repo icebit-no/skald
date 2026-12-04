@@ -26,7 +26,8 @@ impl Schedule {
         }
     }
 
-    /// Whether to check at `now`, with «Se etter nye versjoner» `on` or off.
+    /// Whether to check at `now`, with the daily check `on` or off: Om's one switch, «Oppdater Skald
+    /// automatisk» where Skald updates itself and «Se etter nye versjoner» elsewhere (D-107).
     pub fn due(&self, now: SystemTime, on: bool) -> bool {
         let (since, wait) = match self.last {
             None => (self.started, FIRST_AFTER),

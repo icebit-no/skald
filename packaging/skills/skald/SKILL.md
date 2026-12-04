@@ -129,6 +129,7 @@ Each is one command; [commands.md](commands.md) has them all.
 | «Er det kommet en ny versjon av Skald?» | `skald version check --json` |
 | «Ikke se etter nye versjoner» | `skald config set check_for_new_versions false --json` |
 | «Ikke oppdater Skald av seg selv» | `skald config set update_automatically false --json` |
+| «Oppdater Skald automatisk» | `skald config set update_automatically true --json` |
 | «Bruk USB-mikrofonen» | `skald mic list --json`, then `skald mic use "…" --json` with the name it lists |
 | «Hvilken talemodell bruker Skald?» | `skald model list --json` |
 | «Start et opptak» | `skald start --json` |

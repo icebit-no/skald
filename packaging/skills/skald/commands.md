@@ -82,14 +82,19 @@ system's material. The old names `kjedelig` and `gjennomsiktig` are still taken,
 `usynlig`.
 `history_size` is how many of the latest texts Skald keeps; `0`, also taken as `ingen`, keeps none, and
 lowering it lets the oldest go at once. It reads back as a number.
-`check_for_new_versions`, on unless the user turned it off, asks GitHub once a day whether a newer Skald is
-out, and Om and the menu say so; GitHub sees the request and the address, and nothing else is sent. Off, Skald
-makes no request for it.
-`update_automatically`, on unless the user turned it off, lets a Skald installed from the zip or the tarball
-download the release the check finds, check its signature, and install it when Skald restarts, quits or is
-idle, never during a dictation. Off, or with `check_for_new_versions` off, Skald downloads nothing. Where
-Homebrew, Scoop, winget or the AUR installed Skald, the package manager updates it, and this key changes
-nothing.
+The settings window has one switch for new versions, and which key it shows depends on how Skald was
+installed. Where Skald updates itself (the disk image, the Windows setup, the zip or the tarball unpacked by
+hand), the switch is «Oppdater Skald automatisk», `update_automatically`: on, Skald asks GitHub once a day,
+downloads a newer release, checks its signature and installs it when Skald restarts, quits or is idle, never
+during a dictation; off, Skald never goes on the network by itself, and the user updates with «Oppdater nå» in
+Om. Elsewhere (Homebrew, Scoop, winget, the AUR, a build from source), the switch is «Se etter nye versjoner»,
+`check_for_new_versions`: on, Skald asks GitHub once a day and Om and the menu say so; off, it never asks by
+itself. GitHub sees the requests and the address, and nothing else is sent.
+Updating by itself needs the check, so `update_automatically true` turns `check_for_new_versions` on, and
+`check_for_new_versions false` turns `update_automatically` off. So `check_for_new_versions false` keeps any
+Skald off the network, `update_automatically true` turns the daily check on everywhere and updating where Skald
+can, and `update_automatically false` stops a Skald that updates itself from going on the network by itself
+and changes nothing where a package manager updates it.
 `true` and `false` are also taken as `ja` and `nei`, or `på` and `av`. A key may be written with hyphens.
 The rest of the configuration has commands of its own: the model `skald model use`, the microphones
 `skald mic`, Kenningar `skald vocab`, the corrections `skald fix`.
@@ -191,9 +196,11 @@ it comes from, and nothing else is sent. It asks whether `check_for_new_versions
 "version", "newer"}`: `version` is this build's, and `newer` is null when it is the newest, or
 `{"version", "page", "update"}`. `update` says how this Skald gets the release: `{"how": "command", "manager",
 "command"}` for the package manager that installed it, `{"how": "page"}` to download it from `page` by hand, or,
-where Skald updates itself, `{"how": "downloading"}` and `{"how": "ready"}`, when it installs on the next restart.
-A running Skald also shows the release in its settings window and menu, counts the check as the day's, and
-downloads the release where it updates itself; without a running Skald nothing is downloaded. With no answer
+where Skald updates itself, `{"how": "button"}` while `update_automatically` is off, when the user clicks
+«Oppdater nå» under Om in the settings window, and `{"how": "downloading"}` and `{"how": "ready"}`, when it
+installs on the next restart. A running Skald also shows the release in its settings window and menu, counts
+the check as the day's, and downloads the release where it updates itself with `update_automatically` on;
+without a running Skald nothing is downloaded. With no answer
 from GitHub, or one Skald cannot read, it answers `failed`, «Fikk ikke svar fra GitHub. Prøv igjen senere.»,
 with the reason in brackets. Run it only when the user asks.
 

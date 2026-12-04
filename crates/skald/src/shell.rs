@@ -12,11 +12,13 @@
 //! configuration file as `skald config set` writes it while no Skald runs, or through the running Skald once
 //! the test has started the loop; the loop applies it, start at login with it, when it starts (D-104).
 //!
-//! A little after start and then once a day, while «Se etter nye versjoner» is on, a thread asks GitHub for
-//! the newest release; one newer than this build shows in Om and the menu, and a failure is one line in the
-//! terminal (D-98). Turned off, nothing is asked by itself. «Se etter ny versjon nå» and `skald version
-//! check` ask at once, switch or not, and count as the day's check; one asked while a check is under way
-//! waits for that check's answer (D-105).
+//! A little after start and then once a day, while Om's one switch is on, a thread asks GitHub for the
+//! newest release: «Oppdater Skald automatisk» where Skald updates itself, «Se etter nye versjoner» elsewhere
+//! (D-107). One newer than this build shows in Om and the menu, and a failure is one line in the terminal
+//! (D-98). Turned off, nothing is asked by itself. «Se etter ny versjon nå» and `skald version check` ask at
+//! once, switch or not, and count as the day's check; one asked while a check is under way waits for that
+//! check's answer (D-105). Where Skald updates itself, the release is downloaded while the switch is on, or
+//! once the user clicks «Oppdater nå» (D-99, D-107).
 //!
 //! The settings window opens as the screen appears when the user started Skald, on Om after «Start på nytt»;
 //! a start at login, or a restart Skald made by itself, shows only the item. A second start of Skald, or on a
@@ -423,14 +425,11 @@ impl Shell {
         }
     }
 
-    /// Asks GitHub for the newest release when the switch is on, a check is due and none is under way.
+    /// Asks GitHub for the newest release when the switch that rules here is on, a check is due and none is
+    /// under way (D-107).
     fn look_for_release(&mut self) {
         let now = SystemTime::now();
-        if self.asking.is_some()
-            || !self
-                .release_schedule
-                .due(now, self.screen.checks_for_new_versions())
-        {
+        if self.asking.is_some() || !self.release_schedule.due(now, self.screen.checks_daily()) {
             return;
         }
         self.ask_github(Asking::default());
@@ -475,14 +474,15 @@ impl Shell {
         }
     }
 
-    /// Downloads the newer release on a thread of its own, where Skald updates itself and has no release
-    /// downloaded or downloading (D-99). A release newer than the one staged waits for the restart, so the
-    /// staged folder never changes while a quit may swap it in.
+    /// Downloads the newer release on a thread of its own, where Skald updates itself with its switch on or
+    /// «Oppdater nå» clicked, and has no release downloaded or downloading (D-99, D-107). A release newer
+    /// than the one staged waits for the restart, so the staged folder never changes while a quit may swap
+    /// it in.
     fn start_update(&mut self, cx: &mut App) {
         let (Some(target), Some(release)) = (&self.target, self.screen.new_release()) else {
             return;
         };
-        if !self.screen.updates_itself() {
+        if !self.screen.downloads() {
             return;
         }
         let version = release.version.clone();
@@ -521,9 +521,10 @@ impl Shell {
         self.carry_out(changed, cx);
     }
 
-    /// The download's end. What arrives after the user turned updating off is deleted.
+    /// The download's end. What arrives after the user turned updating off is deleted, unless they asked for
+    /// it with «Oppdater nå».
     fn on_update(&mut self, version: Version, result: Result<Staged, UpdateError>, cx: &mut App) {
-        let awaited = self.screen.updates_itself()
+        let awaited = self.screen.downloads()
             && matches!(self.screen.updating(), Some(Updating::Downloading(wanted)) if *wanted == version);
         let updating = match result {
             Ok(staged) if awaited => {
@@ -551,10 +552,11 @@ impl Shell {
         self.carry_out(changed, cx);
     }
 
-    /// «Se etter nye versjoner» or «Oppdater Skald automatisk» was turned on or off. Turned on, a newer
-    /// release known is downloaded; turned off, nothing is downloaded, and a release that was is deleted.
+    /// Updating by itself was turned on or off. Turned on, a newer release known is downloaded; turned off,
+    /// nothing is downloaded, and a release that was is deleted, unless the user asked for it with
+    /// «Oppdater nå» (D-107).
     fn self_update_switched(&mut self, cx: &mut App) {
-        if self.screen.updates_itself() {
+        if self.screen.downloads() {
             self.start_update(cx);
             return;
         }
@@ -563,6 +565,14 @@ impl Shell {
         }
         let changed = self.screen.set_updating(Updating::Idle);
         self.carry_out(changed, cx);
+    }
+
+    /// «Oppdater nå» in Om: the release known is downloaded, checked and staged as the switch would, with the
+    /// switch off (D-107).
+    fn update_now(&mut self, cx: &mut App) {
+        let changed = self.screen.update_now();
+        self.carry_out(changed, cx);
+        self.start_update(cx);
     }
 
     /// «Start på nytt» in Om or the menu: now, or when the take running ends.
@@ -996,6 +1006,7 @@ impl Shell {
                 }
             }
             SettingsAction::RestartToUpdate => self.restart_to_update(cx),
+            SettingsAction::UpdateNow => self.update_now(cx),
             SettingsAction::CheckForNewVersion => self.check_by_hand(None, cx),
         }
     }

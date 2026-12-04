@@ -375,6 +375,9 @@ pub enum HowToUpdate {
     Command { manager: String, command: String },
     /// Downloaded from the release's page.
     Page,
+    /// Om's «Oppdater nå», where Skald updates itself with «Oppdater Skald automatisk» off (D-107), or the
+    /// release's page by hand.
+    Button,
     /// Skald downloads it itself, and it takes this build's place when Skald restarts (D-99).
     Downloading,
     /// Downloaded and checked, and installed when Skald restarts.

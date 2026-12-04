@@ -92,6 +92,9 @@ pub enum Request {
     },
     /// Asks GitHub now whether a newer Skald is out, as «Se etter ny versjon nå» does (D-105).
     VersionCheck,
+    /// Shows the running Skald's window and brings it to the front: what a second start of Skald asks of the
+    /// one already running (D-106). No command or tool sends it.
+    Show,
 }
 
 impl Request {
@@ -146,6 +149,8 @@ pub enum Output {
     Transcription(Transcription),
     Take(TakeState),
     VersionCheck(VersionCheck),
+    /// The running Skald shows its window.
+    Shown,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -584,6 +589,8 @@ mod tests {
             Request::Start { print: false },
             Request::Stop { print: true },
             Request::Toggle { print: false },
+            Request::VersionCheck,
+            Request::Show,
         ]
     }
 
@@ -675,6 +682,19 @@ mod tests {
             let line = encode_response(&Ok(output.clone()));
             assert_eq!(decode_response(&line).unwrap(), output, "{line}");
         }
+    }
+
+    #[test]
+    fn a_second_start_asks_the_running_skald_to_show_itself_in_one_short_line() {
+        assert_eq!(
+            encode_request(&Request::Show),
+            r#"{"v":1,"request":{"command":"show"}}"#
+        );
+        let line = encode_response(&Ok(Output::Shown));
+        assert_eq!(line, r#"{"v":1,"ok":{"output":"shown"}}"#);
+        assert_eq!(decode_response(&line).unwrap(), Output::Shown);
+        assert!(!Request::Show.waits_long());
+        assert!(!Request::Show.changes_settings());
     }
 
     #[test]

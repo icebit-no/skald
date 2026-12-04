@@ -135,6 +135,9 @@ pub(crate) type CheckReply = mpsc::Sender<Result<VersionCheck, Error>>;
 /// Hands a version check to the app; false when the app is gone.
 type AskApp = Box<dyn Fn(CheckReply) -> bool + Send>;
 
+/// Asks the app to show its window; false when the app is gone.
+type ShowApp = Box<dyn Fn() -> bool + Send>;
+
 /// How long a version check through the app may take: GitHub's own timeout, with room for a check already
 /// under way, inside the command line's wait for an answer.
 const CHECK_WITHIN: Duration = Duration::from_secs(25);
@@ -153,6 +156,9 @@ pub(crate) struct Control {
     /// The app with its menu bar item, which makes a version check as its button does, so Om and the menu
     /// show what it finds. `None` in `skald --terminal`, where the socket asks GitHub itself.
     checks: Mutex<Option<AskApp>>,
+    /// The app, which shows its window when Skald is started again (D-106). `None` in `skald --terminal`,
+    /// which has no window to show.
+    shows: Mutex<Option<ShowApp>>,
 }
 
 /// As long as the command line waits for the answer.
@@ -198,7 +204,13 @@ impl Control {
             writing: Mutex::new(()),
             waiting: Waiting::default(),
             checks: Mutex::new(None),
+            shows: Mutex::new(None),
         }
+    }
+
+    /// From now on a second start of Skald has the app show its window through `show` (D-106).
+    pub(crate) fn show_through(&self, show: impl Fn() -> bool + Send + 'static) {
+        *self.shows.lock().unwrap_or_else(PoisonError::into_inner) = Some(Box::new(show));
     }
 
     /// From now on a version check goes to the app through `ask`, which sends the reply on once the app
@@ -353,6 +365,24 @@ impl Skald for Control {
         answer
             .recv_timeout(CHECK_WITHIN)
             .unwrap_or_else(|_| Err(crate::check::no_answer("Skald got no answer in time")))
+    }
+
+    /// The app shows its window on its own thread; `skald --terminal` has none.
+    fn show(&self) -> Result<(), Error> {
+        let shown = self
+            .shows
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .is_some_and(|show| show());
+        if shown {
+            Ok(())
+        } else {
+            Err(Error::new(
+                ErrorCode::NotRunning,
+                "Skald kjører i terminalen, uten vinduer.",
+            ))
+        }
     }
 }
 

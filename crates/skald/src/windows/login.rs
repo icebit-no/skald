@@ -2,7 +2,8 @@
 //! starts at login and Task Manager lists among the start-up apps. The value names the exe that wrote it, so
 //! one left by an exe that has since moved, as an unpacked zip moved elsewhere, is written again at the next
 //! start. Scoop starts Skald from its `current` folder and winget from one folder per package, so an update
-//! keeps the path.
+//! keeps the path. The exe is given `--login`, so a Skald Windows starts at login stays quiet (D-106); a
+//! value written before, without it, is written again the same way.
 
 use std::ptr::null_mut;
 
@@ -12,6 +13,7 @@ use windows_sys::Win32::System::Registry::{
 };
 
 use crate::say::Line;
+use crate::start;
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const VALUE: &str = "Skald";
@@ -33,9 +35,9 @@ fn step(wanted: bool, present: Option<&str>, command: &str) -> Step {
     }
 }
 
-/// The command Windows runs at login: the exe's path in quotes, since it may hold spaces.
+/// The command Windows runs at login: the exe's path in quotes, since it may hold spaces, and `--login`.
 fn command_for(executable: &std::path::Path) -> String {
-    format!("\"{}\"", executable.display())
+    format!("\"{}\" {}", executable.display(), start::LOGIN)
 }
 
 /// Brings the Run key to the setting; says what changed, or why it could not be.
@@ -142,7 +144,7 @@ mod tests {
         let command = command_for(Path::new(r"C:\Users\A\scoop\apps\skald\current\skald.exe"));
         assert_eq!(
             command,
-            r#""C:\Users\A\scoop\apps\skald\current\skald.exe""#
+            r#""C:\Users\A\scoop\apps\skald\current\skald.exe" --login"#
         );
 
         assert_eq!(step(true, None, &command), Step::Write(command.clone()));
@@ -153,5 +155,17 @@ mod tests {
         assert_eq!(step(true, Some(&command), &command), Step::Nothing);
         assert_eq!(step(false, Some(&command), &command), Step::Remove);
         assert_eq!(step(false, None, &command), Step::Nothing);
+    }
+
+    #[test]
+    fn a_value_skald_0_1_wrote_without_the_argument_is_written_again_with_it() {
+        let exe = Path::new(r"C:\Users\A\AppData\Local\Programs\Skald\skald.exe");
+        let before = r#""C:\Users\A\AppData\Local\Programs\Skald\skald.exe""#;
+        let command = command_for(exe);
+        assert_eq!(
+            step(true, Some(before), &command),
+            Step::Write(command.clone())
+        );
+        assert_eq!(step(false, Some(before), &command), Step::Remove);
     }
 }

@@ -251,14 +251,16 @@ begin
   Result := '';
 end;
 
-// Start at login is a value under the user's Run key naming the exe that wrote it
-// (crates/skald/src/windows/login.rs); the one naming the installed exe goes with it.
+// Start at login is a value under the user's Run key naming the exe that wrote it, followed by --login, or
+// alone as Skald wrote it before D-106 (crates/skald/src/windows/login.rs); the one naming the installed exe
+// goes with it.
 procedure ForgetLoginItem();
 var
-  Command: String;
+  Command, Exe: String;
 begin
+  Exe := '"' + ExpandConstant('{app}\skald.exe') + '"';
   if RegQueryStringValue(HKCU, RUN_KEY, 'Skald', Command) and
-    (CompareText(Command, '"' + ExpandConstant('{app}\skald.exe') + '"') = 0) then
+    ((CompareText(Command, Exe) = 0) or (CompareText(Command, Exe + ' --login') = 0)) then
     RegDeleteValue(HKCU, RUN_KEY, 'Skald');
 end;
 

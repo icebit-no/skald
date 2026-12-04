@@ -1,6 +1,9 @@
 //! Start at login, the setting: Skald.app registered as its own login item through SMAppService (macOS 13
 //! and later), which System Settings › General › Login Items lists and can turn off. The service belongs
 //! to an app bundle, so a `skald` run from anywhere else leaves login items alone and says why.
+//!
+//! The login item takes no arguments, so a start at login is told by the launch's open-application event,
+//! which macOS marks for a login item (D-106).
 
 use std::path::Path;
 
@@ -93,6 +96,54 @@ pub(crate) fn apply(wanted: bool) -> Option<Line> {
     }
 }
 
+/// Whether macOS opened Skald as the user's login item. It reads the launch's Apple event, which is the
+/// current one while AppKit finishes launching, so it is asked then; later, and for a start with no such
+/// event, as from a terminal, it answers false.
+pub(crate) fn launched_as_login_item() -> bool {
+    launch::current().is_some_and(|event| launch::from_login_item(&event))
+}
+
+/// The launch's Apple event through the Objective-C runtime. macOS opens a login item with an
+/// open-application event whose `keyAEPropData` parameter is the enumeration `keyAELaunchedAsLogInItem`
+/// (AERegistry.h); Finder, the Dock, Spotlight and `open` send it without one.
+mod launch {
+    use objc2::msg_send;
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyClass, AnyObject};
+
+    pub(super) const CORE_EVENT_CLASS: u32 = u32::from_be_bytes(*b"aevt");
+    pub(super) const OPEN_APPLICATION: u32 = u32::from_be_bytes(*b"oapp");
+    pub(super) const PROPERTY_DATA: u32 = u32::from_be_bytes(*b"prdt");
+    pub(super) const LAUNCHED_AS_LOGIN_ITEM: u32 = u32::from_be_bytes(*b"lgit");
+
+    pub(super) fn current() -> Option<Retained<AnyObject>> {
+        let class = AnyClass::get(c"NSAppleEventManager")?;
+        // SAFETY: a class method that takes nothing and returns the shared manager.
+        let manager: Option<Retained<AnyObject>> =
+            unsafe { msg_send![class, sharedAppleEventManager] };
+        // SAFETY: takes nothing and returns the event being handled, or nil.
+        unsafe { msg_send![&manager?, currentAppleEvent] }
+    }
+
+    /// Whether `event`, an NSAppleEventDescriptor, is the open-application event of a login item.
+    pub(super) fn from_login_item(event: &AnyObject) -> bool {
+        // SAFETY: `eventClass` and `eventID` take nothing and return a four-character code.
+        let (class, id): (u32, u32) =
+            unsafe { (msg_send![event, eventClass], msg_send![event, eventID]) };
+        if (class, id) != (CORE_EVENT_CLASS, OPEN_APPLICATION) {
+            return false;
+        }
+        // SAFETY: takes a four-character keyword and returns the parameter's descriptor, or nil.
+        let data: Option<Retained<AnyObject>> =
+            unsafe { msg_send![event, paramDescriptorForKeyword: PROPERTY_DATA] };
+        // SAFETY: takes nothing and returns the descriptor's enumeration as a four-character code.
+        data.is_some_and(|data| {
+            let code: u32 = unsafe { msg_send![&data, enumCodeValue] };
+            code == LAUNCHED_AS_LOGIN_ITEM
+        })
+    }
+}
+
 /// SMAppService through the Objective-C runtime. The class is looked up when asked for, so a macOS older
 /// than 13 says it has none rather than failing to start.
 mod service {
@@ -176,6 +227,67 @@ mod tests {
         // The test runs from target/, not from an app bundle.
         assert_eq!(apply(true), Some(Line::LoginItemNeedsApp));
         assert_eq!(apply(false), None);
+    }
+
+    /// An open-application event as macOS sends it, with `property` as its `keyAEPropData` when given.
+    fn open_event(
+        id: u32,
+        property: Option<u32>,
+    ) -> objc2::rc::Retained<objc2::runtime::AnyObject> {
+        use objc2::msg_send;
+        use objc2::rc::Retained;
+        use objc2::runtime::{AnyClass, AnyObject};
+
+        let class = AnyClass::get(c"NSAppleEventDescriptor").unwrap();
+        let none: Option<&AnyObject> = None;
+        // SAFETY: the class method's arguments as NSAppleEventDescriptor.h declares them.
+        let event: Retained<AnyObject> = unsafe {
+            msg_send![
+                class,
+                appleEventWithEventClass: launch::CORE_EVENT_CLASS,
+                eventID: id,
+                targetDescriptor: none,
+                returnID: -1i16,
+                transactionID: 0i32
+            ]
+        };
+        if let Some(property) = property {
+            // SAFETY: a class method that takes an enumeration's four-character code.
+            let value: Retained<AnyObject> =
+                unsafe { msg_send![class, descriptorWithEnumCode: property] };
+            // SAFETY: takes a descriptor and a four-character keyword, and returns nothing.
+            let () = unsafe {
+                msg_send![&event, setParamDescriptor: &*value, forKeyword: launch::PROPERTY_DATA]
+            };
+        }
+        event
+    }
+
+    #[test]
+    fn only_the_open_event_marked_for_a_login_item_is_a_start_at_login() {
+        let login = open_event(
+            launch::OPEN_APPLICATION,
+            Some(launch::LAUNCHED_AS_LOGIN_ITEM),
+        );
+        assert!(launch::from_login_item(&login));
+
+        let finder = open_event(launch::OPEN_APPLICATION, None);
+        assert!(!launch::from_login_item(&finder), "Finder, Spotlight, open");
+        let service = open_event(launch::OPEN_APPLICATION, Some(u32::from_be_bytes(*b"svit")));
+        assert!(!launch::from_login_item(&service), "a service item");
+        let reopen = open_event(
+            u32::from_be_bytes(*b"rapp"),
+            Some(launch::LAUNCHED_AS_LOGIN_ITEM),
+        );
+        assert!(
+            !launch::from_login_item(&reopen),
+            "only the launch's own event"
+        );
+    }
+
+    #[test]
+    fn a_test_has_no_launch_event_and_so_did_not_start_at_login() {
+        assert!(!launched_as_login_item());
     }
 
     #[test]

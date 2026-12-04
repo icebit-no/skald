@@ -50,12 +50,14 @@ objc2 = "=0.6.5"
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSError", "NSString"] }
 
 # The console, which a command attaches to and whose Ctrl-C and close end the loop as the signals do on
-# Unix, the Run key for start at login, and winmm's PlaySoundW for the sounds. This version is in the tree
-# through skald-models.
+# Unix, the Run key for start at login, winmm's PlaySoundW for the sounds, and AllowSetForegroundWindow,
+# which a second start calls before the running Skald shows its window. This version is in the tree through
+# skald-models, and skald-tray takes the same features.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = [
     "Win32_Foundation",
     "Win32_Media_Audio",
     "Win32_System_Console",
     "Win32_System_Registry",
+    "Win32_UI_WindowsAndMessaging",
 ] }

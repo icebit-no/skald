@@ -10,7 +10,7 @@ use skald_core::history::History;
 use skald_core::silence_gate::Reason;
 use skald_core::vocabulary::Prompt;
 
-use crate::protocol::{Error, TakeKind, Tokens, VersionCheck};
+use crate::protocol::{Error, ErrorCode, TakeKind, Tokens, VersionCheck};
 
 /// Skald as the commands see it: its configuration, what its takes left behind, its microphones and
 /// models, and its engine. The running app implements it; while Skald is not running, the command line
@@ -57,6 +57,15 @@ pub trait Skald {
     /// checks as that button does, so Om and the menu show what it finds and the download starts where
     /// Skald updates itself.
     fn check_for_new_version(&self) -> Result<VersionCheck, Error>;
+
+    /// Shows the app's window and brings it to the front, as a second start of Skald asks of the one that
+    /// runs (D-106). Only the app with its windows can; anything else answers `not_running`.
+    fn show(&self) -> Result<(), Error> {
+        Err(Error::new(
+            ErrorCode::NotRunning,
+            "Ingen Skald med vinduer kjører.",
+        ))
+    }
 }
 
 /// What a take command did.

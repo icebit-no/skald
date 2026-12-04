@@ -1,7 +1,9 @@
 //! Skald's own side of updating itself (D-99). At start, a staged build that a quit missed takes this one's
 //! place and starts in its stead, or what the last update left is deleted. Later, the restart into a staged
-//! build, on «Start på nytt» or when Skald is idle; the swap at quit is the shell's.
+//! build, on «Start på nytt» or when Skald is idle; the swap at quit is the shell's. The new build is told
+//! how it was started, so it shows what that start shows (D-106).
 
+use std::ffi::OsString;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -9,6 +11,7 @@ use skald_release::{Keys, Staged, Target, Version};
 
 use crate::files::{self, LockError};
 use crate::say::{Line, Printer};
+use crate::start::{self, Started};
 
 /// In the environment of a Skald started by the one before it on Windows and Linux. That one still holds the
 /// instance lock as it quits, so the new one waits for it.
@@ -32,13 +35,14 @@ pub(crate) fn running() -> Option<Version> {
     env!("CARGO_PKG_VERSION").parse().ok()
 }
 
-/// Before anything else of the app starts.
-pub(crate) fn at_start(printer: &Printer) -> AtStart {
+/// Before anything else of the app starts. A staged build that takes this one's place starts as this one was
+/// started.
+pub(crate) fn at_start(printer: &Printer, started: Started) -> AtStart {
     let (Ok(target), Some(running)) = (Target::find(&Keys::built_in()), running()) else {
         return AtStart::Fixed;
     };
     if let Some(staged) = skald_release::pending(&target, &running) {
-        match restart(&target, &staged) {
+        match restart(&target, &staged, started) {
             Ok(()) => return AtStart::Replaced,
             Err(Restart::NotSwapped(reason)) => printer.say(Line::UpdateFailed(reason)),
             // The new build is in place but did not start, so this one runs on; what it would delete
@@ -64,18 +68,19 @@ pub(crate) enum Restart {
     NotStarted(String),
 }
 
-/// Puts the staged build in place and has it started once this process has ended; the caller then ends
-/// the app.
-pub(crate) fn restart(target: &Target, staged: &Staged) -> Result<(), Restart> {
+/// Puts the staged build in place and has it started once this process has ended, as `started` says; the
+/// caller then ends the app.
+pub(crate) fn restart(target: &Target, staged: &Staged, started: Started) -> Result<(), Restart> {
     skald_release::swap(target, staged).map_err(|error| Restart::NotSwapped(error.to_string()))?;
-    relaunch(&target.program()).map_err(|error| Restart::NotStarted(error.to_string()))
+    let args = start::restart_arguments(std::env::args_os().skip(1), started);
+    relaunch(&target.program(), &args).map_err(|error| Restart::NotStarted(error.to_string()))
 }
 
-/// Starts `app` once this process has ended, as the user would open it, with the arguments this one was given:
-/// in the menu bar, with no window and without taking the focus. The new build cannot start before, since
-/// this one holds the instance lock.
+/// Starts `app` once this process has ended, as the user would open it, with `args`, without taking the
+/// focus: the new build opens a window only where its start says so. It cannot start before, since this one
+/// holds the instance lock.
 #[cfg(target_os = "macos")]
-fn relaunch(app: &Path) -> std::io::Result<()> {
+fn relaunch(app: &Path, args: &[OsString]) -> std::io::Result<()> {
     use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
     // A minute at most, so a Skald that never ends does not keep the shell waiting for ever.
@@ -91,7 +96,7 @@ exec /usr/bin/open -g "$app""#;
         .arg("skald-restart")
         .arg(std::process::id().to_string())
         .arg(app)
-        .args(std::env::args_os().skip(1))
+        .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -100,14 +105,14 @@ exec /usr/bin/open -g "$app""#;
         .map(|_| ())
 }
 
-/// Starts `program` at once with the arguments this one was given, detached from this process; it waits for
-/// this one to end before it starts.
+/// Starts `program` at once with `args`, detached from this process; it waits for this one to end before it
+/// starts.
 #[cfg(not(target_os = "macos"))]
-fn relaunch(program: &Path) -> std::io::Result<()> {
+fn relaunch(program: &Path, args: &[OsString]) -> std::io::Result<()> {
     use std::process::{Command, Stdio};
     let mut command = Command::new(program);
     command
-        .args(std::env::args_os().skip(1))
+        .args(args)
         .env(RESTARTED, "1")
         .stdin(Stdio::null())
         .stdout(Stdio::null())

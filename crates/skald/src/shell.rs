@@ -18,6 +18,11 @@
 //! check` ask at once, switch or not, and count as the day's check; one asked while a check is under way
 //! waits for that check's answer (D-105).
 //!
+//! The settings window opens as the screen appears when the user started Skald, on Om after «Start på nytt»;
+//! a start at login, or a restart Skald made by itself, shows only the item. A second start of Skald, or on a
+//! Mac Skald.app opened while it runs, brings the settings window to the front, or the first-run window
+//! while that is open (D-106).
+//!
 //! The model must be dropped before the process exits, so quitting stops the loop first: «Avslutt Skald»
 //! asks it to stop, and the app quits once it has. When the system ends the app, as at log out, the main
 //! thread waits for the loop before it lets the process go.
@@ -56,6 +61,7 @@ use crate::pipeline::WorkerHandle;
 use crate::say::{self, Exit, Line, Printer};
 use crate::screen::{self, Pill, Screen};
 use crate::sounds::Player;
+use crate::start::{Shows, Started};
 use crate::update::{self, Restart};
 
 /// The loop's thread while it runs, shared with the hook that waits for it as the app quits.
@@ -76,15 +82,23 @@ pub(crate) fn run(
     paths: Paths,
     printer: Printer,
     target: Option<Target>,
+    started: Started,
 ) -> Result<(), Exit> {
     let running: Running = Rc::default();
     let left = Rc::clone(&running);
+    let (inbox, arriving) = async_channel::unbounded();
     // Without it GPUI quits on Windows and Linux when the overlay's window closes after a take.
     let application = gpui_kit::application().with_quit_mode(QuitMode::Explicit);
+    // Finder, Spotlight or the Dock opening Skald.app while it runs, with no window of Skald's showing.
+    let reopened = inbox.clone();
+    application.on_reopen(move |_| {
+        let _ = reopened.try_send(Message::Show);
+    });
     application.run(move |cx: &mut App| {
         // No Dock icon and no app menu: Skald lives in the menu bar.
         cx.set_activation_policy(ActivationPolicy::Accessory);
-        let (inbox, arriving) = async_channel::unbounded();
+        let started = told_apart(started);
+        printer.say(Line::Started(started));
         let shell = Rc::new_cyclic(|this: &Weak<RefCell<Shell>>| {
             let acting = this.clone();
             let settings = SettingsWindow::new(
@@ -126,10 +140,15 @@ pub(crate) fn run(
                 this: this.clone(),
             })
         });
+        // The first-run window, when it opens, opens in the settings window's place.
         match start {
             Start::Ready(ready, thread) => {
                 *running.borrow_mut() = Some(thread);
-                shell.borrow_mut().on_ready(ready, cx);
+                let mut shell = shell.borrow_mut();
+                shell.on_ready(ready, cx);
+                if let Some(tab) = opening_tab(started) {
+                    shell.open_settings(Some(tab), cx);
+                }
             }
             Start::FirstRun(first_run) => shell.borrow_mut().open_first_run(*first_run, cx),
         }
@@ -201,6 +220,25 @@ pub(crate) fn run(
     thread.map_or(Ok(()), |thread| thread.join().unwrap_or(Err(Exit::Stopped)))
 }
 
+/// Who started Skald. On a Mac the login item's start is told from the user's by the launch event, which is
+/// the current one only while AppKit finishes launching, so this is asked then.
+fn told_apart(started: Started) -> Started {
+    #[cfg(target_os = "macos")]
+    if started == Started::ByUser && crate::login::launched_as_login_item() {
+        return Started::AtLogin;
+    }
+    started
+}
+
+/// The settings window's tab a start opens on, or `None` for a start that shows only the item (D-106).
+fn opening_tab(started: Started) -> Option<Tab> {
+    match started.shows() {
+        Shows::Nothing => None,
+        Shows::Settings => Some(Tab::General),
+        Shows::About => Some(Tab::About),
+    }
+}
+
 /// What reaches the main thread from elsewhere than the loop: the menu, downloads, the system's prompts.
 #[derive(Debug)]
 enum Message {
@@ -217,6 +255,8 @@ enum Message {
         version: Version,
         result: Result<Staged, UpdateError>,
     },
+    /// Skald was started again, or Skald.app opened, while it runs (D-106).
+    Show,
 }
 
 /// How far a model's download has come, as its thread reports it.
@@ -318,7 +358,7 @@ impl Shell {
         if self.screen.taking() {
             self.last_take = Instant::now();
         } else if self.restart_wanted {
-            self.restart_now(cx);
+            self.restart_now(Started::ToUpdate, cx);
         }
     }
 
@@ -334,7 +374,18 @@ impl Shell {
             Message::Release(result) => self.on_release(result, cx),
             Message::CheckByHand(reply) => self.check_by_hand(Some(reply), cx),
             Message::Update { version, result } => self.on_update(version, result, cx),
+            Message::Show => self.show(cx),
         }
+    }
+
+    /// Skald was started again while it runs: the first-run window comes to the front while it is open, and
+    /// otherwise the settings window opens on Generelt, or comes to the front on the tab it shows (D-106).
+    fn show(&mut self, cx: &mut App) {
+        if let Some(window) = &mut self.first_run {
+            window.window.show(&window.first_run.model, cx);
+            return;
+        }
+        self.open_settings(None, cx);
     }
 
     /// GitHub's answer: a newer release shows in Om and the menu and is downloaded where Skald updates
@@ -522,18 +573,19 @@ impl Shell {
         if self.screen.taking() {
             self.restart_wanted = true;
         } else {
-            self.restart_now(cx);
+            self.restart_now(Started::ToUpdate, cx);
         }
     }
 
-    /// The staged build takes this one's place and starts once the app has quit.
-    fn restart_now(&mut self, cx: &mut App) {
+    /// The staged build takes this one's place and starts once the app has quit, as `started`: on Om when the
+    /// user asked for it, quietly when Skald restarts by itself (D-106).
+    fn restart_now(&mut self, started: Started, cx: &mut App) {
         self.restart_wanted = false;
         let (Some(target), Some(staged)) = (&self.target, &self.staged) else {
             return;
         };
         let version = staged.version.clone();
-        let updating = match update::restart(target, staged) {
+        let updating = match update::restart(target, staged, started) {
             Ok(()) => {
                 self.restarting = true;
                 self.staged = None;
@@ -569,7 +621,7 @@ impl Shell {
         };
         if skald_release::quiet(&moment) {
             self.tried_idle_restart = true;
-            self.restart_now(cx);
+            self.restart_now(Started::ByItself, cx);
         }
     }
 
@@ -592,6 +644,10 @@ impl Shell {
         ready
             .control
             .check_through(move |reply| inbox.try_send(Message::CheckByHand(reply)).is_ok());
+        let inbox = self.inbox.clone();
+        ready
+            .control
+            .show_through(move || inbox.try_send(Message::Show).is_ok());
         self.linked = Some(Linked {
             control: ready.control,
             worker: ready.worker,
@@ -1153,6 +1209,20 @@ mod tests {
     use crate::files::tests::Scratch;
     use crate::pipeline::Worker;
     use crate::pipeline::tests::{FakeInserter, FakeModel, quiet};
+
+    #[test]
+    fn the_user_s_start_opens_generelt_the_restart_they_asked_for_om_and_the_rest_nothing() {
+        assert_eq!(opening_tab(Started::ByUser), Some(Tab::General));
+        assert_eq!(opening_tab(Started::ToUpdate), Some(Tab::About));
+        assert_eq!(opening_tab(Started::AtLogin), None);
+        assert_eq!(opening_tab(Started::ByItself), None);
+        assert_eq!(told_apart(Started::ByItself), Started::ByItself);
+        assert_eq!(
+            told_apart(Started::ByUser),
+            Started::ByUser,
+            "a test has no launch event"
+        );
+    }
 
     #[test]
     fn the_welcome_writes_its_choices_as_skald_config_set_does_while_no_skald_runs() {

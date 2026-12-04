@@ -600,6 +600,8 @@ fn render(output: &Output, request: &Request, running: bool) -> String {
         },
         Output::Take(state) => line(take_text(state)),
         Output::VersionCheck(check) => text.push_str(&version_check_text(check)),
+        // A second start of Skald asks for it, and says itself what came of it.
+        Output::Shown => {}
     }
     if changed && !running {
         text.push_str("Skald kjører ikke. Endringen gjelder når Skald starter.\n");

@@ -64,6 +64,7 @@ pub fn execute(request: &Request, skald: &dyn Skald) -> Result<Output, Error> {
         Request::Stop { print } => take(skald, TakeCommand::Stop, *print),
         Request::Toggle { print } => take(skald, TakeCommand::Toggle, *print),
         Request::VersionCheck => skald.check_for_new_version().map(Output::VersionCheck),
+        Request::Show => skald.show().map(|()| Output::Shown),
     }
 }
 

@@ -83,13 +83,13 @@ system's material. The old names `kjedelig` and `gjennomsiktig` are still taken,
 `history_size` is how many of the latest texts Skald keeps; `0`, also taken as `ingen`, keeps none, and
 lowering it lets the oldest go at once. It reads back as a number.
 The settings window has one switch for new versions, and which key it shows depends on how Skald was
-installed. Where Skald updates itself (the disk image, the Windows setup, the zip or the tarball unpacked by
-hand), the switch is «Oppdater Skald automatisk», `update_automatically`: on, Skald asks GitHub once a day,
-downloads a newer release, checks its signature and installs it when Skald restarts, quits or is idle, never
-during a dictation; off, Skald never goes on the network by itself, and the user updates with «Oppdater nå» in
-Om. Elsewhere (Homebrew, Scoop, winget, the AUR, a build from source), the switch is «Se etter nye versjoner»,
-`check_for_new_versions`: on, Skald asks GitHub once a day and Om and the menu say so; off, it never asks by
-itself. GitHub sees the requests and the address, and nothing else is sent.
+installed. Where Skald updates itself (the disk image, the Windows setup whether the user or winget ran it, the
+zip or the tarball unpacked by hand), the switch is «Oppdater Skald automatisk», `update_automatically`: on,
+Skald asks GitHub once a day, downloads a newer release, checks its signature and installs it when Skald
+restarts, quits or is idle, never during a dictation; off, Skald never goes on the network by itself, and the
+user updates with «Oppdater nå» in Om. Elsewhere (Homebrew, Scoop, the AUR, a build from source), the switch is
+«Se etter nye versjoner», `check_for_new_versions`: on, Skald asks GitHub once a day and Om and the menu say so;
+off, it never asks by itself. GitHub sees the requests and the address, and nothing else is sent.
 Updating by itself needs the check, so `update_automatically true` turns `check_for_new_versions` on, and
 `check_for_new_versions false` turns `update_automatically` off. So `check_for_new_versions false` keeps any
 Skald off the network, `update_automatically true` turns the daily check on everywhere and updating where Skald

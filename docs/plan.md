@@ -176,9 +176,10 @@ left is ticked in #57.
       monitors, «Animation effects» off and the administrator window were seen in #57, which closed on 2026-12-02
       with every check ticked.
 - [ ] Zip and manifest in `icebit-no/scoop-bucket`, a winget manifest, signing through SignPath Foundation.
-      The zip and the manifests' templates are in `packaging/windows/` (D-51) and `winget validate` passes
-      (#57); the bucket gets its first manifest with `v0.1.0`, and signing waits for Thomas's application to
-      SignPath Foundation.
+      The zip and the manifests' templates are in `packaging/windows/` (D-51); the winget manifest installs the
+      setup (D-108) and passes winget's JSON schemas (the zip's earlier one passed `winget validate` in #57);
+      the bucket gets its first manifest with `v0.1.0`, and signing waits for Thomas's application to SignPath
+      Foundation.
 - [x] Tested on a real Windows machine with an NVIDIA RTX GPU: #57 closed on 2026-12-02 with every check ticked.
 - [ ] The overlay's System looks like Windows 11: a flyout in acrylic with 8 px corners, Segoe UI Variable,
       key caps in the hint, carving in the system's accent colour (D-92, #98). Built and seen in light mode

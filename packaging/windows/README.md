@@ -1,8 +1,8 @@
 # Skald for Windows
 
 How Skald is packed for Windows: the zip, the setup made from it, and the manifests for Scoop and winget. Why it
-is packed this way is in [D-51](../../docs/decisions.md) for the zip and D-103 for the setup; how the release
-workflow publishes them is in [RELEASING.md](../RELEASING.md).
+is packed this way is in [D-51](../../docs/decisions.md) for the zip, D-103 for the setup and D-108 for winget's
+manifests; how the release workflow publishes them is in [RELEASING.md](../RELEASING.md).
 
 | File | Does |
 |---|---|
@@ -10,10 +10,10 @@ workflow publishes them is in [RELEASING.md](../RELEASING.md).
 | `setup.ps1` | Compiles `skald.iss` with Inno Setup around the zip's files into `target\package\Skald-<version>-setup.exe` |
 | `skald.iss` | The setup's script for Inno Setup 6 |
 | `check-setup.ps1` | Installs the setup, installs it again over a running Skald and uninstalls it, checking each step; for CI and a test machine |
-| `manifests.ps1` | Fills the Scoop and winget manifests from a version and the zip's SHA-256 |
+| `manifests.ps1` | Fills the Scoop and winget manifests from a version, the zip's SHA-256 and the setup's |
 | `README.txt` | The README in the zip, for the user, in bokmål |
-| `scoop/skald.json` | The Scoop manifest for `icebit-no/scoop-bucket` (D-14), with placeholders |
-| `winget/Icebit.Skald*.yaml` | The three winget manifests for `Icebit.Skald`, with placeholders |
+| `scoop/skald.json` | The Scoop manifest for `icebit-no/scoop-bucket` (D-14), which installs the zip, with placeholders |
+| `winget/Icebit.Skald*.yaml` | The three winget manifests for `Icebit.Skald`, which install the setup, with placeholders |
 
 The zip holds `skald.exe`, the one binary that is also the command line (D-25), and beside it the DLLs
 transcribe.cpp builds: `transcribe.dll`, `ggml.dll`, `ggml-base.dll`, one `ggml-cpu-*.dll` per instruction-set
@@ -43,8 +43,8 @@ writes `skald-<version>-windows-x86_64.zip.sha256` beside the zip. `-NoBuild` pa
 already holds.
 
 The exe and the DLLs need Microsoft's Visual C++ runtime (2015–2022, x64), which most Windows machines have.
-It is not put in the zip; winget installs it as a dependency, Scoop suggests it, and the README says where to
-get it.
+It is not put in the zip, so the setup does not carry it either; winget installs it as a dependency, Scoop
+suggests it, and the README says where to get it.
 
 ## 2. Build the setup
 
@@ -105,21 +105,30 @@ model the zip's downloaded, and uninstalling the setup deletes the model for bot
 ## 3. Fill the manifests
 
 ```powershell
-pwsh packaging/windows/manifests.ps1 -Version 0.1.0 -Sha256 <the zip's SHA-256>
+pwsh packaging/windows/manifests.ps1 -Version 0.1.0 -Sha256 <the zip's SHA-256> -SetupSha256 <the setup's SHA-256>
 ```
 
-It writes `target\package\manifests\scoop\skald.json` and the three winget manifests under
+The zip's SHA-256 is the first word of its `.sha256` file; the setup's is
+`(Get-FileHash -Algorithm SHA256 target\package\Skald-<version>-setup.exe).Hash`. The script writes
+`target\package\manifests\scoop\skald.json` and the three winget manifests under
 `target\package\manifests\winget\manifests\i\Icebit\Skald\<version>\`, laid out as
-[winget-pkgs](https://github.com/microsoft/winget-pkgs) keeps them. The zip's address is the release asset on
-GitHub unless `-Url` names another; the release date is today unless `-ReleaseDate` names another. The script
-refuses a version, hash, date or address that is not one, and checks that no placeholder is left.
+[winget-pkgs](https://github.com/microsoft/winget-pkgs) keeps them. The zip's and the setup's addresses are the
+release's assets on GitHub unless `-Url` or `-SetupUrl` names another; the release date is today unless
+`-ReleaseDate` names another. The script refuses a version, hash, date or address that is not one, and checks
+that no placeholder is left.
 
 - **Scoop** installs the zip, puts a shim for `skald` on PATH and a Skald shortcut in the Start menu. Its
   `autoupdate` reads the next version's hash from the `.sha256` file beside the zip, so the release uploads both.
-- **winget** installs the zip as a portable package and puts its folder on PATH (`ArchiveBinariesDependOnPath`),
-  since a command alias in winget's Links folder would not find the DLLs beside the exe. The manifests use
-  schema 1.28.0 and the locale nb-NO, and were checked against winget's JSON schemas. Before the first release,
-  `winget validate` and a local `winget install --manifest` on a Windows machine are worth running.
+- **winget** installs the setup (D-108), as an Inno Setup installer for the user alone, silently unless the user
+  asks for the wizard with `winget install -i`. The setup's ticked defaults hold, so a winget install has the
+  Start menu shortcut, the entry in Settings › Apps and `skald` on the user's PATH; «Start Skald» is skipped in
+  a silent install. The manifest names the setup's entry by its `ProductCode`, Inno Setup's
+  `{D25FBA40-26D9-4E42-A5FF-06EAE068CAA5}_is1`, so winget finds Skald there and reads its version from it, which
+  Skald keeps true after it updates itself. `UpgradeBehavior: install` runs a newer setup over the installed one,
+  which the setup upgrades in place. The Visual C++ runtime is a dependency, since the setup installs the zip's
+  files. The manifests use schema 1.28.0 and the locale nb-NO, and were checked against winget's JSON schemas.
+  Before they go to winget-pkgs, `winget validate` and a local `winget install --manifest` on a Windows machine
+  are worth running.
 
 The `windows-package` workflow runs `package.ps1`, `setup.ps1` and `manifests.ps1` for every change to main and
 keeps the zip, its hash, the setup and the manifests as the run's artifact for two weeks, so the newest build can

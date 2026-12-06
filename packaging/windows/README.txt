@@ -37,12 +37,17 @@ hører ikke tasten mens et slikt vindu er foran. Teksten ligger da i «Siste tek
 
 Nye versjoner
 
-Med «Se etter nye versjoner» på ser Skald én gang om dagen etter en ny versjon. Med
-«Oppdater Skald automatisk» på også, begge under «Om» i innstillingene, laster Skald den ned
-fra GitHub, sjekker signaturen og bytter til den nye når Skald starter på nytt, avsluttes
-eller ikke er i bruk. Det gjelder Skald installert med Skald-…-setup.exe, og en mappe pakket
-ut der du kan skrive, ikke under Programfiler. Installert med Scoop eller winget oppdateres
-Skald der.
+Under «Om» i innstillingene er det én bryter for nye versjoner.
+
+- Installert med Skald-…-setup.exe eller winget, eller pakket ut i en mappe du kan skrive i
+  (ikke under Programfiler), heter den «Oppdater Skald automatisk»: Skald ser etter en ny
+  versjon én gang om dagen, laster den ned fra GitHub, sjekker signaturen og bytter til den
+  når Skald starter på nytt, avsluttes eller ikke er i bruk.
+- Installert med Scoop heter den «Se etter nye versjoner»: Skald sier fra om en ny versjon,
+  og du oppdaterer med scoop update skald.
+
+Slått av går Skald aldri på nettet av seg selv. «Se etter ny versjon nå» spør når du vil, og
+der Skald oppdaterer seg selv, laster «Oppdater nå» ned versjonen den fant.
 
 
 Kommandolinjen

@@ -462,9 +462,9 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
-  # The Windows zip and its Scoop and winget manifests, as the windows-package workflow builds them, and the setup
-  # built from that zip's files (D-103). No secret reaches this job, and nothing signs the zip or the setup until
-  # SignPath Foundation does (packaging/windows/README.md).
+  # The Windows zip, the setup built from that zip's files (D-103), the zip's Scoop manifest and the setup's winget
+  # manifests (D-108), as the windows-package workflow builds them. No secret reaches this job, and nothing signs
+  # the zip or the setup until SignPath Foundation does (packaging/windows/README.md).
   windows:
     needs: version
     if: ${{ !cancelled() && needs.version.result == 'success' }}
@@ -499,7 +499,10 @@ jobs:
           $zip = "target/package/skald-$env:VERSION-windows-x86_64.zip"
           if (-not (Test-Path $zip)) { throw "package.ps1 packed no $zip." }
           $sha256 = (Get-Content "$zip.sha256" -Raw).Split(' ')[0]
-          ./packaging/windows/manifests.ps1 -Version $env:VERSION -Sha256 $sha256
+          $setup = "target/package/Skald-$env:VERSION-setup.exe"
+          if (-not (Test-Path $setup)) { throw "setup.ps1 built no $setup." }
+          $setupSha256 = (Get-FileHash -Algorithm SHA256 $setup).Hash
+          ./packaging/windows/manifests.ps1 -Version $env:VERSION -Sha256 $sha256 -SetupSha256 $setupSha256
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

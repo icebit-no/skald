@@ -5,6 +5,50 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-108 — winget installs the Windows setup, not the zip
+
+2026-12-07, Thomas (winget installs `Skald-X.Y.Z-setup.exe` in place of the zip as a portable package); Claude
+(the manifest's fields, the script's and the release's part), from the lead's brief.
+
+**What.** The winget manifests for `Icebit.Skald` install the setup, `Skald-X.Y.Z-setup.exe` (D-103), as an Inno
+Setup installer for the user alone. D-51 had them install the zip as a portable package. The zip stays for Scoop
+and for the updater (D-99).
+
+**Why.** winget's portable install gives no Start menu shortcut and no entry in Settings › Apps, and a dictation
+app is one people start by hand. The setup gives both, puts `skald` on the PATH with its ticked task «Legg skald
+til i PATH», and installs where the user can write, so a Skald winget installed updates itself as any the setup
+installed does (D-99). The manifests have never been sent to winget-pkgs, so no user has the portable install and
+nobody has to move.
+
+**The manifest.** `InstallerType: inno`, `Scope: user`, the install modes interactive, silent and silent with
+progress, and `UpgradeBehavior: install`, since a newer setup upgrades the installed one in place by its fixed
+`AppId`. `ProductCode` and the one entry under `AppsAndFeaturesEntries` name Inno Setup's key under the user's
+Uninstall key, `{D25FBA40-26D9-4E42-A5FF-06EAE068CAA5}_is1`, with the name `Skald` and the publisher `icebit` the
+setup writes there. winget reads the installed version from that key, and Skald writes its own version into it at
+every start (D-103), so after Skald has updated itself winget sees the version that runs. The Visual C++ runtime
+stays a dependency, since the setup installs the zip's files; the oldest Windows, the release date and schema
+1.28.0 are kept. winget installs silently unless the user asks for the wizard with `winget install -i`: the
+setup's ticked defaults hold, and «Start Skald», which the setup skips when silent, does not run, so the user
+starts Skald from the Start menu.
+
+**Skald.** A winget install lies in the setup's folder, `%LOCALAPPDATA%\Programs\Skald`, and Skald treats it as
+the setup's. So `Install` has no kind for winget, and Om never offers `winget upgrade`. Homebrew's cask, Scoop,
+skald-bin, builds from source and installs the user cannot write keep D-98's notice.
+
+**The release.** `manifests.ps1` takes the setup's SHA-256 (`-SetupSha256`, required) and its address
+(`-SetupUrl`, the release's asset unless given) beside the zip's, which the Scoop manifest keeps. The release's
+`windows` job and `windows-package` hash the setup `setup.ps1` built and pass it on. The pull request to
+winget-pkgs is still sent by hand (D-58, packaging/RELEASING.md).
+
+Evidence: `cargo test -p skald-release`; the three manifests `manifests.ps1` filled with made-up hashes pass
+winget's JSON schemas for 1.28.0 (installer, defaultLocale, version), a copy with a wrong `InstallerType` and
+`Scope` fails them, and the script refuses a setup hash or address that is not one. `winget validate` and
+`winget install --manifest` are still to be run on Windows against a release's setup, before the pull request to
+winget-pkgs, as packaging/RELEASING.md says. Changed: [design.md](design.md) (New versions, Updating itself, the
+Windows setup), [plan.md](plan.md) M4, [README.md](../README.md),
+[packaging/RELEASING.md](../packaging/RELEASING.md), [packaging/windows/README.md](../packaging/windows/README.md),
+the README in the zip and the skill.
+
 ## D-107 — Om has one switch for new versions: «Oppdater Skald automatisk» where Skald updates itself
 
 2026-12-04, Thomas (one switch and the button in place of two switches; off means Skald never goes on the network
@@ -454,6 +498,8 @@ Windows where a release has one, and the zip otherwise, as it offers the disk im
 Changed: [design.md](design.md), [plan.md](plan.md), [README.md](../README.md),
 [packaging/RELEASING.md](../packaging/RELEASING.md), [packaging/windows/README.md](../packaging/windows/README.md).
 
+D-108 has winget install this setup, not the zip, which stays for Scoop and the updater.
+
 ## D-102 — A setting takes effect at once, after the take under way; a file that does not parse changes nothing
 
 2026-12-02, Thomas (a change through `skald config set` must not wait for a restart; it may wait for the take
@@ -705,7 +751,8 @@ Changed: CLAUDE.md, [design.md](design.md) (Menu, Settings, New versions, Comman
 the README.
 
 D-107 makes «Oppdater Skald automatisk» the one switch where Skald updates itself: it rules the daily check too,
-and «Oppdater nå» downloads a release found by hand while it is off.
+and «Oppdater nå» downloads a release found by hand while it is off. D-108 has winget install the Windows setup, so
+a Skald winget installed updates itself.
 
 ## D-98 — Skald asks GitHub for a newer release once a day and tells of it in Om; self-update comes after 0.1.0
 
@@ -776,7 +823,8 @@ touches the network.
 D-99 lets Skald download and install a newer release itself, where no package manager installed it. D-105 adds
 «Se etter ny versjon nå» and `skald version check`, which ask when the user does, with the switch off too.
 D-107 shows this switch only where Skald does not update itself; there «Oppdater Skald automatisk» rules the
-daily check.
+daily check. D-108 has winget install the Windows setup, so Skald no longer tells winget by its folder and Om
+never offers `winget upgrade`.
 
 ## D-97 — NB-Whisper Large Q5, NbAiLab's own Q5_0 file, is a choice beside the F16 file, which stays the default
 
@@ -2210,7 +2258,8 @@ can be tried on Windows without building it; it shares the Vulkan SDK's installa
 Signing through SignPath Foundation (D-14) waits for Thomas's application; `packaging/windows/README.md` lists
 what SignPath asks for. Changed: [plan.md](plan.md) M4.
 
-D-103 adds a setup beside the zip, from 0.1.1, the site's download for Windows.
+D-103 adds a setup beside the zip, from 0.1.1, the site's download for Windows. D-108 has winget install that
+setup in place of the zip.
 
 ## D-50 — On Linux transcribe.cpp's Vulkan backend is linked in
 

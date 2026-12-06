@@ -1,9 +1,9 @@
 //! Start at login, the setting, on Windows: a value named Skald under the user's Run key, which Windows
 //! starts at login and Task Manager lists among the start-up apps. The value names the exe that wrote it, so
 //! one left by an exe that has since moved, as an unpacked zip moved elsewhere, is written again at the next
-//! start. Scoop starts Skald from its `current` folder and winget from one folder per package, so an update
-//! keeps the path. The exe is given `--login`, so a Skald Windows starts at login stays quiet (D-106). A
-//! value without it, as older Skalds wrote, is written again with it.
+//! start. Scoop starts Skald from its `current` folder, so an update keeps the path. The exe is given
+//! `--login`, so a Skald Windows starts at login stays quiet (D-106). A value without it, as older Skalds
+//! wrote, is written again with it.
 
 use std::ptr::null_mut;
 

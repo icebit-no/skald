@@ -14,10 +14,8 @@ pub enum Install {
     Homebrew,
     /// A folder under `scoop\apps\skald`.
     Scoop,
-    /// winget's portable install, in a folder of its own under `WinGet\Packages`.
-    Winget,
-    /// The zip or the tarball unpacked by hand, the Windows setup, skald-bin from the AUR, or a build from the
-    /// source.
+    /// The zip or the tarball unpacked by hand, the Windows setup, run by hand or by winget, skald-bin from the
+    /// AUR, or a build from the source.
     #[default]
     Other,
 }
@@ -38,7 +36,6 @@ impl Install {
         let text = program.to_string_lossy().to_lowercase().replace('\\', "/");
         match os {
             "windows" if text.contains("/scoop/apps/skald/") => Self::Scoop,
-            "windows" if text.contains("/winget/packages/icebit.skald_") => Self::Winget,
             "macos"
                 if (text.ends_with(".app/contents/macos/skald")
                     || text == "/opt/homebrew/bin/skald"
@@ -57,7 +54,6 @@ impl Install {
         match self {
             Self::Homebrew => Some(("Homebrew", "brew upgrade --cask skald")),
             Self::Scoop => Some(("Scoop", "scoop update skald")),
-            Self::Winget => Some(("winget", "winget upgrade --id Icebit.Skald")),
             Self::Other => None,
         }
     }
@@ -101,24 +97,16 @@ mod tests {
     }
 
     #[test]
-    fn scoop_and_winget_are_told_by_their_folders() {
+    fn scoop_is_told_by_its_folder() {
         let scoop = Path::new(r"C:\Users\kari\scoop\apps\skald\current\skald.exe");
         assert_eq!(Install::of(scoop, "windows", nothing), Install::Scoop);
-        let winget = Path::new(
-            r"C:\Users\kari\AppData\Local\Microsoft\WinGet\Packages\Icebit.Skald_Microsoft.Winget.Source_8wekyb3d8bbwe\skald.exe",
-        );
-        assert_eq!(Install::of(winget, "windows", nothing), Install::Winget);
-        let machine = Path::new(
-            r"C:\Program Files\WinGet\Packages\Icebit.Skald_Microsoft.Winget.Source_8wekyb3d8bbwe\skald.exe",
-        );
-        assert_eq!(Install::of(machine, "windows", nothing), Install::Winget);
         let unpacked = Path::new(r"C:\Users\kari\Downloads\skald-0.1.0-windows-x86_64\skald.exe");
         assert_eq!(Install::of(unpacked, "windows", nothing), Install::Other);
         let setup = Path::new(r"C:\Users\kari\AppData\Local\Programs\Skald\skald.exe");
         assert_eq!(
             Install::of(setup, "windows", nothing),
             Install::Other,
-            "the setup's folder, where Skald updates itself"
+            "the setup's folder, run by hand or by winget, where Skald updates itself"
         );
     }
 
@@ -142,10 +130,6 @@ mod tests {
         assert_eq!(
             Install::Scoop.update(),
             Some(("Scoop", "scoop update skald"))
-        );
-        assert_eq!(
-            Install::Winget.update(),
-            Some(("winget", "winget upgrade --id Icebit.Skald"))
         );
     }
 }

@@ -57,13 +57,13 @@ Skald uses the network for three things only: downloading a speech model you cho
 whether a newer release is out, which Om in the settings window then tells you, with how to update; and
 downloading that release where Skald updates itself. GitHub sees those requests and your IP address, and nothing
 else is sent. Up to 0.1.0 Skald never downloads or installs a new version by itself. From the release after it, a
-Skald you installed from the disk image, the Windows setup, the zip or the tarball downloads the new release,
-checks its signature, and installs it when Skald quits, restarts or is idle, never during a dictation. Om has one
-switch for this: «Oppdater Skald automatisk» where Skald updates itself, and «Se etter nye versjoner» where
-Homebrew, Scoop, winget or the AUR package installed it, since the package manager updates it and Skald only
-tells you of the release. Turned off, Skald never goes on the network by itself; «Se etter ny versjon nå» asks
-when you want, and «Oppdater nå» updates. `skald config set check_for_new_versions false` turns it off on any
-install.
+Skald you installed from the disk image, the Windows setup (by hand or with winget), the zip or the tarball
+downloads the new release, checks its signature, and installs it when Skald quits, restarts or is idle, never
+during a dictation. Om has one switch for this: «Oppdater Skald automatisk» where Skald updates itself, and «Se
+etter nye versjoner» where Homebrew, Scoop or the AUR package installed it, since the package manager updates it
+and Skald only tells you of the release. Turned off, Skald never goes on the network by itself; «Se etter ny
+versjon nå» asks when you want, and «Oppdater nå» updates. `skald config set check_for_new_versions false` turns
+it off on any install.
 
 ## Om Skald
 

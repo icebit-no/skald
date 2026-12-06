@@ -439,8 +439,8 @@ versjon nå». The switch is the one that rules the daily check for how this Ska
   downloads, checks and swaps in a newer release it finds. Off, Skald never goes on the network by itself: it
   asks when the user clicks «Se etter ny versjon nå», and downloads a release it found when the user clicks
   «Oppdater nå».
-- **Elsewhere**, where Homebrew, Scoop, winget, the AUR or anything under `/usr` installed it, or Skald cannot
-  replace itself: «Se etter nye versjoner». On, Skald asks GitHub once a day and tells of a newer release with
+- **Elsewhere**, where Homebrew, Scoop, the AUR or anything under `/usr` installed it, or Skald cannot replace
+  itself: «Se etter nye versjoner». On, Skald asks GitHub once a day and tells of a newer release with
   how to get it; it never downloads one. Off, it asks only when the user clicks the button.
 
 The switch is on until the user turns it off. While it is on, Skald asks GitHub for its newest release 30 seconds
@@ -455,11 +455,11 @@ terminal and nothing in the windows, and the next comes a day later.
 
 A release newer than this build puts a line under «Versjon 0.1.0», after a gold dot: «Versjon 0.1.1 er ute.
 Oppdater med Homebrew:» and the command in a box with «Kopier», as Agenter's are, where Skald can tell which
-package manager installed it: Homebrew's cask by its Caskroom, with `brew upgrade --cask skald`; Scoop by its
-folder, with `scoop update skald`; winget by its folder, with `winget upgrade --id Icebit.Skald`. Where Skald
-updates itself and has not started downloading the release, the line is «Versjon 0.1.1 er ute.» with «Oppdater
-nå», «Oppdater no» in nynorsk, under it. Elsewhere, skald-bin, a build from the source, or a copy Skald cannot
-replace, it says «Versjon 0.1.1 er ute. Last ned fra GitHub:» and links the release's page. Om's tab carries a
+package manager installed it: Homebrew's cask by its Caskroom, with `brew upgrade --cask skald`, and Scoop by
+its folder, with `scoop update skald`. Where Skald updates itself and has not started downloading the release,
+the line is «Versjon 0.1.1 er ute.» with «Oppdater nå», «Oppdater no» in nynorsk, under it. Elsewhere,
+skald-bin, a build from the source, or a copy Skald cannot replace, it says «Versjon 0.1.1 er ute. Last ned fra
+GitHub:» and links the release's page. Om's tab carries a
 gold dot after its name while the release is known, and VoiceOver reads the tab «Om · ny versjon»; the menu has
 its entry ([Menu](#menu)).
 Nothing pops up: no window, no notification, no sound, and a take is never interrupted.
@@ -516,12 +516,12 @@ keyboard, focus ring and screen-reader label of Om's other buttons. `skald versi
 **Updating itself (D-99), from the release after 0.1.0.** Skald updates itself where it can:
 
 - the release workflow built it;
-- no package manager installed it (Homebrew's cask, Scoop, winget, skald-bin, or anything under `/usr` on
-  Linux);
+- no package manager installed it (Homebrew's cask, Scoop, skald-bin, or anything under `/usr` on Linux);
 - the user can write where it lies;
 - on a Mac, it runs from `Skald.app`.
 
-That is Skald.app dragged from the disk image, the Windows setup's folder, the zip or the tarball unpacked by hand;
+That is Skald.app dragged from the disk image, the Windows setup's folder (the user's setup or winget's, D-108),
+the zip or the tarball unpacked by hand;
 a Skald started from the mounted image lies on a read-only volume. Elsewhere Om shows the notice above, and Skald
 never asks for a password. There Om's switch is «Oppdater Skald automatisk», the same words in nynorsk (above).
 
@@ -568,7 +568,9 @@ Skald that runs from that folder first by Skald's own quit. The uninstaller does
 shortcut, the entry, start at login and the folder on the PATH, and deletes the speech models in
 `%LOCALAPPDATA%\Skald\models`, which take gigabytes. It says so, and that the settings and the history stay, in
 `%APPDATA%\Skald` and `%LOCALAPPDATA%\Skald`. A Skald the setup installed updates itself as one from the zip does,
-and at every start writes its version into the entry, so Settings › Apps shows the version that runs.
+and at every start writes its version into the entry, so Settings › Apps and winget show the version that runs.
+winget installs this setup, not the zip (D-108): for the user alone, silently, with the ticked defaults, so a Skald
+from winget has the Start menu entry, the entry in Settings › Apps and `skald` on the PATH, and updates itself.
 
 **Look: Linosnitt.** The settings window and the first-run window share the site's flat linocut print: the
 identity's colours (on Omarchy the theme's), Eczar for headings with the heading echoed in Younger Futhark

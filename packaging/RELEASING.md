@@ -32,14 +32,15 @@ An annotated tag `vX.Y.Z` pushed to GitHub starts the workflow:
 6. **publish** commits the cask to `icebit-no/homebrew-tap` as `Casks/skald.rb`, the Scoop manifest to
    `icebit-no/scoop-bucket` as `bucket/skald.json`, and pushes `PKGBUILD` and `.SRCINFO` to the AUR's
    `skald-bin`. Each target whose key is not set is skipped with a notice, and the others go on.
-7. The winget manifests are the run's artifact `winget`, for a pull request to winget-pkgs by hand (below).
+7. The winget manifests, which install the setup (D-108), are the run's artifact `winget`, for a pull request to
+   winget-pkgs by hand (below).
 
 | Release file | Is |
 |---|---|
 | `Skald-X.Y.Z.dmg` | The same Skald.app in a disk image with a link to `/Applications`, itself signed, notarized and stapled; the site's download for the Mac (D-101) |
 | `Skald-X.Y.Z.zip` | Skald.app for Apple Silicon, signed, notarized and stapled; the Homebrew cask and the updater (D-99) take it |
-| `Skald-X.Y.Z-setup.exe` | The Windows setup made from the zip's files, for the user alone, with a Start menu shortcut and an uninstaller; the site's download for Windows (D-103), not signed until SignPath Foundation signs it |
-| `skald-X.Y.Z-windows-x86_64.zip` | The Windows zip (D-51), not signed until SignPath Foundation signs it; Scoop, winget and the updater (D-99) take it |
+| `Skald-X.Y.Z-setup.exe` | The Windows setup made from the zip's files, for the user alone, with a Start menu shortcut and an uninstaller; the site's download for Windows (D-103), which winget installs (D-108), not signed until SignPath Foundation signs it |
+| `skald-X.Y.Z-windows-x86_64.zip` | The Windows zip (D-51), not signed until SignPath Foundation signs it; Scoop and the updater (D-99) take it |
 | `skald-X.Y.Z-windows-x86_64.zip.sha256` | Its SHA-256, which Scoop's `autoupdate` reads |
 | `skald-X.Y.Z-linux-x86_64.tar.gz` | The Linux tarball (D-52), which skald-bin installs |
 | `SHA256SUMS` | The SHA-256 of the disk image, the setup and the three archives |
@@ -358,8 +359,11 @@ winget-pkgs takes a pull request from a person's account, so it is sent by hand 
 gh run download RUN_ID -R icebit-no/skald -n winget -D winget
 ```
 
-The artifact holds `manifests/i/Icebit/Skald/X.Y.Z/`, laid out as in winget-pkgs. On a Windows machine,
-`winget validate --manifest winget/manifests/i/Icebit/Skald/X.Y.Z` and
-`winget install --manifest winget/manifests/i/Icebit/Skald/X.Y.Z` check it. Then copy the folder to the same path
-in a fork of https://github.com/microsoft/winget-pkgs and open a pull request titled
-`New version: Icebit.Skald version X.Y.Z` (`New package: …` the first time).
+The artifact holds `manifests/i/Icebit/Skald/X.Y.Z/`, laid out as in winget-pkgs. Its installer manifest names
+the release's `Skald-X.Y.Z-setup.exe` by its address and SHA-256 (D-108), so it is sent only once the release is
+published. On a Windows machine, `winget validate --manifest winget/manifests/i/Icebit/Skald/X.Y.Z` and
+`winget install --manifest winget/manifests/i/Icebit/Skald/X.Y.Z` check it; the install runs the setup silently
+for the user, as winget will for anyone, and Skald then shows in the Start menu, in Settings › Apps and in
+`winget list Skald` with the release's version. Then copy the folder to the same path in a fork of
+https://github.com/microsoft/winget-pkgs and open a pull request titled `New version: Icebit.Skald version X.Y.Z`
+(`New package: …` the first time).

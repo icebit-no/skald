@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Builds Skald for Windows in release mode and packs the zip that Scoop and winget install.
+Builds Skald for Windows in release mode and packs the zip that Scoop installs and the setup is made from.
 
 .DESCRIPTION
 The zip holds skald.exe, transcribe.cpp's and ggml's DLLs beside it (the CPU modules and the Vulkan module,

@@ -1,8 +1,8 @@
 name: windows-package
 
-# Builds the Windows release zip and the setup made from it, fills the zip's Scoop and winget manifests, and
-# keeps them as the run's artifact for two weeks, so the newest main can be tried on a Windows machine without
-# building it. Nothing is published or signed; the release pipeline is M6's.
+# Builds the Windows release zip and the setup made from it, fills the zip's Scoop manifest and the setup's winget
+# manifests, and keeps them as the run's artifact for two weeks, so the newest main can be tried on a Windows
+# machine without building it. Nothing is published or signed; the release pipeline is M6's.
 on:
   push:
     branches: [main]
@@ -42,7 +42,10 @@ jobs:
           $zip = Get-Item target/package/skald-*-windows-x86_64.zip
           $version = $zip.BaseName -replace '^skald-(.+)-windows-x86_64$', '$1'
           $sha256 = (Get-Content "$($zip.FullName).sha256" -Raw).Split(' ')[0]
-          ./packaging/windows/manifests.ps1 -Version $version -Sha256 $sha256
+          $setup = "target/package/Skald-$version-setup.exe"
+          if (-not (Test-Path $setup)) { throw "setup.ps1 built no $setup." }
+          $setupSha256 = (Get-FileHash -Algorithm SHA256 $setup).Hash
+          ./packaging/windows/manifests.ps1 -Version $version -Sha256 $sha256 -SetupSha256 $setupSha256
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: skald-windows

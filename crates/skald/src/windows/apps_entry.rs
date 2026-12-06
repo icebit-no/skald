@@ -1,8 +1,8 @@
 //! The entry Skald's setup makes in Settings › Apps (D-103): a key under the user's Uninstall key, named by
 //! the setup's fixed id, whose version Windows shows beside Skald's name. A Skald that updated itself in
 //! place (D-99) is newer than the setup that wrote the entry, so each start writes its own version into the
-//! entry that names its folder. A Skald the setup did not install, as an unpacked zip, Scoop or winget,
-//! finds no entry naming its folder and leaves the registry alone.
+//! entry that names its folder. A Skald the setup did not install, as an unpacked zip or Scoop, finds no
+//! entry naming its folder and leaves the registry alone.
 
 use std::path::Path;
 use std::ptr::null_mut;
@@ -165,7 +165,7 @@ mod tests {
 
         assert!(
             !follow_in(&entry.0, folder, "0.1.2").unwrap(),
-            "no entry: a zip, Scoop or winget"
+            "no entry: a zip or Scoop"
         );
         assert_eq!(read(&entry.0, VERSION).unwrap(), None);
 

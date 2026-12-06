@@ -386,11 +386,6 @@ mod tests {
                 "Versjon 0.1.1 er ute. Oppdater med Scoop:",
                 "scoop update skald",
             ),
-            (
-                Install::Winget,
-                "Versjon 0.1.1 er ute. Oppdater med winget:",
-                "winget upgrade --id Icebit.Skald",
-            ),
         ] {
             for say in [Language::Bokmal, Language::Nynorsk] {
                 let model = with_release(install, say);
@@ -450,12 +445,7 @@ mod tests {
 
     #[test]
     fn where_a_package_manager_updates_skald_the_one_switch_is_the_check() {
-        for install in [
-            Install::Homebrew,
-            Install::Scoop,
-            Install::Winget,
-            Install::Other,
-        ] {
+        for install in [Install::Homebrew, Install::Scoop, Install::Other] {
             for say in [Language::Bokmal, Language::Nynorsk] {
                 let mut model = with_release(install, say);
                 let tab = AboutTab::of(&model);

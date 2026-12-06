@@ -25,7 +25,7 @@
 //! `--omarchy` shows, with it, the hold key's line for Omarchy's Lua configuration in place of Hyprland's
 //! own two (D-84). `--microphones <n>` lists that many microphones instead of the sample's four, the first
 //! two in the order, so a Generelt taller than the window can be seen to scroll (D-94).
-//! `--new-version homebrew|scoop|winget|page` knows of a release 0.1.1 newer than this build, installed by
+//! `--new-version homebrew|scoop|page` knows of a release 0.1.1 newer than this build, installed by
 //! that package manager or by none, so Om tells of it and its tab carries the gold dot (D-98); nothing is
 //! asked of GitHub. `--updating idle|downloading|ready|failed` makes it a Skald that replaces itself, with
 //! «Oppdater Skald automatisk» in Om and that far with release 0.1.1 (D-99); nothing is downloaded.
@@ -115,7 +115,6 @@ fn main() {
         .map(|at| match arguments.get(at + 1).map(String::as_str) {
             Some("homebrew") => Install::Homebrew,
             Some("scoop") => Install::Scoop,
-            Some("winget") => Install::Winget,
             _ => Install::Other,
         });
     let updating = arguments

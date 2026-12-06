@@ -118,7 +118,8 @@ pub enum Install {
     /// Scoop, which puts a shim for `skald` on the PATH.
     Scoop,
     /// A program anywhere else: in /usr/bin, as skald-bin from the AUR and the Linux tarball put it, which is
-    /// on every PATH; a program built from the source; or the Windows zip, unpacked by hand or by winget.
+    /// on every PATH; a program built from the source; or on Windows, the zip unpacked by hand or the setup's
+    /// folder.
     Program(PathBuf),
 }
 

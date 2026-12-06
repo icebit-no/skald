@@ -5,6 +5,47 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-109 — The Linux release is built for x86-64-v3, not for the processor of the runner that builds it
+
+2026-12-07, Thomas (found the crash: Skald 0.1.4 from the install script died at start on an i7-7700K);
+Claude (the cause, the floor, the check).
+
+**What.** `packaging/linux/tarball.sh` builds ggml's CPU code in transcribe.cpp for x86-64-v3 on x86_64:
+`GGML_NATIVE` off, SSE4.2, AVX, AVX2, FMA, F16C and BMI2 on, and every AVX-512, AVX-VNNI and AMX flag off. It
+sets them through transcribe-cpp-sys's `TRANSCRIBE_CMAKE_ARGS`. Before it packs a binary, whether it built the
+binary or was handed it, it disassembles it and refuses one where a C or C++ function uses AVX-512's zmm
+registers.
+
+**Why.** On Linux, transcribe.cpp is a static library with the Vulkan backend linked in (D-50), and nothing set
+`GGML_NATIVE`, which ggml turns on by default. So ggml's CPU code was compiled with `-march=native` for
+whichever runner GitHub gave the release job. 0.1.0 and 0.1.4 were built on runners with AVX-512, and each
+carries 15,179 AVX-512 instructions in ggml. 0.1.1 to 0.1.3 were built on runners without it and carry none.
+ggml runs some of that code as its CPU backend registers: `ggml_cpu_init` fills a table. So on every
+processor without AVX-512 (most of Intel's consumer processors, and AMD's before Zen 4), Skald died with
+SIGILL seconds after it started, as the pipeline thread loaded the model. That was seen with 0.1.4 on an
+i7-7700K: the core dump stops in `ggml_cpu_init`, at an EVEX `vmovdqa32` into `zmm0`. The Mac build already
+has its floor in transcribe-cpp-sys's `build.rs`, and the Windows build picks a CPU module at run time (D-43),
+so only Linux was affected.
+
+x86-64-v3, because AVX2 and FMA carry ggml's fast paths on x86. On a machine without a Vulkan driver the CPU
+computes everything (D-50). Every Intel Core since Haswell (2013), every AMD processor since Excavator (2015)
+and every Ryzen has them. Older processors, and the Pentium, Celeron and Atom models without AVX2, would still
+die with SIGILL. Building as on Windows, with one ggml CPU module per processor level chosen at run time
+(`GGML_CPU_ALL_VARIANTS`), would run on all of them and use AVX-512 where it is. It needs transcribe.cpp as
+shared libraries with modules beside the binary, which D-50 chose against. It stays the way forward if older
+processors are to run Skald.
+
+In `tarball.sh` rather than in `build.rs`: transcribe-cpp-sys leaves a source build tuned to its own machine
+on purpose, and that suits someone who builds Skald for themselves. A third patch to the copy would also put
+off dropping it (D-23). `tarball.sh` is where the release workflow builds the Linux binary, so the floor goes
+there.
+
+The check, because the runner lottery hid the fault in three releases, and a lost or overridden flag would be
+just as quiet. Rust functions are left out by their mangled names: Rust emits AVX-512 only where a function
+enables it by name. crc32fast does that for a path it takes only after asking the processor, and those are the
+26 zmm instructions in every release. Changed: `packaging/linux/tarball.sh`,
+[packaging/linux/README.md](../packaging/linux/README.md#the-release-tarball).
+
 ## D-108 — winget installs the Windows setup, not the zip
 
 2026-12-07, Thomas (winget installs `Skald-X.Y.Z-setup.exe` in place of the zip as a portable package); Claude

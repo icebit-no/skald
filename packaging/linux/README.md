@@ -225,3 +225,9 @@ for the release (D-52): the release `skald`, the desktop entry `app.icebit.skald
 this README, the licence and THIRD-PARTY-NOTICES, laid out as under `/usr`. The same checkout packs to the
 same bytes. Arch's package is made from it ([packaging/arch](../arch/README.md)); the release workflow
 attaches the tarball to the GitHub release and pushes the package to the AUR ([RELEASING.md](../RELEASING.md)).
+
+A build from source compiles transcribe.cpp's CPU code for the processor of the machine that builds it. When
+`tarball.sh` builds on x86_64, it builds for x86-64-v3 instead: AVX2, FMA, F16C and BMI2, with no AVX-512.
+That covers every Intel Core since Haswell (2013) and every AMD processor since Excavator (2015). Before it
+packs a binary, whether it built the binary or was handed it, it refuses one where a C or C++ function uses
+AVX-512 registers (D-109). It needs `objdump` from binutils for that check.

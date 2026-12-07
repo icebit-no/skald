@@ -5,6 +5,29 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-110 — On Windows, `skald.com` beside `skald.exe` runs a typed command and waits for it
+
+2026-12-08, Thomas (found it: `skald skill install` said nothing to an agent in PowerShell); Claude (the cause,
+the console program).
+
+**What.** The Windows zip, and so the setup and Scoop, carries `skald.com` beside `skald.exe`: the crate
+`skald-console`, a console program of about 230 KB. PATHEXT puts `.COM` before `.EXE`, so `skald …` typed in
+PowerShell or cmd runs it. It starts `skald.exe` from its own folder with the same arguments and standard
+handles, ignores Ctrl-C so that `skald.exe` gets it, waits, and ends with `skald.exe`'s exit code. Started as the
+app, with no command, `--terminal`, help or version, it does not wait, so the terminal is not held while Skald
+runs. The Start menu, the desktop shortcut and start at login keep opening `skald.exe`.
+
+**Why.** `skald.exe` is a windowed program so that no console opens beside the app (D-49). PowerShell and cmd
+start a windowed program without waiting for it and, unless its output is piped, without its output or exit
+code. In a terminal the lines came after the next prompt, and `$LASTEXITCODE` stayed empty. An agent's
+PowerShell has no console, so `skald skill install`, `skald last` and the rest gave it nothing at all, and the
+skill teaches exactly those calls. A pipe (`| Out-String`) and Git Bash already got everything, which is why
+`package.ps1` pipes. A console `skald.exe` that hides its console as the app would flash a window at every start
+from the Start menu; a second full build of `skald.exe` as a console program would double the zip. Visual
+Studio's `devenv.com` beside `devenv.exe` is the same arrangement. Scoop's shim is a console program already, so
+Scoop installs needed none of this, but it does no harm there. The folder update adds every file of the zip
+(D-99), so an installed Skald gets `skald.com` with its next update.
+
 ## D-109 — The Linux release is built for x86-64-v3, not for the processor of the runner that builds it
 
 2026-12-07, Thomas (found the crash: Skald 0.1.4 from the install script died at start on an i7-7700K);

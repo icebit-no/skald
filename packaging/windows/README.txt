@@ -53,6 +53,8 @@ der Skald oppdaterer seg selv, laster «Oppdater nå» ned versjonen den fant.
 Kommandolinjen
 
 skald.exe er også kommandolinjen, for deg og for KI-agenter. skald --help viser kommandoene.
+skald.com ved siden av er det PowerShell og cmd starter når du skriver skald: det kjører
+skald.exe og venter på det, så svaret og exit-koden kommer i terminalen.
 Skald-…-setup.exe legger mappen til i PATH når «Legg skald til i PATH» er på, så en ny
 terminal finner skald.
 

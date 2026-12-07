@@ -6,7 +6,7 @@ manifests; how the release workflow publishes them is in [RELEASING.md](../RELEA
 
 | File | Does |
 |---|---|
-| `package.ps1` | Builds `skald` in release mode, packs `target\package\skald-<version>-windows-x86_64.zip`, checks it and writes its SHA-256 |
+| `package.ps1` | Builds `skald` and `skald-console` in release mode, packs `target\package\skald-<version>-windows-x86_64.zip`, checks it and writes its SHA-256 |
 | `setup.ps1` | Compiles `skald.iss` with Inno Setup around the zip's files into `target\package\Skald-<version>-setup.exe` |
 | `skald.iss` | The setup's script for Inno Setup 6 |
 | `check-setup.ps1` | Installs the setup, installs it again over a running Skald and uninstalls it, checking each step; for CI and a test machine |
@@ -15,7 +15,9 @@ manifests; how the release workflow publishes them is in [RELEASING.md](../RELEA
 | `scoop/skald.json` | The Scoop manifest for `icebit-no/scoop-bucket` (D-14), which installs the zip, with placeholders |
 | `winget/Icebit.Skald*.yaml` | The three winget manifests for `Icebit.Skald`, which install the setup, with placeholders |
 
-The zip holds `skald.exe`, the one binary that is also the command line (D-25), and beside it the DLLs
+The zip holds `skald.exe`, the one binary that is also the command line (D-25); `skald.com`, the small console
+program a command typed as `skald` in PowerShell or cmd finds first, which runs `skald.exe` and waits for it, so
+its output and exit code reach the terminal or the agent without a pipe (D-110); and beside them the DLLs
 transcribe.cpp builds: `transcribe.dll`, `ggml.dll`, `ggml-base.dll`, one `ggml-cpu-*.dll` per instruction-set
 tier and `ggml-vulkan.dll`, which Skald loads at run time (D-43). Then `README.txt`, `LICENSE.txt` and, once it
 exists, `THIRD-PARTY-NOTICES.txt`. The files sit at the top of the zip. The exe carries Skald's icon, which the
@@ -38,7 +40,7 @@ pwsh packaging/windows/package.ps1
 ```
 
 It builds `skald` in release mode, checks that every DLL is there, packs the zip, unpacks it into a folder of its
-own and starts `skald.exe --version` there, so a DLL the zip lacks shows up here and not on a user's machine, and
+own and starts `skald.exe --version` and `skald.com --version` there, so a DLL the zip lacks shows up here and not on a user's machine, and
 writes `skald-<version>-windows-x86_64.zip.sha256` beside the zip. `-NoBuild` packs what `target\release`
 already holds.
 

@@ -12,6 +12,7 @@ on:
       - 'packaging/windows/**'
       - 'crates/skald/build.rs'
       - 'crates/skald/build/**'
+      - 'crates/skald-console/**'
       - '.github/actions/vulkan-sdk/**'
       - '.github/workflows/windows-package.yml'
   workflow_dispatch:

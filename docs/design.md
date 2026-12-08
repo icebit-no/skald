@@ -779,10 +779,14 @@ title is «Skald – norsk diktering og tale til tekst med lokal AI», the same 
 6. «Om Skald»: Thomas's own note, in his nynorsk on both pages, signed «Helsing Thomas» without a date, with a
    rock-carving figure beside it and a plain link to his page on Buy Me a Coffee. The README carries the same
    note.
-7. «Spørsmål og svar»: six questions, each answered in a few sentences from what this document says: «Kostar
+7. «Spørsmål og svar»: seven questions, each answered in a few sentences from what this document says: «Kostar
    Skald noko?», «Verkar Skald utan nett?», «Kan Skald skrive nynorsk?», «Kva for maskiner verkar Skald på?»,
-   «Kva for talemodell brukar Skald?» and «Kan eg rette ord som Skald skriv feil?». Search engines get the same
-   questions as FAQPage data.
+   «Kva for talemodell brukar Skald?», «Kan eg rette ord som Skald skriv feil?» and «Er Skald laga med AI?».
+   The last answers «Ja, skamlaust»: all of Skald is made by AI (Claude) as
+   [working-method.md](working-method.md) describes, with the testing that runs on its own, the first ten days
+   in numbers (first commit 27 November, 0.1.0 six days later, 185 pull requests, about 11 million tokens written
+   and over 3 billion read), and Thomas's point that he needed Skald himself and let AI write it. Search engines
+   get the same questions as FAQPage data.
 8. Install commands (Homebrew, Scoop, winget, AUR), with the release's files once one is out, the disk image
    first for macOS and the setup first for Windows where the release has one; a package that is not there yet is
    marked «kjem seinare». Under them a line asks for faults and wishes, by e-mail to skald@icebit.no or as an

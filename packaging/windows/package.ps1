@@ -3,8 +3,9 @@
 Builds Skald for Windows in release mode and packs the zip that Scoop installs and the setup is made from.
 
 .DESCRIPTION
-The zip holds skald.exe, transcribe.cpp's and ggml's DLLs beside it (the CPU modules and the Vulkan module,
-loaded at run time; D-43), the user's README, the licence and, once it exists, THIRD-PARTY-NOTICES. Its files
+The zip holds skald.exe, skald.com (the console program a command typed as `skald` runs; D-110),
+transcribe.cpp's and ggml's DLLs beside them (the CPU modules and the Vulkan module, loaded at run time; D-43),
+the user's README, the licence and, once it exists, THIRD-PARTY-NOTICES. Its files
 sit at the top of the zip, with no folder around them. The script checks that the exe starts from the unpacked
 zip alone and answers with the workspace's version, then writes the zip's SHA-256 beside it.
 
@@ -33,12 +34,14 @@ $version = ($metadata.packages | Where-Object name -EQ 'skald').version
 $name = "skald-$version-windows-x86_64"
 
 if (-not $NoBuild) {
-    cargo build --manifest-path (Join-Path $root 'Cargo.toml') --release --locked -p skald
+    cargo build --manifest-path (Join-Path $root 'Cargo.toml') --release --locked -p skald -p skald-console
     if ($LASTEXITCODE -ne 0) { throw "cargo build failed with $LASTEXITCODE." }
 }
 
 $exe = Join-Path $release 'skald.exe'
 if (-not (Test-Path $exe)) { throw "No $exe; build first or leave out -NoBuild." }
+$console = Join-Path $release 'skald-console.exe'
+if (-not (Test-Path $console)) { throw "No $console; build first or leave out -NoBuild." }
 # The build stages every DLL transcribe.cpp installs next to the exe: transcribe, ggml and its base, one CPU
 # module per instruction-set tier, and the Vulkan module.
 $dlls = @(Get-ChildItem $release -Filter '*.dll' | Where-Object { $_.Name -match '^(transcribe|ggml)' })
@@ -52,6 +55,7 @@ if (Test-Path $package) { Remove-Item $package -Recurse -Force }
 New-Item -ItemType Directory -Path $package | Out-Null
 
 Copy-Item $exe $package
+Copy-Item $console (Join-Path $package 'skald.com')
 $dlls | Copy-Item -Destination $package
 Copy-Item (Join-Path $PSScriptRoot 'README.txt') $package
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $package 'LICENSE.txt')
@@ -72,8 +76,13 @@ if (Test-Path $check) { Remove-Item $check -Recurse -Force }
 Expand-Archive $zip -DestinationPath $check
 # skald.exe is a windowed program; piping its output makes PowerShell wait for it.
 $answer = (& (Join-Path $check 'skald.exe') --version | Out-String).Trim()
+# skald.com is a console program, which PowerShell waits for and reads without a pipe, and it answers through
+# skald.exe beside it.
+$through = & (Join-Path $check 'skald.com') --version
+$code = $LASTEXITCODE
 Remove-Item $check -Recurse -Force
 if ($answer -ne "skald $version") { throw "The unpacked skald.exe answered «$answer», not «skald $version»." }
+if ($through -ne "skald $version" -or $code -ne 0) { throw "The unpacked skald.com answered «$through» with $code, not «skald $version» with 0." }
 
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
 Set-Content -Path "$zip.sha256" -Value "$hash  $name.zip" -NoNewline

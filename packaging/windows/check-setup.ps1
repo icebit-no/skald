@@ -101,6 +101,8 @@ function Assert-Installed {
     # skald.exe is a windowed program; piping its output makes PowerShell wait for it.
     $said = (& $exe --version | Out-String).Trim()
     if ($said -ne "skald $Version") { throw "The installed skald.exe answered «$said», not «skald $Version»." }
+    $through = & (Join-Path $app 'skald.com') --version
+    if ($through -ne "skald $Version" -or $LASTEXITCODE -ne 0) { throw "The installed skald.com answered «$through» with $LASTEXITCODE." }
     $values = Get-ItemProperty $entry
     $wanted = @{
         DisplayName = 'Skald'

@@ -5538,7 +5538,7 @@ checksum = "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256"
 
 [[package]]
 name = "skald"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "async-channel",
  "block2 0.6.2",
@@ -5566,7 +5566,7 @@ dependencies = [
 
 [[package]]
 name = "skald-audio"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "cpal",
  "futures-executor",
@@ -5580,7 +5580,7 @@ dependencies = [
 
 [[package]]
 name = "skald-bench"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "crossterm",
  "hound",
@@ -5597,14 +5597,14 @@ dependencies = [
 
 [[package]]
 name = "skald-console"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "skald-control"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -5615,7 +5615,7 @@ dependencies = [
 
 [[package]]
 name = "skald-core"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "serde",
  "toml 1.2.3+spec-1.1.0",
@@ -5623,7 +5623,7 @@ dependencies = [
 
 [[package]]
 name = "skald-engine"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "hound",
  "skald-core",
@@ -5633,7 +5633,7 @@ dependencies = [
 
 [[package]]
 name = "skald-firstrun"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "gpui-kit",
  "skald-core",
@@ -5643,7 +5643,7 @@ dependencies = [
 
 [[package]]
 name = "skald-input"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "ashpd",
  "futures-lite",
@@ -5662,7 +5662,7 @@ dependencies = [
 
 [[package]]
 name = "skald-models"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "libc",
  "objc2 0.6.5",
@@ -5676,7 +5676,7 @@ dependencies = [
 
 [[package]]
 name = "skald-overlay"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "ashpd",
  "block2 0.6.2",
@@ -5693,7 +5693,7 @@ dependencies = [
 
 [[package]]
 name = "skald-release"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "base64 0.22.1",
  "core-foundation 0.10.1",
@@ -5708,7 +5708,7 @@ dependencies = [
 
 [[package]]
 name = "skald-settings"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "gpui-kit",
  "skald-control",
@@ -5721,7 +5721,7 @@ dependencies = [
 
 [[package]]
 name = "skald-tray"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "block2 0.6.2",
  "ksni",
@@ -5735,7 +5735,7 @@ dependencies = [
 
 [[package]]
 name = "skald-ui"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "gpui-kit",
  "objc2-app-kit 0.3.2",

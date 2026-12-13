@@ -337,6 +337,14 @@ impl Skald for Control {
         Ok(models(&self.paths))
     }
 
+    fn free_model(&self) -> Result<(), Error> {
+        self.worker.free_and_wait().map_err(failed)
+    }
+
+    fn load_model(&self) -> Result<(), Error> {
+        self.worker.wake_and_wait().map_err(failed)
+    }
+
     fn transcribe(&self, wav: &Path) -> Result<Transcribed, Error> {
         let samples = wav::read(wav).map_err(|message| Error::new(ErrorCode::Invalid, message))?;
         self.worker

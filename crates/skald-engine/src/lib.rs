@@ -18,11 +18,13 @@ use skald_core::silence_gate::{self, Decision};
 use skald_core::vocabulary::{CountTokens, Fitted, Form, Prompt};
 
 mod backends;
+mod memory;
 mod native;
 mod text;
 mod vad;
 
 pub use backends::gpu_available;
+pub use memory::memory;
 pub use vad::{Speech, TRIM_MARGIN, Vad};
 
 /// The rate of the samples every take is given in.
@@ -147,6 +149,8 @@ pub struct Transcriber {
     session: native::Session,
     model: SharedModel,
     family: Family,
+    /// Counts what the model took of the GPU's memory until it is dropped.
+    _held: memory::Held,
 }
 
 /// The model families the engine runs.
@@ -282,7 +286,7 @@ impl Transcriber {
     /// Loads a Whisper model, NbAiLab's `ggml-model.bin` for NB-Whisper or a Whisper GGUF, or a Qwen3-ASR
     /// GGUF such as Bokfink's or Nordlyd's.
     pub fn load(path: &Path) -> Result<Self, Error> {
-        let model = native::Model::load(path)?;
+        let (model, held) = memory::Held::while_loading(|| native::Model::load(path))?;
         let arch = model.arch();
         let family = Family::of_arch(&arch).ok_or_else(|| Error::Load {
             path: path.to_owned(),
@@ -293,6 +297,7 @@ impl Transcriber {
             session,
             model: SharedModel(Arc::new(Mutex::new(Some(model)))),
             family,
+            _held: held,
         })
     }
 

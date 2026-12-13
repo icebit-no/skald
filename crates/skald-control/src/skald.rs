@@ -44,6 +44,13 @@ pub trait Skald {
     /// The models Skald offers, in the order it shows them.
     fn models(&self) -> Result<Vec<Model>, Error>;
 
+    /// Takes the model out of memory and answers once it is gone; the next take loads it again (D-111). Only a
+    /// running Skald has one there.
+    fn free_model(&self) -> Result<(), Error>;
+
+    /// Loads the model into memory again, and answers once it is there. Nothing while it is.
+    fn load_model(&self) -> Result<(), Error>;
+
     /// Transcribes a WAV file as a take, through the silence gate, with the configuration's language,
     /// Kenningar and known phrases. Corrections are not applied: the command applies them.
     fn transcribe(&self, wav: &Path) -> Result<Transcribed, Error>;

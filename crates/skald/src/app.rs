@@ -9,8 +9,9 @@
 //! appears once the checks have passed. The model loads on the pipeline's thread while the keys already
 //! work, so a take made meanwhile waits for it. When the configuration names another model, from the
 //! settings window, the command line or the file, that model loads the same way in place of the one in use,
-//! once it is downloaded and checked; until then the one in use stays. The command line's socket answers
-//! for as long as the loop runs.
+//! once it is downloaded and checked; until then the one in use stays. A model that has left memory is loaded
+//! again as a take starts, while the user speaks (D-111). The command line's socket answers for as long as the
+//! loop runs.
 //!
 //! Who started Skald decides whether the settings window opens as the screen appears (D-106): it does for the
 //! user's start, and the system's start at login leaves only the item. A Skald started while another runs
@@ -440,6 +441,7 @@ fn dictate(options: Options, link: Option<Link>) -> Result<(), Exit> {
         events,
     )
     .map_err(|error| Exit::CannotStart(error.to_string()))?;
+    worker.free_after(config.frees_memory_after());
     let config = Arc::new(config);
     let settings = Arc::new(Settings::new(Arc::clone(&config)));
     let control = Arc::new(Control::new(
@@ -466,7 +468,7 @@ fn dictate(options: Options, link: Option<Link>) -> Result<(), Exit> {
         model_given: options.model.is_some(),
         model_in_use,
         loading: Some(loading),
-        loaded_once: false,
+        loads: Loads::First,
         waiting_for: None,
         listed: None,
         next_listing: Instant::now(),
@@ -549,8 +551,8 @@ struct Running<'w> {
     model_in_use: String,
     /// The name of the model loading, while one does.
     loading: Option<String>,
-    /// A model has loaded since start, so the next is loaded in place of another.
-    loaded_once: bool,
+    /// What the next model to load is loaded for.
+    loads: Loads,
     /// The model the configuration names that cannot be loaded yet, once that has been said.
     waiting_for: Option<String>,
     /// The microphones last shown on the screen.
@@ -560,6 +562,17 @@ struct Running<'w> {
     /// again.
     ended_at_paste: Option<u64>,
     out: Out,
+}
+
+/// What a model is loaded for, which decides what the terminal says once it has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Loads {
+    /// Skald starts.
+    First,
+    /// In place of another.
+    Switch,
+    /// Back into memory, after it left it (D-111).
+    Again,
 }
 
 impl Running<'_> {
@@ -586,6 +599,10 @@ impl Running<'_> {
             let mut microphone_changed = false;
             for event in self.dictation.take_events() {
                 microphone_changed |= matches!(event, Event::MicrophoneChanged(_));
+                if matches!(event, Event::Recording { .. }) {
+                    // Loaded while the user speaks, a model that has left memory is seldom waited for.
+                    self.worker.wake();
+                }
                 self.out.show(event);
             }
             if self.dictation.take_hands_free_ended() {
@@ -673,8 +690,31 @@ impl Running<'_> {
                     to: to.clone(),
                 });
                 self.loading = Some(to);
+                self.loads = Loads::Switch;
                 self.out.show(Event::ModelLoading(model.clone()));
                 self.model_in_use = model;
+            }
+            WorkerEvent::Freed { model, unused } => {
+                self.out.say(Line::ModelFreed {
+                    model: model_name(&model),
+                    unused,
+                });
+                self.out.show(Event::ModelFreed);
+            }
+            WorkerEvent::Reloading(model) => {
+                let name = model_name(&model);
+                self.out.say(Line::ReloadingModel(name.clone()));
+                self.loading = Some(name);
+                self.loads = Loads::Again;
+                self.out.show(Event::ModelLoading(model));
+            }
+            WorkerEvent::NotReloaded { model, reason } => {
+                self.loading = None;
+                self.out.say(Line::ModelNotReloaded {
+                    model: model_name(&model),
+                    reason,
+                });
+                self.out.show(Event::ModelFreed);
             }
             WorkerEvent::Loaded {
                 model,
@@ -684,13 +724,15 @@ impl Running<'_> {
                 let compute = skald_engine::Compute::of_device(&device);
                 self.loading = None;
                 self.out.say(Line::ModelLoaded { device, took });
-                if std::mem::replace(&mut self.loaded_once, true) {
-                    self.out.say(Line::ModelSwitched(model_name(&model)));
-                } else {
-                    if computes_on_vulkan() && !skald_engine::gpu_available() {
-                        self.out.say(Line::NoVulkan);
+                match self.loads {
+                    Loads::First => {
+                        if computes_on_vulkan() && !skald_engine::gpu_available() {
+                            self.out.say(Line::NoVulkan);
+                        }
+                        self.out.say(Line::Ready(self.keys.key));
                     }
-                    self.out.say(Line::Ready(self.keys.key));
+                    Loads::Switch => self.out.say(Line::ModelSwitched(model_name(&model))),
+                    Loads::Again => {}
                 }
                 self.out.show(Event::ModelLoaded(compute));
             }
@@ -751,6 +793,9 @@ impl Running<'_> {
         if let Some(size) = follows.history_size {
             self.worker.keep_history(size);
         }
+        if follows.free_memory_after.is_some() {
+            self.worker.free_after(config.frees_memory_after());
+        }
         let key = follows.hold_key.map(|key| hold_key(&key, &self.out));
         let config = Arc::new(config);
         self.settings.set(Arc::clone(&config));
@@ -797,6 +842,7 @@ impl Running<'_> {
             previous: model_name(&previous),
         });
         self.loading = Some(model_name(&previous));
+        self.loads = Loads::Switch;
         self.out.show(Event::ModelLoading(previous.clone()));
         let named_again = self.control.change_config(&mut |config| {
             if config.model == failed {
@@ -841,6 +887,8 @@ struct LoopFollows {
     hold_key: Option<ConfigHoldKey>,
     /// The history keeps at most this many texts from now on.
     history_size: Option<u32>,
+    /// The model leaves memory after this many minutes unused, or never for 0 (D-111).
+    free_memory_after: Option<u32>,
 }
 
 impl LoopFollows {
@@ -850,6 +898,8 @@ impl LoopFollows {
                 .then_some(taken.start_at_login),
             hold_key: (taken.hold_key != in_use.hold_key).then(|| taken.hold_key.clone()),
             history_size: (taken.history_size != in_use.history_size).then_some(taken.history_size),
+            free_memory_after: (taken.free_memory_after != in_use.free_memory_after)
+                .then_some(taken.free_memory_after),
         }
     }
 }
@@ -953,6 +1003,8 @@ mod tests {
         LoginItem,
         /// The history, cut to its new size.
         History,
+        /// How long the model stays in memory unused.
+        Memory,
         /// The overlay's look.
         OverlayLook,
         /// The overlay's words and the first-run window, in the written standard.
@@ -970,7 +1022,7 @@ mod tests {
 
     /// Every setting `skald config` knows, a value other than the one before it, and where it takes
     /// effect.
-    const SETTINGS: [(&str, &str, &[Part]); 9] = [
+    const SETTINGS: [(&str, &str, &[Part]); 10] = [
         ("hold_key", "f13", &[Part::Listener, Part::HoldKeyHint]),
         ("language", "nynorsk", &[Part::OverlayWords, Part::NextTake]),
         ("overlay_theme", "rund", &[Part::OverlayLook]),
@@ -978,6 +1030,7 @@ mod tests {
         ("start_at_login", "true", &[Part::LoginItem]),
         ("sound_set", "tromme", &[Part::NextTake]),
         ("history_size", "3", &[Part::History]),
+        ("free_memory_after", "30", &[Part::Memory]),
         // Updating off first: the check off would turn it off too (D-107), and leave nothing to change.
         ("update_automatically", "false", &[Part::SelfUpdate]),
         ("check_for_new_versions", "false", &[Part::ReleaseCheck]),
@@ -1001,6 +1054,7 @@ mod tests {
             (follows.hold_key.is_some(), Part::Listener),
             (follows.start_at_login.is_some(), Part::LoginItem),
             (follows.history_size.is_some(), Part::History),
+            (follows.free_memory_after.is_some(), Part::Memory),
             (shown.theme, Part::OverlayLook),
             (shown.language, Part::OverlayWords),
             (shown.hold_key, Part::HoldKeyHint),
@@ -1160,6 +1214,7 @@ mod tests {
                 start_at_login: Some(true),
                 hold_key: Some(ConfigHoldKey::from("f13".to_owned())),
                 history_size: Some(0),
+                free_memory_after: None,
             }
         );
     }

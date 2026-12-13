@@ -9,9 +9,9 @@
 //! app: «Kopier» puts a text on the clipboard, a link opens in the browser, and Agenter looks for `skald`
 //! on the PATH and installs the skill as `skald skill install` does, through skald-control.
 //!
-//! What each tab shows and what an edit sends is decided in [`general`], [`speech_model`] and
-//! [`vocabulary`] (Talemodell's two halves), [`agents`], [`history`] and [`about`], as data with no window in it, so it is tested without a screen. The window draws them with
-//! GPUI and gpui-kit's headless controls, in the identity's colours, following the system's light or dark
+//! What each tab shows and what an edit sends is decided in [`general`], [`speech_model`], [`memory`] and
+//! [`vocabulary`] (Talemodell's three parts), [`agents`], [`history`] and [`about`], as data with no window in
+//! it, so it is tested without a screen. The window draws them with GPUI and gpui-kit's headless controls, in the identity's colours, following the system's light or dark
 //! mode.
 //!
 //! # Wiring it into the app
@@ -35,6 +35,7 @@ pub mod agents;
 mod config_file;
 pub mod general;
 pub mod history;
+pub mod memory;
 mod model;
 pub mod speech_model;
 mod ui;

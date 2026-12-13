@@ -119,6 +119,8 @@ pub struct FakeApp {
     pub takes: Mutex<Vec<(TakeCommand, bool)>>,
     /// A hands-free take runs, as the commands left it.
     pub hands_free: AtomicBool,
+    /// The model lies in memory, as the commands left it.
+    pub in_memory: AtomicBool,
 }
 
 impl FakeApp {
@@ -130,6 +132,7 @@ impl FakeApp {
             changes: AtomicUsize::new(0),
             takes: Mutex::new(Vec::new()),
             hands_free: AtomicBool::new(false),
+            in_memory: AtomicBool::new(true),
         }
     }
 }
@@ -178,6 +181,16 @@ impl Skald for FakeApp {
 
     fn models(&self) -> Result<Vec<Model>, Error> {
         FakeMachine.models()
+    }
+
+    fn free_model(&self) -> Result<(), Error> {
+        self.in_memory.store(false, Ordering::SeqCst);
+        Ok(())
+    }
+
+    fn load_model(&self) -> Result<(), Error> {
+        self.in_memory.store(true, Ordering::SeqCst);
+        Ok(())
     }
 
     fn transcribe(&self, wav: &Path) -> Result<Transcribed, Error> {
@@ -382,7 +395,7 @@ pub fn commands_and_json(folder: &Folder) -> Vec<(Vec<String>, serde_json::Value
             json!({"running": false, "settings": {
                 "hold_key": "right-command", "language": "bokmal", "overlay_theme": "runepinne",
                 "copy_to_clipboard": false, "start_at_login": false, "sound_set": "system",
-                "history_size": 5, "check_for_new_versions": true,
+                "history_size": 5, "free_memory_after": 60, "check_for_new_versions": true,
                 "update_automatically": true}}),
         ),
         (
@@ -473,6 +486,14 @@ pub fn commands_and_json(folder: &Folder) -> Vec<(Vec<String>, serde_json::Value
         (
             vec!["config", "set", "history_size", "ingen"],
             json!({"running": false, "key": "history_size", "value": 0}),
+        ),
+        (
+            vec!["config", "set", "free_memory_after", "240"],
+            json!({"running": false, "key": "free_memory_after", "value": 240}),
+        ),
+        (
+            vec!["config", "set", "free_memory_after", "aldri"],
+            json!({"running": false, "key": "free_memory_after", "value": 0}),
         ),
         (
             vec!["version", "check"],

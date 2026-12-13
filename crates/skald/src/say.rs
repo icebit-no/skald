@@ -88,6 +88,17 @@ pub(crate) enum Line {
     TakeWaitsForModel(String),
     /// The model loaded in place of another is in use.
     ModelSwitched(String),
+    /// The model left memory, because it went unused or because it was asked for (D-111).
+    ModelFreed {
+        model: String,
+        unused: bool,
+    },
+    /// The model that left memory is loaded again.
+    ReloadingModel(String),
+    ModelNotReloaded {
+        model: String,
+        reason: String,
+    },
     /// The model the configuration names cannot be loaded yet, so the one in use stays.
     ModelWaits {
         chosen: String,
@@ -282,6 +293,27 @@ impl fmt::Display for Line {
                 write!(f, "Opptaket venter til {model} er lastet.")
             }
             Line::ModelSwitched(model) => write!(f, "{model} er lastet og brukes nå."),
+            Line::ModelFreed {
+                model,
+                unused: true,
+            } => write!(
+                f,
+                "{model} er ikke brukt på en stund og er tatt ut av minnet. Den lastes inn igjen ved neste \
+                 opptak."
+            ),
+            Line::ModelFreed {
+                model,
+                unused: false,
+            } => write!(
+                f,
+                "{model} er tatt ut av minnet. Den lastes inn igjen ved neste opptak."
+            ),
+            Line::ReloadingModel(model) => write!(f, "Laster {model} inn i minnet igjen …"),
+            Line::ModelNotReloaded { model, reason } => write!(
+                f,
+                "Kunne ikke laste {model} inn i minnet igjen: {reason}\nSkald prøver på nytt ved neste \
+                 opptak."
+            ),
             Line::ModelWaits {
                 chosen,
                 why: ModelWait::NotDownloaded,
@@ -928,6 +960,40 @@ mod tests {
             .to_string(),
             "Kunne ikke laste NB-ASR Bokfink: for lite minne\nSkald bruker NB-Whisper Large igjen, og \
              innstillingene er satt tilbake til den."
+        );
+    }
+
+    #[test]
+    fn a_model_out_of_memory_says_when_it_comes_back() {
+        let model = "NB-Whisper Large".to_owned();
+        let freed = |unused| {
+            Line::ModelFreed {
+                model: model.clone(),
+                unused,
+            }
+            .to_string()
+        };
+        assert_eq!(
+            freed(true),
+            "NB-Whisper Large er ikke brukt på en stund og er tatt ut av minnet. Den lastes inn igjen ved \
+             neste opptak."
+        );
+        assert_eq!(
+            freed(false),
+            "NB-Whisper Large er tatt ut av minnet. Den lastes inn igjen ved neste opptak."
+        );
+        assert_eq!(
+            Line::ReloadingModel(model.clone()).to_string(),
+            "Laster NB-Whisper Large inn i minnet igjen …"
+        );
+        assert_eq!(
+            Line::ModelNotReloaded {
+                model,
+                reason: "for lite minne".into(),
+            }
+            .to_string(),
+            "Kunne ikke laste NB-Whisper Large inn i minnet igjen: for lite minne\nSkald prøver på nytt ved \
+             neste opptak."
         );
     }
 

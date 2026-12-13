@@ -90,6 +90,14 @@ pub(crate) fn pixels(size: u32, rune: Rgb, dot: Option<Rgb>) -> Vec<[u8; 4]> {
     out
 }
 
+/// The same pixels with as much of them showing as `share` says, for an item that rests.
+pub(crate) fn dimmed(mut pixels: Vec<[u8; 4]>, share: f32) -> Vec<[u8; 4]> {
+    for pixel in &mut pixels {
+        pixel[3] = (f32::from(pixel[3]) * share).round() as u8;
+    }
+    pixels
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,6 +150,17 @@ mod tests {
                 assert_eq!(a, b, "the rune is the same with the dot");
             }
         }
+    }
+
+    #[test]
+    fn a_dimmed_rune_keeps_its_shape_and_colour() {
+        let plain = pixels(32, WHITE, None);
+        let resting = dimmed(plain.clone(), crate::model::RESTING);
+        for (a, b) in plain.iter().zip(&resting) {
+            assert_eq!(a[..3], b[..3]);
+            assert_eq!(a[3] == 0, b[3] == 0);
+        }
+        assert_eq!(resting.iter().map(|p| p[3]).max(), Some(115));
     }
 
     #[test]

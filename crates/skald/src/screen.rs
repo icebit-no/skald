@@ -10,6 +10,7 @@ use skald_audio::CaptureError;
 use skald_control::protocol::VersionCheck;
 use skald_core::Config;
 use skald_core::config::{HoldKey, Language, OverlayTheme};
+use skald_core::memory::{Memory, ModelInMemory};
 use skald_core::state::State;
 use skald_firstrun::{MicrophoneProblem, TestDictation, TestFailure};
 use skald_models::MODELS;
@@ -25,9 +26,14 @@ use crate::files::ConfigError;
 /// One call to skald-overlay's `Overlay`.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Pill {
-    Record { hands_free: bool },
+    Record {
+        hands_free: bool,
+    },
     Level(f32),
     Release,
+    /// As [`Pill::Release`], while the model loads or is out of memory.
+    ReleaseBeforeModel,
+    ModelLoaded,
     Inserted(String),
     HeardNothing(String),
     NotInserted,
@@ -64,7 +70,10 @@ pub(crate) struct Screen {
     config: Arc<Config>,
     state: State,
     microphones: MicrophoneList,
-    model_loaded: bool,
+    /// Whether the model lies in memory; a take that ends before it does waits for it (D-111).
+    model: ModelInMemory,
+    /// The memory the model computes in, as last asked.
+    memory: Option<Memory>,
     /// The model being loaded, which the settings window says is loading.
     loading_model: Option<String>,
     /// What the loaded model computes on, which Om shows.
@@ -108,7 +117,8 @@ impl Default for Screen {
             config: Arc::new(Config::default()),
             state: State::default(),
             microphones: MicrophoneList::default(),
-            model_loaded: false,
+            model: ModelInMemory::default(),
+            memory: None,
             loading_model: None,
             compute: None,
             on_screen: None,
@@ -290,7 +300,11 @@ impl Screen {
                 self.recording = false;
                 self.carving += 1;
                 if self.on_screen == Some(take) {
-                    changed.pills.push(Pill::Release);
+                    changed.pills.push(if self.model == ModelInMemory::Loaded {
+                        Pill::Release
+                    } else {
+                        Pill::ReleaseBeforeModel
+                    });
                 }
             }
             Event::Cancelled { take } => {
@@ -331,14 +345,22 @@ impl Screen {
                 self.state = state;
             }
             Event::ModelLoading(model) => {
-                self.model_loaded = false;
+                self.model = ModelInMemory::Loading;
                 self.loading_model = Some(model);
                 changed.settings = true;
             }
             Event::ModelLoaded(compute) => {
-                self.model_loaded = true;
+                self.model = ModelInMemory::Loaded;
                 self.loading_model = None;
                 self.compute = Some(compute);
+                changed.settings = true;
+                if self.carving > 0 {
+                    changed.pills.push(Pill::ModelLoaded);
+                }
+            }
+            Event::ModelFreed => {
+                self.model = ModelInMemory::Freed;
+                self.loading_model = None;
                 changed.settings = true;
             }
             Event::Settings(config) => return self.set_config(config),
@@ -380,6 +402,23 @@ impl Screen {
         changed
     }
 
+    /// Takes what the system said of the memory the model computes in; nothing is shown again unless a number
+    /// of it reads otherwise.
+    pub(crate) fn set_memory(&mut self, memory: Option<Memory>) -> Changed {
+        let same = match (&self.memory, &memory) {
+            (Some(shown), Some(now)) => shown.reads_as(now),
+            (None, None) => true,
+            _ => false,
+        };
+        if !same {
+            self.memory = memory;
+        }
+        Changed {
+            settings: !same,
+            ..Changed::default()
+        }
+    }
+
     pub(crate) fn tray(&self) -> TrayModel {
         let pinned = self
             .config
@@ -414,6 +453,8 @@ impl Screen {
             } else {
                 Activity::Idle
             },
+            model: self.model,
+            memory: self.memory,
             hold_key: self.config.hold_key.clone(),
             language: self.config.language,
             microphones,
@@ -455,7 +496,9 @@ impl Screen {
             models,
             wanted_model,
             loading_model: self.loading_model.clone(),
-            tokens: tokens.filter(|_| self.model_loaded),
+            model_in_memory: self.model,
+            memory: self.memory,
+            tokens: tokens.filter(|_| self.model == ModelInMemory::Loaded),
             version: env!("CARGO_PKG_VERSION").to_owned(),
             new_release: self.new_release.clone(),
             release_by_hand: self.release_by_hand,
@@ -495,6 +538,8 @@ pub(crate) fn change_for(action: &TrayAction) -> Option<Change> {
         TrayAction::UnpinMicrophone => Some(Change::PinMicrophone(None)),
         TrayAction::SetLanguage(language) => Some(Change::Language(*language)),
         TrayAction::CopyText(_)
+        | TrayAction::FreeMemory
+        | TrayAction::LoadModel
         | TrayAction::OpenSettings
         | TrayAction::OpenAbout
         | TrayAction::RestartToUpdate
@@ -538,6 +583,7 @@ pub(crate) fn test_dictation(event: &Event) -> Option<TestDictation> {
         },
         Event::Level(_)
         | Event::ModelLoading(_)
+        | Event::ModelFreed
         | Event::MicrophoneChanged(_)
         | Event::Microphones(_)
         | Event::State(_)
@@ -569,6 +615,7 @@ pub(crate) fn model_states(
 mod tests {
     use skald_core::config::{HoldKey, Language};
     use skald_core::history::Entry;
+    use skald_core::memory::Place;
     use skald_models::Status;
 
     use super::*;
@@ -588,9 +635,87 @@ mod tests {
             .collect()
     }
 
+    /// A screen whose model has loaded, as it is for nearly every take.
+    fn loaded() -> Screen {
+        let mut screen = Screen::default();
+        screen.apply(Event::ModelLoaded(skald_engine::Compute::Metal));
+        screen
+    }
+
+    #[test]
+    fn a_take_that_ends_before_its_model_has_loaded_waits_for_it_on_the_pill() {
+        let mut screen = loaded();
+        assert!(screen.apply(Event::ModelFreed).settings);
+        assert_eq!(
+            pills(
+                &mut screen,
+                vec![
+                    recording(1),
+                    Event::ModelLoading("nb-whisper-large".into()),
+                    Event::Carving { take: 1 },
+                    Event::ModelLoaded(skald_engine::Compute::Metal),
+                    Event::Ended {
+                        take: 1,
+                        ending: Ending::Inserted("Hei.".into()),
+                    },
+                ]
+            ),
+            [
+                Pill::Record { hands_free: false },
+                Pill::ReleaseBeforeModel,
+                Pill::ModelLoaded,
+                Pill::Inserted("Hei.".into()),
+            ]
+        );
+        assert_eq!(
+            pills(
+                &mut screen,
+                vec![
+                    Event::ModelFreed,
+                    recording(2),
+                    Event::ModelLoading("nb-whisper-large".into()),
+                    Event::ModelLoaded(skald_engine::Compute::Metal),
+                    Event::Carving { take: 2 },
+                ]
+            ),
+            [Pill::Record { hands_free: false }, Pill::Release],
+            "loaded while the user spoke, it is not told of"
+        );
+    }
+
+    #[test]
+    fn the_menu_and_the_window_follow_the_model_in_and_out_of_memory() {
+        let mut screen = Screen::default();
+        let shown = |screen: &Screen| {
+            let window = screen.settings(BTreeMap::new(), None, None);
+            assert_eq!(screen.tray().model, window.model_in_memory);
+            assert_eq!(screen.tray().memory, window.memory);
+            window.model_in_memory
+        };
+        assert_eq!(shown(&screen), ModelInMemory::Loading, "as it starts");
+        screen.apply(Event::ModelLoaded(skald_engine::Compute::Metal));
+        assert_eq!(shown(&screen), ModelInMemory::Loaded);
+        screen.apply(Event::ModelFreed);
+        assert_eq!(shown(&screen), ModelInMemory::Freed);
+        screen.apply(Event::ModelLoading("nb-whisper-large".into()));
+        assert_eq!(shown(&screen), ModelInMemory::Loading);
+    }
+
+    #[test]
+    fn the_window_is_drawn_again_only_when_a_number_of_the_memory_reads_otherwise() {
+        let card = |used: u64| Memory::new(Place::Card, 16 << 30, used, 1 << 30);
+        let mut screen = loaded();
+        assert!(!screen.set_memory(None).settings, "still not known");
+        assert!(screen.set_memory(card(3 << 30)).settings);
+        assert!(!screen.set_memory(card((3 << 30) + 4096)).settings);
+        assert!(screen.set_memory(card(40 << 20)).settings);
+        assert_eq!(screen.tray().memory, card(40 << 20));
+        assert!(screen.set_memory(None).settings);
+    }
+
     #[test]
     fn a_take_drives_the_overlay_from_the_first_reading_to_its_text() {
-        let mut screen = Screen::default();
+        let mut screen = loaded();
         assert_eq!(
             pills(
                 &mut screen,
@@ -616,7 +741,7 @@ mod tests {
 
     #[test]
     fn a_hands_free_take_shows_hands_free_and_silence_names_the_microphone() {
-        let mut screen = Screen::default();
+        let mut screen = loaded();
         assert_eq!(
             pills(
                 &mut screen,
@@ -644,7 +769,7 @@ mod tests {
 
     #[test]
     fn an_earlier_take_s_end_leaves_the_take_on_screen_alone() {
-        let mut screen = Screen::default();
+        let mut screen = loaded();
         let shown = pills(
             &mut screen,
             vec![
@@ -677,7 +802,7 @@ mod tests {
 
     #[test]
     fn a_text_not_inserted_or_a_failed_take_says_so_and_microphone_changes_always_show() {
-        let mut screen = Screen::default();
+        let mut screen = loaded();
         assert_eq!(
             pills(
                 &mut screen,
@@ -712,7 +837,7 @@ mod tests {
 
     #[test]
     fn a_take_without_a_microphone_says_so_and_takes_the_pill_from_one_being_carved() {
-        let mut screen = Screen::default();
+        let mut screen = loaded();
         let shown = pills(
             &mut screen,
             vec![
@@ -738,7 +863,7 @@ mod tests {
 
     #[test]
     fn a_microphone_that_will_not_open_is_named_and_takes_the_pill_from_one_being_carved() {
-        let mut screen = Screen::default();
+        let mut screen = loaded();
         let shown = pills(
             &mut screen,
             vec![

@@ -15,6 +15,10 @@ pub enum Action {
     /// once that download is checked the app makes it the model in use, as [`Change::Model`] would.
     WantModel(String),
     StopDownload(String),
+    /// «Frigjør minnet»: the model leaves memory, and the next take loads it again (D-111).
+    FreeMemory,
+    /// «Last inn nå»: the model that left memory is loaded again at once.
+    LoadModel,
     /// A sound set just chosen: play its start and then its end, so the user hears it without dictating
     /// (D-69). «Av» plays nothing, but keeps the end of a set chosen a moment before from following.
     PlaySounds(SoundSet),
@@ -68,6 +72,8 @@ pub enum Change {
     SoundSet(SoundSet),
     /// How many of the latest texts are kept (D-79).
     HistorySize(u32),
+    /// The minutes without a take before the model leaves memory; 0 for never (D-111).
+    FreeMemoryAfter(u32),
     /// The sentence at the start of Kenningar; an empty one removes it.
     Sentence(String),
     /// Added last, where the model weighs it most.
@@ -108,6 +114,7 @@ impl Change {
             Self::UpdateAutomatically(on) => config.set_update_automatically(*on),
             Self::SoundSet(set) => config.set_sound_set(set.clone()),
             Self::HistorySize(size) => config.history_size = *size,
+            Self::FreeMemoryAfter(minutes) => config.free_memory_after = *minutes,
             Self::Sentence(sentence) => config.vocabulary.sentence = sentence.trim().to_owned(),
             Self::AddWord(word) => {
                 config.vocabulary.add_word(word);

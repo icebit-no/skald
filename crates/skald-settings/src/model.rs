@@ -5,6 +5,7 @@ use std::fmt;
 use std::rc::Rc;
 
 use skald_core::Config;
+use skald_core::memory::{Memory, ModelInMemory};
 use skald_core::state::State;
 use skald_core::vocabulary::Form;
 use skald_models::Status;
@@ -27,6 +28,10 @@ pub struct SettingsModel {
     pub wanted_model: Option<String>,
     /// The model the app is loading, at start or in place of another; its row says so until it is ready.
     pub loading_model: Option<String>,
+    /// Whether the model in use lies in memory, which Talemodell says and changes (D-111).
+    pub model_in_memory: ModelInMemory,
+    /// The memory the model computes in, as last asked; `None` until then, or where the system does not say.
+    pub memory: Option<Memory>,
     /// The token meter's counter; `None` while no model is loaded to count with.
     pub tokens: Option<TokenCounter>,
     /// Skald's version, shown in Om.

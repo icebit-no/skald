@@ -13,6 +13,7 @@ pub mod corrections;
 pub mod futhark;
 pub mod history;
 pub mod hold_key;
+pub mod memory;
 #[cfg(any(test, feature = "test-support"))]
 pub mod nynorsk_check;
 pub mod omarchy;

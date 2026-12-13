@@ -254,7 +254,7 @@ const fn text(name: &'static str, about: &'static str) -> Param {
     }
 }
 
-pub(crate) const TOOLS: [Tool; 22] = [
+pub(crate) const TOOLS: [Tool; 24] = [
     Tool {
         name: "last",
         title: "Den siste teksten",
@@ -477,6 +477,32 @@ pub(crate) const TOOLS: [Tool; 22] = [
         )],
         read_only: false,
         destructive: true,
+        idempotent: true,
+        open_world: false,
+    },
+    Tool {
+        name: "model_free",
+        title: "Frigjør minnet",
+        about: "Takes the speech model out of memory, the graphics card's where it computes there, as \
+                «Frigjør minnet» in Skald's menu does, when the user needs the memory for something else. \
+                `in_memory` is then false. The key still works: the next take loads the model again, as \
+                `transcribe` does. Skald does this by itself after `free_memory_after` minutes without a \
+                take, 0 for never, which `config_set` changes. Without a running Skald the error is \
+                `not_running`.",
+        params: &[],
+        read_only: false,
+        destructive: false,
+        idempotent: true,
+        open_world: false,
+    },
+    Tool {
+        name: "model_load",
+        title: "Last inn modellen nå",
+        about: "Loads the speech model into memory again and answers once it is there, so the next take \
+                does not wait for it. Nothing when it is there already.",
+        params: &[],
+        read_only: false,
+        destructive: false,
         idempotent: true,
         open_world: false,
     },
@@ -762,6 +788,8 @@ mod tests {
                     id: "nb-whisper-large".into(),
                 },
             ),
+            ("model_free", json!({}), Request::ModelFree),
+            ("model_load", json!({}), Request::ModelLoad),
             (
                 "transcribe",
                 json!({"path": "/tmp/opptak.wav"}),

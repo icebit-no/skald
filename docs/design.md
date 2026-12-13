@@ -133,6 +133,7 @@ its top, a hairline edge and its shadow; Usynlig draws no pill.
 |---|---|
 | Opptak | A glowing ember-red dot, the elapsed time, the last 2.4 s as 40 bars (3 pt wide, 6 pt apart) scrolling smoothly at 60 fps, and the hold key to let go of: «slipp ⌘» for right ⌘, «slipp Ctrl» for right Control, on every system |
 | Rister | On release the bars fold into the whole take; a gold chisel line moves across it, and behind it the bars, now 8 pt apart so each holds one rune, become runes: the dictated text transliterated to the Younger Futhark. «rister …» |
+| Venter på modellen | «laster modellen …» in the place of «rister …», the take's bars folded but still 6 pt apart and the chisel not yet there, when a take ends before the model is in memory. Once it is, the row widens and Rister begins (D-111) |
 | Hørte ingenting | «Hørte ingenting · lyttet på <mikrofon>» |
 | Ikke satt inn | «Ikke satt inn · ligger i Siste tekster», when the text could not be inserted |
 | Administratorvindu | «Administratorvindu · ligger i Siste tekster», on Windows, when the window in front runs as administrator and refuses the text |
@@ -148,6 +149,9 @@ carves the runes of a text that does not exist yet: until the text arrives, the 
 cuts. When the text arrives, the carved stretch shows its runes, the chisel runs to the end in 150 ms, the row
 stands 0.4 s, and the pill leaves. The text is already where the cursor is by then, so nothing more is shown.
 
+«laster modellen …» comes once the bars have folded, 280 ms after the release, so a wait too short to read shows
+none. The wait does not count in the chisel's measured speed.
+
 Hørte ingenting, Ikke satt inn, Administratorvindu, Transkriberingen feilet, Ingen mikrofon and Mikrofon åpnet
 ikke stand 2 s, and Mikrofon byttet 2.5 s.
 
@@ -157,7 +161,7 @@ of the last 2.4 s, replaced once a second.
 In nynorsk the hint is «slepp ⌘» and «⌃⌘X stoppar», and the messages read «Høyrde ingenting · lytta på
 <mikrofon>», «Ikkje sett inn · ligg i Siste tekstar», «Administratorvindauge · ligg i Siste tekstar»,
 «Transkriberinga feila», «Ingen mikrofon er kopla til», «<mikrofon> · kunne ikkje opnast» and «<mikrofon> ·
-kopla til, blir brukt no»; «rister …» is nynorsk too.
+kopla til, blir brukt no», and the wait «lastar modellen …»; «rister …» is nynorsk too.
 
 Transliteration to the Younger Futhark: a ᛅ, b/p ᛒ, c/g/k/q ᚴ, d/t ᛏ, e/i/j ᛁ, f ᚠ, h ᚼ, l ᛚ, m ᛘ, n ᚾ,
 o/u/v/w/y/ø ᚢ, r ᚱ, s/x/z ᛋ, æ ᛅ, å ᚬ, and ᛫ between words.
@@ -276,13 +280,16 @@ dot while recording and a gold dot while transcribing.
 
 - Skald · <bokmål|nynorsk>
 - «Hold høyre ⌘ for å snakke» (greyed)
+- «Skald bruker 3,2 av 16 GB minne (20 %)» (greyed)
+- «Frigjør minnet»
 - Mikrofon ▸ · Siste tekster ▸ · Skriftspråk ▸
 - «Versjon 0.1.1 er ute …», while a release newer than this build is known, or «Start på nytt med versjon
   0.1.1» once Skald has downloaded it and it waits to be installed (D-99)
 - Innstillinger … ⌘,
 - Avslutt Skald ⌘Q
 
-A separator stands after the hint, after «Skriftspråk» and before «Avslutt Skald». «Versjon 0.1.1 er ute …», the
+A separator stands after the line on memory, after «Frigjør minnet», after «Skriftspråk» and before «Avslutt
+Skald». «Versjon 0.1.1 er ute …», the
 same words in nynorsk, opens the settings window on Om, which says how to update ([Settings](#settings), D-98);
 «Start på nytt med versjon 0.1.1», the same words in nynorsk, restarts Skald into the new version once no take
 is running (D-99). The item gets no dot of its own for either, since its gold dot means transcribing. The menu has no entry for
@@ -291,6 +298,15 @@ reads «Hold høyre Ctrl for å snakke». «Skriftspråk» holds «Bokmål» and
 menu, the windows and the overlay with the text: in nynorsk the hint reads «Hald høgre ⌘ for å snakke», and
 «Siste tekstar» and «Innstillingar …» change with it. VoiceOver reads the item as
 «Skald», during a take «Skald · Opptak» or «Skald · Rister», and the pin as «Festet», «Festa» in nynorsk.
+
+**Memory (D-111).** The line under the hint says how much of the memory the model computes in Skald takes, the
+card's or a Mac's; «Talemodellen ligger i minnet» where the system does not say, «Laster inn talemodellen …» while
+it loads, and «Talemodellen er ikke i minnet» once it has left. «Frigjør minnet» takes the model out of memory, and
+is greyed while it loads. With the model out, the entry is «Last inn talemodellen nå», the icon is dimmed while no
+take runs, and its name is «Skald · Minnet er frigjort». The hold key works all the while: the next take loads the
+model. In nynorsk they read «Skald brukar …», «Talemodellen ligg i minnet», «Lastar inn talemodellen …»,
+«Talemodellen er ikkje i minnet», «Frigjer minnet» and «Last inn talemodellen no». The numbers are as they were
+when the model last came or went or a take ended.
 
 In «Mikrofon» the microphone in use is ticked and the pinned one carries a pin; a pinned microphone that is
 unplugged stays listed, greyed, and «Bruk den første som er koblet til» is ticked while nothing is pinned.
@@ -324,7 +340,7 @@ as it finishes launching. `--login` is Skald's own argument and is left out of `
 | Tab | Holds |
 |---|---|
 | Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; the sounds, on or off, with their set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, Rund, System) |
-| Talemodell | «Modell»: NB-Whisper Large, NB-Whisper Large Q5, NB-ASR Bokfink beta, Nordlyd 1.7B beta, each with its size, and a badge that says whether the graphics card does the work; Kenningar: the sentence, the words with the token meter; the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
+| Talemodell | «Modell»: NB-Whisper Large, NB-Whisper Large Q5, NB-ASR Bokfink beta, Nordlyd 1.7B beta, each with its size, and a badge that says whether the graphics card does the work; «Minnet på skjermkortet»: whether the model lies in memory and how much Skald takes of it, «Frigjør minnet», and after how long unused it leaves by itself (D-111); Kenningar: the sentence, the words with the token meter; the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Agenter | What `skald`, the skill and the MCP server let the user and an AI agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; `skald mcp`, with Claude Code's line as an example; each command with «Kopier» |
 | Historikk | «Tekster Skald tar vare på» (Ingen, 3, 5, 10) and «Tøm historikken»; the latest texts, «Kopier», correct a word |
 | Om | Version, and under it a newer release with how to update to it while one is known, or that Skald is downloading it or has it ready with «Start på nytt»; models and engine with their licences, what the loaded model computes on by its interface (Metal or Vulkan), where a model's file comes from when that is not its model card's repository, source link; one switch, «Oppdater Skald automatisk» where Skald updates itself and «Se etter nye versjoner» elsewhere, and «Se etter ny versjon nå» with its answer beside it (D-105, D-107) |
@@ -388,7 +404,8 @@ the next or the previous, Tab stops only at the chosen one, and VoiceOver reads 
 sound set's radio buttons behave the same way. In every radio group, Talemodell's and Skriftspråk's segments
 too, the chosen option keeps the weight of the rest: its radio mark, or its gold, says which it is.
 
-Talemodell holds the model and what fits it to the user: first «Modell», then Kenningar and the corrections
+Talemodell holds the model and what fits it to the user: first «Modell», then the memory it takes, then Kenningar
+and the corrections
 ([Vocabulary and corrections](#vocabulary-and-corrections)). «Modell» lists NB-Whisper Large, NB-Whisper Large
 Q5 under it (the same model in NbAiLab's smaller Q5_0 file, D-97), NB-ASR Bokfink marked «beta», and Nordlyd 1.7B
 marked «beta». A model whose maker has not opened it to everyone would be listed greyed with «Ikke åpnet for alle
@@ -414,6 +431,23 @@ model has loaded it reads «Ikke lastet ennå», quiet. The badge names no inter
 skjermkortet gjennom Metal.», «… gjennom Vulkan.» or «Bruker prosessoren.» under «Motoren», for whoever wants
 to know. So the user sees at a glance whether the graphics card or the processor does the work — which the
 terminal and the first-run window say too when the processor has to (First run).
+
+**Memory (D-111).** Under «Modell» stands «Minnet på skjermkortet», or «Minnet i maskinen» on a Mac, where the
+graphics card has no memory of its own, with «3,2 av 16 GB · 20 %» at the heading's end: Skald's part of the
+whole. A box under it holds two rows. The first says «Talemodellen ligger i minnet» and that it is ready as soon
+as the hold key is held, with «Frigjør minnet»; «Laster inn talemodellen …», with the button greyed; or
+«Talemodellen er ikke i minnet», that the key is held as usual and the model loads while the user speaks, with
+«Last inn nå». Under it the memory is one row of notches: Skald's part cut in gold, other programs' in the quiet
+colour, and what is free only scored, each named below with its size. A row of notches with a chisel is on its way
+to being full, as a download; this one has none. The second row is «Frigjør minnet når Skald ikke er brukt på» with
+15 min, 30 min, 1 time, 4 timer and Aldri, an hour the default; the configuration writes the minutes as
+`free_memory_after`, 0 for never, and a number the window does not offer is kept and told. A take or a loading
+starts the time again. The numbers are asked for every other second while the window is open. Where the system does
+not say, the heading is «Minnet», and the numbers and the row of notches are left out.
+
+A model out of memory is loaded again when a take starts, by «Last inn nå», by `skald model load` or by `skald
+transcribe`. One that will not load fails the take that asked for it, says why in the terminal, and is tried again
+by the next.
 
 Agenter opens with what `skald`, the skill and the MCP tools let the user and an AI agent do, naming no agent
 and in the quiet colour of help (D-91),
@@ -699,9 +733,10 @@ terminal what is wrong and on which line, and `skald config set` refuses until t
 | `skald history clear` | Empty the history, as «Tøm historikken» does |
 | `skald fix list\|add\|remove` | Corrections |
 | `skald vocab list\|add\|remove\|sentence` | Kenningar: the words, with the token count while Skald runs, and the sentence at the start |
-| `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, the sound set (`off`, `system`, `runepinne`, `smidd-jern`, `tromme`), how many texts are kept (`history_size`: 0, 3, 5, 10), whether to ask GitHub for a newer release (`check_for_new_versions`, D-98), whether Skald updates itself where it can (`update_automatically`, D-99); which of the two Om's switch shows and how they move together is in [New versions](#settings) (D-107) |
+| `skald config get\|set` | Key (`right-command`, `left-option`, `fn`, `f13`, …), bokmål or nynorsk, the overlay's look, copy to clipboard, start at login, the sound set (`off`, `system`, `runepinne`, `smidd-jern`, `tromme`), how many texts are kept (`history_size`: 0, 3, 5, 10), the minutes unused before the model leaves memory (`free_memory_after`: 15, 30, 60, 240, or 0 for never, D-111), whether to ask GitHub for a newer release (`check_for_new_versions`, D-98), whether Skald updates itself where it can (`update_automatically`, D-99); which of the two Om's switch shows and how they move together is in [New versions](#settings) (D-107) |
 | `skald mic list\|use\|order` | Microphones and their order |
 | `skald model list\|use` | Models, which are downloaded and which is a beta; `use` switches to a downloaded model, which a running Skald loads at once |
+| `skald model free\|load` | Take the model out of memory, as «Frigjør minnet» does, or load it again now; both need a running Skald (D-111) |
 | `skald version check` | Ask GitHub now whether a newer Skald is out, as «Se etter ny versjon nå» does, and print what came of it (D-105) |
 | `skald transcribe <file.wav>` | Transcribe a file, so an agent can try a correction |
 | `skald start`, `skald stop` | Start a take, and stop it so its text is inserted where the cursor is ([Recording](#recording)); `--print` gives the text back instead |

@@ -51,9 +51,11 @@ impl Layout {
         self.pad + slot as f32 * CARVED_PITCH
     }
 
-    /// The left edge of a bar `width` wide standing in the middle of a carved slot.
-    fn slot_bar(&self, slot: usize, width: f32) -> f32 {
-        self.slot(slot) + (CARVED_PITCH - width) / 2.0
+    /// The left edge of a bar `width` wide standing in the middle of a carved slot, or as `narrow` goes to 1,
+    /// where the slots stand as close as the recording's bars.
+    fn slot_bar(&self, slot: usize, width: f32, narrow: f32) -> f32 {
+        let pitch = lerp(CARVED_PITCH, LIVE_PITCH, narrow);
+        self.pad + slot as f32 * pitch + (pitch - width) / 2.0
     }
 }
 
@@ -326,7 +328,10 @@ pub(crate) fn states(
                 elapsed,
                 head: head_alpha,
                 label,
+                waits,
+                rister,
                 fold,
+                narrow,
                 from,
                 to,
                 chisel,
@@ -334,6 +339,7 @@ pub(crate) fn states(
             } => {
                 let carving = Carving {
                     fold: *fold,
+                    narrow: *narrow,
                     from,
                     to,
                     chisel: *chisel,
@@ -350,7 +356,8 @@ pub(crate) fn states(
                 );
                 carve(painter, style, &layout, &carving);
                 hint(painter, style, &layout, *hands_free, key, say, 1.0 - label);
-                rister(painter, style, &layout, *label);
+                work_words(painter, style, &layout, loading_model(say), *waits);
+                work_words(painter, style, &layout, RISTER, *rister);
             }
             look => {
                 if let Some(words) = Message::of(look, say) {
@@ -733,6 +740,7 @@ fn live_bars(painter: &mut Painter, style: &Style, layout: &Layout, bars: &[Live
 
 struct Carving<'a> {
     fold: f32,
+    narrow: f32,
     from: &'a [LiveBar],
     to: &'a [f32],
     chisel: f32,
@@ -752,7 +760,7 @@ fn carve(painter: &mut Painter, style: &Style, layout: &Layout, carving: &Carvin
         let height = lerp(from.height, carving.to[slot], carving.fold);
         let x = lerp(
             layout.live_bar(from.from_right),
-            layout.slot_bar(slot, style.bar_width),
+            layout.slot_bar(slot, style.bar_width, carving.narrow),
             carving.fold,
         );
         (x, height)
@@ -1218,13 +1226,21 @@ fn drawn_hint(
 
 /// «rister …» while the take is carved, in nynorsk as well: Nynorskordboka gives both «ristar» and
 /// «rister».
-fn rister(painter: &mut Painter, style: &Style, layout: &Layout, alpha: f32) {
+const RISTER: &str = "rister …";
+
+/// While the take waits for the model to load (D-111).
+fn loading_model(say: Language) -> &'static str {
+    say.pick("laster modellen …", "lastar modellen …")
+}
+
+/// What is done with the take, at the pill's right.
+fn work_words(painter: &mut Painter, style: &Style, layout: &Layout, text: &str, alpha: f32) {
     faded(painter, alpha, |painter| {
-        let width = painter.measure("rister …", look(style, FontWeight::NORMAL));
+        let width = painter.measure(text, look(style, FontWeight::NORMAL));
         words(
             painter,
             style,
-            "rister …",
+            text,
             layout.right - width,
             style.quiet_text,
             FontWeight::NORMAL,
@@ -1523,6 +1539,37 @@ mod tests {
             last_slot < layout.right - 50.0,
             "room is left for «rister …»"
         );
+    }
+
+    #[test]
+    fn the_take_that_waits_leaves_room_for_the_words_in_every_theme() {
+        use crate::theme::{Accent, Desktop, Theme};
+        let omarchy = Theme::Omarchy(Desktop {
+            theme: crate::theme::tests::tokyo_night(),
+            rounding: 0,
+        });
+        // The widest letters are Omarchy's monospace ones, 0.6 em each; the others take less than 0.5 em in
+        // these words.
+        for (theme, letter) in [
+            (Theme::Runepinne, 0.5),
+            (Theme::SmiddJern, 0.5),
+            (Theme::Rund, 0.5),
+            (Theme::Windows(Accent::default()), 0.5),
+            (Theme::MacOs(Accent::MACOS_BLUE), 0.5),
+            (omarchy, 0.6),
+        ] {
+            let style = crate::theme::Style::of(theme, false);
+            let layout = Layout::of(&style);
+            let last = layout.slot_bar(LIVE_BARS - 1, style.bar_width, 1.0) + style.bar_width;
+            for say in [Language::Bokmal, Language::Nynorsk] {
+                let width = loading_model(say).chars().count() as f32 * style.size * letter;
+                assert!(
+                    last + HINT_GAP <= layout.right - width,
+                    "{theme:?}: the bars end at {last}, the words start at {}",
+                    layout.right - width
+                );
+            }
+        }
     }
 
     #[test]

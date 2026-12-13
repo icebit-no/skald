@@ -86,15 +86,19 @@ impl StatusItem {
         if *model == self.shown {
             return;
         }
-        if model.activity != self.shown.activity {
+        if model.activity != self.shown.activity || model.is_resting() != self.shown.is_resting() {
             self.show_activity(model);
         }
         self.target.set_entries(model.menu());
         self.shown = model.clone();
     }
 
+    /// The dot while a take runs, and the rune dimmed while the model is out of memory (D-111).
     fn show_activity(&self, model: &TrayModel) {
         self.dot.show(model.activity);
+        if let Some(button) = self.item.button(self.dot.mtm()) {
+            button.setAppearsDisabled(model.is_resting());
+        }
         self.rune
             .setAccessibilityDescription(Some(&NSString::from_str(model.spoken_name())));
     }
@@ -376,6 +380,7 @@ mod tests {
     use std::rc::Rc;
 
     use skald_core::config::{HoldKey, Language};
+    use skald_core::memory::ModelInMemory;
 
     use super::*;
     use crate::Microphone;
@@ -412,6 +417,8 @@ mod tests {
     fn sample() -> TrayModel {
         TrayModel {
             activity: Activity::Idle,
+            model: ModelInMemory::Loaded,
+            memory: None,
             hold_key: HoldKey::RightCommand,
             language: Language::Bokmal,
             microphones: vec![
@@ -471,6 +478,9 @@ mod tests {
             [
                 "Skald · bokmål",
                 "Hold høyre ⌘ for å snakke",
+                "Talemodellen ligger i minnet",
+                "",
+                "Frigjør minnet",
                 "",
                 "Mikrofon",
                 "Siste tekster",
@@ -485,9 +495,9 @@ mod tests {
         assert!(heading.isSectionHeader());
         let hint = menu.itemAtIndex(1).unwrap();
         assert!(!hint.isEnabled() && !hint.isSectionHeader());
-        let settings = menu.itemAtIndex(7).unwrap();
+        let settings = menu.itemAtIndex(10).unwrap();
         assert_eq!(settings.keyEquivalent().to_string(), ",");
-        let quit = menu.itemAtIndex(9).unwrap();
+        let quit = menu.itemAtIndex(12).unwrap();
         assert_eq!(quit.keyEquivalent().to_string(), "q");
 
         let microphones = submenu(&menu, "Mikrofon");

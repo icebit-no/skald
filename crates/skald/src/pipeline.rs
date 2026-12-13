@@ -1,14 +1,16 @@
 //! What happens to a recording once the take has ended: the silence gate and the model, the corrections,
-//! the insertion and the history. It runs on a thread of its own, which holds the model for as long as Skald
-//! runs, so the keys stay live while the model works and takes are inserted in the order they were made.
+//! the insertion and the history. It runs on a thread of its own, which holds the model, so the keys stay live
+//! while the model works and takes are inserted in the order they were made.
 //! Another model is loaded on the same thread, in its turn among the takes, once the one before is dropped.
+//! The model leaves memory when it is asked to, or once it has gone unused for as long as the configuration
+//! says, and is loaded again for the next take or file (D-111).
 //! A file to transcribe for the command line is done on the same thread, between takes, as is a word
 //! corrected in the history, which the thread keeps, a new number of texts to keep, and clearing it. The token meter's counts need only the model's
 //! tokenizer, which answers from any thread at once, even while a take is transcribed or waits to be pasted.
 
 use std::io;
 use std::path::PathBuf;
-use std::sync::mpsc::{self, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -212,7 +214,8 @@ pub(crate) struct Report {
 }
 
 pub(crate) struct Pipeline<T, I> {
-    transcriber: T,
+    /// The model; `None` while it is out of memory (D-111), or another takes its place.
+    transcriber: Option<T>,
     inserter: I,
     chime: Arc<dyn Chime>,
     state: State,
@@ -228,7 +231,7 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
         state_file: PathBuf,
     ) -> Self {
         Self {
-            transcriber,
+            transcriber: Some(transcriber),
             inserter,
             chime,
             state,
@@ -252,26 +255,43 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
         report
     }
 
+    /// A take the model could not be loaded for: it ends as one the model failed on.
+    fn failed(&self, mut job: Job, reason: String) -> Report {
+        tell(&mut job.answer_to, &Answer::Failed(reason.clone()));
+        Report {
+            outcome: Outcome::Failed(reason),
+            ..self.report(&job)
+        }
+    }
+
+    /// The report of a take nothing is known of yet but its recording.
+    fn report(&self, job: &Job) -> Report {
+        Report {
+            take: job.take,
+            microphone: job.recording.microphone.name.clone(),
+            outcome: Outcome::HeardNothing(Reason::NoWords),
+            timings: Timings {
+                audio: job.recording.duration(),
+                ..Timings::default()
+            },
+            state_error: None,
+            state: self.state.clone(),
+        }
+    }
+
     fn transcribe_and_insert(&mut self, job: Job, pasted: impl FnOnce(&str)) -> Report {
+        let mut report = self.report(&job);
+        let Some(transcriber) = &mut self.transcriber else {
+            return self.failed(job, NOT_LOADED.to_owned());
+        };
         let Job {
-            take: number,
+            take: _,
             recording,
             config,
             ended_at,
             unix_ms,
             mut answer_to,
         } = job;
-        let mut report = Report {
-            take: number,
-            microphone: recording.microphone.name.clone(),
-            outcome: Outcome::HeardNothing(Reason::NoWords),
-            timings: Timings {
-                audio: recording.duration(),
-                ..Timings::default()
-            },
-            state_error: None,
-            state: self.state.clone(),
-        };
 
         let prompt = config.vocabulary.prompt();
         let options = TakeOptions {
@@ -279,7 +299,7 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
             prompt: &prompt,
             decoding: Decoding::Greedy,
         };
-        let take = match self.transcriber.take(
+        let take = match transcriber.take(
             &recording.samples,
             recording.loudest_dbfs(),
             &options,
@@ -403,43 +423,22 @@ pub(crate) struct Saved {
     pub(crate) error: Option<String>,
 }
 
-/// A pipeline whose model is dropped: the insertion, the sounds and the history, kept for the next model.
-pub(crate) struct Unloaded<I> {
-    inserter: I,
-    chime: Arc<dyn Chime>,
-    state: State,
-    state_file: PathBuf,
-}
+/// Why nothing is transcribed while the model is out of memory; the pipeline's thread loads it first, so
+/// nobody is told unless that went wrong.
+const NOT_LOADED: &str = "Talemodellen er ikke lastet.";
 
 impl<T, I> Pipeline<T, I> {
-    /// Drops the model, freeing what it holds, and keeps the rest.
-    pub(crate) fn unload(self) -> Unloaded<I> {
-        let Self {
-            transcriber,
-            inserter,
-            chime,
-            state,
-            state_file,
-        } = self;
-        drop(transcriber);
-        Unloaded {
-            inserter,
-            chime,
-            state,
-            state_file,
-        }
+    /// Drops the model, freeing what it holds, and keeps the insertion, the sounds and the history.
+    fn unload(&mut self) {
+        self.transcriber = None;
     }
-}
 
-impl<I> Unloaded<I> {
-    pub(crate) fn load<T>(self, transcriber: T) -> Pipeline<T, I> {
-        Pipeline {
-            transcriber,
-            inserter: self.inserter,
-            chime: self.chime,
-            state: self.state,
-            state_file: self.state_file,
-        }
+    fn load(&mut self, transcriber: T) {
+        self.transcriber = Some(transcriber);
+    }
+
+    fn is_loaded(&self) -> bool {
+        self.transcriber.is_some()
     }
 }
 
@@ -454,6 +453,8 @@ impl<T: Transcribe, I> Pipeline<T, I> {
             decoding: Decoding::Greedy,
         };
         self.transcriber
+            .as_mut()
+            .ok_or_else(|| NOT_LOADED.to_owned())?
             .take(
                 samples,
                 wav::loudest_dbfs(samples),
@@ -484,6 +485,20 @@ pub(crate) enum WorkerEvent {
         /// when there is none to go back to, and the worker stops.
         previous: Option<String>,
     },
+    /// The model left memory: asked for, or `unused` for as long as the configuration says (D-111). The next
+    /// take loads it again.
+    Freed {
+        model: String,
+        unused: bool,
+    },
+    /// The model that left memory is loaded again, for a take or because it was asked for; work handed over
+    /// after waits for it.
+    Reloading(String),
+    /// The model that left memory would not load again. The next take tries once more.
+    NotReloaded {
+        model: String,
+        reason: String,
+    },
     /// The take's text was pasted; its report follows once the previous clipboard is back.
     Pasted {
         take: u64,
@@ -499,6 +514,13 @@ enum Work {
     Take(Job),
     /// Another model, by what the loader takes.
     Load(String),
+    /// The model leaves memory.
+    Free(Option<Sender<()>>),
+    /// A take is on its way, or the user wants the model in memory: it is loaded if it is not, and counts as
+    /// used now. Answered with why it would not load, if it would not.
+    Wake(Option<Sender<Result<(), String>>>),
+    /// How long the model stays in memory unused; `None` for as long as Skald runs.
+    FreeAfter(Option<Duration>),
     CorrectHistory {
         unix_ms: i64,
         before: String,
@@ -516,7 +538,8 @@ enum Work {
     Stop,
 }
 
-/// The loaded model's counter, which any thread reads at once; empty while a model loads.
+/// The loaded model's counter, which any thread reads at once; empty while a model loads and while it is out of
+/// memory.
 #[derive(Default)]
 pub(crate) struct CounterCell(RwLock<Option<Counter>>);
 
@@ -566,84 +589,26 @@ impl Worker {
         let thread = thread::Builder::new()
             .name("skald-pipeline".into())
             .spawn(move || {
-                let mut load = load;
-                let transcriber = match load_reporting(&mut load, &model, &counter, &events) {
+                let mut models = Models {
+                    load,
+                    loaded: model,
+                    asked: answered,
+                    counter,
+                    events,
+                };
+                let transcriber = match models.load_reporting(None) {
                     Ok(transcriber) => transcriber,
                     Err(reason) => {
-                        let _ = events.send(WorkerEvent::LoadFailed {
-                            model,
+                        models.tell(WorkerEvent::LoadFailed {
+                            model: models.loaded.clone(),
                             reason,
                             previous: None,
                         });
                         return;
                     }
                 };
-                let mut loaded = model;
-                let mut pipeline = Pipeline::new(transcriber, inserter, chime, state, state_file);
-                // A send fails only once the one asking has stopped listening, and then no one needs to
-                // know.
-                for work in inbox {
-                    match work {
-                        Work::Load(model) => {
-                            pipeline = match switch_model(
-                                pipeline,
-                                model,
-                                &mut loaded,
-                                &mut load,
-                                &answered,
-                                &counter,
-                                &events,
-                            ) {
-                                Some(pipeline) => pipeline,
-                                None => return,
-                            };
-                        }
-                        Work::Take(job) => {
-                            let take = job.take;
-                            let report = Box::new(pipeline.process(job, |text| {
-                                let _ = events.send(WorkerEvent::Pasted {
-                                    take,
-                                    text: text.to_owned(),
-                                });
-                            }));
-                            let _ = events.send(WorkerEvent::Done(report));
-                        }
-                        Work::CorrectHistory {
-                            unix_ms,
-                            before,
-                            after,
-                        } => {
-                            if let Some(saved) = pipeline.correct_history(unix_ms, &before, &after)
-                            {
-                                let _ = events.send(WorkerEvent::HistoryChanged(saved));
-                            }
-                        }
-                        Work::KeepHistory(size) => {
-                            if let Some(saved) = pipeline.keep_history(size) {
-                                let _ = events.send(WorkerEvent::HistoryChanged(saved));
-                            }
-                        }
-                        Work::ClearHistory(answer) => {
-                            let (cleared, saved) = pipeline.clear_history();
-                            let answered = match &saved.error {
-                                Some(reason) => Err(reason.clone()),
-                                None => Ok(cleared),
-                            };
-                            let _ = events.send(WorkerEvent::HistoryChanged(saved));
-                            if let Some(answer) = answer {
-                                let _ = answer.send(answered);
-                            }
-                        }
-                        Work::Transcribe {
-                            samples,
-                            config,
-                            answer,
-                        } => {
-                            let _ = answer.send(pipeline.transcribe(&samples, &config));
-                        }
-                        Work::Stop => break,
-                    }
-                }
+                let pipeline = Pipeline::new(transcriber, inserter, chime, state, state_file);
+                work_through(&inbox, pipeline, &mut models);
             })?;
         Ok(Self {
             work,
@@ -668,6 +633,19 @@ impl Worker {
     /// See [`WorkerHandle::load`].
     pub(crate) fn load(&self, model: &str) -> bool {
         ask_to_load(&self.work, &self.asked, model)
+    }
+
+    /// A take has started, so the model is loaded while the user speaks if it has left memory, and counts as
+    /// used (D-111). The worker reports it with [`WorkerEvent::Reloading`], then as it reports the first model.
+    pub(crate) fn wake(&self) {
+        // Fails only when the model could not load, which ends Skald.
+        let _ = self.work.send(Work::Wake(None));
+    }
+
+    /// Frees the model's memory once it has gone unused for `after`, counted from its last use; `None` keeps it
+    /// there. The worker reports it with [`WorkerEvent::Freed`].
+    pub(crate) fn free_after(&self, after: Option<Duration>) {
+        let _ = self.work.send(Work::FreeAfter(after));
     }
 
     /// For the command line's and the settings window's questions, from any thread.
@@ -710,71 +688,229 @@ fn ask_to_load(work: &Sender<Work>, asked: &Mutex<String>, model: &str) -> bool 
     true
 }
 
-/// Drops the pipeline's model, `loaded`, and loads `model` in its place, or `loaded` again when `model` will
-/// not load, saying so on `events`; `None` when neither loads.
-fn switch_model<T: Transcribe, I>(
-    pipeline: Pipeline<T, I>,
-    model: String,
-    loaded: &mut String,
-    load: &mut impl FnMut(&str) -> Result<T, String>,
-    asked: &Mutex<String>,
-    counter: &CounterCell,
-    events: &Sender<WorkerEvent>,
-) -> Option<Pipeline<T, I>> {
-    let _ = events.send(WorkerEvent::Switching {
-        model: model.clone(),
-        from: loaded.clone(),
-    });
-    // The model in use goes first, so the two are never in memory together.
-    counter.set(None);
-    let unloaded = pipeline.unload();
-    let reason = match load_reporting(load, &model, counter, events) {
-        Ok(transcriber) => {
-            *loaded = model;
-            return Some(unloaded.load(transcriber));
-        }
-        Err(reason) => reason,
-    };
-    // Back to the model before, which counts as asked for before anyone hears, so asking for it again on
-    // the news loads nothing twice.
-    loaded.clone_into(&mut asked.lock().unwrap_or_else(PoisonError::into_inner));
-    let _ = events.send(WorkerEvent::LoadFailed {
-        model,
-        reason,
-        previous: Some(loaded.clone()),
-    });
-    match load_reporting(load, loaded, counter, events) {
-        Ok(transcriber) => Some(unloaded.load(transcriber)),
-        Err(reason) => {
-            let _ = events.send(WorkerEvent::LoadFailed {
-                model: loaded.clone(),
-                reason,
-                previous: None,
-            });
-            None
+/// Does the work handed over, in its turn, until it is told to stop or the work's last sender is gone. Between
+/// two pieces of work the model leaves memory once it has gone unused for as long as was last asked.
+fn work_through<T: Transcribe, I: Insert, L: FnMut(&str) -> Result<T, String>>(
+    inbox: &Receiver<Work>,
+    mut pipeline: Pipeline<T, I>,
+    models: &mut Models<L>,
+) {
+    let mut free_after: Option<Duration> = None;
+    let mut last_used = Instant::now();
+    loop {
+        let work = match free_after.filter(|_| pipeline.is_loaded()) {
+            Some(after) => match inbox.recv_timeout(after.saturating_sub(last_used.elapsed())) {
+                Ok(work) => work,
+                Err(RecvTimeoutError::Timeout) => {
+                    models.free(&mut pipeline, true);
+                    continue;
+                }
+                Err(RecvTimeoutError::Disconnected) => return,
+            },
+            None => match inbox.recv() {
+                Ok(work) => work,
+                Err(_) => return,
+            },
+        };
+        // An answer fails only once the one asking has stopped listening, and then no one needs to know.
+        match work {
+            Work::Load(model) => {
+                if !models.switch(&mut pipeline, model) {
+                    return;
+                }
+                last_used = Instant::now();
+            }
+            Work::Free(answer) => {
+                models.free(&mut pipeline, false);
+                if let Some(answer) = answer {
+                    let _ = answer.send(());
+                }
+            }
+            Work::Wake(answer) => {
+                let woken = models.wake(&mut pipeline);
+                last_used = Instant::now();
+                if let Some(answer) = answer {
+                    let _ = answer.send(woken);
+                }
+            }
+            Work::FreeAfter(after) => free_after = after,
+            Work::Take(job) => {
+                let take = job.take;
+                let report = Box::new(match models.wake(&mut pipeline) {
+                    Ok(()) => pipeline.process(job, |text| {
+                        models.tell(WorkerEvent::Pasted {
+                            take,
+                            text: text.to_owned(),
+                        });
+                    }),
+                    Err(reason) => pipeline.failed(job, reason),
+                });
+                last_used = Instant::now();
+                models.tell(WorkerEvent::Done(report));
+            }
+            Work::CorrectHistory {
+                unix_ms,
+                before,
+                after,
+            } => {
+                if let Some(saved) = pipeline.correct_history(unix_ms, &before, &after) {
+                    models.tell(WorkerEvent::HistoryChanged(saved));
+                }
+            }
+            Work::KeepHistory(size) => {
+                if let Some(saved) = pipeline.keep_history(size) {
+                    models.tell(WorkerEvent::HistoryChanged(saved));
+                }
+            }
+            Work::ClearHistory(answer) => {
+                let (cleared, saved) = pipeline.clear_history();
+                let answered = match &saved.error {
+                    Some(reason) => Err(reason.clone()),
+                    None => Ok(cleared),
+                };
+                models.tell(WorkerEvent::HistoryChanged(saved));
+                if let Some(answer) = answer {
+                    let _ = answer.send(answered);
+                }
+            }
+            Work::Transcribe {
+                samples,
+                config,
+                answer,
+            } => {
+                let heard = models
+                    .wake(&mut pipeline)
+                    .and_then(|()| pipeline.transcribe(&samples, &config));
+                last_used = Instant::now();
+                let _ = answer.send(heard);
+            }
+            Work::Stop => return,
         }
     }
 }
 
-/// Loads `model`, and on success says so on `events` with its counter in `counter` first, so the screen that
-/// hears of the model can count with it.
-fn load_reporting<T: Transcribe>(
-    load: &mut impl FnMut(&str) -> Result<T, String>,
-    model: &str,
-    counter: &CounterCell,
-    events: &Sender<WorkerEvent>,
-) -> Result<T, String> {
-    // A send fails only once the one asking has stopped listening, and then no one needs to know.
-    let started = Instant::now();
-    let transcriber = load(model)?;
-    counter.set(Some(transcriber.token_counter()));
-    let _ = events.send(WorkerEvent::Loaded {
-        model: model.to_owned(),
-        device: transcriber.device(),
-        took: started.elapsed(),
-    });
-    Ok(transcriber)
+/// The pipeline's thread's side of the models: which one it has, how it loads one, and whom it tells.
+struct Models<L> {
+    load: L,
+    /// The model loaded, or the one to load again while it is out of memory.
+    loaded: String,
+    /// See [`WorkerHandle::asked`].
+    asked: Arc<Mutex<String>>,
+    counter: Arc<CounterCell>,
+    events: Sender<WorkerEvent>,
 }
+
+impl<L> Models<L> {
+    fn tell(&self, event: WorkerEvent) {
+        // A send fails only once the one asking has stopped listening, and then no one needs to know.
+        let _ = self.events.send(event);
+    }
+
+    /// Drops the model and says so; nothing while it is out of memory already.
+    fn free<T, I>(&self, pipeline: &mut Pipeline<T, I>, unused: bool) {
+        if !pipeline.is_loaded() {
+            return;
+        }
+        self.counter.set(None);
+        pipeline.unload();
+        self.tell(WorkerEvent::Freed {
+            model: self.loaded.clone(),
+            unused,
+        });
+    }
+
+    /// Loads the model again if it has left memory, saying so; why it would not load, if it would not.
+    fn wake<T: Transcribe, I>(&mut self, pipeline: &mut Pipeline<T, I>) -> Result<(), String>
+    where
+        L: FnMut(&str) -> Result<T, String>,
+    {
+        if pipeline.is_loaded() {
+            return Ok(());
+        }
+        self.tell(WorkerEvent::Reloading(self.loaded.clone()));
+        match self.load_reporting(None) {
+            Ok(transcriber) => {
+                pipeline.load(transcriber);
+                Ok(())
+            }
+            Err(reason) => {
+                self.tell(WorkerEvent::NotReloaded {
+                    model: self.loaded.clone(),
+                    reason: reason.clone(),
+                });
+                Err(reason)
+            }
+        }
+    }
+
+    /// Drops the pipeline's model and loads `model` in its place, or the one before again when `model` will not
+    /// load, saying so; false when neither loads.
+    fn switch<T: Transcribe, I>(&mut self, pipeline: &mut Pipeline<T, I>, model: String) -> bool
+    where
+        L: FnMut(&str) -> Result<T, String>,
+    {
+        self.tell(WorkerEvent::Switching {
+            model: model.clone(),
+            from: self.loaded.clone(),
+        });
+        // The model in use goes first, so the two are never in memory together.
+        self.counter.set(None);
+        pipeline.unload();
+        let reason = match self.load_reporting(Some(&model)) {
+            Ok(transcriber) => {
+                self.loaded = model;
+                pipeline.load(transcriber);
+                return true;
+            }
+            Err(reason) => reason,
+        };
+        // Back to the model before, which counts as asked for before anyone hears, so asking for it again on
+        // the news loads nothing twice.
+        self.loaded
+            .clone_into(&mut self.asked.lock().unwrap_or_else(PoisonError::into_inner));
+        self.tell(WorkerEvent::LoadFailed {
+            model,
+            reason,
+            previous: Some(self.loaded.clone()),
+        });
+        match self.load_reporting(None) {
+            Ok(transcriber) => {
+                pipeline.load(transcriber);
+                true
+            }
+            Err(reason) => {
+                self.tell(WorkerEvent::LoadFailed {
+                    model: self.loaded.clone(),
+                    reason,
+                    previous: None,
+                });
+                false
+            }
+        }
+    }
+
+    /// Loads `model`, or the one it has, and on success says so with its counter in place first, so the screen
+    /// that hears of the model can count with it.
+    fn load_reporting<T: Transcribe>(&mut self, model: Option<&str>) -> Result<T, String>
+    where
+        L: FnMut(&str) -> Result<T, String>,
+    {
+        let model = model.unwrap_or(&self.loaded);
+        let started = Instant::now();
+        let transcriber = (self.load)(model)?;
+        self.counter.set(Some(transcriber.token_counter()));
+        let loaded = WorkerEvent::Loaded {
+            model: model.to_owned(),
+            device: transcriber.device(),
+            took: started.elapsed(),
+        };
+        self.tell(loaded);
+        Ok(transcriber)
+    }
+}
+
+/// Why a question to the worker got no answer.
+const STOPPING: &str = "Skald holder på å avslutte.";
 
 /// Asks the worker what needs the model. A file to transcribe waits behind the work handed over before
 /// it, a take being transcribed included; a count does not wait.
@@ -808,6 +944,36 @@ impl WorkerHandle {
         ask_to_load(&self.work, &self.asked, model)
     }
 
+    /// Frees the model's memory after the work handed over before, without waiting; the next take loads the
+    /// model again (D-111).
+    pub(crate) fn free(&self) {
+        // Fails only once the worker has stopped, when there is no model left to free.
+        let _ = self.work.send(Work::Free(None));
+    }
+
+    /// Loads the model again if it has left memory, without waiting.
+    pub(crate) fn wake(&self) {
+        let _ = self.work.send(Work::Wake(None));
+    }
+
+    /// [`WorkerHandle::free`], and waits until the memory is free.
+    pub(crate) fn free_and_wait(&self) -> Result<(), String> {
+        let (answer, answered) = mpsc::channel();
+        self.work
+            .send(Work::Free(Some(answer)))
+            .map_err(|_| STOPPING.to_owned())?;
+        answered.recv().map_err(|_| STOPPING.to_owned())
+    }
+
+    /// [`WorkerHandle::wake`], and waits until the model is loaded, or says why it would not load.
+    pub(crate) fn wake_and_wait(&self) -> Result<(), String> {
+        let (answer, answered) = mpsc::channel();
+        self.work
+            .send(Work::Wake(Some(answer)))
+            .map_err(|_| STOPPING.to_owned())?;
+        answered.recv().map_err(|_| STOPPING.to_owned())?
+    }
+
     /// Corrects a word in a history entry, after the work handed over before it; the worker reports the
     /// state that results.
     pub(crate) fn correct_history(&self, unix_ms: i64, before: String, after: String) {
@@ -828,7 +994,7 @@ impl WorkerHandle {
     /// Clears the history after the work handed over before, a take being transcribed included, and
     /// waits until the state is written; how many texts went, or why the file could not be written.
     pub(crate) fn clear_history_and_wait(&self) -> Result<usize, String> {
-        let stopped = || "Skald holder på å avslutte.".to_owned();
+        let stopped = || STOPPING.to_owned();
         let (answer, answered) = mpsc::channel();
         self.work
             .send(Work::ClearHistory(Some(answer)))
@@ -841,7 +1007,7 @@ impl WorkerHandle {
         samples: Vec<f32>,
         config: Arc<Config>,
     ) -> Result<Take, String> {
-        let stopped = || "Talemodellen er ikke lastet.".to_owned();
+        let stopped = || NOT_LOADED.to_owned();
         let (answer, answered) = mpsc::channel();
         self.work
             .send(Work::Transcribe {
@@ -1762,6 +1928,15 @@ pub(crate) mod tests {
                     reason,
                     previous,
                 } => Some(format!("{model} failed ({reason}), back to {previous:?}")),
+                WorkerEvent::Freed { model, unused } => Some(if *unused {
+                    format!("{model} unused, freed")
+                } else {
+                    format!("{model} freed")
+                }),
+                WorkerEvent::Reloading(model) => Some(format!("{model} again")),
+                WorkerEvent::NotReloaded { model, reason } => {
+                    Some(format!("{model} not again ({reason})"))
+                }
                 WorkerEvent::Pasted { text, .. } => Some(text.clone()),
                 WorkerEvent::Done(_) | WorkerEvent::HistoryChanged(_) => None,
             })
@@ -1821,6 +1996,161 @@ pub(crate) mod tests {
             ]
         );
         assert_eq!(handle.count_tokens("Vi merget den."), None, "all dropped");
+    }
+
+    /// A worker on «whisper» whose loader gives a model that hears «Hei.» once each time it loads, until
+    /// `fails` says it may not, and where it reports.
+    fn reloading(
+        scratch: &Scratch,
+        fails: &Arc<AtomicBool>,
+    ) -> (Worker, mpsc::Receiver<WorkerEvent>) {
+        let fails = Arc::clone(fails);
+        let (events, received) = mpsc::channel();
+        let worker = Worker::spawn(
+            "whisper".into(),
+            move |_: &str| {
+                if fails.load(Ordering::SeqCst) {
+                    return Err("out of memory".to_owned());
+                }
+                Ok(FakeModel::new([Ok(heard("Hei."))]))
+            },
+            FakeInserter::answering(Ok(Inserted::PreviousRestored)),
+            quiet(),
+            State::default(),
+            scratch.0.join("state.toml"),
+            events,
+        )
+        .unwrap();
+        (worker, received)
+    }
+
+    #[test]
+    fn a_freed_model_is_loaded_again_for_the_next_take_once() {
+        let scratch = Scratch::new("worker-free");
+        let (worker, received) = reloading(&scratch, &Arc::default());
+        let handle = worker.handle();
+        handle.free_and_wait().unwrap();
+        assert!(handle.counter().is_none(), "nothing counts without a model");
+        handle.free();
+        worker.wake();
+        worker.wake();
+        worker.submit(job(config()));
+        handle.free();
+        handle.wake_and_wait().unwrap();
+        assert!(handle.counter().is_some());
+        worker.finish();
+        let events: Vec<WorkerEvent> = received.try_iter().collect();
+        assert_eq!(
+            told(&events),
+            [
+                "loaded whisper",
+                "whisper freed",
+                "whisper again",
+                "loaded whisper",
+                "Hei.",
+                "whisper freed",
+                "whisper again",
+                "loaded whisper",
+            ],
+            "freed once however often it is asked, and loaded once for the take that woke it"
+        );
+        assert!(handle.free_and_wait().is_err(), "the worker has stopped");
+    }
+
+    #[test]
+    fn a_file_to_transcribe_loads_a_freed_model_too() {
+        let scratch = Scratch::new("worker-free-transcribe");
+        let (worker, _received) = reloading(&scratch, &Arc::default());
+        let handle = worker.handle();
+        handle.free();
+        let take = handle.transcribe(vec![0.0; 16_000], Arc::new(config()));
+        assert_eq!(take.unwrap().transcript.unwrap().text, "Hei.");
+        worker.finish();
+    }
+
+    #[test]
+    fn a_model_unused_for_long_enough_leaves_memory_by_itself_and_one_kept_does_not() {
+        let scratch = Scratch::new("worker-unused");
+        let (worker, received) = reloading(&scratch, &Arc::default());
+        let next = || told(&[received.recv_timeout(Duration::from_secs(5)).unwrap()]).concat();
+        assert_eq!(next(), "loaded whisper");
+        worker.free_after(Some(Duration::from_millis(20)));
+        assert_eq!(next(), "whisper unused, freed");
+        worker.free_after(None);
+        worker.wake();
+        assert_eq!(next(), "whisper again");
+        assert_eq!(next(), "loaded whisper");
+        assert!(
+            received.recv_timeout(Duration::from_millis(80)).is_err(),
+            "«Aldri» keeps it"
+        );
+        worker.free_after(Some(Duration::from_millis(1)));
+        assert_eq!(
+            next(),
+            "whisper unused, freed",
+            "the time counts from its last use, not from the change"
+        );
+        worker.finish();
+    }
+
+    #[test]
+    fn a_take_whose_model_will_not_load_again_fails_and_the_next_one_tries_once_more() {
+        let scratch = Scratch::new("worker-not-reloaded");
+        let fails = Arc::new(AtomicBool::new(false));
+        let (worker, received) = reloading(&scratch, &fails);
+        let handle = worker.handle();
+        handle.free_and_wait().unwrap();
+        fails.store(true, Ordering::SeqCst);
+        worker.submit(job(config()));
+        assert_eq!(handle.wake_and_wait(), Err("out of memory".to_owned()));
+        fails.store(false, Ordering::SeqCst);
+        worker.submit(job(config()));
+        worker.finish();
+        let events: Vec<WorkerEvent> = received.try_iter().collect();
+        assert_eq!(
+            told(&events),
+            [
+                "loaded whisper",
+                "whisper freed",
+                "whisper again",
+                "whisper not again (out of memory)",
+                "whisper again",
+                "whisper not again (out of memory)",
+                "whisper again",
+                "loaded whisper",
+                "Hei.",
+            ]
+        );
+        let outcomes: Vec<&Outcome> = events
+            .iter()
+            .filter_map(|event| match event {
+                WorkerEvent::Done(report) => Some(&report.outcome),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(outcomes[0], &Outcome::Failed("out of memory".into()));
+        assert!(matches!(outcomes[1], Outcome::Inserted { .. }));
+    }
+
+    #[test]
+    fn another_model_chosen_while_the_one_before_is_freed_loads_at_once() {
+        let scratch = Scratch::new("worker-free-switch");
+        let (worker, received) = reloading(&scratch, &Arc::default());
+        let handle = worker.handle();
+        handle.free_and_wait().unwrap();
+        assert!(!handle.load("whisper"), "still the one asked for");
+        assert!(handle.load("bokfink"));
+        worker.finish();
+        let events: Vec<WorkerEvent> = received.try_iter().collect();
+        assert_eq!(
+            told(&events),
+            [
+                "loaded whisper",
+                "whisper freed",
+                "whisper to bokfink",
+                "loaded bokfink",
+            ]
+        );
     }
 
     #[test]

@@ -29,6 +29,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::menu::Entry;
+use crate::model::RESTING;
 use crate::rune::{self, Rgb};
 
 #[path = "windows_focus.rs"]
@@ -57,7 +58,7 @@ struct State {
     model: RefCell<TrayModel>,
     on_action: Box<dyn Fn(Action)>,
     /// What the icon on show was drawn for, so an unchanged one is not drawn again.
-    drawn: Cell<Option<(Activity, bool)>>,
+    drawn: Cell<Option<(Activity, bool, bool)>>,
     icon: Cell<HICON>,
     /// Explorer sends this when the taskbar is made again, as after it restarts; the icon must then be
     /// added again.
@@ -177,11 +178,15 @@ impl State {
         data
     }
 
-    /// Draws the icon again when the activity or the taskbar's colour has changed.
+    /// Draws the icon again when the activity, the taskbar's colour or whether the model is in memory has
+    /// changed.
     fn redraw(&self) {
         let light = taskbar_is_light();
-        let activity = self.model.borrow().activity;
-        let wanted = (activity, light);
+        let (activity, resting) = {
+            let model = self.model.borrow();
+            (model.activity, model.is_resting())
+        };
+        let wanted = (activity, light, resting);
         if self.drawn.get() == Some(wanted) {
             return;
         }
@@ -196,7 +201,7 @@ impl State {
         } else {
             Rgb(255, 255, 255)
         };
-        if let Some(icon) = icon(rune, dot) {
+        if let Some(icon) = icon(rune, dot, resting) {
             let shown = self.icon.replace(icon);
             if !shown.is_null() {
                 // Safety: the icon this state made before; the item shows the new one from its next
@@ -357,11 +362,14 @@ fn taskbar_is_light() -> bool {
     read == 0 && data == 1
 }
 
-/// The icon at the notification area's size, drawn from the rune.
-fn icon(rune: Rgb, dot: Option<Rgb>) -> Option<HICON> {
+/// The icon at the notification area's size, drawn from the rune, which is dimmed while Skald rests.
+fn icon(rune: Rgb, dot: Option<Rgb>, resting: bool) -> Option<HICON> {
     // Safety: takes an index and only reads.
     let size = unsafe { GetSystemMetrics(SM_CXSMICON) }.clamp(16, 64) as u32;
-    let pixels = rune::pixels(size, rune, dot);
+    let mut pixels = rune::pixels(size, rune, dot);
+    if resting {
+        pixels = rune::dimmed(pixels, RESTING);
+    }
     // Safety: a top-down 32-bit bitmap whose bits are written within its size, and a mask of the same
     // size; both are handed to the icon, which copies them, and deleted after.
     unsafe {

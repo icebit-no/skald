@@ -11,6 +11,7 @@ use ksni::menu::{CheckmarkItem, StandardItem, SubMenu};
 use ksni::{Icon, MenuItem, ToolTip};
 
 use crate::menu::{Choice, Entry};
+use crate::model::RESTING;
 use crate::{Action, Activity, TrayError, TrayModel};
 
 const RUNE_1X: &[u8] = include_bytes!("../../../../assets/icon/menu-bar-icon.png");
@@ -82,7 +83,9 @@ impl ksni::Tray for Item {
     fn icon_pixmap(&self) -> Vec<Icon> {
         [(RUNE_1X, 1.0), (RUNE_2X, 2.0)]
             .into_iter()
-            .filter_map(|(png, scale)| pixmap(png, scale, self.model.activity))
+            .filter_map(|(png, scale)| {
+                pixmap(png, scale, self.model.activity, self.model.is_resting())
+            })
             .collect()
     }
 
@@ -157,8 +160,9 @@ fn label(title: &str) -> String {
     title.replace('_', "__")
 }
 
-/// The rune at `scale` in bone, with the activity's dot, as ARGB32 in network byte order.
-fn pixmap(png: &[u8], scale: f32, activity: Activity) -> Option<Icon> {
+/// The rune at `scale` in bone, dimmed while Skald is `resting`, with the activity's dot, as ARGB32 in network
+/// byte order.
+fn pixmap(png: &[u8], scale: f32, activity: Activity, resting: bool) -> Option<Icon> {
     let mut decoder = png::Decoder::new(Cursor::new(png));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info().ok()?;
@@ -183,6 +187,7 @@ fn pixmap(png: &[u8], scale: f32, activity: Activity) -> Option<Icon> {
             let cover = (DOT_RADIUS * scale + 0.5 - distance).clamp(0.0, 1.0);
             let (rgb, alpha) = match dot {
                 Some(rgb) if cover > 0.0 => (rgb, (cover * 255.0) as u8),
+                _ if resting => (BONE, (f32::from(rune) * RESTING).round() as u8),
                 _ => (BONE, rune),
             };
             data.extend_from_slice(&[alpha, (rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8]);
@@ -204,7 +209,7 @@ mod tests {
     fn the_rune_comes_at_18_and_36_pixels_with_the_dot_while_a_take_runs() {
         for (png, side) in [(RUNE_1X, 18), (RUNE_2X, 36)] {
             let scale = side as f32 / RUNE_SIDE;
-            let idle = pixmap(png, scale, Activity::Idle).unwrap();
+            let idle = pixmap(png, scale, Activity::Idle, false).unwrap();
             assert_eq!((idle.width, idle.height), (side, side));
             assert_eq!(idle.data.len(), (side * side * 4) as usize);
             let painted: Vec<&[u8]> = idle.data.chunks(4).filter(|p| p[0] > 0).collect();
@@ -215,10 +220,15 @@ mod tests {
             let centre = ((DOT_CENTRE.1 * scale) as usize * side as usize
                 + (DOT_CENTRE.0 * scale) as usize)
                 * 4;
-            let recording = pixmap(png, scale, Activity::Recording).unwrap();
+            let recording = pixmap(png, scale, Activity::Recording, false).unwrap();
             assert_eq!(recording.data[centre..centre + 4], [255, 0xe2, 0x66, 0x4e]);
-            let carving = pixmap(png, scale, Activity::Transcribing).unwrap();
+            let carving = pixmap(png, scale, Activity::Transcribing, false).unwrap();
             assert_eq!(carving.data[centre..centre + 4], [255, 0xf0, 0xc6, 0x74]);
+
+            let resting = pixmap(png, scale, Activity::Idle, true).unwrap();
+            let strongest = |icon: &Icon| icon.data.chunks(4).map(|p| p[0]).max();
+            assert_eq!(strongest(&idle), Some(255));
+            assert_eq!(strongest(&resting), Some(115), "dimmed, not gone");
         }
     }
 
@@ -236,7 +246,7 @@ mod tests {
         };
         let menu: Vec<MenuItem<Item>> = model.menu().into_iter().map(menu_item).collect();
         assert_eq!(menu.len(), model.menu().len());
-        let MenuItem::SubMenu(microphones) = &menu[3] else {
+        let MenuItem::SubMenu(microphones) = &menu[6] else {
             panic!("the microphones' submenu");
         };
         let MenuItem::Checkmark(first) = &microphones.submenu[0] else {
@@ -262,7 +272,7 @@ mod tests {
             ..TrayModel::default()
         };
         let menu: Vec<MenuItem<Item>> = model.menu().into_iter().map(menu_item).collect();
-        let MenuItem::SubMenu(microphones) = &menu[3] else {
+        let MenuItem::SubMenu(microphones) = &menu[6] else {
             panic!("the microphones' submenu");
         };
         let MenuItem::Checkmark(first) = &microphones.submenu[0] else {

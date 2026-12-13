@@ -139,6 +139,45 @@ fn word_error_rate(reference: &str, text: &str) -> f64 {
 
 #[test]
 #[ignore = "needs the models; see the top of the file"]
+fn a_model_takes_memory_while_it_is_loaded_and_gives_it_back() {
+    let _guard = gpu();
+    let path = env_path("SKALD_TEST_WHISPER");
+    let size = std::fs::metadata(&path).unwrap().len();
+    let read = || skald_engine::memory().expect("this system tells its memory");
+    let say = |when: &str, memory: &skald_core::memory::Memory| {
+        eprintln!(
+            "{when}: {} · {} %, others {}, free {}",
+            memory.of_total(),
+            memory.percent(),
+            skald_core::memory::gigabytes(memory.others),
+            skald_core::memory::gigabytes(memory.free())
+        );
+    };
+    let before = read();
+    say("before", &before);
+    let transcriber = Transcriber::load(&path).expect("load the model");
+    let loaded = read();
+    say("loaded", &loaded);
+    drop(transcriber);
+    let after = read();
+    say("dropped", &after);
+    // The weights are the most of it; what a take adds beside them differs from card to card.
+    assert!(loaded.skald - before.skald >= size / 10 * 9, "{size}");
+    assert!(loaded.skald - after.skald >= size / 10 * 9, "{size}");
+    // The system may count it as someone else's for a moment before it is free.
+    let dropped = std::time::Instant::now();
+    while read().free() < loaded.free() + size / 2 {
+        assert!(dropped.elapsed().as_secs() < 5, "still not free");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    eprintln!("free after {:.2?}", dropped.elapsed());
+    let started = std::time::Instant::now();
+    drop(Transcriber::load(&path).expect("load the model again"));
+    eprintln!("loaded again in {:.2?}", started.elapsed());
+}
+
+#[test]
+#[ignore = "needs the models; see the top of the file"]
 fn runs_on_metal_and_writes_the_engine_check_text() {
     let (_gpu, mut engine) = engine();
     if cfg!(target_os = "macos") {

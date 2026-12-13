@@ -171,6 +171,16 @@ impl Overlay {
         self.drive(cx, |pill, now| pill.release(now));
     }
 
+    /// As [`Overlay::release`] while the model loads: «laster modellen …», until [`Overlay::model_loaded`].
+    pub fn release_before_model(&mut self, cx: &mut App) {
+        self.drive(cx, |pill, now| pill.release_before_model(now));
+    }
+
+    /// The model is loaded: a take that waits for it goes on to Rister.
+    pub fn model_loaded(&mut self, cx: &mut App) {
+        self.drive(cx, |pill, now| pill.model_loaded(now));
+    }
+
     /// The text arrived and was inserted: the chisel runs out, the runes stand, and the pill leaves.
     pub fn inserted(&mut self, text: &str, cx: &mut App) {
         self.drive(cx, |pill, now| pill.inserted(text, now));

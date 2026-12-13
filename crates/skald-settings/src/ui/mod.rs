@@ -5,6 +5,7 @@ mod agents;
 mod controls;
 mod general;
 mod history;
+mod memory;
 mod speech_model;
 mod view;
 mod vocabulary;

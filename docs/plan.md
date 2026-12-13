@@ -246,6 +246,12 @@ Design: [Site](design.md#site).
       network and when. Both keys stay; updating by itself needs the check, so a file with the check turned off
       keeps Skald off the network. `skald config`, MCP, `skald version check` (`button`) and the skill say what
       the window says.
+- [ ] The model's memory (D-111, Thomas, 2026-12-13): Talemodell and the menu say how much of the card's memory
+      Skald takes, «Frigjør minnet» takes the model out of it, and it leaves by itself after an hour unused, or
+      the time chosen. The next take loads it again while the user speaks, and the pill says «laster modellen …»
+      if it is not ready at the release. `skald model free` and `load`, MCP and the skill do the same. Built, and
+      measured on the M4 Pro; ticked once the numbers, the release and the loading are seen with Vulkan on the RTX
+      PC.
 - [x] Self-update for installs no package manager made, after 0.1.0, researched first (Thomas, 2026-12-02):
       [self-update.md](research/self-update.md). Thomas chose Skald's own updater on macOS, Windows and Linux,
       with «Oppdater Skald automatisk» as a setting of its own and an update at quit, on «Start på nytt» or

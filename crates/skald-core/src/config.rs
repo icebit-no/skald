@@ -24,6 +24,8 @@
 //!
 //! An empty text is the default configuration.
 
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 
 use crate::TomlError;
@@ -35,6 +37,13 @@ use crate::vocabulary::Vocabulary;
 
 /// The id of the model a new configuration uses.
 pub const DEFAULT_MODEL: &str = "nb-whisper-large";
+
+/// The minutes without a take that «Frigjør minnet når Skald ikke er brukt på» offers, in the settings
+/// window's order; 0 is «Aldri» (D-111).
+pub const FREE_MEMORY_AFTER: [u32; 5] = [15, 30, 60, 240, 0];
+
+/// The minutes a new configuration has, and a file older than the key.
+pub const DEFAULT_FREE_MEMORY_AFTER: u32 = 60;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -81,6 +90,10 @@ pub struct Config {
     /// (D-79). Any other number is kept as written, and that many texts are kept, at most
     /// [`history::MOST`].
     pub history_size: u32,
+    /// «Frigjør minnet når Skald ikke er brukt på»: the minutes without a take after which the speech model
+    /// leaves memory, until the next take loads it again; 0 keeps it there (D-111). One of
+    /// [`FREE_MEMORY_AFTER`]; any other number is kept as written and counts as that many minutes.
+    pub free_memory_after: u32,
     pub vocabulary: Vocabulary,
     pub corrections: Corrections,
     pub silence: Silence,
@@ -105,6 +118,7 @@ impl Default for Config {
             last_sound_set: None,
             overlay_theme: OverlayTheme::default(),
             history_size: history::DEFAULT_SIZE,
+            free_memory_after: DEFAULT_FREE_MEMORY_AFTER,
             vocabulary: Vocabulary::default(),
             corrections: Corrections::default(),
             silence: Silence::default(),
@@ -150,6 +164,12 @@ impl Config {
     /// on, which reading the file and the setters keep in step.
     pub fn updates_by_itself(&self) -> bool {
         self.update_automatically && self.check_for_new_versions
+    }
+
+    /// How long Skald goes without a take before the speech model leaves memory; `None` for never (D-111).
+    pub fn frees_memory_after(&self) -> Option<Duration> {
+        (self.free_memory_after > 0)
+            .then(|| Duration::from_secs(u64::from(self.free_memory_after) * 60))
     }
 
     /// The sound set chosen, as written: a set only a newer Skald knows stays [`SoundSet::Unknown`]. A file
@@ -500,6 +520,34 @@ mod tests {
         assert_eq!(config.language, Language::Bokmal);
         assert_eq!(config.model, DEFAULT_MODEL);
         assert_eq!(config.history_size, 5);
+    }
+
+    #[test]
+    fn the_time_before_memory_is_freed_round_trips_and_an_older_file_has_an_hour() {
+        for minutes in FREE_MEMORY_AFTER {
+            let config = Config {
+                free_memory_after: minutes,
+                ..Config::default()
+            };
+            let text = config.to_toml().unwrap();
+            assert!(
+                text.lines()
+                    .any(|line| line == format!("free_memory_after = {minutes}")),
+                "{text}"
+            );
+            assert_eq!(Config::from_toml(&text).unwrap(), config);
+        }
+        let older = Config::from_toml("history_size = 3").unwrap();
+        assert_eq!(older.free_memory_after, 60);
+        assert_eq!(older.frees_memory_after(), Some(Duration::from_secs(3600)));
+        let by_hand = Config::from_toml("free_memory_after = 90").unwrap();
+        assert_eq!(
+            by_hand.frees_memory_after(),
+            Some(Duration::from_secs(5400)),
+            "a number the window does not offer counts as it stands"
+        );
+        let never = Config::from_toml("free_memory_after = 0").unwrap();
+        assert_eq!(never.frees_memory_after(), None);
     }
 
     #[test]

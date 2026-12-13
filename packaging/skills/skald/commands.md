@@ -73,6 +73,7 @@ with the value as stored: a string, true or false, or a number.
 | `start_at_login` | `true`, `false` |
 | `sound_set` | `off`, `system`, `runepinne`, `smidd-jern`, `tromme` |
 | `history_size` | `0`, `3`, `5`, `10` |
+| `free_memory_after` | `0`, `15`, `30`, `60`, `240` |
 | `check_for_new_versions` | `true`, `false` |
 | `update_automatically` | `true`, `false` |
 
@@ -82,6 +83,9 @@ system's material. The old names `kjedelig` and `gjennomsiktig` are still taken,
 `usynlig`.
 `history_size` is how many of the latest texts Skald keeps; `0`, also taken as `ingen`, keeps none, and
 lowering it lets the oldest go at once. It reads back as a number.
+`free_memory_after` is the minutes without a take after which the speech model leaves memory, the graphics
+card's where it computes there; the next take loads it again while the user speaks. `0`, also taken as `aldri`,
+keeps it there for as long as Skald runs. It reads back as a number.
 The settings window has one switch for new versions, and which key it shows depends on how Skald was
 installed. Where Skald updates itself (the disk image, the Windows setup whether the user or winget ran it, the
 zip or the tarball unpacked by hand), the switch is «Oppdater Skald automatisk», `update_automatically`: on,
@@ -139,6 +143,14 @@ configuration names.
 `invalid` when it is not downloaded. `{"running", "id", "name"}`. A running Skald loads it in place of the
 one in use within seconds, and a take made meanwhile waits for it; if it will not load, Skald goes back to
 the model before and the configuration names that one again.
+
+**`skald model free`** · tool `model_free`. Takes the model out of memory, as «Frigjør minnet» in Skald's menu
+does, for a user who needs the memory for something else. `{"running", "id", "name", "in_memory"}`, with
+`in_memory` false. The key still works: the next take or `transcribe` loads the model again. Skald does the same
+by itself after `free_memory_after` minutes without a take.
+
+**`skald model load`** · tool `model_load`. Loads it again now, and answers once it is there, with `in_memory`
+true. Both answer `not_running` without a running Skald.
 
 ## Transcribing
 

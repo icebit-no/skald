@@ -4,7 +4,8 @@
 //! standard changes the menu as the app would; «Avslutt Skald» ends the example. It needs no
 //! permissions. On Windows the item is the icon in the notification area. `--nynorsk` starts it with
 //! nynorsk chosen, so the menu is in nynorsk (D-66), and `--new-version` with a newer release known, so the
-//! menu has the entry that opens Om (D-98).
+//! menu has the entry that opens Om (D-98). «Frigjør minnet» dims the rune and «Last inn talemodellen nå» brings
+//! it back (D-111).
 //!
 //! ```sh
 //! cargo run -p skald-tray --example menu
@@ -32,11 +33,14 @@ mod sample {
     use std::time::{Duration, Instant};
 
     use skald_core::config::{HoldKey, Language};
+    use skald_core::memory::{Memory, ModelInMemory, Place};
     use skald_tray::{Action, Activity, Microphone, TrayModel};
 
     const TAKE_EVERY: Duration = Duration::from_secs(10);
     const RECORDING_FROM: Duration = Duration::from_secs(4);
     const TRANSCRIBING_FROM: Duration = Duration::from_secs(8);
+
+    const MB: u64 = 1 << 20;
 
     const SAMPLE_TEXTS: [&str; 6] = [
         "Hei, dette er en prøve.",
@@ -95,6 +99,8 @@ mod sample {
         };
         TrayModel {
             activity: Activity::Idle,
+            model: ModelInMemory::Loaded,
+            memory: Memory::new(Place::Card, 16_303 * MB, 3_271 * MB, 1_494 * MB),
             hold_key: if cfg!(target_os = "macos") {
                 HoldKey::RightCommand
             } else {
@@ -133,6 +139,8 @@ mod sample {
             Action::PinMicrophone(id) => model.pinned = Some(id),
             Action::UnpinMicrophone => model.pinned = None,
             Action::SetLanguage(language) => model.language = language,
+            Action::FreeMemory => model.model = ModelInMemory::Freed,
+            Action::LoadModel => model.model = ModelInMemory::Loaded,
             Action::CopyText(text) => println!("  the app copies {text:?}"),
             Action::OpenSettings => println!("  the app opens settings"),
             Action::OpenAbout => println!("  the app opens settings on Om"),

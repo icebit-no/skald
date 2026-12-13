@@ -52,6 +52,8 @@ pub(crate) enum Event {
     ModelLoading(String),
     /// The speech model has loaded, on this, so it can count the tokens of Kenningar.
     ModelLoaded(skald_engine::Compute),
+    /// The speech model has left memory, and the next take loads it again (D-111).
+    ModelFreed,
     /// The settings in use, read at start and again whenever they change.
     Settings(Arc<Config>),
     /// The configuration file changed and could not be read; the settings in use stay until it can be.

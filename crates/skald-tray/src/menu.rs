@@ -4,6 +4,7 @@
 //! menu changes language with the setting.
 
 use skald_core::config::{HoldKey, Language};
+use skald_core::memory::ModelInMemory;
 
 use crate::model::{Action, Activity, TrayModel};
 
@@ -57,7 +58,8 @@ impl Choice {
 }
 
 impl TrayModel {
-    /// The menu, top to bottom. It is the same whatever a take is doing; the icon shows that.
+    /// The menu, top to bottom. It is the same whatever a take is doing; the icon shows that. What it says of
+    /// the model's memory follows the model in and out of it.
     pub fn menu(&self) -> Vec<Entry> {
         let say = self.language;
         let heading = format!("Skald · {}", language_in_text(self.language));
@@ -71,7 +73,13 @@ impl TrayModel {
                 greyed: true,
             });
         }
+        menu.push(Entry::Label {
+            title: self.memory_line(),
+            greyed: true,
+        });
         menu.extend([
+            Entry::Separator,
+            Entry::Choice(self.memory_choice()),
             Entry::Separator,
             Entry::Submenu {
                 title: say.pick("Mikrofon", "Mikrofon").to_owned(),
@@ -115,11 +123,59 @@ impl TrayModel {
         menu
     }
 
+    /// The greyed line on the model's memory: how much of it Skald takes, or that the model is not there.
+    fn memory_line(&self) -> String {
+        let say = self.language;
+        match (self.model, &self.memory) {
+            (ModelInMemory::Loading, _) => say
+                .pick("Laster inn talemodellen …", "Lastar inn talemodellen …")
+                .to_owned(),
+            (ModelInMemory::Loaded, Some(memory)) => {
+                let (used, percent) = (memory.of_total(), memory.percent());
+                say.pick(
+                    format!("Skald bruker {used} minne ({percent} %)"),
+                    format!("Skald brukar {used} minne ({percent} %)"),
+                )
+            }
+            (ModelInMemory::Loaded, None) => say
+                .pick("Talemodellen ligger i minnet", "Talemodellen ligg i minnet")
+                .to_owned(),
+            (ModelInMemory::Freed, _) => say
+                .pick(
+                    "Talemodellen er ikke i minnet",
+                    "Talemodellen er ikkje i minnet",
+                )
+                .to_owned(),
+        }
+    }
+
+    /// The entry that takes the model out of memory, greyed while it loads, or that loads it again (D-111).
+    fn memory_choice(&self) -> Choice {
+        let say = self.language;
+        if self.model == ModelInMemory::Freed {
+            return Choice::new(
+                say.pick("Last inn talemodellen nå", "Last inn talemodellen no"),
+                Action::LoadModel,
+            );
+        }
+        Choice {
+            enabled: self.model == ModelInMemory::Loaded,
+            ..Choice::new(
+                say.pick("Frigjør minnet", "Frigjer minnet"),
+                Action::FreeMemory,
+            )
+        }
+    }
+
     /// What the item tells a screen reader, and shows when the pointer rests on it: the app's name and,
-    /// during a take, the state as the overlay names it (docs/design.md, Menu).
+    /// during a take, the state as the overlay names it, or that the model is out of memory (docs/design.md,
+    /// Menu).
     pub fn spoken_name(&self) -> &'static str {
         let say = self.language;
         match self.activity {
+            Activity::Idle if self.is_resting() => {
+                say.pick("Skald · Minnet er frigjort", "Skald · Minnet er frigjort")
+            }
             Activity::Idle => "Skald",
             Activity::Recording => say.pick("Skald · Opptak", "Skald · Opptak"),
             // «rister» is nynorsk as well as bokmål.
@@ -237,6 +293,8 @@ fn text_title(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use skald_core::memory::{Memory, Place};
+
     use super::*;
     use crate::model::{Activity, Microphone};
 
@@ -292,6 +350,12 @@ mod tests {
         let expected = vec![
             label("Skald · bokmål", false),
             label(&hint, true),
+            label("Laster inn talemodellen …", true),
+            Entry::Separator,
+            Entry::Choice(Choice {
+                enabled: false,
+                ..choice("Frigjør minnet", Action::FreeMemory)
+            }),
             Entry::Separator,
             Entry::Submenu {
                 title: "Mikrofon".to_owned(),
@@ -344,6 +408,12 @@ mod tests {
         let expected = vec![
             label("Skald · nynorsk", false),
             label(&hint, true),
+            label("Lastar inn talemodellen …", true),
+            Entry::Separator,
+            Entry::Choice(Choice {
+                enabled: false,
+                ..choice("Frigjer minnet", Action::FreeMemory)
+            }),
             Entry::Separator,
             Entry::Submenu {
                 title: "Mikrofon".to_owned(),
@@ -422,6 +492,11 @@ mod tests {
                         HoldKey::RightCommand.name_in(Language::Nynorsk)
                     )
                 ),
+                (
+                    "Laster inn talemodellen …".to_owned(),
+                    "Lastar inn talemodellen …".to_owned()
+                ),
+                ("Frigjør minnet".to_owned(), "Frigjer minnet".to_owned()),
                 ("Siste tekster".to_owned(), "Siste tekstar".to_owned()),
                 ("Innstillinger …".to_owned(), "Innstillingar …".to_owned()),
             ]
@@ -500,7 +575,11 @@ mod tests {
         };
         let menu = unknown.menu();
         assert_eq!(menu[0], label("Skald · bokmål", false));
-        assert_eq!(menu[1], Entry::Separator);
+        assert_eq!(
+            menu[1],
+            label("Laster inn talemodellen …", true),
+            "no hint for a key this version cannot name"
+        );
     }
 
     #[test]
@@ -620,6 +699,97 @@ mod tests {
     fn a_text_of_exactly_the_width_is_not_cut() {
         let text = "æ".repeat(TEXT_TITLE_CHARS);
         assert_eq!(text_title(&text), text);
+    }
+
+    /// The memory line and the entry under it.
+    fn on_memory(model: &TrayModel) -> (Entry, Choice) {
+        let menu = model.menu();
+        let Entry::Choice(choice) = menu[4].clone() else {
+            panic!("the entry on memory: {menu:?}");
+        };
+        (menu[2].clone(), choice)
+    }
+
+    #[test]
+    fn the_menu_says_how_much_memory_skald_takes_and_frees_it() {
+        const MB: u64 = 1 << 20;
+        let loaded = TrayModel {
+            model: ModelInMemory::Loaded,
+            memory: Memory::new(Place::Card, 16_303 * MB, 3_271 * MB, 1_494 * MB),
+            ..mac_model()
+        };
+        assert_eq!(
+            on_memory(&loaded),
+            (
+                label("Skald bruker 3,2 av 16 GB minne (20 %)", true),
+                choice("Frigjør minnet", Action::FreeMemory)
+            )
+        );
+        let unknown = TrayModel {
+            memory: None,
+            ..loaded.clone()
+        };
+        assert_eq!(
+            on_memory(&unknown).0,
+            label("Talemodellen ligger i minnet", true)
+        );
+        let freed = TrayModel {
+            model: ModelInMemory::Freed,
+            ..loaded.clone()
+        };
+        assert_eq!(
+            on_memory(&freed),
+            (
+                label("Talemodellen er ikke i minnet", true),
+                choice("Last inn talemodellen nå", Action::LoadModel)
+            )
+        );
+        let loading = on_memory(&TrayModel {
+            model: ModelInMemory::Loading,
+            ..loaded.clone()
+        });
+        assert_eq!(loading.0, label("Laster inn talemodellen …", true));
+        assert!(!loading.1.enabled, "nothing to free yet");
+
+        let nynorsk = |model| {
+            let (line, choice) = on_memory(&TrayModel {
+                model,
+                language: Language::Nynorsk,
+                ..loaded.clone()
+            });
+            (line, choice.title)
+        };
+        assert_eq!(
+            nynorsk(ModelInMemory::Loaded),
+            (
+                label("Skald brukar 3,2 av 16 GB minne (20 %)", true),
+                "Frigjer minnet".to_owned()
+            )
+        );
+        assert_eq!(
+            nynorsk(ModelInMemory::Freed),
+            (
+                label("Talemodellen er ikkje i minnet", true),
+                "Last inn talemodellen no".to_owned()
+            )
+        );
+    }
+
+    #[test]
+    fn the_rune_rests_only_while_the_model_is_out_of_memory_and_no_take_runs() {
+        let mut model = TrayModel {
+            model: ModelInMemory::Freed,
+            ..mac_model()
+        };
+        assert!(model.is_resting());
+        assert_eq!(model.spoken_name(), "Skald · Minnet er frigjort");
+        model.activity = Activity::Recording;
+        assert!(!model.is_resting());
+        assert_eq!(model.spoken_name(), "Skald · Opptak");
+        model.activity = Activity::Idle;
+        model.model = ModelInMemory::Loading;
+        assert!(!model.is_resting(), "on its way in");
+        assert_eq!(model.spoken_name(), "Skald");
     }
 
     #[test]

@@ -40,6 +40,7 @@ use async_channel::Receiver;
 use gpui_kit::{ActivationPolicy, App, ClipboardItem, QuitMode};
 use skald_control::{Offline, Skald};
 use skald_core::config::Language;
+use skald_core::memory::Memory;
 use skald_core::paths::Paths;
 use skald_firstrun::{
     Action as FirstRunAction, Download as FirstRunDownload, FirstRunWindow, ModelCard,
@@ -72,6 +73,14 @@ type Running = Rc<RefCell<Option<LoopThread>>>;
 /// How often the wall clock is compared with the release check's schedule. A timer stands still while the
 /// machine sleeps, so the schedule counts the day by the clock and this only looks at it.
 const RELEASE_TICK: Duration = Duration::from_secs(15 * 60);
+
+/// How often the memory the model computes in is asked for while the settings window is open, which shows it
+/// (D-111). Otherwise it is asked for as the model comes and goes and after each take, for the menu.
+const MEMORY_TICK: Duration = Duration::from_secs(2);
+
+/// How long the memory is left alone once the model has gone. A Mac counted it as other programs' for 0.25 to
+/// 0.75 s before it was free, and the window would show it going to them.
+const MEMORY_SETTLES: Duration = Duration::from_secs(1);
 
 /// How often Skald looks whether it is idle enough to restart by itself into a downloaded update (D-99).
 const IDLE_TICK: Duration = Duration::from_secs(60);
@@ -138,6 +147,8 @@ pub(crate) fn run(
                 restarting: false,
                 last_take: Instant::now(),
                 tried_idle_restart: false,
+                asking_memory: false,
+                ask_memory_again: false,
                 inbox,
                 this: this.clone(),
             })
@@ -206,6 +217,20 @@ pub(crate) fn run(
         })
         .detach();
 
+        let measuring = Rc::clone(&shell);
+        cx.spawn(async move |cx| {
+            loop {
+                cx.background_executor().timer(MEMORY_TICK).await;
+                cx.update(|cx| {
+                    let mut shell = measuring.borrow_mut();
+                    if shell.settings.is_open() {
+                        shell.look_at_memory(Duration::ZERO, cx);
+                    }
+                });
+            }
+        })
+        .detach();
+
         let waited = Rc::clone(&running);
         let stopping = Rc::clone(&shell);
         cx.on_app_quit(move |_| {
@@ -257,6 +282,8 @@ enum Message {
         version: Version,
         result: Result<Staged, UpdateError>,
     },
+    /// What the system said of the memory the model computes in (D-111).
+    Memory(Option<Memory>),
     /// Skald was started again, or Skald.app opened, while it runs (D-106).
     Show,
 }
@@ -331,6 +358,10 @@ struct Shell {
     last_take: Instant,
     /// Skald restarts by itself once per staged update; a restart that failed is not tried again.
     tried_idle_restart: bool,
+    /// The system is being asked for its memory, and answers with [`Message::Memory`].
+    asking_memory: bool,
+    /// It was to be asked meanwhile, so the answer may be from before the model came or went: it is asked again.
+    ask_memory_again: bool,
     inbox: async_channel::Sender<Message>,
     this: Weak<RefCell<Shell>>,
 }
@@ -355,8 +386,16 @@ impl Shell {
             window.first_run.model.test = test;
             window.window.update(&window.first_run.model, cx);
         }
+        let memory_after = match &event {
+            Event::ModelLoaded(_) | Event::Ended { .. } => Some(Duration::ZERO),
+            Event::ModelFreed => Some(MEMORY_SETTLES),
+            _ => None,
+        };
         let changed = self.screen.apply(event);
         self.carry_out(changed, cx);
+        if let Some(wait) = memory_after {
+            self.look_at_memory(wait, cx);
+        }
         if self.screen.taking() {
             self.last_take = Instant::now();
         } else if self.restart_wanted {
@@ -376,8 +415,35 @@ impl Shell {
             Message::Release(result) => self.on_release(result, cx),
             Message::CheckByHand(reply) => self.check_by_hand(Some(reply), cx),
             Message::Update { version, result } => self.on_update(version, result, cx),
+            Message::Memory(memory) => {
+                self.asking_memory = false;
+                let changed = self.screen.set_memory(memory);
+                self.carry_out(changed, cx);
+                if std::mem::take(&mut self.ask_memory_again) {
+                    self.look_at_memory(Duration::ZERO, cx);
+                }
+            }
             Message::Show => self.show(cx),
         }
+    }
+
+    /// Asks the system for the memory the model computes in once `wait` is over, away from the main thread. While
+    /// it is being asked already, it is asked again after that.
+    fn look_at_memory(&mut self, wait: Duration, cx: &App) {
+        if std::mem::replace(&mut self.asking_memory, true) {
+            self.ask_memory_again = true;
+            return;
+        }
+        let inbox = self.inbox.clone();
+        let executor = cx.background_executor().clone();
+        cx.background_executor()
+            .spawn(async move {
+                if !wait.is_zero() {
+                    executor.timer(wait).await;
+                }
+                let _ = inbox.try_send(Message::Memory(skald_engine::memory()));
+            })
+            .detach();
     }
 
     /// Skald was started again while it runs: the first-run window comes to the front while it is open, and
@@ -926,6 +992,8 @@ impl Shell {
                 Pill::Record { hands_free: true } => self.overlay.record_hands_free(cx),
                 Pill::Level(dbfs) => self.overlay.level(dbfs, cx),
                 Pill::Release => self.overlay.release(cx),
+                Pill::ReleaseBeforeModel => self.overlay.release_before_model(cx),
+                Pill::ModelLoaded => self.overlay.model_loaded(cx),
                 Pill::Inserted(text) => self.overlay.inserted(&text, cx),
                 Pill::HeardNothing(microphone) => self.overlay.heard_nothing(&microphone, cx),
                 Pill::NotInserted => self.overlay.not_inserted(cx),
@@ -962,6 +1030,8 @@ impl Shell {
         }
         match action {
             TrayAction::CopyText(text) => cx.write_to_clipboard(ClipboardItem::new_string(text)),
+            TrayAction::FreeMemory => self.free_memory(),
+            TrayAction::LoadModel => self.load_model(),
             TrayAction::OpenSettings => self.open_settings(None, cx),
             TrayAction::OpenAbout => self.open_settings(Some(Tab::About), cx),
             TrayAction::RestartToUpdate => self.restart_to_update(cx),
@@ -985,6 +1055,8 @@ impl Shell {
                     cancel.cancel();
                 }
             }
+            SettingsAction::FreeMemory => self.free_memory(),
+            SettingsAction::LoadModel => self.load_model(),
             SettingsAction::PlaySounds(set) => Player::new(self.paths.sounds_dir()).preview(&set),
             SettingsAction::CaptureHoldKey(on) => {
                 self.screen.capture_hold_key(on);
@@ -1008,6 +1080,20 @@ impl Shell {
             SettingsAction::RestartToUpdate => self.restart_to_update(cx),
             SettingsAction::UpdateNow => self.update_now(cx),
             SettingsAction::CheckForNewVersion => self.check_by_hand(None, cx),
+        }
+    }
+
+    /// «Frigjør minnet»: the loop tells when the model has gone (D-111).
+    fn free_memory(&self) {
+        if let Some(linked) = &self.linked {
+            linked.worker.free();
+        }
+    }
+
+    /// «Last inn nå» in the settings window, «Last inn talemodellen nå» in the menu.
+    fn load_model(&self) {
+        if let Some(linked) = &self.linked {
+            linked.worker.wake();
         }
     }
 

@@ -5626,9 +5626,11 @@ name = "skald-engine"
 version = "0.1.6"
 dependencies = [
  "hound",
+ "libc",
  "skald-core",
  "transcribe-cpp",
  "transcribe-cpp-sys",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

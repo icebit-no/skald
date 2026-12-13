@@ -233,7 +233,7 @@ fn commands_run_at_once_lose_no_change() {
 #[test]
 fn errors_say_what_is_wrong_in_bokmål() {
     let (_folder, paths) = folder();
-    let cases: [(&[&str], u8, &str, &str); 10] = [
+    let cases: [(&[&str], u8, &str, &str); 13] = [
         (
             &["fix", "remove", "finnes ikke"],
             1,
@@ -264,7 +264,25 @@ fn errors_say_what_is_wrong_in_bokmål() {
             "not_found",
             "Kjenner ingen innstilling som heter «farge». Innstillingene er: hold_key, language, \
              overlay_theme, copy_to_clipboard, start_at_login, sound_set, history_size, \
-             check_for_new_versions, update_automatically.",
+             free_memory_after, check_for_new_versions, update_automatically.",
+        ),
+        (
+            &["config", "set", "free_memory_after", "45"],
+            1,
+            "invalid",
+            "«45» er ikke en verdi for free_memory_after. Velg 0, 15, 30, 60 eller 240.",
+        ),
+        (
+            &["model", "free"],
+            1,
+            "not_running",
+            "Skald kjører ikke, så ingen talemodell ligger i minnet.",
+        ),
+        (
+            &["model", "load"],
+            1,
+            "not_running",
+            "Skald kjører ikke, så ingen talemodell ligger i minnet.",
         ),
         (
             &["config", "set", "history_size", "7"],
@@ -344,6 +362,8 @@ fn help_lists_every_command_and_setting() {
         "  overlay_theme           runepinne, smidd-jern, rund, system eller usynlig",
         "  sound_set               off, system, runepinne, smidd-jern eller tromme",
         "  history_size            0, 3, 5 eller 10",
+        "  free_memory_after       0, 15, 30, 60 eller 240",
+        "  model free                       Frigjør minnet talemodellen bruker, til neste opptak",
         "  check_for_new_versions  true eller false",
         "  update_automatically    true eller false",
         "  history clear                    Tøm historikken",
@@ -408,6 +428,7 @@ fn a_person_reads_plain_bokmål() {
         ran.out,
         "hold_key = right-command\nlanguage = bokmal\noverlay_theme = runepinne\n\
          copy_to_clipboard = false\nstart_at_login = false\nsound_set = system\nhistory_size = 5\n\
+         free_memory_after = 60\n\
          check_for_new_versions = true\nupdate_automatically = true\n"
     );
     let ran = skald(&paths, &["last"]);
@@ -508,6 +529,29 @@ fn start_stop_and_toggle_reach_the_running_skald_and_say_what_they_did() {
     );
     let commands: Vec<_> = app.takes.lock().unwrap().iter().map(|(c, _)| *c).collect();
     assert_eq!(commands, [Start, Start, Stop, Stop, Stop, Toggle, Toggle]);
+    serving.stop();
+}
+
+#[cfg(any(unix, windows))]
+#[test]
+fn the_model_leaves_the_running_skald_s_memory_and_comes_back() {
+    use std::sync::atomic::Ordering;
+
+    let (_folder, paths) = folder();
+    let (app, serving) = running(&paths);
+    let freed = skald(&paths, &["model", "free"]);
+    assert_eq!(freed.code, 0, "{freed:?}");
+    assert_eq!(
+        freed.out,
+        "NB-Whisper Large er tatt ut av minnet. Den lastes inn igjen ved neste opptak.\n"
+    );
+    assert!(!app.in_memory.load(Ordering::SeqCst));
+    assert_eq!(
+        skald(&paths, &["model", "load", "--json"]).json(),
+        json!({"running": true, "id": "nb-whisper-large", "name": "NB-Whisper Large",
+               "in_memory": true})
+    );
+    assert!(app.in_memory.load(Ordering::SeqCst));
     serving.stop();
 }
 

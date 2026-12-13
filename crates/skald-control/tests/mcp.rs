@@ -100,6 +100,14 @@ fn tool_calls(folder: &Folder) -> Vec<(&'static str, Value)> {
             "config_set",
             json!({"key": "history_size", "value": "ingen"}),
         ),
+        (
+            "config_set",
+            json!({"key": "free_memory_after", "value": "240"}),
+        ),
+        (
+            "config_set",
+            json!({"key": "free_memory_after", "value": "aldri"}),
+        ),
         ("version_check", json!({})),
     ]
 }
@@ -191,6 +199,8 @@ fn every_command_is_a_tool_and_install_and_mcp_are_not() {
             "mic_order",
             "model_list",
             "model_use",
+            "model_free",
+            "model_load",
             "transcribe",
             "start",
             "stop",
@@ -364,6 +374,12 @@ fn a_tool_that_fails_answers_with_the_commands_error() {
             json!({"id": "nb-asr-bokfink"}),
             "invalid",
             "NB-ASR Bokfink er ikke lastet ned ennå.",
+        ),
+        (
+            "model_free",
+            json!({}),
+            "not_running",
+            "Skald kjører ikke, så ingen talemodell ligger i minnet.",
         ),
         (
             "transcribe",

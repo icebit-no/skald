@@ -2,7 +2,7 @@
 //! line on the files while Skald is not running.
 
 use skald_core::Config;
-use skald_core::config::{HoldKey, Language, OverlayTheme, SoundSet};
+use skald_core::config::{DEFAULT_FREE_MEMORY_AFTER, HoldKey, Language, OverlayTheme, SoundSet};
 use skald_core::corrections::Correction;
 use skald_core::history::{self, Entry, History};
 use skald_core::silence_gate::Reason;
@@ -11,8 +11,8 @@ use skald_core::vocabulary::Vocabulary;
 use crate::protocol::{
     Cleared, CorrectionAdded, CorrectionCount, CorrectionList, CorrectionRemoved, CorrectionRule,
     Error, ErrorCode, HeardNothing, Last, MicrophoneEntry, MicrophoneList, MicrophoneOrder,
-    MicrophonePinned, ModelEntry, ModelList, ModelUsed, Output, Request, Setting, Settings,
-    TakeState, Text, Texts, Transcription, Value, VocabularyList, WordChange,
+    MicrophonePinned, ModelEntry, ModelList, ModelMemory, ModelUsed, Output, Request, Setting,
+    Settings, TakeState, Text, Texts, Transcription, Value, VocabularyList, WordChange,
 };
 use crate::skald::{Microphones, Skald, TakeCommand, Transcribed};
 
@@ -59,6 +59,14 @@ pub fn execute(request: &Request, skald: &dyn Skald) -> Result<Output, Error> {
         Request::MicOrder { names } => mic_order(skald, names),
         Request::ModelList => model_list(skald),
         Request::ModelUse { id } => model_use(skald, id),
+        Request::ModelFree => {
+            skald.free_model()?;
+            model_memory(skald, false)
+        }
+        Request::ModelLoad => {
+            skald.load_model()?;
+            model_memory(skald, true)
+        }
         Request::Transcribe { path } => transcribe(skald, path),
         Request::Start { print } => take(skald, TakeCommand::Start, *print),
         Request::Stop { print } => take(skald, TakeCommand::Stop, *print),
@@ -383,6 +391,21 @@ fn model_use(skald: &dyn Skald, id: &str) -> Result<Output, Error> {
     }))
 }
 
+/// The model the configuration names, in memory or out of it.
+fn model_memory(skald: &dyn Skald, in_memory: bool) -> Result<Output, Error> {
+    let id = skald.config()?.model;
+    let name = skald
+        .models()?
+        .into_iter()
+        .find(|model| model.id == id)
+        .map_or_else(|| id.clone(), |model| model.name);
+    Ok(Output::ModelMemory(ModelMemory {
+        id,
+        name,
+        in_memory,
+    }))
+}
+
 fn transcribe(skald: &dyn Skald, path: &std::path::Path) -> Result<Output, Error> {
     if !path.is_absolute() {
         return Err(invalid(format!(
@@ -456,7 +479,7 @@ fn not_found(message: impl Into<String>) -> Error {
 }
 
 /// The settings `skald config` reads and changes: those in the settings window's Generelt tab that have no
-/// command of their own, and the two keys behind Om's one switch for new versions, «Se etter nye versjoner»
+/// command of their own, how long the model stays in memory unused, from Talemodell (D-111), and the two keys behind Om's one switch for new versions, «Se etter nye versjoner»
 /// and «Oppdater Skald automatisk» (D-107). Each is named by its key in the configuration file and takes the
 /// values the file does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -468,6 +491,7 @@ pub(crate) enum SettingKey {
     StartAtLogin,
     SoundSet,
     HistorySize,
+    FreeMemoryAfter,
     CheckForNewVersions,
     UpdateAutomatically,
 }
@@ -475,13 +499,17 @@ pub(crate) enum SettingKey {
 /// The numbers of texts kept, as `skald config set history_size` takes them.
 const HISTORY_SIZES: [&str; 4] = ["0", "3", "5", "10"];
 
+/// The minutes unused before the model leaves memory, as `skald config set free_memory_after` takes them; 0
+/// never (D-111).
+const FREE_MEMORY_AFTER: [&str; 5] = ["0", "15", "30", "60", "240"];
+
 enum Choices {
     Bool,
     Words(&'static [&'static str]),
 }
 
 impl SettingKey {
-    pub(crate) const ALL: [SettingKey; 9] = [
+    pub(crate) const ALL: [SettingKey; 10] = [
         SettingKey::HoldKey,
         SettingKey::Language,
         SettingKey::OverlayTheme,
@@ -489,6 +517,7 @@ impl SettingKey {
         SettingKey::StartAtLogin,
         SettingKey::SoundSet,
         SettingKey::HistorySize,
+        SettingKey::FreeMemoryAfter,
         SettingKey::CheckForNewVersions,
         SettingKey::UpdateAutomatically,
     ];
@@ -502,6 +531,7 @@ impl SettingKey {
             Self::StartAtLogin => "start_at_login",
             Self::SoundSet => "sound_set",
             Self::HistorySize => "history_size",
+            Self::FreeMemoryAfter => "free_memory_after",
             Self::CheckForNewVersions => "check_for_new_versions",
             Self::UpdateAutomatically => "update_automatically",
         }
@@ -518,6 +548,7 @@ impl SettingKey {
                 Choices::Words(&["off", "system", "runepinne", "smidd-jern", "tromme"])
             }
             Self::HistorySize => Choices::Words(&HISTORY_SIZES),
+            Self::FreeMemoryAfter => Choices::Words(&FREE_MEMORY_AFTER),
             Self::CopyToClipboard
             | Self::StartAtLogin
             | Self::CheckForNewVersions
@@ -598,6 +629,7 @@ impl SettingKey {
             Self::StartAtLogin => Value::Bool(config.start_at_login),
             Self::SoundSet => Value::Text(config.sound_set().into()),
             Self::HistorySize => Value::Number(config.history_size),
+            Self::FreeMemoryAfter => Value::Number(config.free_memory_after),
             Self::CheckForNewVersions => Value::Bool(config.check_for_new_versions),
             Self::UpdateAutomatically => Value::Bool(config.update_automatically),
         }
@@ -630,6 +662,7 @@ impl SettingKey {
                 let word = match self {
                     Self::Language if value == "bokmål" => "bokmal",
                     Self::HistorySize if value.eq_ignore_ascii_case("ingen") => "0",
+                    Self::FreeMemoryAfter if value.eq_ignore_ascii_case("aldri") => "0",
                     Self::OverlayTheme => {
                         theme_named = String::from(OverlayTheme::from(value.to_owned()));
                         theme_named.as_str()
@@ -658,6 +691,10 @@ impl SettingKey {
                     Self::SoundSet => config.set_sound_set(SoundSet::from(word.to_owned())),
                     Self::HistorySize => {
                         config.history_size = word.parse().unwrap_or(history::DEFAULT_SIZE);
+                    }
+                    Self::FreeMemoryAfter => {
+                        config.free_memory_after =
+                            word.parse().unwrap_or(DEFAULT_FREE_MEMORY_AFTER);
                     }
                     _ => unreachable!("only these keys take one of a set of words"),
                 }

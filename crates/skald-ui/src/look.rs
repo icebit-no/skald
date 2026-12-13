@@ -502,6 +502,61 @@ pub fn carved_meter(fraction: f32, fill: Hsla, with_chisel: bool, p: &Palette) -
     )
 }
 
+/// A whole shared between several, carved as one row of notches: each part's share, from 0 to 1, cut full height
+/// in its colour one after the other, and what is left only scored. For how much of something each takes; a
+/// [`meter`] shows one thing on its way to being full.
+pub fn shares(parts: Vec<(f32, Hsla)>, p: &Palette) -> Div {
+    let scored = p.edge;
+    div().h(px(METER_HEIGHT)).w_full().child(
+        canvas(
+            |_, _, _| (),
+            move |bounds, _, window, _| {
+                let width = f32::from(bounds.size.width);
+                let at = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
+                let middle = METER_HEIGHT / 2.0;
+                let ends = ends(parts.iter().map(|(share, _)| *share), width);
+                let mut left = 0.0;
+                for (&end, &(_, color)) in ends.iter().zip(&parts) {
+                    window.paint_quad(gpui_kit::fill(
+                        Bounds::new(at(left, middle - 1.0), size(px(end - left), px(2.0))),
+                        color,
+                    ));
+                    left = end;
+                }
+                window.paint_quad(gpui_kit::fill(
+                    Bounds::new(at(left, middle - 0.5), size(px(width - left), px(1.0))),
+                    scored,
+                ));
+                for notch in notches(width, 1.0) {
+                    let (height, color) = part_at(notch.x + NOTCH_WIDTH / 2.0, &ends)
+                        .map_or((SCORED_HEIGHT, scored), |part| (CUT_HEIGHT, parts[part].1));
+                    let top = (METER_HEIGHT - height) / 2.0;
+                    window.paint_quad(gpui_kit::fill(
+                        Bounds::new(at(notch.x, top), size(px(NOTCH_WIDTH), px(height))),
+                        color,
+                    ));
+                }
+            },
+        )
+        .size_full(),
+    )
+}
+
+/// Where each part of a shared row ends, in points from its left, never past the row's end.
+fn ends(shares: impl Iterator<Item = f32>, width: f32) -> Vec<f32> {
+    shares
+        .scan(0.0f32, |sum, share| {
+            *sum = (*sum + share.max(0.0)).min(1.0);
+            Some(*sum * width)
+        })
+        .collect()
+}
+
+/// The part that `x` stands in; `None` past the last.
+fn part_at(x: f32, ends: &[f32]) -> Option<usize> {
+    ends.iter().position(|end| x <= *end)
+}
+
 /// The chisel alone, as a download moves it across the scored notches while it connects or checks the
 /// file; the caller places it.
 pub fn chisel(p: &Palette) -> Div {
@@ -626,6 +681,22 @@ mod tests {
         assert_eq!(echo("Skriftspråk"), ["ᛋᚴᚱᛁᚠᛏᛋᛒᚱᚬᚴ"]);
         assert_eq!(echo("Ord og navn"), ["ᚢᚱᛏ", "᛫ᚢᚴ", "᛫ᚾᛅᚢᚾ"]);
         assert_eq!(echo("Prøv på en tekst").concat(), "ᛒᚱᚢᚢ᛫ᛒᚬ᛫ᛁᚾ᛫ᛏᛁᚴᛋᛏ");
+    }
+
+    #[test]
+    fn a_shared_row_goes_from_part_to_part_and_the_rest_is_free() {
+        let row = ends([0.2, 0.1].into_iter(), 200.0);
+        assert!((row[0] - 40.0).abs() < 1e-3 && (row[1] - 60.0).abs() < 1e-3);
+        assert_eq!(part_at(1.0, &row), Some(0));
+        assert_eq!(part_at(50.0, &row), Some(1));
+        assert_eq!(part_at(61.0, &row), None, "free");
+        assert_eq!(part_at(1.0, &ends([0.0, 0.5].into_iter(), 200.0)), Some(1));
+        assert_eq!(
+            ends([0.8, 0.9].into_iter(), 100.0)[1],
+            100.0,
+            "never past the row's end"
+        );
+        assert_eq!(part_at(5.0, &[]), None);
     }
 
     #[test]

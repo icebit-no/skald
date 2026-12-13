@@ -44,8 +44,8 @@ before starting.
   list of bare words does not. Whisper keeps the last 223 tokens of a prompt, so the most important names go
   last, and the prompt is carried into every 30-second window.
 - **Corrections are added from evidence**: when a word breaks in a real dictation, not when it might.
-- **The model stays loaded while the app runs.** Loading it per phrase measured 2.2 s against 1.1 s for 9 s of
-  speech on an M4 Pro.
+- **The model stays loaded between takes.** Loading it per phrase measured 2.2 s against 1.1 s for 9 s of
+  speech on an M4 Pro. It leaves memory only after an hour unused, or when the user frees it (D-111).
 - **Silence never becomes text** (docs/design.md, Silence).
 - **Strokes that meet another stroke end butt on its centre line** in the wordmark, the icon and every rune
   drawn; nothing pokes out on the other side. Free ends are square.

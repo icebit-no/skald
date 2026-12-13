@@ -109,6 +109,14 @@ impl Skald for Offline<'_> {
         self.machine.models()
     }
 
+    fn free_model(&self) -> Result<(), Error> {
+        Err(no_model_in_memory())
+    }
+
+    fn load_model(&self) -> Result<(), Error> {
+        Err(no_model_in_memory())
+    }
+
     fn transcribe(&self, wav: &Path) -> Result<Transcribed, Error> {
         self.machine.transcribe(&self.config()?, wav)
     }
@@ -122,6 +130,13 @@ impl Skald for Offline<'_> {
     fn check_for_new_version(&self) -> Result<VersionCheck, Error> {
         self.machine.check_for_new_version()
     }
+}
+
+fn no_model_in_memory() -> Error {
+    Error::new(
+        ErrorCode::NotRunning,
+        "Skald kjører ikke, så ingen talemodell ligger i minnet.",
+    )
 }
 
 fn not_running() -> Error {

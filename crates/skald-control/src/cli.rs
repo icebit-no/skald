@@ -19,7 +19,7 @@ use crate::skill::{self, Status};
 
 /// Every command with its arguments and what it does, for the help and for a command given the wrong
 /// arguments.
-pub(crate) const COMMANDS: [(&str, &str); 27] = [
+pub(crate) const COMMANDS: [(&str, &str); 29] = [
     ("last", "Den siste teksten"),
     (
         "history",
@@ -56,6 +56,11 @@ pub(crate) const COMMANDS: [(&str, &str); 27] = [
     ),
     ("model list", "Talemodellene, og hvilke som er lastet ned"),
     ("model use <id>", "Bytt talemodell"),
+    (
+        "model free",
+        "Frigjør minnet talemodellen bruker, til neste opptak",
+    ),
+    ("model load", "Last talemodellen inn i minnet igjen nå"),
     (
         "version check",
         "Spør GitHub nå om det er kommet en ny versjon av Skald",
@@ -400,6 +405,8 @@ fn parse(args: &[OsString]) -> Result<Invocation, Error> {
         ["model", "use", id] => Request::ModelUse {
             id: (*id).to_owned(),
         },
+        ["model", "free"] => Request::ModelFree,
+        ["model", "load"] => Request::ModelLoad,
 
         ["transcribe", file] => Request::Transcribe {
             path: PathBuf::from(file),
@@ -575,6 +582,14 @@ fn render(output: &Output, request: &Request, running: bool) -> String {
             }
         }
         Output::ModelUsed(model) => line(&format!("Bruker nå {}.", model.name)),
+        Output::ModelMemory(model) => line(&if model.in_memory {
+            format!("{} ligger i minnet.", model.name)
+        } else {
+            format!(
+                "{} er tatt ut av minnet. Den lastes inn igjen ved neste opptak.",
+                model.name
+            )
+        }),
         Output::Transcription(transcription) => {
             match (&transcription.text, transcription.heard_nothing) {
                 (Some(corrected), _) => {

@@ -75,9 +75,32 @@ struct Carving {
     /// The whole take, one height per slot.
     to: Vec<f32>,
     levels: Levels,
+    model: Model,
     chisel: Chisel,
     /// The runes of the text's start, once the text has arrived.
     runes: Option<Vec<Mark>>,
+}
+
+/// Whether the take has a model to be transcribed by: one loading, after it left memory, at start or in place
+/// of another, is waited for before the chisel starts (D-111).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Model {
+    Ready,
+    Loading,
+    /// The take waited, and the model was ready then.
+    ReadyAt(Duration),
+}
+
+impl Carving {
+    /// When the work on the take began: at the release, or when the model it waited for was ready; `None` while
+    /// it waits.
+    fn began(&self) -> Option<Duration> {
+        match self.model {
+            Model::Ready => Some(self.released),
+            Model::ReadyAt(at) => Some(at),
+            Model::Loading => None,
+        }
+    }
 }
 
 impl State {
@@ -155,10 +178,39 @@ impl Pill {
             from,
             to: levels.fold(LIVE_BARS),
             levels: levels.clone(),
+            model: Model::Ready,
             chisel: Chisel::new(expected.max(SHORTEST_CARVE)),
             runes: None,
         };
         self.replace(State::Carving(Box::new(carving)), now);
+    }
+
+    /// As [`Pill::release`], for a take that waits for the model: «laster modellen …» until
+    /// [`Pill::model_loaded`].
+    pub fn release_before_model(&mut self, now: Duration) {
+        self.release(now);
+        if let Some(Shown {
+            state: State::Carving(carving),
+            since,
+            leaving: None,
+            ..
+        }) = &mut self.shown
+            && *since == now
+        {
+            carving.model = Model::Loading;
+        }
+    }
+
+    /// The model is loaded: a take that waited for it is carved from now on.
+    pub fn model_loaded(&mut self, now: Duration) {
+        if let Some(Shown {
+            state: State::Carving(carving),
+            ..
+        }) = &mut self.shown
+            && carving.model == Model::Loading
+        {
+            carving.model = Model::ReadyAt(now);
+        }
     }
 
     /// The text arrived and was inserted: during a carving the chisel runs out, the runes stand, and the
@@ -175,7 +227,12 @@ impl Pill {
         if carving.runes.is_some() {
             return;
         }
-        let work = now.saturating_sub(carving.released);
+        // The wait for a model is not this machine's pace of work.
+        let began = carving.began().unwrap_or(now);
+        if carving.model == Model::Loading {
+            carving.model = Model::ReadyAt(now);
+        }
+        let work = now.saturating_sub(began);
         self.pace.record(carving.levels.audio(), work);
         carving.chisel.text_arrived(work.saturating_sub(FOLD));
         let mut runes = transliterate(text);
@@ -286,10 +343,14 @@ impl Pill {
             let ends_at = |at| (self.waiting.clone(), at);
             let message_ends = |shown_for| ends_at(shown.since + shown_for);
             let (next, at) = match &shown.state {
-                State::Carving(carving) => match (&carving.runes, carving.chisel.done_at()) {
-                    (Some(_), Some(done)) => ends_at(carving.released + FOLD + done + RUNES_HOLD),
-                    _ => return,
-                },
+                State::Carving(carving) => {
+                    match (&carving.runes, carving.chisel.done_at(), carving.began()) {
+                        (Some(_), Some(done), Some(began)) => {
+                            ends_at(began + FOLD + done + RUNES_HOLD)
+                        }
+                        _ => return,
+                    }
+                }
                 State::HeardNothing { .. }
                 | State::NotInserted
                 | State::AdministratorWindow
@@ -381,10 +442,16 @@ pub(crate) enum Look<'a> {
         elapsed: Duration,
         /// The dot and the time, going out.
         head: f32,
-        /// From the hint at 0 to «rister …» at 1.
+        /// How far the hint has gone, from 0 to 1.
         label: f32,
+        /// How much of «laster modellen …» stands in the place of «rister …», from 0 to 1.
+        waits: f32,
+        /// How much of «rister …» there is, from 0 to 1.
+        rister: f32,
         /// From the recording row at 0 to the whole take at 1.
         fold: f32,
+        /// From the take's own width at 0 to the recording row's at 1, which leaves room for «laster modellen …».
+        narrow: f32,
         from: &'a [LiveBar],
         to: &'a [f32],
         /// How far across the take the chisel is, from 0 to 1.
@@ -440,23 +507,49 @@ fn look(state: &State, now: Duration, still: bool) -> Look<'_> {
         State::Carving(carving) => {
             let since = now.saturating_sub(carving.released);
             let runes = carving.runes.as_deref();
-            let (head, label, fold, chisel) = if still {
-                let chisel = if runes.is_some() { 1.0 } else { STILL_CHISEL };
-                (0.0, 1.0, 1.0, chisel)
+            let working = carving.began().map(|began| now.saturating_sub(began));
+            let waited = carving.model != Model::Ready;
+            let (head, label, fold) = if still {
+                (0.0, 1.0, 1.0)
             } else {
                 (
                     1.0 - share(since, HEAD_OUT),
                     share(since, LABEL_SWAP),
                     smooth(share(since, FOLD)),
-                    carving.chisel.progress(since.saturating_sub(FOLD)),
                 )
+            };
+            // Nothing is carved before there is a model to carve with.
+            let chisel = match working {
+                None => 0.0,
+                Some(_) if still && runes.is_some() => 1.0,
+                Some(_) if still => STILL_CHISEL,
+                Some(working) => carving.chisel.progress(working.saturating_sub(FOLD)),
+            };
+            // How far the wait has given way to the work, and to the take's whole width.
+            let (ready, widened) = match working {
+                None => (0.0, 0.0),
+                Some(_) if still || !waited => (1.0, 1.0),
+                Some(working) => (share(working, LABEL_SWAP), smooth(share(working, FOLD))),
+            };
+            // The words come once the bars have folded, so a wait too short to read shows none.
+            let waiting = match carving.model {
+                Model::Ready => 0.0,
+                Model::Loading | Model::ReadyAt(_) if still => 1.0,
+                Model::Loading => share(since.saturating_sub(FOLD), LABEL_SWAP),
+                Model::ReadyAt(at) => {
+                    let waited = at.saturating_sub(carving.released);
+                    share(waited.saturating_sub(FOLD), LABEL_SWAP)
+                }
             };
             Look::Carving {
                 hands_free: carving.hands_free,
                 elapsed: carving.take,
                 head,
                 label,
+                waits: waiting * (1.0 - ready),
+                rister: label * ready,
                 fold,
+                narrow: 1.0 - widened,
                 from: &carving.from,
                 to: &carving.to,
                 chisel,
@@ -808,6 +901,106 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    /// What a pill that carves shows of the wait for a model: «laster modellen …», «rister …», how narrow the
+    /// take stands and where the chisel is.
+    fn waiting(pill: &Pill, now: Duration, motion: Motion) -> (f32, f32, f32, f32) {
+        match pill.scene(now, motion).layers.last().unwrap().look {
+            Look::Carving {
+                waits,
+                rister,
+                narrow,
+                chisel,
+                ..
+            } => (waits, rister, narrow, chisel),
+            ref other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_take_before_its_model_waits_with_the_chisel_still_and_is_carved_once_it_is_loaded() {
+        let mut pill = recorded(2);
+        pill.release_before_model(ms(3000));
+        let at = |pill: &Pill, now| waiting(pill, now, Motion::Full);
+        assert_eq!(
+            at(&pill, ms(3200)),
+            (0.0, 0.0, 1.0, 0.0),
+            "no words while it folds"
+        );
+        assert_eq!(at(&pill, ms(5000)), (1.0, 0.0, 1.0, 0.0));
+        pill.advance(ms(5000));
+        assert!(!pill.is_hidden());
+
+        pill.model_loaded(ms(5000));
+        let (waits, rister, narrow, chisel) = at(&pill, ms(5075));
+        assert!((waits - 0.5).abs() < 1e-5 && (rister - 0.5).abs() < 1e-5);
+        assert!(narrow > 0.5 && chisel == 0.0, "{narrow} {chisel}");
+        let (waits, rister, narrow, chisel) = at(&pill, ms(5000) + FOLD + ms(50));
+        assert_eq!((waits, rister, narrow), (0.0, 1.0, 0.0));
+        assert!(chisel > 0.0, "it starts once the take has its whole width");
+
+        pill.inserted("Ja.", ms(5600));
+        let stood = ms(5600) + ms(150) + RUNES_HOLD;
+        pill.advance(stood - ms(1));
+        assert_eq!(pill.scene(stood - ms(1), Motion::Full).opacity, 1.0);
+        pill.advance(stood + FADE);
+        assert!(pill.is_hidden());
+    }
+
+    #[test]
+    fn a_wait_too_short_to_read_says_nothing_of_it() {
+        let mut pill = recorded(2);
+        pill.release_before_model(ms(3000));
+        pill.model_loaded(ms(3100));
+        for now in (3000..4000).step_by(20) {
+            assert_eq!(waiting(&pill, ms(now), Motion::Full).0, 0.0, "{now}");
+        }
+        assert_eq!(waiting(&pill, ms(3500), Motion::Full).1, 1.0);
+    }
+
+    #[test]
+    fn the_wait_for_a_model_does_not_slow_the_chisel_of_the_next_take() {
+        let mut waited = recorded(2);
+        waited.release_before_model(ms(3000));
+        waited.model_loaded(ms(9000));
+        waited.inserted("Ja.", ms(9400));
+        let mut straight = recorded(2);
+        straight.release(ms(3000));
+        straight.inserted("Ja.", ms(3400));
+        assert_eq!(
+            waited.pace.seconds_per_second(),
+            straight.pace.seconds_per_second()
+        );
+    }
+
+    #[test]
+    fn a_model_loaded_with_no_take_waiting_changes_nothing() {
+        let mut pill = recorded(2);
+        pill.model_loaded(ms(2000));
+        pill.release(ms(3000));
+        let before = pill.clone().shown;
+        pill.model_loaded(ms(3100));
+        assert_eq!(pill.shown, before);
+        let mut hidden = Pill::default();
+        hidden.release_before_model(ms(0));
+        hidden.model_loaded(ms(0));
+        assert!(hidden.is_hidden());
+    }
+
+    #[test]
+    fn reduced_motion_says_it_waits_without_movement() {
+        let mut pill = recorded(2);
+        pill.release_before_model(ms(3000));
+        assert_eq!(
+            waiting(&pill, ms(3000), Motion::Reduced),
+            (1.0, 0.0, 1.0, 0.0)
+        );
+        pill.model_loaded(ms(5000));
+        assert_eq!(
+            waiting(&pill, ms(5000), Motion::Reduced),
+            (0.0, 1.0, 0.0, STILL_CHISEL)
+        );
     }
 
     #[test]

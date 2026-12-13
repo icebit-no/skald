@@ -5,6 +5,43 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-111 — The model leaves memory after an hour unused, or when the user says so, and the next take loads it
+
+2026-12-13, Thomas (saw Skald keep the model on his RTX 5080; asked to see how much it takes, to free it from
+the menu, and for it to leave by itself after a time of his choosing; chose a section of its own in Talemodell
+and «Frigjør minnet» in the menu from sketches); Claude (the measurements, what the pill says, the numbers).
+
+**What.** The model still loads at start and stays between takes. It leaves memory when «Frigjør minnet» is
+chosen, in the menu or in Talemodell, or with `skald model free`, and by itself after `free_memory_after` minutes
+without a take: 15, 30, 60, 240 or 0 for never, 60 the default. The hold key works as before. A model out of
+memory is loaded again from the moment a take starts, while the user speaks, and a take that ends first waits
+with «laster modellen …» on the pill. Talemodell shows the memory the model computes in as one bar, Skald's part,
+other programs' and what is free, and the menu has Skald's part in words. A card's own memory is «Minnet på
+skjermkortet»; a Mac's, which the processor shares, is «Minnet i maskinen».
+
+**Why.** Loaded, NB-Whisper Large takes 3.2 GiB of the card's memory, 20 % of 16 GB, whether the user dictates or
+not, and a game or a local language model wants that room. Measured on an M4 Pro, all of it came back when the
+model was dropped:
+
+| Model | GPU memory | Loaded again |
+|---|---|---|
+| NB-Whisper Large | 3.2 GiB | 0.6 s, 1.2 s when the file is no longer in the system's cache |
+| NB-Whisper Large Q5 | 1.3 GiB | 0.2 s |
+| NB-ASR Bokfink | 1.0 GiB | not measured |
+| Nordlyd 1.7B | 2.3 GiB | 0.1 s |
+
+A take of a few seconds outlasts that, so loading from its start seldom makes anyone wait. Loading it for every
+take is still wrong for the reason it was in the prototype: 2.2 s against 1.1 s for 9 s of speech. An hour is
+long enough that a working day's pauses do not unload it, and short enough that an evening's game has the card.
+
+It is called «Frigjør minnet» and not «Pause». A paused Skald would be one whose key does nothing, and this one's
+key works. The icon is dimmed while the model is out of memory, so it can be told from the menu bar.
+
+Nothing in transcribe.cpp or Vulkan says what a process holds across a card, so each system is asked: on Windows
+the performance counters Task Manager shows, on a Mac Metal and the kernel, on Linux the Vulkan driver. Where the
+system does not say, the menu and the window say that the model lies in memory and leave the numbers out.
+Changed: [design.md](design.md) (Overlay, Menu, Settings, Command line), [plan.md](plan.md), `CLAUDE.md`.
+
 ## D-110 — On Windows, `skald.com` beside `skald.exe` runs a typed command and waits for it
 
 2026-12-08, Thomas (found it: `skald skill install` said nothing to an agent in PowerShell); Claude (the cause,

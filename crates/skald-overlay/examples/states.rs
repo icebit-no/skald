@@ -130,6 +130,16 @@ async fn show_every_state(overlay: &Rc<RefCell<Overlay>>, cx: &mut AsyncApp) {
     act(cx, &|overlay, cx| overlay.inserted(SHORT_TEXT, cx));
     wait(overlay, cx, Duration::from_millis(1600)).await;
 
+    println!("Opptak, the model still loading at the release, then Rister");
+    act(cx, &|overlay, cx| overlay.record(cx));
+    speak(overlay, cx, Duration::from_millis(1500), 1.0).await;
+    act(cx, &|overlay, cx| overlay.release_before_model(cx));
+    wait(overlay, cx, Duration::from_millis(1800)).await;
+    act(cx, &|overlay, cx| overlay.model_loaded(cx));
+    wait(overlay, cx, Duration::from_millis(800)).await;
+    act(cx, &|overlay, cx| overlay.inserted(SHORT_TEXT, cx));
+    wait(overlay, cx, Duration::from_millis(1600)).await;
+
     println!("Hørte ingenting");
     act(cx, &|overlay, cx| overlay.record(cx));
     speak(overlay, cx, Duration::from_millis(1500), 0.05).await;

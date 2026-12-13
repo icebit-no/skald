@@ -19,7 +19,9 @@
 //! Bokfink and Nordlyd are. `--size 0|3|5|10` keeps that many
 //! texts, and `--held` keeps none and holds one text that could not be inserted, as the app does until the
 //! next take. `--compute metal|vulkan|cpu|none` sets what the model computes on, which Talemodell's badge and
-//! Om show (D-91); Metal unless given. `--linux` draws the hold key's field as on Linux on any system, for
+//! Om show (D-91); Metal unless given. `--memory loaded|freed|loading|mac|unknown` sets whether the model lies
+//! in memory and whose that is (D-111): a card's with 16 GB unless given, a Mac's with 48 GB, or not known.
+//! «Frigjør minnet» and «Last inn nå» pretend to. `--linux` draws the hold key's field as on Linux on any system, for
 //! right Ctrl, with the lines that bind it folded behind «Vis linjene» (D-94); on Linux it is drawn so
 //! anyway.
 //! `--omarchy` shows, with it, the hold key's line for Omarchy's Lua configuration in place of Hyprland's
@@ -51,6 +53,7 @@ use gpui_kit::{App, QuitMode};
 use skald_core::Config;
 use skald_core::config::{HoldKey, Language};
 use skald_core::history::Entry;
+use skald_core::memory::{Memory, ModelInMemory, Place};
 use skald_core::state::State;
 use skald_core::vocabulary::Form;
 use skald_models::Status;
@@ -151,6 +154,12 @@ fn main() {
         _ => Some(Compute::Metal),
     };
 
+    let memory = arguments
+        .iter()
+        .position(|argument| argument == "--memory")
+        .and_then(|at| arguments.get(at + 1))
+        .cloned();
+
     let application = gpui_kit::application().with_quit_mode(QuitMode::LastWindowClosed);
     application.run(move |cx: &mut App| {
         let mut model = sample();
@@ -183,6 +192,18 @@ fn main() {
             model.microphones.connected = names;
         }
         model.compute = compute;
+        match memory.as_deref() {
+            Some("freed") => leave_memory(&mut model),
+            Some("loading") => {
+                leave_memory(&mut model);
+                model.model_in_memory = ModelInMemory::Loading;
+            }
+            Some("mac") => {
+                model.memory = Memory::new(Place::Machine, 48 << 30, 3_577 << 20, 21 << 30);
+            }
+            Some("unknown") => model.memory = None,
+            _ => {}
+        }
         if let Some(install) = new_version {
             model.new_release = Some(Release {
                 version: "0.1.1".parse().expect("a version"),
@@ -313,6 +334,25 @@ impl Example {
             }
             Action::DownloadModel(id) => self.download(id, cx),
             Action::WantModel(id) => self.model.borrow_mut().wanted_model = Some(id),
+            Action::FreeMemory => leave_memory(&mut self.model.borrow_mut()),
+            Action::LoadModel => {
+                self.model.borrow_mut().model_in_memory = ModelInMemory::Loading;
+                let app = self.clone();
+                cx.spawn(async move |cx| {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(800))
+                        .await;
+                    cx.update(|cx| {
+                        let mut model = app.model.borrow_mut();
+                        model.model_in_memory = ModelInMemory::Loaded;
+                        model.memory = sample_memory();
+                        model.tokens = Some(sample_tokens());
+                        drop(model);
+                        app.show(cx);
+                    });
+                })
+                .detach();
+            }
             // The app plays the set's start and end; the example only prints the action.
             Action::PlaySounds(_) => {}
             Action::CaptureHoldKey(on) => {
@@ -503,6 +543,27 @@ impl Example {
     }
 }
 
+/// The model leaves memory, as the app would report it: the card has its room again, and nothing counts tokens.
+fn leave_memory(model: &mut SettingsModel) {
+    model.model_in_memory = ModelInMemory::Freed;
+    model.memory = Memory::new(Place::Card, 16_303 << 20, 40 << 20, 1_494 << 20);
+    model.tokens = None;
+}
+
+/// An RTX 5080 with NB-Whisper Large on it.
+fn sample_memory() -> Option<Memory> {
+    Memory::new(Place::Card, 16_303 << 20, 3_271 << 20, 1_494 << 20)
+}
+
+/// A rough stand-in for the model's tokenizer: about four letters a token.
+fn sample_tokens() -> TokenCounter {
+    TokenCounter::new(PROMPT_TOKENS, |text: &str| {
+        text.split_whitespace()
+            .map(|word| 1 + word.chars().count() / 4)
+            .sum()
+    })
+}
+
 fn sample() -> SettingsModel {
     let mut config = Config::default();
     config.microphones = vec!["Shure MV7".into(), "AirPods Pro".into()];
@@ -586,12 +647,9 @@ fn sample() -> SettingsModel {
         .into(),
         wanted_model: None,
         loading_model: None,
-        // A rough stand-in for the model's tokenizer: about four letters a token.
-        tokens: Some(TokenCounter::new(PROMPT_TOKENS, |text: &str| {
-            text.split_whitespace()
-                .map(|word| 1 + word.chars().count() / 4)
-                .sum()
-        })),
+        model_in_memory: ModelInMemory::Loaded,
+        memory: sample_memory(),
+        tokens: Some(sample_tokens()),
         version: env!("CARGO_PKG_VERSION").to_owned(),
         new_release: None,
         release_by_hand: false,

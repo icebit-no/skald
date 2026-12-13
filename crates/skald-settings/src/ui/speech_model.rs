@@ -1,5 +1,5 @@
 //! Talemodell, drawn: «Modell», the models to choose between with the badge that says whether the graphics
-//! card does the work, then Kenningar and the corrections that fit the model to the user (D-91).
+//! card does the work, then the memory the model takes (D-111), then Kenningar and the corrections that fit the model to the user (D-91).
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, FontWeight, Window, div, px};
@@ -51,6 +51,7 @@ impl SettingsView {
         tab_column()
             .child(look::help(intro(say), p))
             .child(model)
+            .child(self.memory(p, cx))
             .child(self.vocabulary(p, window, cx))
             .into_any_element()
     }

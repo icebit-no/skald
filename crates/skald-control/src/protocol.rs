@@ -69,6 +69,10 @@ pub enum Request {
     ModelUse {
         id: String,
     },
+    /// Takes the model out of memory, as «Frigjør minnet» does; the next take loads it again (D-111).
+    ModelFree,
+    /// Loads the model into memory again, as «Last inn modellen nå» does, and waits until it is there.
+    ModelLoad,
     /// An absolute path, since the running Skald does not share the command line's working folder.
     Transcribe {
         path: PathBuf,
@@ -146,6 +150,7 @@ pub enum Output {
     MicrophoneOrder(MicrophoneOrder),
     Models(ModelList),
     ModelUsed(ModelUsed),
+    ModelMemory(ModelMemory),
     Transcription(Transcription),
     Take(TakeState),
     VersionCheck(VersionCheck),
@@ -310,6 +315,14 @@ pub struct ModelEntry {
 pub struct ModelUsed {
     pub id: String,
     pub name: String,
+}
+
+/// Whether the model in use lies in memory once the command is done (D-111).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModelMemory {
+    pub id: String,
+    pub name: String,
+    pub in_memory: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

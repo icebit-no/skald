@@ -139,6 +139,12 @@ pub(crate) enum Line {
         reason: String,
     },
     Downloaded(&'static str),
+    /// «Slett» in Talemodell took what was on disk of the model (D-117).
+    ModelDeleted(&'static str),
+    ModelNotDeleted {
+        model: &'static str,
+        reason: String,
+    },
     /// GitHub names a release newer than this build (D-98).
     NewVersion {
         version: String,
@@ -400,6 +406,10 @@ impl fmt::Display for Line {
                 write!(f, "Nedlastingen av {model} stoppet: {reason}")
             }
             Line::Downloaded(model) => write!(f, "{model} er lastet ned og sjekket."),
+            Line::ModelDeleted(model) => write!(f, "{model} er slettet fra maskinen."),
+            Line::ModelNotDeleted { model, reason } => {
+                write!(f, "{model} ble ikke slettet: {reason}")
+            }
             Line::NewVersion { version, page } => {
                 write!(f, "Skald {version} er ute: {page}")
             }
@@ -923,6 +933,22 @@ mod tests {
             Exit::NoAccessibility
                 .to_string()
                 .contains("for tasten og innsettingen")
+        );
+    }
+
+    #[test]
+    fn deleting_a_model_says_what_came_of_it() {
+        assert_eq!(
+            Line::ModelDeleted("NB-ASR Bokfink").to_string(),
+            "NB-ASR Bokfink er slettet fra maskinen."
+        );
+        assert_eq!(
+            Line::ModelNotDeleted {
+                model: "NB-ASR Bokfink",
+                reason: "ingen tilgang".into(),
+            }
+            .to_string(),
+            "NB-ASR Bokfink ble ikke slettet: ingen tilgang"
         );
     }
 

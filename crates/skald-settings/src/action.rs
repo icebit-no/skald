@@ -10,11 +10,11 @@ pub enum Action {
     /// Fetch the model with this id, or go on from where its download stopped; the download checks a file
     /// already there before fetching anything.
     DownloadModel(String),
-    /// A model chosen that is not downloaded yet. The app hands it back as
-    /// [`SettingsModel::wanted_model`](crate::SettingsModel::wanted_model), its row offers the download, and
-    /// once that download is checked the app makes it the model in use, as [`Change::Model`] would.
-    WantModel(String),
     StopDownload(String),
+    /// «Slett», asked twice: what is on disk of the model with this id goes, downloaded or part of a
+    /// download. The window offers it for every model but the one chosen, and never while it downloads
+    /// (D-117).
+    DeleteModel(String),
     /// «Frigjør minnet»: the model leaves memory, and the next take loads it again (D-111).
     FreeMemory,
     /// «Last inn nå»: the model that left memory is loaded again at once.

@@ -423,7 +423,7 @@ pub fn radio(selected: bool, enabled: bool, p: &Palette) -> Div {
         .rounded_full()
         .border(px(1.5))
         .border_color(if selected { p.gold_edge } else { p.edge })
-        .when(!enabled && !selected, |radio| radio.opacity(0.6))
+        .when(!enabled && !selected, |radio| radio.opacity(0.35))
         .flex()
         .items_center()
         .justify_center()

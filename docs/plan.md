@@ -172,6 +172,9 @@ Design: [Audio in](design.md#audio-in).
 - [x] Each model in Settings described in one or two sentences with the word errors, the time for ten seconds of
       speech and the memory Skald measured, and a line under the list on where the numbers come from (Thomas,
       2026-12-15); the first run keeps its short words (D-116).
+- [x] «Slett» for what a model has on disk, downloaded or stopped part way, asked once with «Slett nå?», never
+      for the model in use; a model's radio button takes a click only once it is downloaded, and «Last ned og
+      bruk» is gone (D-117, Thomas, 2026-12-15).
 
 ## M4 Windows
 

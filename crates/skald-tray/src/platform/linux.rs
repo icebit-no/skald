@@ -232,6 +232,15 @@ mod tests {
         }
     }
 
+    fn microphones(menu: &[MenuItem<Item>]) -> &SubMenu<Item> {
+        menu.iter()
+            .find_map(|item| match item {
+                MenuItem::SubMenu(submenu) if submenu.label == "Mikrofon" => Some(submenu),
+                _ => None,
+            })
+            .expect("the microphones' submenu")
+    }
+
     #[test]
     fn the_menu_keeps_its_entries_with_ticks_where_they_choose_one_of_many() {
         let model = TrayModel {
@@ -246,10 +255,7 @@ mod tests {
         };
         let menu: Vec<MenuItem<Item>> = model.menu().into_iter().map(menu_item).collect();
         assert_eq!(menu.len(), model.menu().len());
-        let MenuItem::SubMenu(microphones) = &menu[6] else {
-            panic!("the microphones' submenu");
-        };
-        let MenuItem::Checkmark(first) = &microphones.submenu[0] else {
+        let MenuItem::Checkmark(first) = &microphones(&menu).submenu[0] else {
             panic!("a microphone has a tick");
         };
         assert_eq!(first.label, "Shure__MV7 · festet");
@@ -272,10 +278,7 @@ mod tests {
             ..TrayModel::default()
         };
         let menu: Vec<MenuItem<Item>> = model.menu().into_iter().map(menu_item).collect();
-        let MenuItem::SubMenu(microphones) = &menu[6] else {
-            panic!("the microphones' submenu");
-        };
-        let MenuItem::Checkmark(first) = &microphones.submenu[0] else {
+        let MenuItem::Checkmark(first) = &microphones(&menu).submenu[0] else {
             panic!("a microphone has a tick");
         };
         assert_eq!(first.label, "Shure MV7 · festa");

@@ -37,7 +37,8 @@ said=$(value CFBundleShortVersionString)
 minimum=$(value LSMinimumSystemVersion)
 # Homebrew names each macOS by its release, and a cask's minimum admits that release and every newer one. Homebrew's
 # lint refuses a minimum at the oldest macOS Homebrew supports (Big Sur in Homebrew 7) as saying nothing, so that one
-# is written as macOS alone.
+# is written as macOS alone. A minor version is lost: 14.2 admits Sonoma from 14.0, where macOS itself then refuses to
+# open the app.
 case "${minimum%%.*}" in
     11) depends="depends_on :macos" ;;
     12) depends="depends_on macos: :monterey" ;;

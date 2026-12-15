@@ -24,8 +24,6 @@ pub struct SettingsModel {
     /// What of each model is on this machine, by the model's id. A model that can be downloaded and is
     /// missing here shows as not downloaded.
     pub models: BTreeMap<String, ModelState>,
-    /// The model chosen here that waits for its download before the app switches to it.
-    pub wanted_model: Option<String>,
     /// The model the app is loading, at start or in place of another; its row says so until it is ready.
     pub loading_model: Option<String>,
     /// Whether the model in use lies in memory, which Talemodell says and changes (D-111).

@@ -7,7 +7,8 @@ use gpui_kit::{AnyElement, Context, Div, FontWeight, Window, div, px};
 use super::controls::{Kind, SMALL_SIZE, button, list, row, tag};
 use super::general::tab_column;
 use super::view::SettingsView;
-use crate::speech_model::{ComputeBadge, ModelButton, ModelRow, SpeechModels};
+use crate::action::Action;
+use crate::speech_model::{ComputeBadge, ModelButton, ModelRow, SpeechModels, delete_label};
 use skald_core::config::Language;
 use skald_ui::look::{self, focus_ring};
 use skald_ui::{Palette, with_alpha};
@@ -66,7 +67,8 @@ impl SettingsView {
     ) -> AnyElement {
         let colour = if model.greyed { p.faint } else { p.text };
         let marker = look::radio(model.selected, model.selectable && !model.greyed, p);
-        let action = model.button.map(|kind| {
+        let asking = model.deletable && self.asking_to_delete.as_deref() == Some(model.id.as_str());
+        let action = model.button.filter(|_| !asking).map(|kind| {
             let id = model.id.clone();
             let on_click = self.on_click(cx, move |view, _, cx| {
                 view.send(kind.action(&id), cx);
@@ -84,6 +86,9 @@ impl SettingsView {
             )
             .on_click(move |event, window, cx| on_click(event, window, cx))
         });
+        let delete = model
+            .deletable
+            .then(|| self.delete_buttons(index, &model.id, asking, p, cx));
         let choose = self.on_click(cx, move |view, _, cx| {
             if let Some(action) = SpeechModels::of(&view.model).choose(index) {
                 view.send(action, cx);
@@ -141,7 +146,76 @@ impl SettingsView {
                             .children(progress),
                     ),
             )
-            .children(action)
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .children(action)
+                    .children(delete),
+            )
+            .into_any_element()
+    }
+
+    /// «Slett», which turns into «Slett nå?» with «Avbryt» beside it and deletes only on that second click,
+    /// in place of the row's other button (D-117).
+    fn delete_buttons(
+        &self,
+        index: usize,
+        id: &str,
+        asking: bool,
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let say = self.model.config.language;
+        if !asking {
+            let id = id.to_owned();
+            let on_ask = self.on_click(cx, move |view, _, cx| {
+                view.asking_to_delete = Some(id.clone());
+                cx.notify();
+            });
+            return button(
+                ("delete-model", index),
+                delete_label(false, say),
+                Kind::Secondary,
+                p,
+            )
+            .on_click(move |event, window, cx| on_ask(event, window, cx))
+            .into_any_element();
+        }
+        let id = id.to_owned();
+        let on_delete = self.on_click(cx, move |view, _, cx| {
+            view.asking_to_delete = None;
+            view.send(Action::DeleteModel(id.clone()), cx);
+        });
+        let on_cancel = self.on_click(cx, |view, _, cx| {
+            view.asking_to_delete = None;
+            cx.notify();
+        });
+        div()
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            // The same id, so the focus stays on the button that asks.
+            .child(
+                button(
+                    ("delete-model", index),
+                    delete_label(true, say),
+                    Kind::Primary,
+                    p,
+                )
+                .on_click(move |event, window, cx| on_delete(event, window, cx)),
+            )
+            .child(
+                button(
+                    ("keep-model", index),
+                    say.pick("Avbryt", "Avbryt"),
+                    Kind::Secondary,
+                    p,
+                )
+                .on_click(move |event, window, cx| on_cancel(event, window, cx)),
+            )
             .into_any_element()
     }
 }

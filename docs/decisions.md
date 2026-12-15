@@ -5,6 +5,40 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-117 — A model is chosen once it is downloaded, and what a model has on disk can be deleted
+
+2026-12-15, Thomas (wanted to free the space a downloaded model takes, and what a stopped download left; found it
+odd that a model not downloaded could be chosen and then offered «Last ned og bruk»: its radio button should take
+no click until the model is here, and the user downloads first and chooses after); Claude (the question before
+deleting, which rows offer «Slett», keeping the model in use).
+
+**What.** In Talemodell's «Modell» a model's radio button takes a click only once the model is downloaded and
+checked; until then it is dimmed, and its row offers «Last ned», «Fortsett» or «Sjekk filen». «Last ned og bruk»,
+the row's «Må lastes ned først» and «… · brukes når den er klar», and the model the window held as wanted while its
+download ran are gone. Every row with something of its model on disk, a downloaded file, a stopped download, a file
+never checked or another file under the model's name, has «Slett». The first click asks «Slett nå?» with «Avbryt»,
+as «Tøm historikken» does, and the second deletes what Skald wrote in the model's folder, and the folder when
+nothing else is left in it; a file the user put there under another name stays. The terminal says «NB-ASR Bokfink
+er slettet fra maskinen.», or why it was not. The model the configuration names, or one being loaded, has no
+«Slett», nor has a model while it downloads, and the app refuses the action for them whatever the window showed.
+
+**Why.** Choosing a model that was not here did two things at once, and its row had to say both: that the choice
+waited, and that the download was for it. Downloading first and choosing after is one click more, but each click
+does one thing, and the radio group only ever names a model that can run. The models take from 0.74 to 3.1 GB
+each, and trying all five fills a small disk; the only way to get the space back was to find the models folder.
+The question comes first because a slip costs a download of gigabytes. The model in use stays because deleting it
+would leave the configuration naming a model that is not here, which the next start meets with the first run, and
+on Windows a file the engine holds open cannot be deleted.
+
+`skald` has no command to delete a model, as it has none to download one: both are work on the models folder, not
+a setting the window and the configuration share.
+
+Evidence: the tests in `crates/skald-settings/src/speech_model.rs` (only a downloaded model can be chosen; what
+can be deleted, and never the chosen model's), `crates/skald/src/screen.rs` and `say.rs`; what deleting takes and
+keeps was already tested in `crates/skald-models/src/status.rs`.
+
+**Changed:** [design.md](design.md) (Settings), [plan.md](plan.md).
+
 ## D-116 — Settings describes each model with the word errors, the time and the memory Skald measured
 
 2026-12-15, Thomas (the row's words were too plain; one or two sentences per model, with our own word errors,
@@ -1914,6 +1948,9 @@ well as NB-Whisper; only the line on where the file comes from is new. Evidence:
 folder that switched both ways through the file and the socket, fell back from a broken file, waited for a missing
 one and loaded it the moment it arrived. Changed: [design.md](design.md#settings) (Settings, First run, Command
 line), [plan.md](plan.md) M3 and Waiting on Thomas.
+
+Changed by D-117: a model not downloaded cannot be chosen in the settings window; it is downloaded first, and
+«Last ned og bruk» is gone.
 
 ## D-73 — A second of audio around the speech; no filters, no beam search
 

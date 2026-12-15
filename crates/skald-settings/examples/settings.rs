@@ -1,8 +1,8 @@
 //! Opens the settings window with sample data and prints each action it sends. The example applies
 //! them as the app would: a change goes into its configuration, «Last ned» runs a pretend download a
-//! tenth of the model a second, a model chosen while it is missing is switched to once its pretend
-//! download is done, «Bytt» corrects the history entry, and «Tøm historikken» empties it. Nothing is written to disk and nothing is
-//! fetched. Closing the window ends it.
+//! tenth of the model a second, «Slett» forgets what the model had on disk, «Bytt» corrects the history
+//! entry, and «Tøm historikken» empties it. Nothing is written to disk and nothing is fetched. Closing the
+//! window ends it.
 //!
 //! ```sh
 //! cargo run -p skald-settings --example settings
@@ -14,8 +14,9 @@
 //! nynorsk every three seconds, as the menu would. `--ready` starts with NB-Whisper Large downloaded, as
 //! after the first run, so only the other models, NB-Whisper Large Q5, NB-ASR Bokfink and Nordlyd 1.7B,
 //! offer «Last ned».
-//! `--want-bokfink` starts with NB-Whisper Large downloaded and NB-ASR Bokfink chosen while it is missing,
-//! so its row offers the download. `--terms` counts Kenningar as for a model given the words alone, as
+//! `--on-disk` starts with NB-Whisper Large and Nordlyd 1.7B downloaded and NB-ASR Bokfink stopped half
+//! way, so Nordlyd's and Bokfink's rows offer «Slett» and the missing Q5's radio button cannot be chosen
+//! (D-117). `--terms` counts Kenningar as for a model given the words alone, as
 //! Bokfink and Nordlyd are. `--size 0|3|5|10` keeps that many
 //! texts, and `--held` keeps none and holds one text that could not be inserted, as the app does until the
 //! next take. `--compute metal|vulkan|cpu|none` sets what the model computes on, which Talemodell's badge and
@@ -65,6 +66,7 @@ use skald_settings::{
 
 const WHISPER: &str = "nb-whisper-large";
 const BOKFINK: &str = "nb-asr-bokfink";
+const NORDLYD: &str = "nordlyd";
 const PROMPT_TOKENS: usize = 223;
 /// Microphones for `--microphones`, before numbered USB ones.
 const SAMPLE_MICROPHONES: [&str; 4] = [
@@ -90,9 +92,7 @@ fn main() {
     };
     let nynorsk = arguments.iter().any(|argument| argument == "--nynorsk");
     let switch = arguments.iter().any(|argument| argument == "--switch");
-    let want_bokfink = arguments
-        .iter()
-        .any(|argument| argument == "--want-bokfink");
+    let on_disk = arguments.iter().any(|argument| argument == "--on-disk");
     let ready = arguments.iter().any(|argument| argument == "--ready");
     let terms = arguments.iter().any(|argument| argument == "--terms");
     let size: Option<u32> = arguments
@@ -235,13 +235,21 @@ fn main() {
             }
             model.release_by_hand = model.new_release.is_some();
         }
-        if want_bokfink || ready {
+        if on_disk || ready {
             model
                 .models
                 .insert(WHISPER.to_owned(), ModelState::OnDisk(Status::Ready));
         }
-        if want_bokfink {
-            model.wanted_model = Some(BOKFINK.to_owned());
+        if on_disk {
+            model
+                .models
+                .insert(NORDLYD.to_owned(), ModelState::OnDisk(Status::Ready));
+            model.models.insert(
+                BOKFINK.to_owned(),
+                ModelState::OnDisk(Status::Partial {
+                    received: 425_000_000,
+                }),
+            );
         }
         if terms {
             model.tokens = model.tokens.map(|counter| counter.with_form(Form::Terms));
@@ -333,7 +341,12 @@ impl Example {
                 );
             }
             Action::DownloadModel(id) => self.download(id, cx),
-            Action::WantModel(id) => self.model.borrow_mut().wanted_model = Some(id),
+            Action::DeleteModel(id) => {
+                self.model
+                    .borrow_mut()
+                    .models
+                    .insert(id, ModelState::OnDisk(Status::Missing));
+            }
             Action::FreeMemory => leave_memory(&mut self.model.borrow_mut()),
             Action::LoadModel => {
                 self.model.borrow_mut().model_in_memory = ModelInMemory::Loading;
@@ -420,9 +433,7 @@ impl Example {
     /// Pretends to load the model chosen, which takes a second, as the app loads it in place of the other.
     fn switch_to(self: &Rc<Self>, id: String, cx: &mut App) {
         {
-            let mut model = self.model.borrow_mut();
-            model.wanted_model = None;
-            model.loading_model = Some(id);
+            self.model.borrow_mut().loading_model = Some(id);
         }
         let app = self.clone();
         cx.spawn(async move |cx| {
@@ -491,8 +502,7 @@ impl Example {
         .detach();
     }
 
-    /// Pretends to fetch the model, a tenth of it each second, then to check it, and switches to it when
-    /// it was chosen while missing.
+    /// Pretends to fetch the model, a tenth of it each second, then to check it.
     fn download(self: &Rc<Self>, id: String, cx: &mut App) {
         let size = skald_models::find(&id)
             .and_then(|model| model.file())
@@ -525,14 +535,7 @@ impl Example {
                     ModelState::Downloading { received }
                 };
                 app.model.borrow_mut().models.insert(id.clone(), state);
-                cx.update(|cx| {
-                    let wanted = app.model.borrow().wanted_model.as_deref() == Some(id.as_str());
-                    if done && wanted {
-                        println!("  {id} downloaded and checked; switching to it");
-                        app.act(Action::Change(Change::Model(id.clone())), cx);
-                    }
-                    app.show(cx);
-                });
+                cx.update(|cx| app.show(cx));
                 if done {
                     println!("  {id} downloaded and checked");
                     return;
@@ -645,7 +648,6 @@ fn sample() -> SettingsModel {
             }),
         )]
         .into(),
-        wanted_model: None,
         loading_model: None,
         model_in_memory: ModelInMemory::Loaded,
         memory: sample_memory(),

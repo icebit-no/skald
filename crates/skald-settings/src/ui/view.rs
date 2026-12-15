@@ -67,6 +67,8 @@ pub(crate) struct SettingsView {
     pub(super) copied: Option<i64>,
     /// «Tøm historikken» has been clicked once, so it asks «Tøm nå?».
     pub(super) asking_to_clear: bool,
+    /// The model whose «Slett» has been clicked once, by its id, so its row asks «Slett nå?».
+    pub(super) asking_to_delete: Option<String>,
 
     /// What Agenter shows: looked for again each time the tab is chosen and the window comes to the front
     /// on it, so a command run in a terminal meanwhile shows.
@@ -145,6 +147,7 @@ impl SettingsView {
             history_message: None,
             copied: None,
             asking_to_clear: false,
+            asking_to_delete: None,
             setup: Setup::find(),
             copied_command: None,
             skill_message: None,
@@ -166,6 +169,7 @@ impl SettingsView {
         }
         self.tab = tab;
         self.asking_to_clear = false;
+        self.asking_to_delete = None;
         if tab == Tab::Agents {
             self.skill_message = None;
             self.look_again(cx);

@@ -138,7 +138,6 @@ pub(crate) fn run(
                 printer,
                 tokens: Rc::default(),
                 downloading: HashMap::new(),
-                wanted_model: None,
                 release_schedule: Schedule::new(SystemTime::now()),
                 asking: None,
                 target,
@@ -339,9 +338,6 @@ struct Shell {
     tokens: Rc<RefCell<HashMap<String, usize>>>,
     /// The downloads running, by model id, with how to stop each and how much has arrived.
     downloading: HashMap<String, (Cancel, u64)>,
-    /// The model chosen in the settings window while it is not downloaded, which becomes the one in use
-    /// once its download is checked.
-    wanted_model: Option<String>,
     /// When GitHub is next asked for the newest release.
     release_schedule: Schedule,
     /// The check of GitHub under way, if one is.
@@ -1046,15 +1042,12 @@ impl Shell {
         match action {
             SettingsAction::Change(change) => self.change(&change, cx),
             SettingsAction::DownloadModel(id) => self.download(&id, cx),
-            SettingsAction::WantModel(id) => {
-                self.wanted_model = Some(id);
-                self.refresh_settings(cx);
-            }
             SettingsAction::StopDownload(id) => {
                 if let Some((cancel, _)) = self.downloading.get(&id) {
                     cancel.cancel();
                 }
             }
+            SettingsAction::DeleteModel(id) => self.delete_model(&id, cx),
             SettingsAction::FreeMemory => self.free_memory(),
             SettingsAction::LoadModel => self.load_model(),
             SettingsAction::PlaySounds(set) => Player::new(self.paths.sounds_dir()).preview(&set),
@@ -1105,12 +1098,6 @@ impl Shell {
 
     /// Writes the changes as one, as [`Shell::change`] writes one.
     fn change_all(&mut self, changes: &[Change], cx: &mut App) {
-        if changes
-            .iter()
-            .any(|change| matches!(change, Change::Model(_)))
-        {
-            self.wanted_model = None;
-        }
         let Some(linked) = &self.linked else {
             return;
         };
@@ -1147,8 +1134,7 @@ impl Shell {
             .map(|(id, (_, received))| (id.clone(), *received))
             .collect();
         let models = screen::model_states(&self.paths.models_dir(), &downloading);
-        self.screen
-            .settings(models, self.wanted_model.clone(), self.token_counter())
+        self.screen.settings(models, self.token_counter())
     }
 
     /// Counts with the loaded model's tokenizer, once per text, in the form the model is given Kenningar
@@ -1217,6 +1203,26 @@ impl Shell {
         self.refresh_settings(cx);
     }
 
+    /// «Slett»: deletes what is on disk of the model, downloaded or part of a download. The model the
+    /// configuration names or that is loading stays, and so does one downloading, whatever the window
+    /// last showed (D-117).
+    fn delete_model(&mut self, id: &str, cx: &mut App) {
+        let Some(model) = skald_models::find(id) else {
+            return;
+        };
+        if self.screen.uses_model(model.id) || self.downloading.contains_key(model.id) {
+            return;
+        }
+        match model.remove(&self.paths.models_dir()) {
+            Ok(()) => self.printer.say(Line::ModelDeleted(model.name)),
+            Err(error) => self.printer.say(Line::ModelNotDeleted {
+                model: model.name,
+                reason: error.to_string(),
+            }),
+        }
+        self.refresh_settings(cx);
+    }
+
     fn on_download(&mut self, download: Download, cx: &mut App) {
         let first_run = self
             .first_run
@@ -1242,10 +1248,6 @@ impl Shell {
                 }
                 let name = skald_models::find(model).map_or(model, |model| model.name);
                 match result {
-                    Ok(()) if self.wanted_model.as_deref() == Some(model) => {
-                        self.printer.say(Line::Downloaded(name));
-                        self.change(&Change::Model(model.to_owned()), cx);
-                    }
                     Ok(()) => self.printer.say(Line::Downloaded(name)),
                     Err(skald_models::Error::Cancelled) => {}
                     Err(error) => self.printer.say(Line::DownloadFailed {

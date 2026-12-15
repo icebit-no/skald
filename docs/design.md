@@ -432,14 +432,20 @@ and «1,1 GB» with «Last ned» beside it. Under the list one quiet line says w
 er fra Skalds egen test: 180 opptak på nynorsk, én stemme og tre mikrofoner, på en Mac med M4 Pro. På andre
 maskiner går det raskere eller saktere.», in nynorsk «Tala er frå Skald sin eigen test: 180 opptak på nynorsk, éi
 stemme og tre mikrofonar, på ein Mac med M4 Pro. På andre maskinar går det raskare eller seinare.» A download shows its
-progress with «Stopp», and «Fortsett» after a stop. Choosing a downloaded model switches to
-it while Skald runs: its row says «Lastes inn …» while Skald drops the model in use and loads it, a take made
-meanwhile waits for it, and nothing restarts. Choosing one that is not downloaded offers its download, «Må lastes
-ned først · 0,85 GB» with «Last ned og bruk»; the model in use stays chosen until that download is checked, the row
-says «Laster ned 0,43 av 0,85 GB · brukes når den er klar» meanwhile, and Skald switches then. `skald model use`
-and the file switch the same way. A model that will not load leaves the one before in use, and the setting goes
-back to it. In nynorsk the row says «Blir lasta inn …», «Må lastast ned først» and «… · blir brukt når han er
-klar».
+progress with «Stopp», and «Fortsett» after a stop. Only a model downloaded and checked can be chosen (D-117):
+until then its radio button is dimmed and takes no click, so a model is downloaded first and chosen after.
+Choosing a downloaded model switches to it while Skald runs: its row says «Lastes inn …» while Skald drops the
+model in use and loads it, a take made meanwhile waits for it, and nothing restarts. `skald model use` and the
+file switch the same way, and refuse a model that is not downloaded. A model that will not load leaves the one
+before in use, and the setting goes back to it. In nynorsk the row says «Blir lasta inn …».
+
+Every row with something of its model on disk, downloaded or stopped part way, has «Slett» at its end, to free the
+space (D-117): a downloaded model «Slett» alone, a stopped download «Fortsett» and «Slett», a file never checked
+«Sjekk filen» and «Slett». The first click turns it into «Slett nå?» with «Avbryt» beside it, in place of the
+row's other button, as «Tøm historikken» asks, and only the second deletes; the row then reads as a model not
+downloaded, with «Last ned», and the terminal says «NB-ASR Bokfink er slettet fra maskinen.» The model in use
+has no «Slett», nor has a model while it downloads: choose another model, or stop the download, first. In nynorsk
+it asks «Slett no?».
 
 A badge at the end of «Modell»'s heading says what the loaded model computes on, as information the user cannot
 set (D-83, D-91). The graphics card is good news, and the badge says so: «✓ Akselerert av skjermkortet», a

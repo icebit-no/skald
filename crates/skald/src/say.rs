@@ -761,6 +761,11 @@ fn write_timings(f: &mut fmt::Formatter<'_>, timings: &Timings) -> fmt::Result {
             dropped => write!(f, ", {dropped} deler kuttet foran")?,
         }
     }
+    match timings.dropped_segments {
+        0 => {}
+        1 => f.write_str(" · 1 segment etter talen tatt ut")?,
+        dropped => write!(f, " · {dropped} segmenter etter talen tatt ut")?,
+    }
     if let Some(ready) = timings.ready {
         write!(f, " · teksten klar {} etter slipp", duration(ready))?;
     }
@@ -1097,12 +1102,14 @@ mod tests {
             }),
             prompt_tokens: Some(213),
             prompt_dropped: 1,
+            dropped_segments: 1,
             ready: Some(Duration::from_millis(900)),
         };
         assert_eq!(
             Line::Timings(timings).to_string(),
             "  lyd 4,2 s · tale 3,1 s · VAD 12 ms · modell 820 ms (koder 300 ms, dekoder 480 ms) · \
-             Kenningar 213 tokens, 1 del kuttet foran · teksten klar 900 ms etter slipp"
+             Kenningar 213 tokens, 1 del kuttet foran · 1 segment etter talen tatt ut · \
+             teksten klar 900 ms etter slipp"
         );
     }
 

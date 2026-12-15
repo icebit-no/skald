@@ -5,6 +5,34 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-114 — NB-Whisper decodes with segment timestamps, and the segments after the speech are taken out
+
+2026-12-15, Thomas (noticed «Det er greitt.» at the end of his dictations; chose this fix over cutting the
+tail, before the numbers, and asked for it built once they held); Claude (the cause, the measurements, the rule).
+
+**What.** `Engine::take` asks NB-Whisper for its text in segments with their times. Whisper then decodes with
+timestamps instead of `<|notimestamps|>`, and starts each 30-second window where its last whole segment ended
+instead of 30 seconds on. Each segment that starts at or after the end of the last speech VAD found, in the audio
+the model was given, is taken out of the text before the silence gate's checks of the text. The second kept
+after the speech stays (D-73). The terminal's line for a take says how many segments were taken out. Bokfink and
+Nordlyd give no segments, and nothing changes for them. `skald bench` does the same by default; `no-segments`
+measures the engine as it was.
+
+**Why.** Without timestamps, the windows are fixed. A take whose speech ends in the last second of a window
+spills the kept second into a window of its own, which holds only room tone. NB-Whisper writes a closing phrase
+there, such as «Det er greitt.», «Det er fint.» or «Takk for invitasjonen!», and its no-speech probability
+stays near 0, so nothing stopped it. Short takes never open such a window, which is why measurements.md did not
+see it. On 35 takes of about 31 seconds joined from the nynorsk set ([research/tail.md](research/tail.md)), 13
+ended in such a phrase with F16 and 13 with Q5. With the segments after the speech taken out, none did. Word
+errors on those takes fell from 13.5 % to 10.7 % (F16) and from 15.0 % to 10.8 % (Q5). On the 180 short takes
+they held or fell a little. The segments taken out started 0.08 to 0.88 s after the speech, and every last
+segment kept started more than a second before its end. It costs about 15 % more model time on a 31-second take
+(0.3 s), and nothing measurable on a short one. Cutting the tail at the window's end also stopped the phrases.
+It was not chosen, because it covers only a window opened by the tail, and keeps the windows cut in the middle
+of a word. A shorter tail made the phrases rarer, 2 and 1 of 35 with 300 ms, but did not stop them.
+
+**Changed:** [design.md](design.md#silence) (Silence, Audio in), [plan.md](plan.md) M3.
+
 ## D-113 — «Kopier siste tekst» stands at the top level of the menu
 
 2026-12-15, Thomas (copies the newest text often, and it took three clicks: the menu, «Siste tekster», the text;

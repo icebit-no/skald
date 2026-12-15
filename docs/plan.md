@@ -83,6 +83,8 @@ The binary joins them.
       the menu and the overlay.
 - [x] How many texts the history keeps, none, 3, 5 or 10, in Historikk and with `skald config set
       history_size`; «Tøm historikken» and `skald history clear` (D-79).
+- [x] «Kopier siste tekst» at the top of the menu (D-113, Thomas, 2026-12-15): the newest text in one click, ⌘C
+      while the menu is open on a Mac, the text as its tooltip, greyed while there is none.
 - [x] The app: `skald` runs the overlay, the menu bar item and the settings window on GPUI, the dictation loop
       on a thread of its own and the socket beside them, `--terminal` without them; ⌃⌘X for a hands-free take;
       the overlay's messages for a text not inserted, a failed transcription and no microphone; the first-run

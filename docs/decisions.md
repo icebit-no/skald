@@ -5,6 +5,22 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-113 — «Kopier siste tekst» stands at the top level of the menu
+
+2026-12-15, Thomas (copies the newest text often, and it took three clicks: the menu, «Siste tekster», the text;
+asked for it one level up); Claude (the place, ⌘C, the tooltip).
+
+**What.** Under «Frigjør minnet», first in the group with «Mikrofon», «Siste tekster» and «Skriftspråk», the
+menu has «Kopier siste tekst», the same words in nynorsk. It copies the newest of «Siste tekster» whole, as
+choosing that text in the submenu does. Its tooltip is the text it copies, it is greyed while «Siste tekster» is
+empty, and on a Mac ⌘C chooses it while the menu is open.
+
+**Why.** The text wanted again is nearly always the newest: one that was not inserted, or one to put somewhere
+else as well. The entry's title does not show the text, so it keeps one width and one place as texts come, and
+the tooltip says what it copies. ⌘C is the key a Mac user copies with. It sends the same action as the submenu's
+entry, so the app does nothing new.
+Changed: [design.md](design.md) (History, Menu), [plan.md](plan.md).
+
 ## D-111 — The model leaves memory after an hour unused, or when the user says so, and the next take loads it
 
 2026-12-13, Thomas (saw Skald keep the model on his RTX 5080; asked to see how much it takes, to free it from

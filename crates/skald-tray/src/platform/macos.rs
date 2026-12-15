@@ -482,6 +482,7 @@ mod tests {
                 "",
                 "Frigjør minnet",
                 "",
+                "Kopier siste tekst",
                 "Mikrofon",
                 "Siste tekster",
                 "Skriftspråk",
@@ -495,9 +496,12 @@ mod tests {
         assert!(heading.isSectionHeader());
         let hint = menu.itemAtIndex(1).unwrap();
         assert!(!hint.isEnabled() && !hint.isSectionHeader());
-        let settings = menu.itemAtIndex(10).unwrap();
+        let newest = menu.itemAtIndex(6).unwrap();
+        assert!(newest.isEnabled());
+        assert_eq!(newest.keyEquivalent().to_string(), "c");
+        let settings = menu.itemAtIndex(11).unwrap();
         assert_eq!(settings.keyEquivalent().to_string(), ",");
-        let quit = menu.itemAtIndex(12).unwrap();
+        let quit = menu.itemAtIndex(13).unwrap();
         assert_eq!(quit.keyEquivalent().to_string(), "q");
 
         let microphones = submenu(&menu, "Mikrofon");
@@ -522,7 +526,7 @@ mod tests {
         let texts = submenu(&menu, "Siste tekster");
         let text = texts.itemAtIndex(0).unwrap();
         let first_connected = microphones.itemAtIndex(3).unwrap();
-        for item in [&nynorsk, &text, &first_connected, &quit] {
+        for item in [&nynorsk, &text, &newest, &first_connected, &quit] {
             // SAFETY: the target answers choose: with one menu item.
             let _: () = unsafe { msg_send![&*target, choose: &**item] };
         }
@@ -530,6 +534,7 @@ mod tests {
             *chosen.borrow(),
             [
                 Action::SetLanguage(Language::Nynorsk),
+                Action::CopyText("Hei, dette er en prøve.".to_owned()),
                 Action::CopyText("Hei, dette er en prøve.".to_owned()),
                 Action::UnpinMicrophone,
                 Action::Quit,

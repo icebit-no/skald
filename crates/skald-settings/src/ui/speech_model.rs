@@ -47,6 +47,7 @@ impl SettingsView {
                     .child(compute_badge(&models.compute, p)),
             )
             .child(list(p, rows))
+            .child(look::help(models.measurement, p))
             .children(models.compute.hint.clone().map(|hint| look::help(hint, p)));
         tab_column()
             .child(look::help(intro(say), p))
@@ -123,6 +124,14 @@ impl SettingsView {
                                     .child(div().text_color(colour).child(model.name.clone()))
                                     .when(model.beta, |name| name.child(tag("beta", p))),
                             )
+                            .when(!model.description.is_empty(), |text| {
+                                text.child(
+                                    div()
+                                        .text_size(px(SMALL_SIZE))
+                                        .text_color(colour)
+                                        .child(model.description.clone()),
+                                )
+                            })
                             .child(
                                 div()
                                     .text_size(px(SMALL_SIZE))

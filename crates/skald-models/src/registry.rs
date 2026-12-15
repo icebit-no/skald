@@ -21,6 +21,11 @@ pub struct Model {
     pub credit: &'static str,
     /// The same in nynorsk, for an interface in nynorsk (D-66).
     pub credit_nynorsk: &'static str,
+    /// How it did in Skald's own measurement, in one or two sentences under its name in Settings (D-116).
+    /// [`MEASUREMENT`] says once where the numbers come from.
+    pub description: &'static str,
+    /// The same in nynorsk.
+    pub description_nynorsk: &'static str,
     /// The model card, shown as a link; Skald never fetches it.
     pub card: &'static str,
 }
@@ -31,6 +36,17 @@ pub enum Availability {
     /// Greyed, and offered once its maker opens it to everyone.
     NotOpen,
 }
+
+/// Where the numbers in the descriptions come from, said once under the list: one run of the five models on
+/// the nynorsk set on 2026-12-15 (docs/research/pianissimo.md). Word errors are rounded to whole words per
+/// hundred, the time is for ten seconds of speech, and the memory is the GPU's while the model transcribes.
+pub const MEASUREMENT: &str = "Tallene er fra Skalds egen test: 180 opptak på nynorsk, én stemme og tre \
+                               mikrofoner, på en Mac med M4 Pro. På andre maskiner går det raskere eller \
+                               saktere.";
+/// The same in nynorsk.
+pub const MEASUREMENT_NYNORSK: &str = "Tala er frå Skald sin eigen test: 180 opptak på nynorsk, éi stemme og \
+                                       tre mikrofonar, på ein Mac med M4 Pro. På andre maskinar går det \
+                                       raskare eller seinare.";
 
 /// One file to download, pinned: a URL at a fixed revision, its size and its SHA-256.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,6 +126,8 @@ pub static MODELS: &[Model] = &[
         credit: "Laget av Nasjonalbiblioteket, videretrent fra Whisper large-v3 fra OpenAI.",
         credit_nynorsk: "Laga av Nasjonalbiblioteket, trena vidare frå Whisper large-v3 frå OpenAI.",
         card: "https://huggingface.co/NbAiLab/nb-whisper-large",
+        description: "Best på engelske lånord som «pushet». 13 av 100 ord feil, 1,5 sekunder per 10 sekunder tale, 3,7 GB minne.",
+        description_nynorsk: "Best på engelske lånord som «pusha». 13 av 100 ord feil, 1,5 sekund per 10 sekund tale, 3,7 GB minne.",
     },
     Model {
         id: "nb-whisper-large-q5",
@@ -132,6 +150,8 @@ pub static MODELS: &[Model] = &[
         credit: "Laget av Nasjonalbiblioteket, videretrent fra Whisper large-v3 fra OpenAI.",
         credit_nynorsk: "Laga av Nasjonalbiblioteket, trena vidare frå Whisper large-v3 frå OpenAI.",
         card: "https://huggingface.co/NbAiLab/nb-whisper-large",
+        description: "Samme modell i en mindre fil, og like god. 13 av 100 ord feil, 1,4 sekunder per 10 sekunder tale, 1,6 GB minne.",
+        description_nynorsk: "Same modell i ei mindre fil, og like god. 13 av 100 ord feil, 1,4 sekund per 10 sekund tale, 1,6 GB minne.",
     },
     Model {
         id: "nb-asr-bokfink",
@@ -155,6 +175,8 @@ pub static MODELS: &[Model] = &[
         credit: "Laget av NB-ASR-prosjektet ved Nasjonalbiblioteket, bygd på Qwen3-ASR fra Alibabas Qwen-team.",
         credit_nynorsk: "Laga av NB-ASR-prosjektet ved Nasjonalbiblioteket, bygd på Qwen3-ASR frå Qwen-teamet til Alibaba.",
         card: "https://huggingface.co/NbAiLab/nb-asr-qwen06b-bokfink02-beta",
+        description: "Rask og liten, men svak på engelske lånord. 11 av 100 ord feil, 0,3 sekunder per 10 sekunder tale, 1,0 GB minne.",
+        description_nynorsk: "Rask og liten, men svak på engelske lånord. 11 av 100 ord feil, 0,3 sekund per 10 sekund tale, 1,0 GB minne.",
     },
     Model {
         id: "nordlyd",
@@ -178,6 +200,8 @@ pub static MODELS: &[Model] = &[
         credit: "Laget av Nasjonalbiblioteket, bygd på Qwen3-ASR fra Alibabas Qwen-team. Forhåndsversjon fra desember 2026.",
         credit_nynorsk: "Laga av Nasjonalbiblioteket, bygd på Qwen3-ASR frå Qwen-teamet til Alibaba. Førehandsversjon frå desember 2026.",
         card: "https://huggingface.co/NbAiLab/nordlyd-asr-qwen17B-dec26preview",
+        description: "Best når du snakker langt fra mikrofonen. 9 av 100 ord feil, 0,6 sekunder per 10 sekunder tale, 2,4 GB minne.",
+        description_nynorsk: "Best når du snakkar langt frå mikrofonen. 9 av 100 ord feil, 0,6 sekund per 10 sekund tale, 2,4 GB minne.",
     },
     Model {
         id: "pianissimo",
@@ -200,6 +224,8 @@ pub static MODELS: &[Model] = &[
         credit: "Laget av Klang, videretrent fra Parakeet TDT 0.6B v3 fra NVIDIA.",
         credit_nynorsk: "Laga av Klang, trena vidare frå Parakeet TDT 0.6B v3 frå NVIDIA.",
         card: "https://huggingface.co/KlangAI/pianissimo-no",
+        description: "Raskest og minst, så den passer godt for eldre maskiner og svakere skjermkort. 9 av 100 ord feil, 0,1 sekunder per 10 sekunder tale, 0,7 GB minne.",
+        description_nynorsk: "Raskast og minst, så han passar godt for eldre maskinar og svakare skjermkort. 9 av 100 ord feil, 0,1 sekund per 10 sekund tale, 0,7 GB minne.",
     },
 ];
 
@@ -367,6 +393,27 @@ mod tests {
             assert!(is_lower_hex(&file.sha256, 64), "{}", file.sha256);
             assert!(file.size > 0);
         }
+    }
+
+    /// One or two sentences each, in both standards, with the word errors, the time and the memory the
+    /// measurement found.
+    #[test]
+    fn every_model_says_how_it_did_in_both_standards() {
+        for model in MODELS {
+            for text in [model.description, model.description_nynorsk] {
+                let sentences = text.matches(". ").count() + 1;
+                assert!(
+                    (1..=2).contains(&sentences) && text.ends_with('.'),
+                    "{text}"
+                );
+                assert!(text.contains(" av 100 ord"), "{text}");
+                assert!(text.contains("per 10 sekund"), "{text}");
+                assert!(text.contains(" GB minne"), "{text}");
+            }
+            skald_core::nynorsk_check::assert_nynorsk(model.description_nynorsk);
+            assert_ne!(model.description, model.description_nynorsk, "{}", model.id);
+        }
+        skald_core::nynorsk_check::assert_nynorsk(MEASUREMENT_NYNORSK);
     }
 
     /// The National Library's models under Apache 2.0, and Klang's under CC BY 4.0, each credited to its maker

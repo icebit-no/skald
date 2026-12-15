@@ -5,6 +5,44 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-116 — Settings describes each model with the word errors, the time and the memory Skald measured
+
+2026-12-15, Thomas (the row's words were too plain; one or two sentences per model, with our own word errors,
+the speed and the memory); Claude (the words, where they stand, the note under the list).
+
+**What.** Under each model's name in Talemodell's «Modell» stands one or two sentences, in the window's
+standard: what the model is best or weakest at, how many words of 100 it wrote wrong, how long it takes for ten
+seconds of speech and how much memory it takes. The quiet line under it gives the size and the state, «3,1 GB ·
+lastet ned», and no longer a word of its own. Under the list one line says where the numbers come from: «Tallene
+er fra Skalds egen test: 180 opptak på nynorsk, én stemme og tre mikrofoner, på en Mac med M4 Pro. På andre
+maskiner går det raskere eller saktere.» The sentences are the registry's, beside each model's credit, so a new
+model brings its own.
+
+| Model | Word errors | 10 s of speech | Memory |
+|---|---:|---:|---:|
+| NB-Whisper Large | 13 of 100 | 1.5 s | 3.7 GB |
+| NB-Whisper Large Q5 | 13 of 100 | 1.4 s | 1.6 GB |
+| NB-ASR Bokfink | 11 of 100 | 0.3 s | 1.0 GB |
+| Nordlyd 1.7B | 9 of 100 | 0.6 s | 2.4 GB |
+| Pianissimo | 9 of 100 | 0.1 s | 0.7 GB |
+
+From one run of the five on the nynorsk set ([research/pianissimo.md](research/pianissimo.md)). The memory is the
+GPU's while the model transcribes, which is what Talemodell's memory bar shows (D-111); the download size stays in
+the line under it. The first sentence says what sets the model apart, and the second gives the three numbers in
+the same order for every model, so the rows read as a table: «Best på engelske lånord som «pushet». 13 av 100 ord
+feil, 1,5 sekunder per 10 sekunder tale, 3,7 GB minne.» Bokfink is «svak på engelske lånord», Nordlyd «best når du
+snakker langt fra mikrofonen», and Pianissimo «raskest og minst, så den passer godt for eldre maskiner og svakere
+skjermkort» (Thomas). No weaker card was measured; the claim rests on its taking a fifth of NB-Whisper's memory and
+a sixteenth of its time.
+
+**Why.** «under halve minnet», «rask» and «best på avstand» said what set a model apart, but not how far, and a
+user choosing between five models wants the numbers. D-104 kept numbers out of the first run because one voice on
+one Mac reads as a promise. Here the note under the list says whose voice and which machine, once, and the
+measurement is Skald's own, the one place all five were run the same way. The first run keeps its short words:
+with five models, two sentences each push its download button below the window's edge.
+
+**Changed:** [design.md](design.md) (Settings).
+
 ## D-115 — Klang's Pianissimo is a beta beside Bokfink and Nordlyd, downloaded unchanged from Klang; NB-Whisper Large stays the default
 
 2026-12-15, Thomas (offer it as a choice, not as the default; check the licence); Claude (the measurements, the
@@ -40,6 +78,8 @@ National Library's.
 
 **Changed:** [design.md](design.md) (Settings, First run, Silence, Vocabulary and corrections),
 [research.md](research.md) (Models, Licences), [plan.md](plan.md) M3, `README.md`, the skill.
+
+Changed by D-116: in Settings the row gives its size and state, and a description under the name says how it did.
 
 ## D-114 — NB-Whisper decodes with segment timestamps, and the segments after the speech are taken out
 
@@ -1058,6 +1098,8 @@ transcribed a take with each; its resident memory was 3.6 GB with the F16 file a
 [research/nb-whisper-quant.md](research/nb-whisper-quant.md), [plan.md](plan.md) M3, `THIRD-PARTY-NOTICES`,
 `README.md`, packaging/skills/skald and the bug report template.
 
+Changed by D-116: «under halve minnet» gives way to a description with the memory each model takes.
+
 ## D-96 — The site is served by Cloudflare Pages, deployed from GitHub Actions
 
 2026-12-02, Thomas (Cloudflare Pages, not a self-hosted server and not GitHub Pages); Claude (the setup).
@@ -1137,6 +1179,8 @@ transcribed test-set takes with each: Nordlyd loaded in 107 to 408 ms, the proce
 twelve texts as the measured file did in research/nordlyd.md. Changed: [design.md](design.md) (Silence, Vocabulary and corrections, Settings, First run,
 Site), [research.md](research.md), [plan.md](plan.md) M3 and Waiting on Thomas, `THIRD-PARTY-NOTICES`,
 `README.md`, packaging/skills/skald and the bug report template.
+
+Changed by D-116: «best på avstand» opens Nordlyd's description in Settings.
 
 ## D-94 — Generelt scrolls when it does not fit; on Linux the hold key's lines fold behind «Vis linjene»
 
@@ -1778,6 +1822,8 @@ a shape that is meant rather than a block left at one side. Changed: [design.md]
 Sounds).
 
 D-105 opens the window 905 pt tall, so Om fits too while a release is known.
+
+Changed by D-116: the row's line gives the size and the state; what sets a model apart is its description.
 
 ## D-76 — Numbers, dates and abbreviations stay as the model writes them
 

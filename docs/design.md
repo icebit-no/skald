@@ -425,8 +425,8 @@ marked «beta», and Klang's Pianissimo marked «beta» (D-115). A model whose m
 would be listed greyed with «Ikke åpnet for alle ennå»; none is now. Under each model's name stand one or two
 sentences on how it did in Skald's own measurement (D-116): what it is best or weakest at, how many words of 100
 it wrote wrong, how long it takes for ten seconds of speech, and how much memory it takes. NB-Whisper Large's reads
-«Best på engelske lånord som «pushet» og «merget». 13 av 100 ord ble skrevet feil, og den bruker 1,5 sekunder på
-10 sekunder tale og 3,7 GB minne.» The sentences are the model registry's, in the window's standard. Under them a
+«Best på engelske lånord som «pushet». 13 av 100 ord feil, 1,5 sekunder per 10 sekunder tale, 3,7 GB minne.» The
+sentences are the model registry's, in the window's standard. Under them a
 quiet line starts with the model's size in gigabytes and says «lastet ned» once it is here: «3,1 GB · lastet ned»,
 and «1,1 GB» with «Last ned» beside it. Under the list one quiet line says where the numbers come from: «Tallene
 er fra Skalds egen test: 180 opptak på nynorsk, én stemme og tre mikrofoner, på en Mac med M4 Pro. På andre

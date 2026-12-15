@@ -28,9 +28,12 @@ model brings its own.
 
 From one run of the five on the nynorsk set ([research/pianissimo.md](research/pianissimo.md)). The memory is the
 GPU's while the model transcribes, which is what Talemodell's memory bar shows (D-111); the download size stays in
-the line under it. NB-Whisper is «best på engelske lånord», Bokfink «svak på engelske lånord», Nordlyd «best når
-du snakker langt fra mikrofonen», and Pianissimo «raskest og minst» with «like få feil som Nordlyd», since the
-two are level take by take.
+the line under it. The first sentence says what sets the model apart, and the second gives the three numbers in
+the same order for every model, so the rows read as a table: «Best på engelske lånord som «pushet». 13 av 100 ord
+feil, 1,5 sekunder per 10 sekunder tale, 3,7 GB minne.» Bokfink is «svak på engelske lånord», Nordlyd «best når du
+snakker langt fra mikrofonen», and Pianissimo «raskest og minst, så den passer godt for eldre maskiner og svakere
+skjermkort» (Thomas). No weaker card was measured; the claim rests on its taking a fifth of NB-Whisper's memory and
+a sixteenth of its time.
 
 **Why.** «under halve minnet», «rask» and «best på avstand» said what set a model apart, but not how far, and a
 user choosing between five models wants the numbers. D-104 kept numbers out of the first run because one voice on

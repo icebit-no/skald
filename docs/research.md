@@ -10,6 +10,7 @@ What was found before building, checked on 2026-11-27. Each section ends with wh
 | [NB-Whisper Medium](https://huggingface.co/NbAiLab/nb-whisper-medium) / [Small](https://huggingface.co/NbAiLab/nb-whisper-small) / [Base](https://huggingface.co/NbAiLab/nb-whisper-base) | Smaller sizes of the same | 7.2 / 8.3 / 11.5 on FLEURS | For machines without a GPU |
 | [NB-ASR Bokfink02](https://huggingface.co/NbAiLab/nb-asr-qwen06b-bokfink02-beta) | The National Library's newer model, October 2026: Qwen3-ASR 0.6 B with its own tokenizer. Bokmål (readable or verbatim), nynorsk, English. Keyword context. Trained with noise (phone, radio, Teams) and with noise-only audio that has empty targets | Not measured on the same benchmark. An earlier checkpoint: 2.6 on NST studio, 6.3 on NST from a distance | Choice, beta, after M1a |
 | [Nordlyd 1.7B](https://huggingface.co/NbAiLab/nordlyd-asr-qwen17B-dec26preview) / [0.6B](https://huggingface.co/NbAiLab/nordlyd-asr-qwen06B-dec26preview) | Next in the same family; the December 2026 preview, 1 December 2026. Qwen3-ASR 1.7 B and 0.6 B with NbAiLab's tokenizer. Bokmål, nynorsk, English; an experimental mode that keeps English passages English. Gated with manual approval | On Thomas's nynorsk set, Q8_0: 8.8 (1.7B) and 13.4 (0.6B), against 12.8 for NB-Whisper Large and 10.8 for Bokfink ([nordlyd.md](research/nordlyd.md)) | 1.7B: choice, beta, as Q8_0 hosted by Skald (D-95); 0.6B: no |
+| [Pianissimo](https://huggingface.co/KlangAI/pianissimo-no) | Klang's, 2 December 2026: NVIDIA's Parakeet TDT 0.6B v3 trained further on Norwegian, with a language prompt for bokmål or nynorsk. CC BY 4.0, with Klang's own GGUF files for transcribe.cpp | On Thomas's nynorsk set, Q8_0: 8.5, against 8.8 for Nordlyd 1.7B and 13.0 for NB-Whisper Large, at 9 ms per second of audio ([pianissimo.md](research/pianissimo.md)) | Choice, beta, Klang's Q8_0 unchanged (D-115) |
 | [Whisper large-v3](https://huggingface.co/openai/whisper-large-v3) | OpenAI's multilingual original | 6.8 on NST, 10.4 on FLEURS | No |
 | [Whisper small](https://huggingface.co/openai/whisper-small) | OpenAI | 29.6 on FLEURS | No |
 | [BuzzASR norwegian](https://huggingface.co/BuzzASR/norwegian) | Another Whisper large-v3 fine-tune, MIT, 2026 | 8.4 on FLEURS (its own measurement) | No |
@@ -19,7 +20,7 @@ What was found before building, checked on 2026-11-27. Each section ends with wh
 The NB-Whisper and OpenAI figures on FLEURS and NST come from the National Library's paper
 ([arXiv 2402.01917](https://arxiv.org/abs/2402.01917)), measured the same way for every model. Bokfink's
 figures come from its model card, on its own test sets. NVIDIA's Parakeet and Canary, Alibaba's plain
-Qwen3-ASR, Cohere Transcribe and Voxtral do not support Norwegian.
+Qwen3-ASR, Cohere Transcribe and Voxtral do not support Norwegian; Pianissimo is a Parakeet trained further to.
 
 Bokfink is published for Python: `qwen-asr`, Transformers or vLLM, with CUDA, which means an NVIDIA GPU and
 several gigabytes of tools, and nothing for the Mac's GPU. Skald converts it once to GGUF and runs it in
@@ -27,7 +28,8 @@ transcribe.cpp like NB-Whisper; Python is needed only for the conversion and for
 National Library's script (M1a).
 
 **For Skald:** NB-Whisper Large by default; Bokfink after M1a, marked beta; the engine behind one interface so
-Nordlyd can follow, which it did: Nordlyd 1.7B is a beta beside Bokfink (D-95).
+Nordlyd can follow, which it did: Nordlyd 1.7B is a beta beside Bokfink (D-95), and Klang's Pianissimo a beta
+beside both (D-115).
 
 ## Licences
 
@@ -38,6 +40,9 @@ Nordlyd can follow, which it did: Nordlyd 1.7B is a beta beside Bokfink (D-95).
   About tab and on the site. A model we convert and host ourselves (Bokfink and Nordlyd 1.7B as GGUF) carries
   the licence text, the attribution and a note that it was converted; Nordlyd's also the attribution its card
   asks for and the card's caveats on the preview.
+- Pianissimo, its GGUF files and NVIDIA's Parakeet v3 under it are CC BY 4.0: any use, with credit, a link to the
+  licence and no implied endorsement, and no condition on Skald's licence. Skald downloads Klang's own file
+  unchanged and credits Klang and NVIDIA in Om, the first run and `THIRD-PARTY-NOTICES` (D-115).
 - whisper.cpp, OpenAI Whisper, transcribe.cpp and its Rust crates are MIT; transcribe-rs and Handy are MIT;
   whisper-rs is Unlicense. Silero VAD is MIT. Their notices go in `THIRD-PARTY-NOTICES`.
 - VoiceInk and FluidVoice (GPL-3) and Whispering, Voquill and VoiceTypr (AGPL-3) can be read but not copied

@@ -64,10 +64,11 @@ pub fn locked_note(say: Language) -> &'static str {
 }
 
 /// A plain word for how fast a model is and one for how well it hears, from Skald's own measurement of
-/// all four on the same nynorsk set (docs/research/nordlyd.md, nb-whisper-quant.md). The milliseconds per
-/// second of speech are an M4 Pro's graphics card's and hold for no other machine, so only their order is
-/// said. No processor has been measured; the order is the one to expect there too, since Bokfink is the
-/// smallest model and NB-Whisper works through a whole 30-second window for every take. The word for how
+/// all five on the same nynorsk set (docs/research/nordlyd.md, nb-whisper-quant.md, pianissimo.md). The
+/// milliseconds per second of speech are an M4 Pro's graphics card's and hold for no other machine, so only
+/// their order is said. No processor has been measured; the order is the one to expect there too, since
+/// Pianissimo and Bokfink are the smallest models and NB-Whisper works through a whole 30-second window for
+/// every take. The word for how
 /// a model hears claims no more than Settings and the decisions do (D-95, D-97). Word errors depend on the
 /// voice, not the machine, so they are said as words too: a number from one person's set would read as a
 /// promise.
@@ -85,13 +86,18 @@ fn traits(id: &str, say: Language) -> (Option<&'static str>, Option<&'static str
         ),
         // 29 ms, five times faster than NB-Whisper Large, with fewer word errors on the set (10.8 %).
         "nb-asr-bokfink" => (
-            Some(say.pick("raskest", "raskast")),
+            Some(say.pick("rask", "rask")),
             Some(say.pick("hører godt", "høyrer godt")),
         ),
         // 56 ms; 12.2 % word errors at about 1 m against 22.2 % for NB-Whisper Large (D-95).
         "nordlyd" => (
             Some(say.pick("rask", "rask")),
             Some(say.pick("best på avstand", "best på avstand")),
+        ),
+        // 18 ms, and 8.5 % word errors on the set (docs/research/pianissimo.md, D-115).
+        "pianissimo" => (
+            Some(say.pick("raskest", "raskast")),
+            Some(say.pick("hører godt", "høyrer godt")),
         ),
         _ => (None, None),
     }
@@ -133,18 +139,14 @@ mod tests {
                     false,
                     "1,1 GB · tar lengst tid · hører like godt"
                 ),
-                (
-                    "NB-ASR Bokfink",
-                    true,
-                    false,
-                    "0,85 GB · raskest · hører godt"
-                ),
+                ("NB-ASR Bokfink", true, false, "0,85 GB · rask · hører godt"),
                 (
                     "Nordlyd 1.7B",
                     true,
                     false,
                     "2,2 GB · rask · best på avstand"
                 ),
+                ("Pianissimo", true, false, "0,74 GB · raskest · hører godt"),
             ]
         );
         assert!(rows.iter().all(|row| row.enabled));
@@ -155,7 +157,7 @@ mod tests {
         let mut first = model("nb-asr-bokfink", Status::Ready);
         first.language = Language::Nynorsk;
         let rows = rows(&first);
-        assert_eq!(rows[2].line, "0,85 GB · lasta ned · raskast · høyrer godt");
+        assert_eq!(rows[2].line, "0,85 GB · lasta ned · rask · høyrer godt");
         assert!(rows[2].selected);
         assert_eq!(
             rows[0].line,

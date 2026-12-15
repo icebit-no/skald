@@ -179,6 +179,28 @@ pub static MODELS: &[Model] = &[
         credit_nynorsk: "Laga av Nasjonalbiblioteket, bygd på Qwen3-ASR frå Qwen-teamet til Alibaba. Førehandsversjon frå desember 2026.",
         card: "https://huggingface.co/NbAiLab/nordlyd-asr-qwen17B-dec26preview",
     },
+    Model {
+        id: "pianissimo",
+        name: "Pianissimo",
+        beta: true,
+        // Klang publishes its own GGUF files for transcribe.cpp, so the file comes unchanged from Klang's
+        // repository, the Q8_0 its card recommends (docs/research/pianissimo.md, D-115). The size and SHA-256
+        // are the repository's LFS record for the file, and match the file the measurements ran.
+        availability: Availability::Download(ModelFile {
+            name: Cow::Borrowed("pianissimo-no-Q8_0.gguf"),
+            url: Cow::Borrowed(
+                "https://huggingface.co/KlangAI/pianissimo-no-gguf/resolve/5ed9d63ae367a4e9d8e0136452d63882c1bbecf8/pianissimo-no-Q8_0.gguf",
+            ),
+            sha256: Cow::Borrowed(
+                "e33a1bf0a7d833e8abb83e734437962f9e8799785f1d4f7af8dc1bd86cb12f66",
+            ),
+            size: 744_256_224,
+        }),
+        licence: "CC-BY-4.0",
+        credit: "Laget av Klang, videretrent fra Parakeet TDT 0.6B v3 fra NVIDIA.",
+        credit_nynorsk: "Laga av Klang, trena vidare frå Parakeet TDT 0.6B v3 frå NVIDIA.",
+        card: "https://huggingface.co/KlangAI/pianissimo-no",
+    },
 ];
 
 pub fn find(id: &str) -> Option<&'static Model> {
@@ -260,6 +282,28 @@ mod tests {
     }
 
     #[test]
+    fn pianissimo_is_a_beta_downloaded_unchanged_from_klang() {
+        let pianissimo = find("pianissimo").unwrap();
+        assert!(pianissimo.beta);
+        assert_eq!(pianissimo.licence, "CC-BY-4.0");
+        let file = pianissimo.file().expect("Pianissimo can be downloaded");
+        assert_eq!(file.name, "pianissimo-no-Q8_0.gguf");
+        assert_eq!(file.size, 744_256_224);
+        assert_eq!(
+            file.sha256, "e33a1bf0a7d833e8abb83e734437962f9e8799785f1d4f7af8dc1bd86cb12f66",
+            "the file docs/research/pianissimo.md measured"
+        );
+        assert_eq!(
+            file.home(),
+            "https://huggingface.co/KlangAI/pianissimo-no-gguf"
+        );
+        assert_eq!(
+            pianissimo.card,
+            "https://huggingface.co/KlangAI/pianissimo-no"
+        );
+    }
+
+    #[test]
     fn only_nb_whisper_large_s_two_files_are_not_betas() {
         let offered: Vec<&str> = MODELS
             .iter()
@@ -325,16 +369,19 @@ mod tests {
         }
     }
 
+    /// The National Library's models under Apache 2.0, and Klang's under CC BY 4.0, each credited to its maker
+    /// in both standards.
     #[test]
-    fn every_model_credits_the_national_library() {
+    fn every_model_credits_its_maker() {
         for model in MODELS {
-            assert!(model.credit.contains("Nasjonalbiblioteket"), "{}", model.id);
-            assert!(
-                model.credit_nynorsk.contains("Nasjonalbiblioteket"),
-                "{}",
-                model.id
-            );
-            assert_eq!(model.licence, "Apache-2.0");
+            let (maker, licence) = if model.card.starts_with("https://huggingface.co/NbAiLab/") {
+                ("Nasjonalbiblioteket", "Apache-2.0")
+            } else {
+                ("Klang", "CC-BY-4.0")
+            };
+            assert!(model.credit.contains(maker), "{}", model.id);
+            assert!(model.credit_nynorsk.contains(maker), "{}", model.id);
+            assert_eq!(model.licence, licence, "{}", model.id);
         }
     }
 

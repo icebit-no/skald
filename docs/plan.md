@@ -162,6 +162,13 @@ Design: [Audio in](design.md#audio-in).
       2026-12-15): found to be a 30-second window holding only the second kept after the speech, measured on the
       nynorsk set and on long takes joined from it ([tail.md](research/tail.md)), and stopped by decoding with
       segment timestamps and taking out the segments that start after the speech (D-114).
+- [x] Klang's Pianissimo for Norwegian (Parakeet 0.6B, CC BY 4.0) measured on the nynorsk set against the four
+      models Skald offers: word errors, borrowed words, speed, memory, silence, Kenningar
+      ([pianissimo.md](research/pianissimo.md)). It makes the fewest word errors (8.5 %, level with Nordlyd) at
+      9 ms per second of audio and 0.70 GB.
+- [x] Pianissimo in the model choice, marked beta: Klang's own Q8_0 from `KlangAI/pianissimo-no-gguf`, unchanged,
+      with what D-74 built for Bokfink; the engine loads Parakeet models and counts their terms in words; Klang
+      and NVIDIA credited with the licence; NB-Whisper Large stays the default (D-115).
 
 ## M4 Windows
 

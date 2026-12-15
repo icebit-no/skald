@@ -5,12 +5,14 @@
 //! SKALD_TEST_VAD=~/models/silero-vad-v6.2-F32.gguf \
 //! SKALD_TEST_BOKFINK=~/models/nb-asr-bokfink02-BF16.gguf \
 //! SKALD_TEST_NORDLYD=~/models/nordlyd-asr-qwen17b-dec26preview-Q8_0.gguf \
+//! SKALD_TEST_PIANISSIMO=~/models/pianissimo-no-Q8_0.gguf \
 //! SKALD_TEST_CLIPS=~/skald-clips SKALD_TEST_TAKES=~/skald-takes \
 //!     cargo test -p skald-engine -- --ignored
 //! ```
 //!
 //! The model files are those of docs/research/engine-check.md («What was run»), Bokfink's GGUF that of
-//! docs/research/bokfink-gguf.md, BF16 or Q8_0, and Nordlyd's that of docs/research/nordlyd.md. The clips
+//! docs/research/bokfink-gguf.md, BF16 or Q8_0, Nordlyd's that of docs/research/nordlyd.md, and Pianissimo's
+//! Klang's own Q8_0 of docs/research/pianissimo.md. The clips
 //! come from
 //! `research/clips/fetch.py --out $SKALD_TEST_CLIPS`, the takes from
 //! `research/engine-check/make_clips.py vocab --out $SKALD_TEST_TAKES` and
@@ -362,40 +364,52 @@ fn a_long_take_keeps_its_text_with_a_full_ordskatt() {
 #[test]
 #[ignore = "needs the models; see the top of the file"]
 fn bokfink_writes_bokmal_or_nynorsk_as_asked() {
-    writes_bokmal_or_nynorsk_as_asked("SKALD_TEST_BOKFINK");
+    writes_bokmal_or_nynorsk_as_asked("SKALD_TEST_BOKFINK", QWEN_TEXTS);
 }
 
 /// Nordlyd takes Bokfink's prefixes and writes the same text for this clip (docs/research/nordlyd.md).
 #[test]
 #[ignore = "needs the models; see the top of the file"]
 fn nordlyd_writes_bokmal_or_nynorsk_as_asked() {
-    writes_bokmal_or_nynorsk_as_asked("SKALD_TEST_NORDLYD");
+    writes_bokmal_or_nynorsk_as_asked("SKALD_TEST_NORDLYD", QWEN_TEXTS);
 }
 
-/// A Qwen3-ASR model, Bokfink or Nordlyd, in the file the environment variable `model` names.
-fn qwen(model: &str) -> (MutexGuard<'static, ()>, Transcriber) {
+/// Pianissimo is told the standard by its language prompt's row, and writes the more conservative nynorsk
+/// form, «Om» for «Viss» (docs/research/pianissimo.md).
+#[test]
+#[ignore = "needs the models; see the top of the file"]
+fn pianissimo_writes_bokmal_or_nynorsk_as_asked() {
+    writes_bokmal_or_nynorsk_as_asked(
+        "SKALD_TEST_PIANISSIMO",
+        [
+            "Hvis du allerede kan et romansk språk, vil det være lettere for deg å lære portugisisk.",
+            "Om du allereie kan eit romansk språk, vil det vere lettare for deg å lære portugisisk.",
+        ],
+    );
+}
+
+/// What Bokfink and Nordlyd write for FLEURS clip 1994, in bokmål and in nynorsk.
+const QWEN_TEXTS: [&str; 2] = [
+    "Hvis du allerede kan et romansk språk, vil det være lettere for deg å lære portugisisk.",
+    "Viss du allereie kan eit romansk språk, vil det vera lettare for deg å læra portugisisk.",
+];
+
+/// A model of a family that takes terms, Bokfink, Nordlyd or Pianissimo, in the file the environment
+/// variable `model` names.
+fn terms_model(model: &str) -> (MutexGuard<'static, ()>, Transcriber) {
     let guard = gpu();
     let transcriber =
         Transcriber::load(&env_path(model)).unwrap_or_else(|e| panic!("load {model}: {e}"));
     (guard, transcriber)
 }
 
-fn writes_bokmal_or_nynorsk_as_asked(model: &str) {
-    let (_gpu, mut transcriber) = qwen(model);
+fn writes_bokmal_or_nynorsk_as_asked(model: &str, [bokmal, nynorsk]: [&str; 2]) {
+    let (_gpu, mut transcriber) = terms_model(model);
     let samples = read_wav(&env_path("SKALD_TEST_CLIPS").join("fleurs-nb-1994.wav"));
     let mut vocabulary = Vocabulary::default();
     vocabulary.sentence = "Vi merget pull-requesten i går.".into();
     let prompt = vocabulary.prompt();
-    for (language, text) in [
-        (
-            Language::Bokmal,
-            "Hvis du allerede kan et romansk språk, vil det være lettere for deg å lære portugisisk.",
-        ),
-        (
-            Language::Nynorsk,
-            "Viss du allereie kan eit romansk språk, vil det vera lettare for deg å læra portugisisk.",
-        ),
-    ] {
+    for (language, text) in [(Language::Bokmal, bokmal), (Language::Nynorsk, nynorsk)] {
         let options = TakeOptions {
             language,
             prompt: &prompt,
@@ -428,8 +442,33 @@ fn nordlyd_is_given_the_words_as_terms_the_most_important_first() {
     is_given_the_words_as_terms_the_most_important_first("SKALD_TEST_NORDLYD");
 }
 
+/// Pianissimo gets the words as terms its decoder is drawn towards, counted in words, since transcribe.cpp
+/// gives no token count for a Parakeet model. They change nothing in this clip: its «mosaurer» stays.
+#[test]
+#[ignore = "needs the models; see the top of the file"]
+fn pianissimo_is_given_the_words_as_terms_counted_in_words() {
+    let (_gpu, mut transcriber) = terms_model("SKALD_TEST_PIANISSIMO");
+    assert_eq!(transcriber.form(), Form::Terms);
+    let samples = read_wav(&env_path("SKALD_TEST_CLIPS").join("fleurs-nb-1970.wav"));
+    let mut vocabulary = Vocabulary::default();
+    vocabulary.sentence = "Vi merget pull-requesten i går.".into();
+    for word in ["Tromsø", "Ola Nordmann", "mosasaurer"] {
+        vocabulary.add_word(word);
+    }
+    let prompt = vocabulary.prompt();
+    let transcript = transcriber.transcribe(&samples, &options(&prompt)).unwrap();
+    assert_eq!(transcript.prompt.text, "mosasaurer Ola Nordmann Tromsø");
+    assert_eq!(transcript.prompt.dropped, 0);
+    assert_eq!(transcript.prompt.tokens, 4);
+    assert!(
+        transcript.text.contains("Kostholdet"),
+        "{}",
+        transcript.text
+    );
+}
+
 fn is_given_the_words_as_terms_the_most_important_first(model: &str) {
-    let (_gpu, mut transcriber) = qwen(model);
+    let (_gpu, mut transcriber) = terms_model(model);
     assert_eq!(transcriber.form(), Form::Terms);
     let samples = read_wav(&env_path("SKALD_TEST_CLIPS").join("fleurs-nb-1970.wav"));
     let mut vocabulary = Vocabulary::default();
@@ -473,8 +512,15 @@ fn nordlyds_texts_for_silence_are_silence_to_the_gate() {
     texts_for_silence_are_silence_to_the_gate("SKALD_TEST_NORDLYD");
 }
 
+/// Pianissimo wrote nothing for digital silence in either standard (docs/research/pianissimo.md).
+#[test]
+#[ignore = "needs the models; see the top of the file"]
+fn pianissimos_texts_for_silence_are_silence_to_the_gate() {
+    texts_for_silence_are_silence_to_the_gate("SKALD_TEST_PIANISSIMO");
+}
+
 fn texts_for_silence_are_silence_to_the_gate(model: &str) {
-    let (_gpu, mut transcriber) = qwen(model);
+    let (_gpu, mut transcriber) = terms_model(model);
     let silence = vec![0.0; 5 * 16_000];
     let little = std::time::Duration::from_millis(300);
     let mut vocabulary = Vocabulary::default();

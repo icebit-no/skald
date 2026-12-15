@@ -555,6 +555,9 @@ class Model:
     card: str
     credit: str
     availability: str
+    # How the licence is named under the model: the Apache License's text is printed once in this file, and
+    # Creative Commons asks for its name and a link to it.
+    licence: str = "Apache License 2.0."
 
 
 # The attribution each model card asks for (docs/research.md, Licences). Every model in Skald's model choice is
@@ -602,6 +605,19 @@ MODELS = (
         "published there under the Apache License 2.0, with the licence text and this attribution, and is not an "
         "official release of the National Library, which calls this release a preview, intended primarily for "
         "research, experimentation and evaluation.",
+    ),
+    Model(
+        "Pianissimo (beta)",
+        "https://huggingface.co/KlangAI/pianissimo-no",
+        "Klang Pianissimo for Norwegian, by Klang (https://klang.ai). Trained further from NVIDIA's Parakeet TDT "
+        "0.6B v3 (https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), which NVIDIA also publishes under CC BY "
+        "4.0.",
+        "Offered in Skald's model choice as a beta. When the user asks for it, Skald downloads "
+        "pianissimo-no-Q8_0.gguf, Klang's own GGUF file of the model, unchanged from "
+        "https://huggingface.co/KlangAI/pianissimo-no-gguf, at a pinned revision whose SHA-256 it checks. Klang "
+        "neither made nor endorses Skald.",
+        "Creative Commons Attribution 4.0 International (CC BY 4.0): "
+        "https://creativecommons.org/licenses/by/4.0/",
     ),
 )
 
@@ -747,14 +763,16 @@ def render():
 
     out += heading(1, sections[0])
     out += prose(
-        "Skald's speech models are made by the National Library of Norway (Nasjonalbiblioteket) and published "
-        "under the Apache License 2.0. Skald does not include them: it downloads a model from Hugging Face when "
-        "the user asks for it, from the National Library's own repository or, where the National Library "
-        "publishes no file Skald can run, from a conversion of its weights named under the model."
+        "Skald does not include its speech models: it downloads a model from Hugging Face when the user asks "
+        "for it, from its maker's own repository or, where the maker publishes no file Skald can run, from a "
+        "conversion of its weights named under the model. NB-Whisper, NB-ASR Bokfink and Nordlyd are made by "
+        "the National Library of Norway (Nasjonalbiblioteket) and published under the Apache License 2.0; "
+        "Pianissimo is made by Klang and published under the Creative Commons Attribution 4.0 International "
+        "licence."
     )
     for model in MODELS:
         out += [model.name] + prose(model.credit, indent="  ")[:-1]
-        out += [f"  {model.card}", "  Apache License 2.0."] + prose(model.availability, indent="  ")
+        out += [f"  {model.card}"] + prose(model.licence, indent="  ")[:-1] + prose(model.availability, indent="  ")
     if "Apache-2.0" in elsewhere:
         out += [f"The text of the Apache License 2.0 is in section {elsewhere['Apache-2.0']}.", ""]
     else:

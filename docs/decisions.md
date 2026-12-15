@@ -5,6 +5,42 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-115 — Klang's Pianissimo is a beta beside Bokfink and Nordlyd, downloaded unchanged from Klang; NB-Whisper Large stays the default
+
+2026-12-15, Thomas (offer it as a choice, not as the default; check the licence); Claude (the measurements, the
+licence, how).
+
+**What.** Pianissimo, Klang's Parakeet model for Norwegian, joins «Modell» as «Pianissimo» marked beta, after
+Nordlyd. Skald downloads Klang's own `pianissimo-no-Q8_0.gguf` from
+[KlangAI/pianissimo-no-gguf](https://huggingface.co/KlangAI/pianissimo-no-gguf), pinned at commit
+`5ed9d63ae367a4e9d8e0136452d63882c1bbecf8`: 744 256 224 bytes, SHA-256
+`e33a1bf0a7d833e8abb83e734437962f9e8799785f1d4f7af8dc1bd86cb12f66`, the file
+[research/pianissimo.md](research/pianissimo.md) measured. Everything D-74 built for Bokfink holds for it:
+choosing it downloads it, `skald model use` and MCP's `model_use` switch to it once it is here, and the first run
+offers it. Its row reads «0,74 GB · raskest og minst», and Bokfink's «raskest» becomes «rask». The engine loads a
+Parakeet model as a third family: the language is the GGUF's `nb` or `nn`, Kenningar's words go in as terms its
+decoder is drawn towards, and they are counted in words, since transcribe.cpp gives no token count for it. Bokfink
+stays.
+
+**Why.** On the nynorsk set it made the fewest word errors of the five, 8.5 % against 8.8 % for Nordlyd, 10.8 % for
+Bokfink and 13.0 % for NB-Whisper Large, and it is level with Nordlyd take by take. It is also the smallest and by
+far the fastest: 9 ms per second of audio against 29 for Bokfink and 146 for NB-Whisper Large, and 0.70 GB of the
+GPU's memory against 3.69 GB. At about 1 m it is behind Nordlyd (14.3 % against 12.2 %), so Nordlyd keeps «best på
+avstand». NB-Whisper Large stays the default: Pianissimo is new, measured on one voice in nynorsk, writes a more
+conservative nynorsk («Om» for «Viss»), and Kenningar's words did not help it. Bokfink is no longer ahead of it on
+anything measured, but stays until it has been asked whether anyone uses it, since a model taken out of the list
+leaves its users' configuration naming a model Skald no longer offers.
+
+**The licence.** The model, its GGUF repository and NVIDIA's Parakeet v3 under it are CC BY 4.0 and not gated. It
+allows any use, asks for credit, a link to the licence and no implied endorsement, and puts no condition on Skald's
+own licence. Skald downloads Klang's file unchanged and hosts nothing. Om and the first run credit «Klang» and
+NVIDIA's Parakeet from the registry, with the licence as `CC-BY-4.0`; `THIRD-PARTY-NOTICES` names the licence with
+its link and says that Klang neither made nor endorses Skald. Its opening no longer says that every model is the
+National Library's.
+
+**Changed:** [design.md](design.md) (Settings, First run, Silence, Vocabulary and corrections),
+[research.md](research.md) (Models, Licences), [plan.md](plan.md) M3, `README.md`, the skill.
+
 ## D-114 — NB-Whisper decodes with segment timestamps, and the segments after the speech are taken out
 
 2026-12-15, Thomas (noticed «Det er greitt.» at the end of his dictations; chose this fix over cutting the

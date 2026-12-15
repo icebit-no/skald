@@ -81,6 +81,7 @@ impl TrayModel {
             Entry::Separator,
             Entry::Choice(self.memory_choice()),
             Entry::Separator,
+            Entry::Choice(self.newest_text_choice()),
             Entry::Submenu {
                 title: say.pick("Mikrofon", "Mikrofon").to_owned(),
                 entries: self.microphone_entries(),
@@ -217,6 +218,22 @@ impl TrayModel {
             )
         }));
         entries
+    }
+
+    /// «Kopier siste tekst»: the newest of «Siste tekster» in one click from the top of the menu, shown whole as
+    /// its tooltip, and greyed while there is none.
+    fn newest_text_choice(&self) -> Choice {
+        let newest = self.latest_texts.first();
+        Choice {
+            enabled: newest.is_some(),
+            tooltip: newest.cloned(),
+            shortcut: Some('c'),
+            ..Choice::new(
+                self.language
+                    .pick("Kopier siste tekst", "Kopier siste tekst"),
+                Action::CopyText(newest.cloned().unwrap_or_default()),
+            )
+        }
     }
 
     fn text_entries(&self) -> Vec<Entry> {
@@ -357,6 +374,11 @@ mod tests {
                 ..choice("Frigjør minnet", Action::FreeMemory)
             }),
             Entry::Separator,
+            Entry::Choice(Choice {
+                enabled: false,
+                shortcut: Some('c'),
+                ..choice("Kopier siste tekst", Action::CopyText(String::new()))
+            }),
             Entry::Submenu {
                 title: "Mikrofon".to_owned(),
                 entries: vec![Entry::Choice(Choice {
@@ -415,6 +437,11 @@ mod tests {
                 ..choice("Frigjer minnet", Action::FreeMemory)
             }),
             Entry::Separator,
+            Entry::Choice(Choice {
+                enabled: false,
+                shortcut: Some('c'),
+                ..choice("Kopier siste tekst", Action::CopyText(String::new()))
+            }),
             Entry::Submenu {
                 title: "Mikrofon".to_owned(),
                 entries: vec![
@@ -686,6 +713,35 @@ mod tests {
         assert!(texts[2].title.ends_with('…'));
         assert_eq!(texts[2].tooltip.as_deref(), Some(long));
         assert_eq!(texts[2].action, Action::CopyText(long.to_owned()));
+    }
+
+    #[test]
+    fn the_newest_text_is_copied_whole_from_the_top_of_the_menu() {
+        let long = "Dette er en lang tekst som går langt forbi det menyen viser på én linje, \
+                    og resten står i verktøytipset.";
+        for language in [Language::Bokmal, Language::Nynorsk] {
+            let model = TrayModel {
+                language,
+                latest_texts: vec![long.to_owned(), "Eldre tekst.".to_owned()],
+                ..mac_model()
+            };
+            let menu = model.menu();
+            let microphones = menu
+                .iter()
+                .position(
+                    |entry| matches!(entry, Entry::Submenu { title, .. } if title == "Mikrofon"),
+                )
+                .unwrap();
+            assert_eq!(menu[microphones - 2], Entry::Separator);
+            assert_eq!(
+                menu[microphones - 1],
+                Entry::Choice(Choice {
+                    tooltip: Some(long.to_owned()),
+                    shortcut: Some('c'),
+                    ..choice("Kopier siste tekst", Action::CopyText(long.to_owned()))
+                })
+            );
+        }
     }
 
     #[test]

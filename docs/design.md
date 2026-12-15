@@ -247,9 +247,9 @@ Both stand in the settings' Talemodell tab, under the model they fit (D-91).
 ## History
 
 The latest texts, kept on this machine only: none, 3, 5 or 10 of them, 5 unless the user chooses otherwise
-(D-79). They are in the menu under «Siste tekster» (click to copy) and in the History tab, where a word can be
-clicked to correct it: «Bytt "mercha" med [merget]», with «Rett dette automatisk neste gang» and «Legg til
-"merget" i Kenningar».
+(D-79). They are in the menu under «Siste tekster» (click to copy), the newest also as «Kopier siste tekst», and
+in the History tab, where a word can be clicked to correct it: «Bytt "mercha" med [merget]», with «Rett dette
+automatisk neste gang» and «Legg til "merget" i Kenningar».
 
 Historikk opens with «Tekster Skald tar vare på», a row of segments «Ingen», «3», «5», «10», with «Bare på denne
 maskinen, i Siste tekster i menyen og her.» under the heading and «Tøm historikken» at the row's other end.
@@ -282,6 +282,7 @@ dot while recording and a gold dot while transcribing.
 - «Hold høyre ⌘ for å snakke» (greyed)
 - «Skald bruker 3,2 av 16 GB minne (20 %)» (greyed)
 - «Frigjør minnet»
+- «Kopier siste tekst» ⌘C
 - Mikrofon ▸ · Siste tekster ▸ · Skriftspråk ▸
 - «Versjon 0.1.1 er ute …», while a release newer than this build is known, or «Start på nytt med versjon
   0.1.1» once Skald has downloaded it and it waits to be installed (D-99)
@@ -313,6 +314,10 @@ unplugged stays listed, greyed, and «Bruk den første som er koblet til» is ti
 «Siste tekster» is greyed while it holds no text, as it is with «Ingen» but for a text not inserted
 ([History](#history)), and a long text is cut with «…» and shown whole as its
 tooltip; Windows' menus have no tooltips, so there it shows its start and copies whole.
+
+«Kopier siste tekst», the same words in nynorsk, copies the newest of «Siste tekster» whole in one click, as
+choosing it in the submenu does (D-113). Its tooltip is that text, it is greyed while «Siste tekster» is, and on a
+Mac ⌘C chooses it while the menu is open.
 
 On Linux the item is a StatusNotifierItem, which Waybar shows: the rune in bone, for the dark panels Hyprland
 desktops have, with the same dots. A click on it opens the menu. The pinned microphone is marked «festet» in

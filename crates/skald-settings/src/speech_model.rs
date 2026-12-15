@@ -1,4 +1,4 @@
-//! Talemodell's «Modell»: NB-Whisper Large in two files, NB-ASR Bokfink and Nordlyd 1.7B, each with its size
+//! Talemodell's «Modell»: NB-Whisper Large in two files, NB-ASR Bokfink, Nordlyd 1.7B and Pianissimo, each with its size
 //! and what of it is downloaded, and the badge that says whether the graphics card or the processor does the work
 //! (docs/design.md, Settings; D-83, D-91).
 
@@ -235,16 +235,19 @@ fn fact(id: &str, say: Language) -> Option<&'static str> {
         // against 3.84 GB (docs/research/nb-whisper-quant.md, D-97); its size says the rest.
         "nb-whisper-large-q5" => Some(say.pick("under halve minnet", "under halve minnet")),
         // Four to five times faster than NB-Whisper Large in M3's measurements (D-73).
-        "nb-asr-bokfink" => Some(say.pick("raskest", "raskast")),
+        "nb-asr-bokfink" => Some(say.pick("rask", "rask")),
         // 12.2 % word errors at about 1 m, against 22.2 % for NB-Whisper Large and 19.0 % for Bokfink
         // (docs/research/nordlyd.md, D-95).
         "nordlyd" => Some(say.pick("best på avstand", "best på avstand")),
+        // The smallest file and the fewest milliseconds per second of speech of the five
+        // (docs/research/pianissimo.md, D-115).
+        "pianissimo" => Some(say.pick("raskest og minst", "raskast og minst")),
         _ => None,
     }
 }
 
 /// A model Skald can download, by what of it is here: one quiet line that starts with its size and ends with
-/// its `fact`, as «0,85 GB · lastet ned · raskest», or what is under way. «Last ned» beside a missing model
+/// its `fact`, as «0,85 GB · lastet ned · rask», or what is under way. «Last ned» beside a missing model
 /// says it is not here. A `wanted` model was chosen while it was missing, so its row offers the download that
 /// switches to it, and says so while it runs.
 fn downloadable(
@@ -455,7 +458,8 @@ mod tests {
                 "NB-Whisper Large",
                 "NB-Whisper Large Q5",
                 "NB-ASR Bokfink",
-                "Nordlyd 1.7B"
+                "Nordlyd 1.7B",
+                "Pianissimo"
             ]
         );
         assert_eq!(rows[0].status, "3,1 GB");
@@ -465,11 +469,14 @@ mod tests {
         assert_eq!(rows[1].status, "1,1 GB · under halve minnet");
         assert_eq!(rows[1].button, Some(ModelButton::Download));
         assert!(rows[2].beta && rows[2].selectable && !rows[2].greyed);
-        assert_eq!(rows[2].status, "0,85 GB · raskest");
+        assert_eq!(rows[2].status, "0,85 GB · rask");
         assert_eq!(rows[2].button, Some(ModelButton::Download));
         assert!(rows[3].beta && rows[3].selectable && !rows[3].greyed);
         assert_eq!(rows[3].status, "2,2 GB · best på avstand");
         assert_eq!(rows[3].button, Some(ModelButton::Download));
+        assert!(rows[4].beta && rows[4].selectable && !rows[4].greyed);
+        assert_eq!(rows[4].status, "0,74 GB · raskest og minst");
+        assert_eq!(rows[4].button, Some(ModelButton::Download));
 
         settings.models.insert(
             "nb-whisper-large".into(),
@@ -524,16 +531,20 @@ mod tests {
         settings
             .models
             .insert("nb-asr-bokfink".into(), ModelState::OnDisk(Status::Ready));
-        assert_eq!(
-            status(&settings)[2].status,
-            "0,85 GB · lastet ned · raskest"
-        );
+        assert_eq!(status(&settings)[2].status, "0,85 GB · lastet ned · rask");
         settings
             .models
             .insert("nordlyd".into(), ModelState::OnDisk(Status::Ready));
         assert_eq!(
             status(&settings)[3].status,
             "2,2 GB · lastet ned · best på avstand"
+        );
+        settings
+            .models
+            .insert("pianissimo".into(), ModelState::OnDisk(Status::Ready));
+        assert_eq!(
+            status(&settings)[4].status,
+            "0,74 GB · lastet ned · raskest og minst"
         );
     }
 
@@ -652,7 +663,7 @@ mod tests {
         settings.loading_model = None;
         assert_eq!(
             SpeechModels::of(&settings).rows[2].status,
-            "0,85 GB · lastet ned · raskest"
+            "0,85 GB · lastet ned · rask"
         );
     }
 

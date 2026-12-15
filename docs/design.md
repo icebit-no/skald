@@ -170,7 +170,8 @@ o/u/v/w/y/ø ᚢ, r ᚱ, s/x/z ᛋ, æ ᛅ, å ᚬ, and ᛫ between words.
 
 Whisper turns silence into «ja», «ja takk» or «den satt». Bokfink writes nothing for it in bokmål, but «Det er.»,
 «Ja.» or «Takk.» in nynorsk, or one of the words it was given. Nordlyd writes nothing for digital silence or noise,
-and «Ja.» or «Takk.» for room tone in nynorsk. A take is transcribed only after these checks, in order:
+and «Ja.» or «Takk.» for room tone in nynorsk. Pianissimo writes nothing for digital silence, but a number such as
+«2025» or «20» for noise and room tone. A take is transcribed only after these checks, in order:
 
 1. **Level:** the loudest reading never reached speech level, so the model is not run.
 2. **Speech detection:** Silero VAD finds less than 250 ms of speech. Silence before and after the speech is cut
@@ -235,10 +236,12 @@ suggests putting them last.
 shows inflected forms, then words and names, the most important last. NB-Whisper gets the sentence, then the
 words. Bokfink and Nordlyd, both Qwen3-ASR models, get the words and names alone, as keyword context: separated
 by spaces, a name of several words kept whole, and the most important first, since they heed the front of the
-list where Whisper keeps the end. They are not sent the sentence, and Kenningar says so while one of them is in
-use; with no words they are sent nothing. They tend to write a word as it is listed, without the ending that was
-said, so for them a word is best given in the form it is said. A meter shows the tokens the model in use is sent,
-of the 223 it may take. For every model, what does not fit falls away from the front of the list, so the most
+list where Whisper keeps the end. Pianissimo, a Parakeet model, gets the same list, as phrases its decoder is drawn
+towards rather than text it reads. None of the three is sent the sentence, and Kenningar says so while one of them
+is in use; with no words they are sent nothing. Bokfink and Nordlyd tend to write a word as it is listed, without
+the ending that was said, so for them a word is best given in the form it is said. A meter shows the tokens the
+model in use is sent, of the 223 it may take; for Pianissimo it counts words, since transcribe.cpp gives no token
+count for a Parakeet model. For every model, what does not fit falls away from the front of the list, so the most
 important names go last.
 
 **Rettinger** are exact replacements for words the model hears right but writes wrong: «Post gres SQL» →
@@ -350,7 +353,7 @@ as it finishes launching. `--login` is Skald's own argument and is left out of `
 | Tab | Holds |
 |---|---|
 | Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; the sounds, on or off, with their set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, Rund, System) |
-| Talemodell | «Modell»: NB-Whisper Large, NB-Whisper Large Q5, NB-ASR Bokfink beta, Nordlyd 1.7B beta, each with its size, and a badge that says whether the graphics card does the work; «Minnet på skjermkortet»: whether the model lies in memory and how much Skald takes of it, «Frigjør minnet», and after how long unused it leaves by itself (D-111); Kenningar: the sentence, the words with the token meter; the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
+| Talemodell | «Modell»: NB-Whisper Large, NB-Whisper Large Q5, NB-ASR Bokfink beta, Nordlyd 1.7B beta, Pianissimo beta, each with its size, and a badge that says whether the graphics card does the work; «Minnet på skjermkortet»: whether the model lies in memory and how much Skald takes of it, «Frigjør minnet», and after how long unused it leaves by itself (D-111); Kenningar: the sentence, the words with the token meter; the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Agenter | What `skald`, the skill and the MCP server let the user and an AI agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; `skald mcp`, with Claude Code's line as an example; each command with «Kopier» |
 | Historikk | «Tekster Skald tar vare på» (Ingen, 3, 5, 10) and «Tøm historikken»; the latest texts, «Kopier», correct a word |
 | Om | Version, and under it a newer release with how to update to it while one is known, or that Skald is downloading it or has it ready with «Start på nytt»; models and engine with their licences, what the loaded model computes on by its interface (Metal or Vulkan), where a model's file comes from when that is not its model card's repository, source link; one switch, «Oppdater Skald automatisk» where Skald updates itself and «Se etter nye versjoner» elsewhere, and «Se etter ny versjon nå» with its answer beside it (D-105, D-107) |
@@ -417,12 +420,14 @@ too, the chosen option keeps the weight of the rest: its radio mark, or its gold
 Talemodell holds the model and what fits it to the user: first «Modell», then the memory it takes, then Kenningar
 and the corrections
 ([Vocabulary and corrections](#vocabulary-and-corrections)). «Modell» lists NB-Whisper Large, NB-Whisper Large
-Q5 under it (the same model in NbAiLab's smaller Q5_0 file, D-97), NB-ASR Bokfink marked «beta», and Nordlyd 1.7B
-marked «beta». A model whose maker has not opened it to everyone would be listed greyed with «Ikke åpnet for alle
-ennå»; none is now. Each model Skald can download has one quiet line under its name that starts with its size in
-gigabytes, says «lastet ned» once it is here, and ends with what sets it apart, as NB-Whisper Large Q5's «under
-halve minnet», Bokfink's «raskest» and Nordlyd's «best på avstand»: «3,1 GB · lastet ned», «1,1 GB · under halve
-minnet» and «0,85 GB · raskest» with «Last ned» beside them, «2,2 GB · best på avstand». A download shows its
+Q5 under it (the same model in NbAiLab's smaller Q5_0 file, D-97), NB-ASR Bokfink marked «beta», Nordlyd 1.7B
+marked «beta», and Klang's Pianissimo marked «beta» (D-115). A model whose maker has not opened it to everyone
+would be listed greyed with «Ikke åpnet for alle ennå»; none is now. Each model Skald can download has one quiet
+line under its name that starts with its size in gigabytes, says «lastet ned» once it is here, and ends with what
+sets it apart, as NB-Whisper Large Q5's «under halve minnet», Bokfink's «rask», Nordlyd's «best på avstand» and
+Pianissimo's «raskest og minst»: «3,1 GB · lastet ned», «1,1 GB · under halve minnet» and «0,85 GB · rask» with
+«Last ned» beside them, «2,2 GB · best på avstand», «0,74 GB · raskest og minst». In nynorsk Pianissimo's reads
+«raskast og minst». A download shows its
 progress with «Stopp», and «Fortsett» after a stop. Choosing a downloaded model switches to
 it while Skald runs: its row says «Lastes inn …» while Skald drops the model in use and loads it, a take made
 meanwhile waits for it, and nothing restarts. Choosing one that is not downloaded offers its download, «Må lastes
@@ -648,7 +653,8 @@ overlay's hint, the menu and the first run's test name the key set: ⌘ drawn, a
    NbAiLab's own `ggml-model.bin`, unless the configuration names another or the user chooses another.
    NB-Whisper Large Q5 is NbAiLab's own `ggml-model-q5_0.bin` from the same repository; NB-ASR Bokfink and
    Nordlyd 1.7B are GGUFs converted from NbAiLab's weights and kept in `icebit-app/nb-asr-bokfink02-gguf` and
-   `icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf` on Hugging Face. Silero VAD (MIT, 1.2 MB) ships inside the app and is credited with the other notices; it is not downloaded.
+   `icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf` on Hugging Face. Pianissimo is Klang's own
+   `pianissimo-no-Q8_0.gguf` from `KlangAI/pianissimo-no-gguf`, unchanged. Silero VAD (MIT, 1.2 MB) ships inside the app and is credited with the other notices; it is not downloaded.
 3. Permissions: Microphone, and on macOS Accessibility «for tasten og innsettingen». macOS asks for the
    microphone with Skald's reason: «Skald tar opp det du sier mens du dikterer, og gjør det om til tekst på
    maskinen. Ingenting sendes fra maskinen.»
@@ -681,19 +687,21 @@ Innstillingar › Generelt.»
 «Talemodell» is headed «Velg talemodell» and opens with «Skald gjenkjenner talen din her på maskinen. Modellen
 lastes ned én gang, og ingenting sendes fra maskinen. Du kan bytte senere under Innstillinger › Talemodell.» It
 lists the models Settings' Talemodell lists, in the same order, as a radio group: NB-Whisper Large, chosen unless
-the configuration names another, NB-Whisper Large Q5, and NB-ASR Bokfink and Nordlyd 1.7B, each marked «beta».
+the configuration names another, NB-Whisper Large Q5, and NB-ASR Bokfink, Nordlyd 1.7B and Pianissimo, each
+marked «beta».
 Each row's quiet line gives the model's size, then a plain word for its speed and one for how it hears:
 
 | Model | Line |
 |---|---|
 | NB-Whisper Large | «3,1 GB · tar lengst tid · best på engelske lånord» |
 | NB-Whisper Large Q5 | «1,1 GB · tar lengst tid · hører like godt» |
-| NB-ASR Bokfink | «0,85 GB · raskest · hører godt» |
+| NB-ASR Bokfink | «0,85 GB · rask · hører godt» |
 | Nordlyd 1.7B | «2,2 GB · rask · best på avstand» |
+| Pianissimo | «0,74 GB · raskest · hører godt» |
 
 Once a model is here its line says «lastet ned» after the size. The words come from Skald's own measurement of
-the four on one nynorsk set (research/nordlyd.md, research/nb-whisper-quant.md) and claim no more than Settings'
-rows do. The milliseconds per second of speech were measured on one Mac's graphics card, and the word errors
+the five on one nynorsk set (research/nordlyd.md, research/nb-whisper-quant.md, research/pianissimo.md) and claim
+no more than Settings' rows do. The milliseconds per second of speech were measured on one Mac's graphics card, and the word errors
 belong to one person's voice. Shown as numbers, either would read as a promise for every machine, so only their
 order is said. In nynorsk the lines read «tek lengst tid», «høyrer like godt», «raskast», «høyrer godt» and «lasta
 ned».

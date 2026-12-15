@@ -51,7 +51,7 @@ impl Model {
         Ok(Self { ptr })
     }
 
-    /// The model's family, such as «whisper» or «qwen3_asr».
+    /// The model's family, such as «whisper», «qwen3_asr» or «parakeet».
     pub(crate) fn arch(&self) -> String {
         // SAFETY: the model is alive; the string is owned by it and copied before it can go.
         owned(unsafe { sys::transcribe_model_arch_string(self.ptr.as_ptr()) })
@@ -121,10 +121,12 @@ pub(crate) enum Request<'a> {
         /// the start and end of each instead of none.
         segments: bool,
     },
-    /// Qwen3-ASR in a language code the GGUF declares; the model is told the language by the name the
-    /// GGUF gives that code. The terms, none or more, go into the system message, separated by spaces, as
-    /// keyword context. The whole take is decoded in one pass, however long.
-    Qwen3Asr {
+    /// Qwen3-ASR or Parakeet in a language code the GGUF declares, with terms, none or more. Qwen3-ASR is
+    /// told the language by the name the GGUF gives that code, and the terms go into the system message,
+    /// separated by spaces, as keyword context. Parakeet is told the language by the code's row in its
+    /// language prompt, and its decoder is drawn towards the terms. The whole take is decoded in one pass,
+    /// however long.
+    Terms {
         language: &'a CStr,
         terms: &'a [&'a CStr],
     },
@@ -191,7 +193,7 @@ impl Session {
                 params.language = language.as_ptr();
                 params.family = (&raw const whisper).cast::<sys::transcribe_ext>();
             }
-            Request::Qwen3Asr { language, terms } => {
+            Request::Terms { language, terms } => {
                 params.language = language.as_ptr();
                 term_ptrs.extend(terms.iter().map(|term| term.as_ptr()));
                 if !term_ptrs.is_empty() {

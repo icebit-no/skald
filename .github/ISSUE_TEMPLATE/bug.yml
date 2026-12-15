@@ -59,6 +59,7 @@ body:
         - NB-Whisper Large Q5
         - NB-ASR Bokfink (beta)
         - Nordlyd 1.7B (beta)
+        - Pianissimo (beta)
         - Not sure
   - type: textarea
     id: happened

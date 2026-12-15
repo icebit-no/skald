@@ -1379,6 +1379,7 @@ mod tests {
             ("nb-whisper-large-q5", "NB-Whisper Large Q5", 1_081_140_203),
             ("nb-asr-bokfink", "NB-ASR Bokfink", 850_423_648),
             ("nordlyd", "Nordlyd 1.7B", 2_185_030_880),
+            ("pianissimo", "Pianissimo", 744_256_224),
         ] {
             std::fs::write(paths.config_file(), format!("model = \"{id}\"\n")).unwrap();
             let first = first_run(&Options::default(), &paths).unwrap().unwrap();

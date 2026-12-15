@@ -48,7 +48,8 @@ Valg:
                      nb-whisper-large | nb-whisper-large-q5 |
                      bokfink-bf16 | bokfink-q8_0 |
                      nordlyd-0.6b-bf16 | nordlyd-0.6b-q8_0 |
-                     nordlyd-1.7b-bf16 | nordlyd-1.7b-q8_0            modellen
+                     nordlyd-1.7b-bf16 | nordlyd-1.7b-q8_0 |
+                     pianissimo-f16 | pianissimo-q8_0                 modellen
                      transcribe-cpp | whisper-cpp                     motoren
                      greedy | beam5                                   dekodingen
                      trim | no-trim       kutt stillheten rundt talen, eller behold den

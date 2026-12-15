@@ -1,7 +1,8 @@
 //! Transcription through transcribe.cpp: the speech model loaded once and kept while the app runs, Silero
 //! VAD to find the speech in a take, the silence gate between them, and the model's tokenizer for the
-//! token meter of Kenningar. It runs two model families: Whisper, as NB-Whisper, and Qwen3-ASR, as NB-ASR
-//! Bokfink and Nordlyd. Each is given Kenningar in its own form ([`Form`]) and within its own limit.
+//! token meter of Kenningar. It runs three model families: Whisper, as NB-Whisper; Qwen3-ASR, as NB-ASR
+//! Bokfink and Nordlyd; and Parakeet, as Klang's Pianissimo. Each is given Kenningar in its own form
+//! ([`Form`]) and within its own limit.
 //!
 //! A take is 16 kHz mono samples, full scale ±1.0. [`Engine::take`] runs it through the silence gate in
 //! the order docs/design.md, Silence, gives, and transcribes it only when there is speech to transcribe.
@@ -61,6 +62,11 @@ pub const PROMPT_TOKENS: usize = 223;
 /// short list for Bokfink, each token adds to the time of every take, and lists longer than this measured
 /// no better (D-75); with the same limit as Whisper's, a list fitted for one model fits the other.
 pub const TERMS_TOKENS: usize = 223;
+
+/// The words a Parakeet model's terms may hold. They are weighed in while the model decodes and take no room
+/// in it. transcribe.cpp gives no token count for a Parakeet model, so words are counted; a list that fits
+/// the other families fits here.
+pub const BOOSTED_WORDS: usize = 223;
 
 /// How the model picks each next token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -209,6 +215,7 @@ pub struct Transcriber {
 enum Family {
     Whisper,
     Qwen3Asr,
+    Parakeet,
 }
 
 impl Family {
@@ -217,28 +224,31 @@ impl Family {
         match arch {
             "whisper" => Some(Self::Whisper),
             "qwen3_asr" => Some(Self::Qwen3Asr),
+            "parakeet" => Some(Self::Parakeet),
             _ => None,
         }
     }
 
     /// The code the family's models take for bokmål or nynorsk. NB-Whisper's language tokens are `no` and
     /// `nn`. A Bokfink or Nordlyd GGUF declares `nb` and `nn`, and names them «Norwegian» and «Norwegian
-    /// Nynorsk» in the language prefix (docs/research/bokfink-gguf.md, nordlyd.md).
+    /// Nynorsk» in the language prefix (docs/research/bokfink-gguf.md, nordlyd.md). Pianissimo's declares
+    /// the same two, each a row of its language prompt.
     fn language(self, language: Language) -> &'static str {
         match (self, language) {
             (Self::Whisper, Language::Bokmal) => "no",
-            (Self::Qwen3Asr, Language::Bokmal) => "nb",
+            (Self::Qwen3Asr | Self::Parakeet, Language::Bokmal) => "nb",
             (_, Language::Nynorsk) => "nn",
         }
     }
 
     /// Whisper reads a prompt as text before its own. Qwen3-ASR takes keyword context in its system
     /// message, and NbAiLab asks for Bokfink's and Nordlyd's as plain words and names separated by spaces,
-    /// with no sentence (docs/research/bokfink-gguf.md, nordlyd.md).
+    /// with no sentence (docs/research/bokfink-gguf.md, nordlyd.md). Parakeet reads no text at all: its
+    /// decoder is drawn towards the terms.
     fn form(self) -> Form {
         match self {
             Self::Whisper => Form::Sentence,
-            Self::Qwen3Asr => Form::Terms,
+            Self::Qwen3Asr | Self::Parakeet => Form::Terms,
         }
     }
 
@@ -246,12 +256,14 @@ impl Family {
         match self {
             Self::Whisper => PROMPT_TOKENS,
             Self::Qwen3Asr => TERMS_TOKENS,
+            Self::Parakeet => BOOSTED_WORDS,
         }
     }
 
     /// The tokens a prompt's text takes as the family reads it: Whisper's after one space, as its
     /// tokenizer reads the start of a text, Qwen3-ASR's as it stands, right after the system message's
-    /// opening. A text the tokenizer cannot take counts as more than any limit, so it is never sent.
+    /// opening. Parakeet's are counted in words ([`BOOSTED_WORDS`]). A text the tokenizer cannot take counts
+    /// as more than any limit, so it is never sent.
     fn count(self, model: &native::Model, text: &str) -> usize {
         let text = text.trim();
         if text.is_empty() {
@@ -260,6 +272,7 @@ impl Family {
         let tokens = match self {
             Self::Whisper => model.tokenize(&format!(" {text}")),
             Self::Qwen3Asr => model.tokenize(text),
+            Self::Parakeet => return text.split_whitespace().count(),
         };
         tokens.map_or(usize::MAX, |tokens| tokens.len())
     }
@@ -335,13 +348,13 @@ impl fmt::Debug for Transcriber {
 
 impl Transcriber {
     /// Loads a Whisper model, NbAiLab's `ggml-model.bin` for NB-Whisper or a Whisper GGUF, or a Qwen3-ASR
-    /// GGUF such as Bokfink's or Nordlyd's.
+    /// GGUF such as Bokfink's or Nordlyd's, or a Parakeet GGUF such as Pianissimo's.
     pub fn load(path: &Path) -> Result<Self, Error> {
         let (model, held) = memory::Held::while_loading(|| native::Model::load(path))?;
         let arch = model.arch();
         let family = Family::of_arch(&arch).ok_or_else(|| Error::Load {
             path: path.to_owned(),
-            reason: format!("a {arch} model, neither Whisper nor Qwen3-ASR"),
+            reason: format!("a {arch} model, not Whisper, Qwen3-ASR or Parakeet"),
         })?;
         let session = native::Session::new(&model)?;
         Ok(Self {
@@ -421,19 +434,21 @@ impl Transcriber {
                 };
                 self.session.run(samples, request)?
             }
-            Family::Qwen3Asr => {
+            Family::Qwen3Asr | Family::Parakeet => {
                 let terms = prompt
                     .kept(fitted.dropped)
                     .into_iter()
                     .map(|term| CString::new(term).map_err(|_| Error::Nul))
                     .collect::<Result<Vec<_>, _>>()?;
                 let terms: Vec<&CStr> = terms.iter().map(CString::as_c_str).collect();
-                let request = native::Request::Qwen3Asr {
+                let request = native::Request::Terms {
                     language: &language,
                     terms: &terms,
                 };
                 let mut run = self.session.run(samples, request)?;
-                run.text = text::without_control_tags(&run.text);
+                if self.family == Family::Qwen3Asr {
+                    run.text = text::without_control_tags(&run.text);
+                }
                 run
             }
         };
@@ -648,7 +663,8 @@ mod tests {
     fn whisper_and_qwen3_asr_are_the_families_it_runs() {
         assert_eq!(Family::of_arch("whisper"), Some(Family::Whisper));
         assert_eq!(Family::of_arch("qwen3_asr"), Some(Family::Qwen3Asr));
-        assert_eq!(Family::of_arch("parakeet"), None);
+        assert_eq!(Family::of_arch("parakeet"), Some(Family::Parakeet));
+        assert_eq!(Family::of_arch("canary"), None);
     }
 
     #[test]

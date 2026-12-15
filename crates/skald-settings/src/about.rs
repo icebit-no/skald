@@ -804,11 +804,14 @@ mod tests {
         for credit in tab.models.iter().chain(&tab.engine) {
             assert!(credit.credit.starts_with("Laga av") || credit.credit.contains(". Laga av"));
         }
-        assert!(
-            tab.models
-                .iter()
-                .all(|credit| credit.credit.contains("Nasjonalbiblioteket"))
-        );
+        for credit in &tab.models {
+            let maker = if credit.link.starts_with("https://huggingface.co/NbAiLab/") {
+                "Nasjonalbiblioteket"
+            } else {
+                "Klang"
+            };
+            assert!(credit.credit.contains(maker), "{credit:?}");
+        }
         assert_eq!(
             licence(Language::Nynorsk),
             "Fri programvare med open kjeldekode, under MIT-lisensen."
@@ -816,18 +819,31 @@ mod tests {
     }
 
     #[test]
-    fn names_the_version_and_credits_the_national_library_for_its_models() {
+    fn names_the_version_and_credits_each_model_s_maker() {
         let tab = AboutTab::of(&SettingsModel {
             version: "0.1.0".into(),
             ..SettingsModel::default()
         });
         assert_eq!(tab.version, "Versjon 0.1.0");
         assert_eq!(tab.models.len(), MODELS.len());
-        for credit in &tab.models {
+        let (national_library, klang): (Vec<_>, Vec<_>) = tab
+            .models
+            .iter()
+            .partition(|credit| credit.link.starts_with("https://huggingface.co/NbAiLab/"));
+        assert_eq!(national_library.len(), 4);
+        for credit in national_library {
             assert!(credit.credit.contains("Nasjonalbiblioteket"), "{credit:?}");
             assert_eq!(credit.licence, "Apache-2.0");
-            assert!(credit.link.starts_with("https://huggingface.co/NbAiLab/"));
         }
+        let [pianissimo] = klang[..] else {
+            panic!("{klang:?}")
+        };
+        assert!(pianissimo.credit.contains("Klang") && pianissimo.credit.contains("NVIDIA"));
+        assert_eq!(pianissimo.licence, "CC-BY-4.0");
+        assert_eq!(
+            pianissimo.link,
+            "https://huggingface.co/KlangAI/pianissimo-no"
+        );
         let files: Vec<(&str, Option<&str>)> = tab
             .models
             .iter()
@@ -845,6 +861,10 @@ mod tests {
                 (
                     "Nordlyd 1.7B",
                     Some("https://huggingface.co/icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf")
+                ),
+                (
+                    "Pianissimo",
+                    Some("https://huggingface.co/KlangAI/pianissimo-no-gguf")
                 ),
             ],
             "a file is named only where it is not in the model card's repository"

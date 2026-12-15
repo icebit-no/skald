@@ -7,7 +7,7 @@
 //!
 //! | Setting | Words |
 //! |---|---|
-//! | Model | `nb-whisper-large`, `nb-whisper-large-q5`, `bokfink-bf16`, `bokfink-q8_0`, `nordlyd-0.6b-bf16`, `nordlyd-0.6b-q8_0`, `nordlyd-1.7b-bf16`, `nordlyd-1.7b-q8_0` |
+//! | Model | `nb-whisper-large`, `nb-whisper-large-q5`, `bokfink-bf16`, `bokfink-q8_0`, `nordlyd-0.6b-bf16`, `nordlyd-0.6b-q8_0`, `nordlyd-1.7b-bf16`, `nordlyd-1.7b-q8_0`, `pianissimo-f16`, `pianissimo-q8_0` |
 //! | Engine | `transcribe-cpp` (Skald's), `whisper-cpp` (whisper.cpp's `whisper-cli`, for measuring) |
 //! | Decoding | `greedy`, `beam5` |
 //! | Silence before and after the speech | `trim` (cut), `no-trim` (kept) |
@@ -37,10 +37,14 @@ pub enum Model {
     /// Nordlyd Qwen 1.7B, December 2026 preview, the same way.
     Nordlyd17Bf16,
     Nordlyd17Q8,
+    /// Klang's Pianissimo for Norwegian, its own GGUF files, for measuring only
+    /// (docs/research/pianissimo.md).
+    PianissimoF16,
+    PianissimoQ8,
 }
 
 impl Model {
-    pub const ALL: [Model; 8] = [
+    pub const ALL: [Model; 10] = [
         Model::NbWhisperLarge,
         Model::NbWhisperLargeQ5,
         Model::BokfinkBf16,
@@ -49,6 +53,8 @@ impl Model {
         Model::Nordlyd06Q8,
         Model::Nordlyd17Bf16,
         Model::Nordlyd17Q8,
+        Model::PianissimoF16,
+        Model::PianissimoQ8,
     ];
 
     pub fn id(self) -> &'static str {
@@ -61,6 +67,8 @@ impl Model {
             Self::Nordlyd06Q8 => "nordlyd-0.6b-q8_0",
             Self::Nordlyd17Bf16 => "nordlyd-1.7b-bf16",
             Self::Nordlyd17Q8 => "nordlyd-1.7b-q8_0",
+            Self::PianissimoF16 => "pianissimo-f16",
+            Self::PianissimoQ8 => "pianissimo-q8_0",
         }
     }
 
@@ -330,7 +338,9 @@ impl Configuration {
                 | Model::Nordlyd06Bf16
                 | Model::Nordlyd06Q8
                 | Model::Nordlyd17Bf16
-                | Model::Nordlyd17Q8 => Some("whisper.cpp laster bare Whisper-modeller"),
+                | Model::Nordlyd17Q8
+                | Model::PianissimoF16
+                | Model::PianissimoQ8 => Some("whisper.cpp laster bare Whisper-modeller"),
             },
         }
     }
@@ -475,7 +485,7 @@ mod tests {
     }
 
     #[test]
-    fn bokfink_and_nordlyd_run_and_beam_search_is_named_but_not_available() {
+    fn bokfink_nordlyd_and_pianissimo_run_and_beam_search_is_named_but_not_available() {
         for (word, model) in [
             ("bokfink-bf16", Model::BokfinkBf16),
             ("bokfink-q8_0", Model::BokfinkQ8),
@@ -483,11 +493,13 @@ mod tests {
             ("nordlyd-0.6b-q8_0", Model::Nordlyd06Q8),
             ("nordlyd-1.7b-bf16", Model::Nordlyd17Bf16),
             ("nordlyd-1.7b-q8_0", Model::Nordlyd17Q8),
+            ("pianissimo-f16", Model::PianissimoF16),
+            ("pianissimo-q8_0", Model::PianissimoQ8),
         ] {
-            let qwen = Configuration::parse(word).unwrap();
-            assert_eq!(qwen.model, model);
-            assert_eq!(qwen.unavailable(), None);
-            assert_eq!(qwen.to_string(), format!("{word},greedy,trim"));
+            let configuration = Configuration::parse(word).unwrap();
+            assert_eq!(configuration.model, model);
+            assert_eq!(configuration.unavailable(), None);
+            assert_eq!(configuration.to_string(), format!("{word},greedy,trim"));
             assert_eq!(
                 Configuration::parse(&format!("{word},whisper-cpp"))
                     .unwrap()

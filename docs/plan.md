@@ -169,6 +169,9 @@ Design: [Audio in](design.md#audio-in).
 - [x] Pianissimo in the model choice, marked beta: Klang's own Q8_0 from `KlangAI/pianissimo-no-gguf`, unchanged,
       with what D-74 built for Bokfink; the engine loads Parakeet models and counts their terms in words; Klang
       and NVIDIA credited with the licence; NB-Whisper Large stays the default (D-115).
+- [x] Each model in Settings described in one or two sentences with the word errors, the time for ten seconds of
+      speech and the memory Skald measured, and a line under the list on where the numbers come from (Thomas,
+      2026-12-15); the first run keeps its short words (D-116).
 
 ## M4 Windows
 

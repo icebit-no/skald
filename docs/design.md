@@ -353,7 +353,7 @@ as it finishes launching. `--login` is Skald's own argument and is left out of `
 | Tab | Holds |
 |---|---|
 | Generelt | Hold-to-talk key; bokmål or nynorsk; microphone order; the sounds, on or off, with their set; «Kopier også teksten til utklippstavlen»; start at login; «Overleggets utseende» (Usynlig, Runepinne, Smidd jern, Rund, System) |
-| Talemodell | «Modell»: NB-Whisper Large, NB-Whisper Large Q5, NB-ASR Bokfink beta, Nordlyd 1.7B beta, Pianissimo beta, each with its size, and a badge that says whether the graphics card does the work; «Minnet på skjermkortet»: whether the model lies in memory and how much Skald takes of it, «Frigjør minnet», and after how long unused it leaves by itself (D-111); Kenningar: the sentence, the words with the token meter; the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
+| Talemodell | «Modell»: NB-Whisper Large, NB-Whisper Large Q5, NB-ASR Bokfink beta, Nordlyd 1.7B beta, Pianissimo beta, each with how it did in Skald's measurement and its size, and a badge that says whether the graphics card does the work; «Minnet på skjermkortet»: whether the model lies in memory and how much Skald takes of it, «Frigjør minnet», and after how long unused it leaves by itself (D-111); Kenningar: the sentence, the words with the token meter; the corrections with their counts, «+ Ny retting», «Prøv på en tekst» |
 | Agenter | What `skald`, the skill and the MCP server let the user and an AI agent do; whether `skald` is on the PATH, with the line that puts it there; the skill's state, «Installer skillen» and `skald skill install`; `skald mcp`, with Claude Code's line as an example; each command with «Kopier» |
 | Historikk | «Tekster Skald tar vare på» (Ingen, 3, 5, 10) and «Tøm historikken»; the latest texts, «Kopier», correct a word |
 | Om | Version, and under it a newer release with how to update to it while one is known, or that Skald is downloading it or has it ready with «Start på nytt»; models and engine with their licences, what the loaded model computes on by its interface (Metal or Vulkan), where a model's file comes from when that is not its model card's repository, source link; one switch, «Oppdater Skald automatisk» where Skald updates itself and «Se etter nye versjoner» elsewhere, and «Se etter ny versjon nå» with its answer beside it (D-105, D-107) |
@@ -422,12 +422,16 @@ and the corrections
 ([Vocabulary and corrections](#vocabulary-and-corrections)). «Modell» lists NB-Whisper Large, NB-Whisper Large
 Q5 under it (the same model in NbAiLab's smaller Q5_0 file, D-97), NB-ASR Bokfink marked «beta», Nordlyd 1.7B
 marked «beta», and Klang's Pianissimo marked «beta» (D-115). A model whose maker has not opened it to everyone
-would be listed greyed with «Ikke åpnet for alle ennå»; none is now. Each model Skald can download has one quiet
-line under its name that starts with its size in gigabytes, says «lastet ned» once it is here, and ends with what
-sets it apart, as NB-Whisper Large Q5's «under halve minnet», Bokfink's «rask», Nordlyd's «best på avstand» and
-Pianissimo's «raskest og minst»: «3,1 GB · lastet ned», «1,1 GB · under halve minnet» and «0,85 GB · rask» with
-«Last ned» beside them, «2,2 GB · best på avstand», «0,74 GB · raskest og minst». In nynorsk Pianissimo's reads
-«raskast og minst». A download shows its
+would be listed greyed with «Ikke åpnet for alle ennå»; none is now. Under each model's name stand one or two
+sentences on how it did in Skald's own measurement (D-116): what it is best or weakest at, how many words of 100
+it wrote wrong, how long it takes for ten seconds of speech, and how much memory it takes. NB-Whisper Large's reads
+«Best på engelske lånord som «pushet» og «merget». 13 av 100 ord ble skrevet feil, og den bruker 1,5 sekunder på
+10 sekunder tale og 3,7 GB minne.» The sentences are the model registry's, in the window's standard. Under them a
+quiet line starts with the model's size in gigabytes and says «lastet ned» once it is here: «3,1 GB · lastet ned»,
+and «1,1 GB» with «Last ned» beside it. Under the list one quiet line says where the numbers come from: «Tallene
+er fra Skalds egen test: 180 opptak på nynorsk, én stemme og tre mikrofoner, på en Mac med M4 Pro. På andre
+maskiner går det raskere eller saktere.», in nynorsk «Tala er frå Skald sin eigen test: 180 opptak på nynorsk, éi
+stemme og tre mikrofonar, på ein Mac med M4 Pro. På andre maskinar går det raskare eller seinare.» A download shows its
 progress with «Stopp», and «Fortsett» after a stop. Choosing a downloaded model switches to
 it while Skald runs: its row says «Lastes inn …» while Skald drops the model in use and loads it, a take made
 meanwhile waits for it, and nothing restarts. Choosing one that is not downloaded offers its download, «Må lastes

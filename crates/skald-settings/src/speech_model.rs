@@ -1,9 +1,9 @@
-//! Talemodell's «Modell»: NB-Whisper Large in two files, NB-ASR Bokfink, Nordlyd 1.7B and Pianissimo, each with its size
-//! and what of it is downloaded, and the badge that says whether the graphics card or the processor does the work
-//! (docs/design.md, Settings; D-83, D-91).
+//! Talemodell's «Modell»: NB-Whisper Large in two files, NB-ASR Bokfink, Nordlyd 1.7B and Pianissimo, each
+//! with how it did in Skald's own measurement, its size and what of it is downloaded, and the badge that says
+//! whether the graphics card or the processor does the work (docs/design.md, Settings; D-83, D-91, D-116).
 
 use skald_core::config::Language;
-use skald_models::{Availability, MODELS, Status};
+use skald_models::{Availability, MEASUREMENT, MEASUREMENT_NYNORSK, MODELS, Status};
 
 use crate::action::{Action, Change};
 use crate::model::{Compute, ModelState, SettingsModel};
@@ -14,6 +14,8 @@ use crate::words;
 pub struct SpeechModels {
     pub rows: Vec<ModelRow>,
     pub compute: ComputeBadge,
+    /// Under the list: where the numbers in the rows' descriptions come from.
+    pub measurement: &'static str,
 }
 
 impl SpeechModels {
@@ -21,6 +23,7 @@ impl SpeechModels {
         Self {
             rows: rows(model),
             compute: ComputeBadge::of(model),
+            measurement: model.config.language.pick(MEASUREMENT, MEASUREMENT_NYNORSK),
         }
     }
 
@@ -52,6 +55,8 @@ pub struct ModelRow {
     pub ready: bool,
     /// Listed greyed, until its maker opens it to everyone.
     pub greyed: bool,
+    /// How it did in Skald's own measurement, under its name; empty for a model the registry does not know.
+    pub description: String,
     pub status: String,
     /// From 0 to 1 while a download runs.
     pub progress: Option<f32>,
@@ -168,6 +173,9 @@ fn rows(model: &SettingsModel) -> Vec<ModelRow> {
                 selectable: false,
                 ready: false,
                 greyed: false,
+                description: say
+                    .pick(entry.description, entry.description_nynorsk)
+                    .to_owned(),
                 status: String::new(),
                 progress: None,
                 button: None,
@@ -186,14 +194,7 @@ fn rows(model: &SettingsModel) -> Vec<ModelRow> {
                         .get(entry.id)
                         .copied()
                         .unwrap_or(ModelState::OnDisk(Status::Missing));
-                    let row = downloadable(
-                        base,
-                        state,
-                        file.size,
-                        Some(entry.id) == wanted,
-                        fact(entry.id, say),
-                        say,
-                    );
+                    let row = downloadable(base, state, file.size, Some(entry.id) == wanted, say);
                     if selected && Some(entry.id) == loading && row.ready {
                         ModelRow {
                             status: say.pick("Lastes inn …", "Blir lasta inn …").to_owned(),
@@ -215,6 +216,7 @@ fn rows(model: &SettingsModel) -> Vec<ModelRow> {
             selectable: false,
             ready: false,
             greyed: false,
+            description: String::new(),
             status: say
                 .pick(
                     "Ukjent modell, fra en nyere Skald",
@@ -228,39 +230,19 @@ fn rows(model: &SettingsModel) -> Vec<ModelRow> {
     rows
 }
 
-/// What sets a model apart from the others in the list, after its size and whether it is here.
-fn fact(id: &str, say: Language) -> Option<&'static str> {
-    match id {
-        // The same word errors as the default's file on the nynorsk set, with a peak footprint of 1.72 GB
-        // against 3.84 GB (docs/research/nb-whisper-quant.md, D-97); its size says the rest.
-        "nb-whisper-large-q5" => Some(say.pick("under halve minnet", "under halve minnet")),
-        // Four to five times faster than NB-Whisper Large in M3's measurements (D-73).
-        "nb-asr-bokfink" => Some(say.pick("rask", "rask")),
-        // 12.2 % word errors at about 1 m, against 22.2 % for NB-Whisper Large and 19.0 % for Bokfink
-        // (docs/research/nordlyd.md, D-95).
-        "nordlyd" => Some(say.pick("best på avstand", "best på avstand")),
-        // The smallest file and the fewest milliseconds per second of speech of the five
-        // (docs/research/pianissimo.md, D-115).
-        "pianissimo" => Some(say.pick("raskest og minst", "raskast og minst")),
-        _ => None,
-    }
-}
-
-/// A model Skald can download, by what of it is here: one quiet line that starts with its size and ends with
-/// its `fact`, as «0,85 GB · lastet ned · rask», or what is under way. «Last ned» beside a missing model
-/// says it is not here. A `wanted` model was chosen while it was missing, so its row offers the download that
+/// A model Skald can download, by what of it is here: one quiet line with its size, as «0,85 GB · lastet ned»,
+/// or what is under way. «Last ned» beside a missing model says it is not here. A `wanted` model was chosen while it was missing, so its row offers the download that
 /// switches to it, and says so while it runs.
 fn downloadable(
     row: ModelRow,
     state: ModelState,
     size: u64,
     wanted: bool,
-    fact: Option<&str>,
     say: Language,
 ) -> ModelRow {
     let total = words::size(size);
     let line = |here: Option<&str>| {
-        [Some(total.as_str()), here, fact]
+        [Some(total.as_str()), here]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>()
@@ -446,6 +428,17 @@ mod tests {
     }
 
     #[test]
+    fn each_model_says_how_it_did_in_the_window_s_standard() {
+        let models = SpeechModels::of(&model(|config| config.language = Language::Nynorsk));
+        assert_eq!(models.measurement, MEASUREMENT_NYNORSK);
+        for (row, entry) in models.rows.iter().zip(MODELS) {
+            assert_eq!(row.description, entry.description_nynorsk);
+        }
+        let unknown = SpeechModels::of(&model(|config| config.model = "nordlyd-large".into()));
+        assert_eq!(unknown.rows.last().unwrap().description, "");
+    }
+
+    #[test]
     fn each_model_shows_what_is_downloaded() {
         let mut settings = model(|_| {});
         let status = |settings: &SettingsModel| SpeechModels::of(settings).rows;
@@ -466,17 +459,19 @@ mod tests {
         assert_eq!(rows[0].button, Some(ModelButton::Download));
         assert!(rows[0].selected && !rows[0].ready);
         assert!(!rows[1].beta && rows[1].selectable && !rows[1].greyed);
-        assert_eq!(rows[1].status, "1,1 GB · under halve minnet");
+        assert_eq!(rows[1].status, "1,1 GB");
         assert_eq!(rows[1].button, Some(ModelButton::Download));
         assert!(rows[2].beta && rows[2].selectable && !rows[2].greyed);
-        assert_eq!(rows[2].status, "0,85 GB · rask");
+        assert_eq!(rows[2].status, "0,85 GB");
         assert_eq!(rows[2].button, Some(ModelButton::Download));
         assert!(rows[3].beta && rows[3].selectable && !rows[3].greyed);
-        assert_eq!(rows[3].status, "2,2 GB · best på avstand");
+        assert_eq!(rows[3].status, "2,2 GB");
         assert_eq!(rows[3].button, Some(ModelButton::Download));
         assert!(rows[4].beta && rows[4].selectable && !rows[4].greyed);
-        assert_eq!(rows[4].status, "0,74 GB · raskest og minst");
+        assert_eq!(rows[4].status, "0,74 GB");
         assert_eq!(rows[4].button, Some(ModelButton::Download));
+        assert!(rows[4].description.starts_with("Raskest og minst"));
+        assert_eq!(SpeechModels::of(&settings).measurement, MEASUREMENT);
 
         settings.models.insert(
             "nb-whisper-large".into(),
@@ -524,28 +519,19 @@ mod tests {
             "nb-whisper-large-q5".into(),
             ModelState::OnDisk(Status::Ready),
         );
-        assert_eq!(
-            status(&settings)[1].status,
-            "1,1 GB · lastet ned · under halve minnet"
-        );
+        assert_eq!(status(&settings)[1].status, "1,1 GB · lastet ned");
         settings
             .models
             .insert("nb-asr-bokfink".into(), ModelState::OnDisk(Status::Ready));
-        assert_eq!(status(&settings)[2].status, "0,85 GB · lastet ned · rask");
+        assert_eq!(status(&settings)[2].status, "0,85 GB · lastet ned");
         settings
             .models
             .insert("nordlyd".into(), ModelState::OnDisk(Status::Ready));
-        assert_eq!(
-            status(&settings)[3].status,
-            "2,2 GB · lastet ned · best på avstand"
-        );
+        assert_eq!(status(&settings)[3].status, "2,2 GB · lastet ned");
         settings
             .models
             .insert("pianissimo".into(), ModelState::OnDisk(Status::Ready));
-        assert_eq!(
-            status(&settings)[4].status,
-            "0,74 GB · lastet ned · raskest og minst"
-        );
+        assert_eq!(status(&settings)[4].status, "0,74 GB · lastet ned");
     }
 
     #[test]
@@ -663,7 +649,7 @@ mod tests {
         settings.loading_model = None;
         assert_eq!(
             SpeechModels::of(&settings).rows[2].status,
-            "0,85 GB · lastet ned · rask"
+            "0,85 GB · lastet ned"
         );
     }
 

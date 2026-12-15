@@ -175,7 +175,12 @@ and «Ja.» or «Takk.» for room tone in nynorsk. A take is transcribed only af
 1. **Level:** the loudest reading never reached speech level, so the model is not run.
 2. **Speech detection:** Silero VAD finds less than 250 ms of speech. Silence before and after the speech is cut
    before the model sees the audio.
-3. **Known phrases:** the whole text is a known silence phrase, or one of the words and names the model was given
+3. **Text after the speech:** NB-Whisper gives its text in segments with their times, and a segment that starts
+   at or after the end of the last speech VAD found is taken out of the text. A take whose speech ends just
+   before one of Whisper's 30-second windows ends leaves a window of nothing but the second kept after the
+   speech, and NB-Whisper writes a closing phrase there, such as «Det er greitt.» (D-114,
+   [research](research/tail.md)). This takes out text; it ends the take only when nothing else is left.
+4. **Known phrases:** the whole text is a known silence phrase, or one of the words and names the model was given
    of Kenningar, and VAD found almost no speech. The list grows from real cases.
 
 No model has a probability that a take held no speech which Skald can use, so the level and VAD are what keep
@@ -784,7 +789,9 @@ settings window shows the hold key's, and all of them are in `share/skald` besid
 
 Word errors grow with a distant or poor microphone; on Thomas's recordings they are misheard words, not spacing
 errors (compounds split, words joined). Skald decodes greedily and
-cuts the silence before and after the speech with a margin of one second. Beam search 5, level normalisation, an
+cuts the silence before and after the speech with a margin of one second. NB-Whisper decodes with segment
+timestamps, so each 30-second window starts where the last whole segment ended, and the segments written after
+the speech are taken out (D-114). Beam search 5, level normalisation, an
 80 Hz high-pass and RNNoise were measured and left out (D-73, [measurements](research/measurements.md)).
 
 ## Site

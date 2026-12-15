@@ -158,6 +158,10 @@ Design: [Audio in](design.md#audio-in).
       with and without his Kenningar and corrections. Recorded and run with `skald bench` on 2026-12-04, on the
       M4 Pro with a USB microphone. The prompts, the recordings, the results and his settings stay on his Mac
       and are not in this repository or on the site (Thomas, 2026-12-04).
+- [x] A sentence NB-Whisper writes after the speech, «Det er greitt.» at the end of a long dictation (Thomas,
+      2026-12-15): found to be a 30-second window holding only the second kept after the speech, measured on the
+      nynorsk set and on long takes joined from it ([tail.md](research/tail.md)), and stopped by decoding with
+      segment timestamps and taking out the segments that start after the speech (D-114).
 
 ## M4 Windows
 

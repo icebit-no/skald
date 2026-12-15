@@ -196,6 +196,8 @@ pub(crate) struct Timings {
     pub(crate) prompt_tokens: Option<usize>,
     /// Whole parts dropped from the front of Kenningar to fit.
     pub(crate) prompt_dropped: usize,
+    /// Segments the model wrote after the speech, taken out of the text.
+    pub(crate) dropped_segments: usize,
     /// From the end of the take until the text was ready to insert.
     pub(crate) ready: Option<Duration>,
 }
@@ -317,6 +319,7 @@ impl<T: Transcribe, I: Insert> Pipeline<T, I> {
         if let Some(transcript) = &take.transcript {
             report.timings.model = Some(transcript.timings);
             report.timings.prompt_tokens = Some(transcript.prompt.tokens);
+            report.timings.dropped_segments = transcript.dropped.len();
             report.timings.prompt_dropped = transcript.prompt.dropped;
         }
         let (text, complete) = match (take.decision, &take.transcript) {
@@ -1054,6 +1057,9 @@ pub(crate) mod tests {
                     dropped: 0,
                 },
                 timings: skald_engine::Timings::default(),
+                segments: Vec::new(),
+                dropped: Vec::new(),
+                windows: Vec::new(),
             }),
         }
     }

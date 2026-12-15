@@ -82,6 +82,28 @@ pub struct TakeOptions<'a> {
     pub decoding: Decoding,
 }
 
+/// A stretch of the text with where in the audio the model put it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Segment {
+    /// From the start of the audio the model was given.
+    pub start: Duration,
+    pub end: Duration,
+    pub text: String,
+}
+
+/// How Whisper decoded one 30-second window: at which temperature its text was accepted, after how many
+/// rejected tries, and the measures that judged it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Window {
+    pub temperature: f32,
+    pub fallbacks: u32,
+    pub compression_ratio: f32,
+    pub avg_logprob: f32,
+    pub no_speech_prob: f32,
+    /// The window's text was dropped as no speech.
+    pub no_speech: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Timings {
     pub mel: Duration,
@@ -92,9 +114,9 @@ pub struct Timings {
 }
 
 /// What the model wrote for a take.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Transcript {
-    /// As the model wrote it, before corrections.
+    /// As the model wrote it, without the segments in [`Transcript::dropped`], before corrections.
     pub text: String,
     /// False when transcription stopped early, at the output limit or because the text began to
     /// repeat; the text is what came before.
@@ -102,6 +124,35 @@ pub struct Transcript {
     /// The prompt as it was sent, in the model's form.
     pub prompt: Fitted,
     pub timings: Timings,
+    /// The text in segments with their times, when they were asked for and the model gave them.
+    pub segments: Vec<Segment>,
+    /// Segments taken out of the text because they start where VAD heard no more speech.
+    pub dropped: Vec<Segment>,
+    /// How each of Whisper's windows was decoded; none for other families.
+    pub windows: Vec<Window>,
+}
+
+impl Transcript {
+    /// Takes the segments that start at or after `speech_end` out of the text: written where VAD heard no
+    /// more speech, they are the model's own (docs/research/tail.md). A take whose speech ends just before
+    /// one of Whisper's 30-second windows ends leaves a window of nothing but the silence after it, and
+    /// NB-Whisper writes a closing phrase there, such as «Det er greitt.». Nothing changes when the model
+    /// gave no segments.
+    pub fn drop_segments_from(&mut self, speech_end: Duration) {
+        let (kept, dropped): (Vec<Segment>, Vec<Segment>) = std::mem::take(&mut self.segments)
+            .into_iter()
+            .partition(|segment| segment.start < speech_end);
+        if !dropped.is_empty() {
+            self.text = kept
+                .iter()
+                .map(|segment| segment.text.trim())
+                .filter(|text| !text.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ");
+        }
+        self.segments = kept;
+        self.dropped.extend(dropped);
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -334,6 +385,26 @@ impl Transcriber {
         samples: &[f32],
         options: &TakeOptions,
     ) -> Result<Transcript, Error> {
+        self.run(samples, options, false)
+    }
+
+    /// Transcribes as [`Transcriber::transcribe`] does, with the text also in segments with their times
+    /// where the model gives them. Whisper then decodes with timestamps and starts each window where the
+    /// last whole segment ended, not 30 seconds on; Qwen3-ASR gives no segments.
+    pub fn transcribe_in_segments(
+        &mut self,
+        samples: &[f32],
+        options: &TakeOptions,
+    ) -> Result<Transcript, Error> {
+        self.run(samples, options, true)
+    }
+
+    fn run(
+        &mut self,
+        samples: &[f32],
+        options: &TakeOptions,
+        segments: bool,
+    ) -> Result<Transcript, Error> {
         let started = Instant::now();
         let Decoding::Greedy = options.decoding;
         let language =
@@ -346,6 +417,7 @@ impl Transcriber {
                 let request = native::Request::Whisper {
                     language: &language,
                     prompt: (!fitted.text.is_empty()).then_some(c_prompt.as_c_str()),
+                    segments,
                 };
                 self.session.run(samples, request)?
             }
@@ -375,6 +447,9 @@ impl Transcriber {
                 decode: run.decode,
                 total: started.elapsed(),
             },
+            segments: run.segments,
+            dropped: Vec::new(),
+            windows: run.windows,
         })
     }
 }
@@ -440,7 +515,8 @@ impl Engine {
 
     /// Runs a take through the silence gate and, when it has speech, the model: the level first, then
     /// VAD, then the model on the take with the silence before and after the speech cut away, then the
-    /// text. `loudest_dbfs` is the take's loudest level reading.
+    /// text without the segments the model wrote after the speech, then the gate's check of that text.
+    /// `loudest_dbfs` is the take's loudest level reading.
     pub fn take(
         &mut self,
         samples: &[f32],
@@ -468,9 +544,10 @@ impl Engine {
             return Ok(take);
         }
 
-        let transcript = self
+        let mut transcript = self
             .transcriber
-            .transcribe(take.speech.trim(samples), options)?;
+            .transcribe_in_segments(take.speech.trim(samples), options)?;
+        transcript.drop_segments_from(take.speech.end_in_trim(TRIM_MARGIN));
         let prompt = options.prompt.in_form(self.transcriber.form());
         let given = &prompt.parts()[transcript.prompt.dropped..];
         take.decision =
@@ -489,6 +566,60 @@ impl CountTokens for Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn segment(start_ms: u64, text: &str) -> Segment {
+        Segment {
+            start: Duration::from_millis(start_ms),
+            end: Duration::from_millis(start_ms + 500),
+            text: text.to_owned(),
+        }
+    }
+
+    fn transcript(text: &str, segments: Vec<Segment>) -> Transcript {
+        Transcript {
+            text: text.to_owned(),
+            complete: true,
+            prompt: Fitted {
+                text: String::new(),
+                tokens: 0,
+                dropped: 0,
+            },
+            timings: Timings::default(),
+            segments,
+            dropped: Vec::new(),
+            windows: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_segment_that_starts_after_the_speech_is_taken_out_of_the_text() {
+        let mut written = transcript(
+            "Kanskje med bål tent inne. Det er greitt!",
+            vec![
+                segment(0, " Kanskje med bål"),
+                segment(1_200, " tent inne."),
+                segment(30_000, " Det er greitt!"),
+            ],
+        );
+        written.drop_segments_from(Duration::from_millis(29_920));
+        assert_eq!(written.text, "Kanskje med bål tent inne.");
+        assert_eq!(written.segments.len(), 2);
+        assert_eq!(written.dropped, vec![segment(30_000, " Det er greitt!")]);
+    }
+
+    #[test]
+    fn the_text_stays_as_written_when_every_segment_starts_within_the_speech() {
+        let mut written = transcript(
+            "Ja, takk.",
+            vec![segment(0, " Ja,"), segment(900, " takk.")],
+        );
+        written.drop_segments_from(Duration::from_millis(1_000));
+        assert_eq!(written.text, "Ja, takk.");
+        assert!(written.dropped.is_empty());
+        let mut unsegmented = transcript("Hei.", Vec::new());
+        unsegmented.drop_segments_from(Duration::ZERO);
+        assert_eq!(unsegmented.text, "Hei.");
+    }
 
     #[test]
     fn the_device_names_what_the_model_computes_on() {

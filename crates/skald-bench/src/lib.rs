@@ -45,16 +45,28 @@ en manifest.toml som sier hvilken mikrofon hvert opptak er gjort med, og om oppt
 Valg:
   --config ORD     En konfigurasjon å kjøre, som ord skilt med komma. Gjenta for flere. Uten den kjøres
                    Skalds egen konfigurasjon, og så hver innstilling endret for seg. Ordene:
-                     nb-whisper-large | bokfink-bf16 | bokfink-q8_0 |
+                     nb-whisper-large | nb-whisper-large-q5 |
+                     bokfink-bf16 | bokfink-q8_0 |
                      nordlyd-0.6b-bf16 | nordlyd-0.6b-q8_0 |
                      nordlyd-1.7b-bf16 | nordlyd-1.7b-q8_0            modellen
                      transcribe-cpp | whisper-cpp                     motoren
                      greedy | beam5                                   dekodingen
                      trim | no-trim       kutt stillheten rundt talen, eller behold den
+                     tail-MS              behold MS millisekunder etter talen når den kuttes,
+                                          i stedet for motorens margin
+                     window-tail | no-window-tail
+                                          kutt halen der Whispers 30-sekundersvindu med slutten
+                                          av talen slutter
+                     drop-tail | segments | no-segments
+                                          Whisper med tidsstempler og uten segmentene som begynner
+                                          der VAD ikke hørte mer tale, som Skald; med alle
+                                          segmentene; eller uten tidsstempler, som før D-114
                      highpass | no-highpass                           høypassfilter på 80 Hz
                      rnnoise | no-rnnoise                             RNNoise
                      normalise | no-normalise                         nivånormalisering
-                   Det som ikke nevnes, er som i Skald: nb-whisper-large,transcribe-cpp,greedy,trim.
+                   Det som ikke nevnes, er som i Skald:
+                   nb-whisper-large,transcribe-cpp,greedy,trim,drop-tail; whisper-cpp gir bare tekst,
+                   uten segmenter.
   --whisper-cli FIL  whisper-cli fra whisper.cpp, som whisper-cpp kjøres med. Den kan dekode med beam5,
                    og får samme lyd, språk og setning som motoren. Uten --config kjøres
                    whisper-cpp,greedy og whisper-cpp,beam5 i tillegg til konfigurasjonene over.

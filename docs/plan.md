@@ -175,6 +175,16 @@ Design: [Audio in](design.md#audio-in).
 - [x] «Slett» for what a model has on disk, downloaded or stopped part way, asked once with «Slett nå?», never
       for the model in use; a model's radio button takes a click only once it is downloaded, and «Last ned og
       bruk» is gone (D-117, Thomas, 2026-12-15).
+- [ ] NB-Whisper's 30-second windows decoded while the key is still held, so a long take waits only for its last
+      window after the release (Thomas, 2026-12-16; not in the round that makes 0.1.8). On a working day of his
+      dictation with NB-Whisper Large on the M4 Pro, 192 takes, 14 % were over 30 s and held 45 % of the audio.
+      The text came 2.7 s after the release at 30–60 s, 4.5 s at 60–90 s and 6.9 s at 118 s, against 1.5 s at
+      20–30 s. Each window after the first starts where the last whole segment ended (D-114), so they run in order
+      as the audio comes. transcribe.cpp runs a take in one call, so either Skald drives the windows or
+      transcribe.cpp gets a patch. The start of the speech is found while recording; the segments after the
+      speech and the silence gate stay at the release; a cancelled take throws the work away. Measured first on
+      takes of one and two minutes: the same text as one call gives, and the wait after the release. Bokfink,
+      Nordlyd and Pianissimo run a take in one call and are not changed.
 
 ## M4 Windows
 

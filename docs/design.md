@@ -856,7 +856,8 @@ title is «Skald – norsk diktering og tale til tekst med lokal AI», the same 
    first for macOS and the setup first for Windows where the release has one; a package that is not there yet is
    marked «kjem seinare». Under them a line asks for faults and wishes, by e-mail to skald@icebit.no or as an
    issue on GitHub, and the footer lists the address too. Then «Sagaen», the changelog, from the releases that
-   are not pre-releases, with no line under its heading.
+   are not pre-releases, with no line under its heading: the three newest in view, and the older ones folded
+   under «5 eldre versjonar», which opens without a script.
 
 The site's texts do not call Skald's pill «overlegget»: they name Skald, or the theme. The site's own words say «AI»,
 never «KI» (Thomas, 2026-12-03).

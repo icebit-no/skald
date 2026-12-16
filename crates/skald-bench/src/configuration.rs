@@ -2,15 +2,18 @@
 //! whether the silence around the speech is cut, and the filters before the model.
 //!
 //! A configuration is written as words separated by commas, each setting one thing; what is not named
-//! keeps what Skald does today, NB-Whisper Large in transcribe.cpp decoded greedily with the silence cut
-//! and no filter (`nb-whisper-large,greedy,trim`):
+//! keeps what Skald does today, NB-Whisper Large in transcribe.cpp decoded greedily with the silence cut,
+//! no filter, and the segments written after the speech dropped (`nb-whisper-large,greedy,trim`, D-114):
 //!
 //! | Setting | Words |
 //! |---|---|
-//! | Model | `nb-whisper-large`, `bokfink-bf16`, `bokfink-q8_0`, `nordlyd-0.6b-bf16`, `nordlyd-0.6b-q8_0`, `nordlyd-1.7b-bf16`, `nordlyd-1.7b-q8_0` |
+//! | Model | `nb-whisper-large`, `nb-whisper-large-q5`, `bokfink-bf16`, `bokfink-q8_0`, `nordlyd-0.6b-bf16`, `nordlyd-0.6b-q8_0`, `nordlyd-1.7b-bf16`, `nordlyd-1.7b-q8_0`, `pianissimo-f16`, `pianissimo-q8_0` |
 //! | Engine | `transcribe-cpp` (Skald's), `whisper-cpp` (whisper.cpp's `whisper-cli`, for measuring) |
 //! | Decoding | `greedy`, `beam5` |
 //! | Silence before and after the speech | `trim` (cut), `no-trim` (kept) |
+//! | Audio kept after the speech when cut | `tail-<ms>`, such as `tail-300`; without it the engine's margin |
+//! | Tail past a window | `window-tail` (the tail is cut where the 30-second window the speech ends in ends), `no-window-tail` |
+//! | Segments | `drop-tail` (Whisper decodes with timestamps, and the segments that start where VAD heard no more speech are dropped, as in Skald), `segments` (all kept), `no-segments` (no timestamps, as before D-114; whisper.cpp's only) |
 //! | 80 Hz high-pass | `highpass`, `no-highpass` |
 //! | RNNoise | `rnnoise`, `no-rnnoise` |
 //! | Level normalisation | `normalise`, `no-normalise` |
@@ -23,6 +26,8 @@ use std::fmt;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Model {
     NbWhisperLarge,
+    /// NbAiLab's own Q5_0 file of NB-Whisper Large (D-97).
+    NbWhisperLargeQ5,
     BokfinkBf16,
     BokfinkQ8,
     /// NbAiLab's Nordlyd Qwen 0.6B, December 2026 preview, converted to GGUF for measuring only
@@ -32,28 +37,38 @@ pub enum Model {
     /// Nordlyd Qwen 1.7B, December 2026 preview, the same way.
     Nordlyd17Bf16,
     Nordlyd17Q8,
+    /// Klang's Pianissimo for Norwegian, its own GGUF files, for measuring only
+    /// (docs/research/pianissimo.md).
+    PianissimoF16,
+    PianissimoQ8,
 }
 
 impl Model {
-    pub const ALL: [Model; 7] = [
+    pub const ALL: [Model; 10] = [
         Model::NbWhisperLarge,
+        Model::NbWhisperLargeQ5,
         Model::BokfinkBf16,
         Model::BokfinkQ8,
         Model::Nordlyd06Bf16,
         Model::Nordlyd06Q8,
         Model::Nordlyd17Bf16,
         Model::Nordlyd17Q8,
+        Model::PianissimoF16,
+        Model::PianissimoQ8,
     ];
 
     pub fn id(self) -> &'static str {
         match self {
             Self::NbWhisperLarge => "nb-whisper-large",
+            Self::NbWhisperLargeQ5 => "nb-whisper-large-q5",
             Self::BokfinkBf16 => "bokfink-bf16",
             Self::BokfinkQ8 => "bokfink-q8_0",
             Self::Nordlyd06Bf16 => "nordlyd-0.6b-bf16",
             Self::Nordlyd06Q8 => "nordlyd-0.6b-q8_0",
             Self::Nordlyd17Bf16 => "nordlyd-1.7b-bf16",
             Self::Nordlyd17Q8 => "nordlyd-1.7b-q8_0",
+            Self::PianissimoF16 => "pianissimo-f16",
+            Self::PianissimoQ8 => "pianissimo-q8_0",
         }
     }
 
@@ -103,6 +118,37 @@ impl Decoding {
     }
 }
 
+/// Whether Whisper is asked for its text in timed segments, and what is done with them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Segments {
+    /// Decoded without timestamps, in fixed 30-second windows.
+    Off,
+    /// Decoded with timestamps, the whole text kept, to see what timestamps alone change.
+    Kept,
+    /// Decoded with timestamps, and the segments that start at or after the end of the last speech VAD
+    /// found are dropped, as Skald's engine does (D-114).
+    DropTail,
+}
+
+impl Segments {
+    /// What an engine does when the configuration names none: Skald's engine drops the segments after the
+    /// speech; whisper.cpp's tool gives the bench text alone.
+    pub fn of(engine: Engine) -> Self {
+        match engine {
+            Engine::TranscribeCpp => Self::DropTail,
+            Engine::WhisperCpp => Self::Off,
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Off => "no-segments",
+            Self::Kept => "segments",
+            Self::DropTail => "drop-tail",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Configuration {
     pub model: Model,
@@ -110,6 +156,13 @@ pub struct Configuration {
     pub decoding: Decoding,
     /// The silence before and after the speech cut away, with the engine's margin kept, as Skald does.
     pub trim_silence: bool,
+    /// The audio kept after the last speech when the silence is cut, in milliseconds; `None` keeps the
+    /// engine's margin, as on the side before the speech.
+    pub tail_ms: Option<u32>,
+    /// The tail is cut where Whisper's 30-second window holding the end of the speech ends, so no window
+    /// is left with nothing but the tail.
+    pub window_tail: bool,
+    pub segments: Segments,
     pub high_pass: bool,
     pub rnnoise: bool,
     pub normalise_level: bool,
@@ -122,6 +175,9 @@ impl Default for Configuration {
             engine: Engine::TranscribeCpp,
             decoding: Decoding::Greedy,
             trim_silence: true,
+            tail_ms: None,
+            window_tail: false,
+            segments: Segments::DropTail,
             high_pass: false,
             rnnoise: false,
             normalise_level: false,
@@ -134,6 +190,7 @@ impl Configuration {
     pub fn parse(spec: &str) -> Result<Self, String> {
         let mut configuration = Self::default();
         let mut set = Vec::new();
+        let mut segments_named = false;
         for word in spec.split(',').map(str::trim).filter(|w| !w.is_empty()) {
             let c = &mut configuration;
             let setting = match word {
@@ -156,6 +213,26 @@ impl Configuration {
                 "trim" | "no-trim" => {
                     c.trim_silence = word == "trim";
                     "stillheten rundt talen"
+                }
+                "window-tail" | "no-window-tail" => {
+                    c.window_tail = word == "window-tail";
+                    "halen over vinduet"
+                }
+                "no-segments" | "segments" | "drop-tail" => {
+                    segments_named = true;
+                    c.segments = match word {
+                        "segments" => Segments::Kept,
+                        "drop-tail" => Segments::DropTail,
+                        _ => Segments::Off,
+                    };
+                    "segmentene"
+                }
+                _ if word.starts_with("tail-") => {
+                    let ms = word["tail-".len()..].parse().map_err(|_| {
+                        format!("«{word}» i «{spec}»: tail- tar millisekunder, som tail-300.")
+                    })?;
+                    c.tail_ms = Some(ms);
+                    "halen etter talen"
                 }
                 "highpass" | "no-highpass" => {
                     c.high_pass = word == "highpass";
@@ -182,6 +259,9 @@ impl Configuration {
             }
             set.push(setting);
         }
+        if !segments_named {
+            configuration.segments = Segments::of(configuration.engine);
+        }
         Ok(configuration)
     }
 
@@ -193,6 +273,10 @@ impl Configuration {
             today,
             Self {
                 trim_silence: false,
+                ..today
+            },
+            Self {
+                segments: Segments::Off,
                 ..today
             },
             Self {
@@ -228,6 +312,7 @@ impl Configuration {
     pub fn whisper_cpp() -> Vec<Self> {
         let whisper_cpp = Self {
             engine: Engine::WhisperCpp,
+            segments: Segments::of(Engine::WhisperCpp),
             ..Self::default()
         };
         vec![
@@ -243,14 +328,19 @@ impl Configuration {
     pub fn unavailable(&self) -> Option<&'static str> {
         match self.engine {
             Engine::TranscribeCpp => self.decoding.unavailable(),
+            Engine::WhisperCpp if self.segments != Segments::Off => {
+                Some("benken leser ikke segmenter fra whisper.cpp")
+            }
             Engine::WhisperCpp => match self.model {
-                Model::NbWhisperLarge => None,
+                Model::NbWhisperLarge | Model::NbWhisperLargeQ5 => None,
                 Model::BokfinkBf16
                 | Model::BokfinkQ8
                 | Model::Nordlyd06Bf16
                 | Model::Nordlyd06Q8
                 | Model::Nordlyd17Bf16
-                | Model::Nordlyd17Q8 => Some("whisper.cpp laster bare Whisper-modeller"),
+                | Model::Nordlyd17Q8
+                | Model::PianissimoF16
+                | Model::PianissimoQ8 => Some("whisper.cpp laster bare Whisper-modeller"),
             },
         }
     }
@@ -270,6 +360,15 @@ impl fmt::Display for Configuration {
         } else {
             ",no-trim"
         })?;
+        if let Some(ms) = self.tail_ms {
+            write!(f, ",tail-{ms}")?;
+        }
+        if self.window_tail {
+            f.write_str(",window-tail")?;
+        }
+        if self.segments != Segments::of(self.engine) {
+            write!(f, ",{}", self.segments.id())?;
+        }
         for (on, word) in [
             (self.high_pass, ",highpass"),
             (self.rnnoise, ",rnnoise"),
@@ -292,6 +391,7 @@ mod tests {
         let today = Configuration::parse("").unwrap();
         assert_eq!(today, Configuration::default());
         assert_eq!(today.to_string(), "nb-whisper-large,greedy,trim");
+        assert_eq!(today.segments, Segments::DropTail);
         assert_eq!(today.unavailable(), None);
     }
 
@@ -345,6 +445,7 @@ mod tests {
     fn whisper_cpp_is_named_after_the_model() {
         let beam = Configuration::parse("beam5,whisper-cpp").unwrap();
         assert_eq!(beam.engine, Engine::WhisperCpp);
+        assert_eq!(beam.segments, Segments::Off);
         assert_eq!(beam.to_string(), "nb-whisper-large,whisper-cpp,beam5,trim");
         assert_eq!(beam.unavailable(), None);
         assert_eq!(
@@ -384,7 +485,7 @@ mod tests {
     }
 
     #[test]
-    fn bokfink_and_nordlyd_run_and_beam_search_is_named_but_not_available() {
+    fn bokfink_nordlyd_and_pianissimo_run_and_beam_search_is_named_but_not_available() {
         for (word, model) in [
             ("bokfink-bf16", Model::BokfinkBf16),
             ("bokfink-q8_0", Model::BokfinkQ8),
@@ -392,11 +493,13 @@ mod tests {
             ("nordlyd-0.6b-q8_0", Model::Nordlyd06Q8),
             ("nordlyd-1.7b-bf16", Model::Nordlyd17Bf16),
             ("nordlyd-1.7b-q8_0", Model::Nordlyd17Q8),
+            ("pianissimo-f16", Model::PianissimoF16),
+            ("pianissimo-q8_0", Model::PianissimoQ8),
         ] {
-            let qwen = Configuration::parse(word).unwrap();
-            assert_eq!(qwen.model, model);
-            assert_eq!(qwen.unavailable(), None);
-            assert_eq!(qwen.to_string(), format!("{word},greedy,trim"));
+            let configuration = Configuration::parse(word).unwrap();
+            assert_eq!(configuration.model, model);
+            assert_eq!(configuration.unavailable(), None);
+            assert_eq!(configuration.to_string(), format!("{word},greedy,trim"));
             assert_eq!(
                 Configuration::parse(&format!("{word},whisper-cpp"))
                     .unwrap()
@@ -406,6 +509,49 @@ mod tests {
         }
         let beam = Configuration::parse("beam5").unwrap();
         assert_eq!(beam.unavailable(), Some("motoren dekoder bare grådig"));
+    }
+
+    #[test]
+    fn the_tail_and_the_segments_are_named_and_read_back() {
+        let configuration = Configuration::parse("nb-whisper-large-q5,tail-300,drop-tail").unwrap();
+        assert_eq!(
+            configuration,
+            Configuration {
+                model: Model::NbWhisperLargeQ5,
+                tail_ms: Some(300),
+                segments: Segments::DropTail,
+                ..Configuration::default()
+            }
+        );
+        let name = configuration.to_string();
+        assert_eq!(name, "nb-whisper-large-q5,greedy,trim,tail-300");
+        assert_eq!(Configuration::parse(&name).unwrap(), configuration);
+        assert_eq!(
+            Configuration::parse("segments").unwrap().to_string(),
+            "nb-whisper-large,greedy,trim,segments"
+        );
+        let before = Configuration::parse("no-segments").unwrap();
+        assert_eq!(before.segments, Segments::Off);
+        assert_eq!(
+            before.to_string(),
+            "nb-whisper-large,greedy,trim,no-segments"
+        );
+        assert_eq!(
+            Configuration::parse("drop-tail").unwrap(),
+            Configuration::default()
+        );
+        assert_eq!(
+            Configuration::parse("window-tail").unwrap().to_string(),
+            "nb-whisper-large,greedy,trim,window-tail"
+        );
+        assert!(Configuration::parse("tail-kort").is_err());
+        assert!(Configuration::parse("segments,drop-tail").is_err());
+        assert_eq!(
+            Configuration::parse("whisper-cpp,segments")
+                .unwrap()
+                .unavailable(),
+            Some("benken leser ikke segmenter fra whisper.cpp")
+        );
     }
 
     #[test]
@@ -419,6 +565,9 @@ mod tests {
                 configuration.engine != today.engine,
                 configuration.decoding != today.decoding,
                 configuration.trim_silence != today.trim_silence,
+                configuration.tail_ms != today.tail_ms,
+                configuration.window_tail != today.window_tail,
+                configuration.segments != today.segments,
                 configuration.high_pass != today.high_pass,
                 configuration.rnnoise != today.rnnoise,
                 configuration.normalise_level != today.normalise_level,

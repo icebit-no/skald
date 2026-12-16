@@ -400,6 +400,15 @@ mod tests {
             "Filen lastes ned fra huggingface.co/icebit-app/nordlyd-asr-qwen17b-dec26preview-gguf og \
              kontrolleres mot SHA-256 0df54b4b…ffcdb4 før den tas i bruk."
         );
+        let pianissimo = ModelCard::of(skald_models::find("pianissimo").unwrap()).unwrap();
+        assert_eq!(pianissimo.size, 744_256_224);
+        assert_eq!(pianissimo.licence, "CC-BY-4.0");
+        assert!(pianissimo.credit_in(Language::Bokmal).contains("Klang"));
+        assert_eq!(
+            pianissimo.origin_in(Language::Bokmal),
+            "Filen lastes ned fra huggingface.co/KlangAI/pianissimo-no-gguf og kontrolleres mot SHA-256 \
+             e33a1bf0…b12f66 før den tas i bruk."
+        );
         let q5 = ModelCard::of(skald_models::find("nb-whisper-large-q5").unwrap()).unwrap();
         assert_eq!(q5.name, "NB-Whisper Large Q5");
         assert_eq!(q5.size, 1_081_140_203);
@@ -408,7 +417,7 @@ mod tests {
             "Filen lastes ned fra huggingface.co/NbAiLab/nb-whisper-large og kontrolleres mot SHA-256 \
              feb5951a…ac23a2 før den tas i bruk."
         );
-        for card in [bokfink, nordlyd, q5, whisper()] {
+        for card in [bokfink, nordlyd, pianissimo, q5, whisper()] {
             skald_core::nynorsk_check::assert_nynorsk(&card.origin_in(Language::Nynorsk));
             skald_core::nynorsk_check::assert_nynorsk(card.credit_in(Language::Nynorsk));
         }
@@ -429,6 +438,7 @@ mod tests {
                 ("nb-whisper-large-q5", false, false),
                 ("nb-asr-bokfink", true, false),
                 ("nordlyd", true, false),
+                ("pianissimo", true, false),
             ]
         );
         assert_eq!(model.models[2].size, 850_423_648);

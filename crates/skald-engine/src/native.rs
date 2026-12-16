@@ -51,7 +51,7 @@ impl Model {
         Ok(Self { ptr })
     }
 
-    /// The model's family, such as «whisper» or «qwen3_asr».
+    /// The model's family, such as «whisper», «qwen3_asr» or «parakeet».
     pub(crate) fn arch(&self) -> String {
         // SAFETY: the model is alive; the string is owned by it and copied before it can go.
         owned(unsafe { sys::transcribe_model_arch_string(self.ptr.as_ptr()) })
@@ -117,11 +117,16 @@ pub(crate) enum Request<'a> {
     Whisper {
         language: &'a CStr,
         prompt: Option<&'a CStr>,
+        /// Asks for the text in segments with their times, which makes Whisper predict a timestamp at
+        /// the start and end of each instead of none.
+        segments: bool,
     },
-    /// Qwen3-ASR in a language code the GGUF declares; the model is told the language by the name the
-    /// GGUF gives that code. The terms, none or more, go into the system message, separated by spaces, as
-    /// keyword context. The whole take is decoded in one pass, however long.
-    Qwen3Asr {
+    /// Qwen3-ASR or Parakeet in a language code the GGUF declares, with terms, none or more. Qwen3-ASR is
+    /// told the language by the name the GGUF gives that code, and the terms go into the system message,
+    /// separated by spaces, as keyword context. Parakeet is told the language by the code's row in its
+    /// language prompt, and its decoder is drawn towards the terms. The whole take is decoded in one pass,
+    /// however long.
+    Terms {
         language: &'a CStr,
         terms: &'a [&'a CStr],
     },
@@ -136,6 +141,10 @@ pub(crate) struct Run {
     pub(crate) mel: Duration,
     pub(crate) encode: Duration,
     pub(crate) decode: Duration,
+    /// The text in segments with their times, when the request asked for them and the model gave them.
+    pub(crate) segments: Vec<crate::Segment>,
+    /// How each of Whisper's 30-second windows was decoded; none for other families.
+    pub(crate) windows: Vec<crate::Window>,
 }
 
 impl Session {
@@ -168,7 +177,15 @@ impl Session {
         params.timestamps = sys::transcribe_timestamp_kind::TRANSCRIBE_TIMESTAMPS_NONE;
         let mut term_ptrs: Vec<*const c_char> = Vec::new();
         match request {
-            Request::Whisper { language, prompt } => {
+            Request::Whisper {
+                language,
+                prompt,
+                segments,
+            } => {
+                if segments {
+                    params.timestamps =
+                        sys::transcribe_timestamp_kind::TRANSCRIBE_TIMESTAMPS_SEGMENT;
+                }
                 whisper.initial_prompt = prompt.map_or(ptr::null(), CStr::as_ptr);
                 whisper.prompt_condition =
                     sys::transcribe_whisper_prompt_condition::TRANSCRIBE_WHISPER_PROMPT_ALL_SEGMENTS;
@@ -176,7 +193,7 @@ impl Session {
                 params.language = language.as_ptr();
                 params.family = (&raw const whisper).cast::<sys::transcribe_ext>();
             }
-            Request::Qwen3Asr { language, terms } => {
+            Request::Terms { language, terms } => {
                 params.language = language.as_ptr();
                 term_ptrs.extend(terms.iter().map(|term| term.as_ptr()));
                 if !term_ptrs.is_empty() {
@@ -219,7 +236,61 @@ impl Session {
             mel: millis(timings.mel_ms),
             encode: millis(timings.encode_ms),
             decode: millis(timings.decode_ms),
+            segments: self.segments(),
+            windows: self.windows(),
         })
+    }
+
+    /// The segments of the last run, when it returned their times.
+    fn segments(&self) -> Vec<crate::Segment> {
+        use sys::transcribe_timestamp_kind as K;
+        // SAFETY: the session is alive and has just run.
+        let kind = unsafe { sys::transcribe_returned_timestamp_kind(self.ptr.as_ptr()) };
+        if kind == K::TRANSCRIBE_TIMESTAMPS_NONE || kind == K::TRANSCRIBE_TIMESTAMPS_AUTO {
+            return Vec::new();
+        }
+        // SAFETY: as above.
+        let count = unsafe { sys::transcribe_n_segments(self.ptr.as_ptr()) };
+        (0..count)
+            .filter_map(|i| {
+                let mut segment: sys::transcribe_segment = unsafe { std::mem::zeroed() };
+                // SAFETY: `segment` is a valid, writable struct of the type the calls fill, and its
+                // text is copied before the next call on the session.
+                unsafe {
+                    sys::transcribe_segment_init(&mut segment);
+                    sys::transcribe_get_segment(self.ptr.as_ptr(), i, &mut segment);
+                }
+                (!segment.text.is_null()).then(|| crate::Segment {
+                    start: millis(segment.t0_ms as f32),
+                    end: millis(segment.t1_ms as f32),
+                    text: owned(segment.text),
+                })
+            })
+            .collect()
+    }
+
+    /// How each 30-second window of the last run was decoded; none when the model is not Whisper.
+    fn windows(&self) -> Vec<crate::Window> {
+        // SAFETY: the session is alive and has just run.
+        let count = unsafe { sys::transcribe_get_whisper_chunk_count(self.ptr.as_ptr()) };
+        (0..count)
+            .map(|i| {
+                let mut trace: sys::transcribe_whisper_chunk_trace = unsafe { std::mem::zeroed() };
+                // SAFETY: `trace` is a valid, writable struct of the type the calls fill.
+                unsafe {
+                    sys::transcribe_whisper_chunk_trace_init(&mut trace);
+                    sys::transcribe_get_whisper_chunk_trace(self.ptr.as_ptr(), i, &mut trace);
+                }
+                crate::Window {
+                    temperature: trace.temperature_used,
+                    fallbacks: u32::try_from(trace.n_fallbacks).unwrap_or(0),
+                    compression_ratio: trace.compression_ratio,
+                    avg_logprob: trace.avg_logprob,
+                    no_speech_prob: trace.no_speech_prob,
+                    no_speech: trace.no_speech_triggered,
+                }
+            })
+            .collect()
     }
 }
 

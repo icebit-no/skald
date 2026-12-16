@@ -58,6 +58,10 @@ impl Vad {
     }
 }
 
+fn samples_in(duration: Duration) -> usize {
+    duration.as_millis() as usize * SAMPLE_RATE as usize / 1000
+}
+
 fn clamp(sample: i64, len: usize) -> usize {
     usize::try_from(sample).unwrap_or(0).min(len)
 }
@@ -87,13 +91,38 @@ impl Speech {
     /// The take from [`TRIM_MARGIN`] before the first segment to as long after the last, which cuts the
     /// silence before and after the speech and keeps the pauses within it. Empty when there is no speech.
     pub fn trim<'a>(&self, samples: &'a [f32]) -> &'a [f32] {
-        let margin = TRIM_MARGIN.as_millis() as usize * SAMPLE_RATE as usize / 1000;
+        self.trim_with(samples, TRIM_MARGIN, TRIM_MARGIN)
+    }
+
+    /// The take from `before` ahead of the first segment to `after` past the last. Empty when there is
+    /// no speech.
+    pub fn trim_with<'a>(
+        &self,
+        samples: &'a [f32],
+        before: Duration,
+        after: Duration,
+    ) -> &'a [f32] {
         match (self.segments.first(), self.segments.last()) {
             (Some(first), Some(last)) => {
-                let end = last.end.saturating_add(margin).min(samples.len());
-                &samples[first.start.saturating_sub(margin).min(end)..end]
+                let end = last
+                    .end
+                    .saturating_add(samples_in(after))
+                    .min(samples.len());
+                &samples[first.start.saturating_sub(samples_in(before)).min(end)..end]
             }
             _ => &[],
+        }
+    }
+
+    /// Where the last segment ends in the audio [`Speech::trim_with`] returns with the same `before`:
+    /// past it, VAD heard no speech. Zero when there is no speech.
+    pub fn end_in_trim(&self, before: Duration) -> Duration {
+        match (self.segments.first(), self.segments.last()) {
+            (Some(first), Some(last)) => {
+                let start = first.start.saturating_sub(samples_in(before));
+                Duration::from_secs_f64((last.end - start) as f64 / f64::from(SAMPLE_RATE))
+            }
+            _ => Duration::ZERO,
         }
     }
 }
@@ -157,6 +186,18 @@ mod tests {
         assert_eq!(trimmed.len(), 1200 * MS + 2 * margin);
         assert_eq!(trimmed[0], (2000 * MS - margin) as f32);
         assert_eq!(*trimmed.last().unwrap(), (3200 * MS + margin - 1) as f32);
+    }
+
+    #[test]
+    fn trim_with_keeps_its_own_margin_on_each_side_and_says_where_the_speech_ends() {
+        let samples: Vec<f32> = (0..6000 * MS).map(|n| n as f32).collect();
+        let speech = Speech::new(vec![2000 * MS..2400 * MS, 2800 * MS..3200 * MS]);
+        let before = Duration::from_millis(1000);
+        let trimmed = speech.trim_with(&samples, before, Duration::from_millis(300));
+        assert_eq!(trimmed[0], (1000 * MS) as f32);
+        assert_eq!(*trimmed.last().unwrap(), (3500 * MS - 1) as f32);
+        assert_eq!(speech.end_in_trim(before), Duration::from_millis(2200));
+        assert_eq!(Speech::default().end_in_trim(before), Duration::ZERO);
     }
 
     #[test]

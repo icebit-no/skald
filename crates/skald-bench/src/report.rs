@@ -74,6 +74,35 @@ struct TakeLine<'a> {
     speech_s: f64,
     vad_ms: f64,
     transcribe_ms: f64,
+    /// Where the last speech VAD found ends in the audio the model was given.
+    speech_end_s: f64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    windows: Vec<WindowLine>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    segments: Vec<SegmentLine<'a>>,
+    #[serde(skip_serializing_if = "is_zero")]
+    dropped_segments: usize,
+}
+
+#[derive(Debug, Serialize)]
+struct WindowLine {
+    temperature: f32,
+    fallbacks: u32,
+    compression_ratio: f32,
+    avg_logprob: f32,
+    no_speech_prob: f32,
+    no_speech: bool,
+}
+
+#[derive(Debug, Serialize)]
+struct SegmentLine<'a> {
+    start_s: f64,
+    end_s: f64,
+    text: &'a str,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 /// The differences of a score, by kind, as words.
@@ -164,6 +193,29 @@ fn take_line<'a>(
         speech_s: result.speech.as_secs_f64(),
         vad_ms: millis(result.vad_time),
         transcribe_ms: millis(result.transcribe_time),
+        speech_end_s: result.speech_end.as_secs_f64(),
+        windows: result
+            .windows
+            .iter()
+            .map(|w| WindowLine {
+                temperature: w.temperature,
+                fallbacks: w.fallbacks,
+                compression_ratio: w.compression_ratio,
+                avg_logprob: w.avg_logprob,
+                no_speech_prob: w.no_speech_prob,
+                no_speech: w.no_speech,
+            })
+            .collect(),
+        segments: result
+            .segments
+            .iter()
+            .map(|s| SegmentLine {
+                start_s: s.start.as_secs_f64(),
+                end_s: s.end.as_secs_f64(),
+                text: &s.text,
+            })
+            .collect(),
+        dropped_segments: result.dropped,
     }
 }
 
@@ -571,6 +623,10 @@ mod tests {
             heard_nothing: None,
             complete: true,
             fallbacks: None,
+            windows: Vec::new(),
+            segments: Vec::new(),
+            speech_end: Duration::from_secs(2),
+            dropped: 0,
             score: Score::new(reference, text),
             audio: Duration::from_secs(3),
             speech: Duration::from_secs(2),

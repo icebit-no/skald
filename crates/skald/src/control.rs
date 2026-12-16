@@ -870,14 +870,16 @@ mod tests {
                 "nb-whisper-large",
                 "nb-whisper-large-q5",
                 "nb-asr-bokfink",
-                "nordlyd"
+                "nordlyd",
+                "pianissimo"
             ]
         );
         assert_eq!(models[0].name, "NB-Whisper Large");
         assert_eq!(models[1].name, "NB-Whisper Large Q5");
         assert_eq!(models[3].name, "Nordlyd 1.7B");
+        assert_eq!(models[4].name, "Pianissimo");
         let betas: Vec<bool> = models.iter().map(|m| m.beta).collect();
-        assert_eq!(betas, [false, false, true, true]);
+        assert_eq!(betas, [false, false, true, true, true]);
         assert!(models.iter().all(|m| !m.downloaded));
     }
 

@@ -8,7 +8,7 @@ description: Fixes words that Skald, the user's Norwegian push-to-talk dictation
 Skald turns speech into text on the user's own machine: they hold a key, speak Norwegian and let go, and
 the text is «satt inn» where the cursor is. It transcribes with speech models made by the National Library
 of Norway (Nasjonalbiblioteket): NB-Whisper Large by default, the same model in a smaller file as NB-Whisper
-Large Q5, and NB-ASR Bokfink and Nordlyd 1.7B as betas.
+Large Q5, and NB-ASR Bokfink and Nordlyd 1.7B as betas; and with Klang's Pianissimo as a beta.
 Nothing leaves the machine, and nothing this skill does sends anything anywhere.
 
 The model mostly hears right. Where it does not, Skald has two remedies, and this skill applies them:
@@ -87,7 +87,8 @@ If the shell does not find `skald`, tell the user that Skald's command line is n
   model more than a list of bare words. When a new word inflects, offer a sentence that holds it, and set it
   with `skald vocab sentence "…" --json` only on the user's yes: it replaces the whole sentence. NB-ASR Bokfink
   and Nordlyd 1.7B are given the words alone, not the sentence, and tend to write a word as it is listed, so for
-  them a word is best added in the form the user says it.
+  them a word is best added in the form the user says it. Pianissimo is given the words alone too, counted in
+  words rather than tokens, and they help it little; a correction does more there.
 
 ## Trying a correction on a recording
 

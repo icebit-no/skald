@@ -1,7 +1,8 @@
 //! Transcription through transcribe.cpp: the speech model loaded once and kept while the app runs, Silero
 //! VAD to find the speech in a take, the silence gate between them, and the model's tokenizer for the
-//! token meter of Kenningar. It runs two model families: Whisper, as NB-Whisper, and Qwen3-ASR, as NB-ASR
-//! Bokfink and Nordlyd. Each is given Kenningar in its own form ([`Form`]) and within its own limit.
+//! token meter of Kenningar. It runs three model families: Whisper, as NB-Whisper; Qwen3-ASR, as NB-ASR
+//! Bokfink and Nordlyd; and Parakeet, as Klang's Pianissimo. Each is given Kenningar in its own form
+//! ([`Form`]) and within its own limit.
 //!
 //! A take is 16 kHz mono samples, full scale ±1.0. [`Engine::take`] runs it through the silence gate in
 //! the order docs/design.md, Silence, gives, and transcribes it only when there is speech to transcribe.
@@ -62,6 +63,11 @@ pub const PROMPT_TOKENS: usize = 223;
 /// no better (D-75); with the same limit as Whisper's, a list fitted for one model fits the other.
 pub const TERMS_TOKENS: usize = 223;
 
+/// The words a Parakeet model's terms may hold. They are weighed in while the model decodes and take no room
+/// in it. transcribe.cpp gives no token count for a Parakeet model, so words are counted; a list that fits
+/// the other families fits here.
+pub const BOOSTED_WORDS: usize = 223;
+
 /// How the model picks each next token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Decoding {
@@ -82,6 +88,28 @@ pub struct TakeOptions<'a> {
     pub decoding: Decoding,
 }
 
+/// A stretch of the text with where in the audio the model put it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Segment {
+    /// From the start of the audio the model was given.
+    pub start: Duration,
+    pub end: Duration,
+    pub text: String,
+}
+
+/// How Whisper decoded one 30-second window: at which temperature its text was accepted, after how many
+/// rejected tries, and the measures that judged it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Window {
+    pub temperature: f32,
+    pub fallbacks: u32,
+    pub compression_ratio: f32,
+    pub avg_logprob: f32,
+    pub no_speech_prob: f32,
+    /// The window's text was dropped as no speech.
+    pub no_speech: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Timings {
     pub mel: Duration,
@@ -92,9 +120,9 @@ pub struct Timings {
 }
 
 /// What the model wrote for a take.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Transcript {
-    /// As the model wrote it, before corrections.
+    /// As the model wrote it, without the segments in [`Transcript::dropped`], before corrections.
     pub text: String,
     /// False when transcription stopped early, at the output limit or because the text began to
     /// repeat; the text is what came before.
@@ -102,6 +130,35 @@ pub struct Transcript {
     /// The prompt as it was sent, in the model's form.
     pub prompt: Fitted,
     pub timings: Timings,
+    /// The text in segments with their times, when they were asked for and the model gave them.
+    pub segments: Vec<Segment>,
+    /// Segments taken out of the text because they start where VAD heard no more speech.
+    pub dropped: Vec<Segment>,
+    /// How each of Whisper's windows was decoded; none for other families.
+    pub windows: Vec<Window>,
+}
+
+impl Transcript {
+    /// Takes the segments that start at or after `speech_end` out of the text: written where VAD heard no
+    /// more speech, they are the model's own (docs/research/tail.md). A take whose speech ends just before
+    /// one of Whisper's 30-second windows ends leaves a window of nothing but the silence after it, and
+    /// NB-Whisper writes a closing phrase there, such as «Det er greitt.». Nothing changes when the model
+    /// gave no segments.
+    pub fn drop_segments_from(&mut self, speech_end: Duration) {
+        let (kept, dropped): (Vec<Segment>, Vec<Segment>) = std::mem::take(&mut self.segments)
+            .into_iter()
+            .partition(|segment| segment.start < speech_end);
+        if !dropped.is_empty() {
+            self.text = kept
+                .iter()
+                .map(|segment| segment.text.trim())
+                .filter(|text| !text.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ");
+        }
+        self.segments = kept;
+        self.dropped.extend(dropped);
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -158,6 +215,7 @@ pub struct Transcriber {
 enum Family {
     Whisper,
     Qwen3Asr,
+    Parakeet,
 }
 
 impl Family {
@@ -166,28 +224,31 @@ impl Family {
         match arch {
             "whisper" => Some(Self::Whisper),
             "qwen3_asr" => Some(Self::Qwen3Asr),
+            "parakeet" => Some(Self::Parakeet),
             _ => None,
         }
     }
 
     /// The code the family's models take for bokmål or nynorsk. NB-Whisper's language tokens are `no` and
     /// `nn`. A Bokfink or Nordlyd GGUF declares `nb` and `nn`, and names them «Norwegian» and «Norwegian
-    /// Nynorsk» in the language prefix (docs/research/bokfink-gguf.md, nordlyd.md).
+    /// Nynorsk» in the language prefix (docs/research/bokfink-gguf.md, nordlyd.md). Pianissimo's declares
+    /// the same two, each a row of its language prompt.
     fn language(self, language: Language) -> &'static str {
         match (self, language) {
             (Self::Whisper, Language::Bokmal) => "no",
-            (Self::Qwen3Asr, Language::Bokmal) => "nb",
+            (Self::Qwen3Asr | Self::Parakeet, Language::Bokmal) => "nb",
             (_, Language::Nynorsk) => "nn",
         }
     }
 
     /// Whisper reads a prompt as text before its own. Qwen3-ASR takes keyword context in its system
     /// message, and NbAiLab asks for Bokfink's and Nordlyd's as plain words and names separated by spaces,
-    /// with no sentence (docs/research/bokfink-gguf.md, nordlyd.md).
+    /// with no sentence (docs/research/bokfink-gguf.md, nordlyd.md). Parakeet reads no text at all: its
+    /// decoder is drawn towards the terms.
     fn form(self) -> Form {
         match self {
             Self::Whisper => Form::Sentence,
-            Self::Qwen3Asr => Form::Terms,
+            Self::Qwen3Asr | Self::Parakeet => Form::Terms,
         }
     }
 
@@ -195,12 +256,14 @@ impl Family {
         match self {
             Self::Whisper => PROMPT_TOKENS,
             Self::Qwen3Asr => TERMS_TOKENS,
+            Self::Parakeet => BOOSTED_WORDS,
         }
     }
 
     /// The tokens a prompt's text takes as the family reads it: Whisper's after one space, as its
     /// tokenizer reads the start of a text, Qwen3-ASR's as it stands, right after the system message's
-    /// opening. A text the tokenizer cannot take counts as more than any limit, so it is never sent.
+    /// opening. Parakeet's are counted in words ([`BOOSTED_WORDS`]). A text the tokenizer cannot take counts
+    /// as more than any limit, so it is never sent.
     fn count(self, model: &native::Model, text: &str) -> usize {
         let text = text.trim();
         if text.is_empty() {
@@ -209,6 +272,7 @@ impl Family {
         let tokens = match self {
             Self::Whisper => model.tokenize(&format!(" {text}")),
             Self::Qwen3Asr => model.tokenize(text),
+            Self::Parakeet => return text.split_whitespace().count(),
         };
         tokens.map_or(usize::MAX, |tokens| tokens.len())
     }
@@ -284,13 +348,13 @@ impl fmt::Debug for Transcriber {
 
 impl Transcriber {
     /// Loads a Whisper model, NbAiLab's `ggml-model.bin` for NB-Whisper or a Whisper GGUF, or a Qwen3-ASR
-    /// GGUF such as Bokfink's or Nordlyd's.
+    /// GGUF such as Bokfink's or Nordlyd's, or a Parakeet GGUF such as Pianissimo's.
     pub fn load(path: &Path) -> Result<Self, Error> {
         let (model, held) = memory::Held::while_loading(|| native::Model::load(path))?;
         let arch = model.arch();
         let family = Family::of_arch(&arch).ok_or_else(|| Error::Load {
             path: path.to_owned(),
-            reason: format!("a {arch} model, neither Whisper nor Qwen3-ASR"),
+            reason: format!("a {arch} model, not Whisper, Qwen3-ASR or Parakeet"),
         })?;
         let session = native::Session::new(&model)?;
         Ok(Self {
@@ -334,6 +398,26 @@ impl Transcriber {
         samples: &[f32],
         options: &TakeOptions,
     ) -> Result<Transcript, Error> {
+        self.run(samples, options, false)
+    }
+
+    /// Transcribes as [`Transcriber::transcribe`] does, with the text also in segments with their times
+    /// where the model gives them. Whisper then decodes with timestamps and starts each window where the
+    /// last whole segment ended, not 30 seconds on; Qwen3-ASR gives no segments.
+    pub fn transcribe_in_segments(
+        &mut self,
+        samples: &[f32],
+        options: &TakeOptions,
+    ) -> Result<Transcript, Error> {
+        self.run(samples, options, true)
+    }
+
+    fn run(
+        &mut self,
+        samples: &[f32],
+        options: &TakeOptions,
+        segments: bool,
+    ) -> Result<Transcript, Error> {
         let started = Instant::now();
         let Decoding::Greedy = options.decoding;
         let language =
@@ -346,22 +430,25 @@ impl Transcriber {
                 let request = native::Request::Whisper {
                     language: &language,
                     prompt: (!fitted.text.is_empty()).then_some(c_prompt.as_c_str()),
+                    segments,
                 };
                 self.session.run(samples, request)?
             }
-            Family::Qwen3Asr => {
+            Family::Qwen3Asr | Family::Parakeet => {
                 let terms = prompt
                     .kept(fitted.dropped)
                     .into_iter()
                     .map(|term| CString::new(term).map_err(|_| Error::Nul))
                     .collect::<Result<Vec<_>, _>>()?;
                 let terms: Vec<&CStr> = terms.iter().map(CString::as_c_str).collect();
-                let request = native::Request::Qwen3Asr {
+                let request = native::Request::Terms {
                     language: &language,
                     terms: &terms,
                 };
                 let mut run = self.session.run(samples, request)?;
-                run.text = text::without_control_tags(&run.text);
+                if self.family == Family::Qwen3Asr {
+                    run.text = text::without_control_tags(&run.text);
+                }
                 run
             }
         };
@@ -375,6 +462,9 @@ impl Transcriber {
                 decode: run.decode,
                 total: started.elapsed(),
             },
+            segments: run.segments,
+            dropped: Vec::new(),
+            windows: run.windows,
         })
     }
 }
@@ -440,7 +530,8 @@ impl Engine {
 
     /// Runs a take through the silence gate and, when it has speech, the model: the level first, then
     /// VAD, then the model on the take with the silence before and after the speech cut away, then the
-    /// text. `loudest_dbfs` is the take's loudest level reading.
+    /// text without the segments the model wrote after the speech, then the gate's check of that text.
+    /// `loudest_dbfs` is the take's loudest level reading.
     pub fn take(
         &mut self,
         samples: &[f32],
@@ -468,9 +559,10 @@ impl Engine {
             return Ok(take);
         }
 
-        let transcript = self
+        let mut transcript = self
             .transcriber
-            .transcribe(take.speech.trim(samples), options)?;
+            .transcribe_in_segments(take.speech.trim(samples), options)?;
+        transcript.drop_segments_from(take.speech.end_in_trim(TRIM_MARGIN));
         let prompt = options.prompt.in_form(self.transcriber.form());
         let given = &prompt.parts()[transcript.prompt.dropped..];
         take.decision =
@@ -489,6 +581,60 @@ impl CountTokens for Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn segment(start_ms: u64, text: &str) -> Segment {
+        Segment {
+            start: Duration::from_millis(start_ms),
+            end: Duration::from_millis(start_ms + 500),
+            text: text.to_owned(),
+        }
+    }
+
+    fn transcript(text: &str, segments: Vec<Segment>) -> Transcript {
+        Transcript {
+            text: text.to_owned(),
+            complete: true,
+            prompt: Fitted {
+                text: String::new(),
+                tokens: 0,
+                dropped: 0,
+            },
+            timings: Timings::default(),
+            segments,
+            dropped: Vec::new(),
+            windows: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_segment_that_starts_after_the_speech_is_taken_out_of_the_text() {
+        let mut written = transcript(
+            "Kanskje med bål tent inne. Det er greitt!",
+            vec![
+                segment(0, " Kanskje med bål"),
+                segment(1_200, " tent inne."),
+                segment(30_000, " Det er greitt!"),
+            ],
+        );
+        written.drop_segments_from(Duration::from_millis(29_920));
+        assert_eq!(written.text, "Kanskje med bål tent inne.");
+        assert_eq!(written.segments.len(), 2);
+        assert_eq!(written.dropped, vec![segment(30_000, " Det er greitt!")]);
+    }
+
+    #[test]
+    fn the_text_stays_as_written_when_every_segment_starts_within_the_speech() {
+        let mut written = transcript(
+            "Ja, takk.",
+            vec![segment(0, " Ja,"), segment(900, " takk.")],
+        );
+        written.drop_segments_from(Duration::from_millis(1_000));
+        assert_eq!(written.text, "Ja, takk.");
+        assert!(written.dropped.is_empty());
+        let mut unsegmented = transcript("Hei.", Vec::new());
+        unsegmented.drop_segments_from(Duration::ZERO);
+        assert_eq!(unsegmented.text, "Hei.");
+    }
 
     #[test]
     fn the_device_names_what_the_model_computes_on() {
@@ -517,7 +663,8 @@ mod tests {
     fn whisper_and_qwen3_asr_are_the_families_it_runs() {
         assert_eq!(Family::of_arch("whisper"), Some(Family::Whisper));
         assert_eq!(Family::of_arch("qwen3_asr"), Some(Family::Qwen3Asr));
-        assert_eq!(Family::of_arch("parakeet"), None);
+        assert_eq!(Family::of_arch("parakeet"), Some(Family::Parakeet));
+        assert_eq!(Family::of_arch("canary"), None);
     }
 
     #[test]

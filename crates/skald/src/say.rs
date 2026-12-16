@@ -139,6 +139,12 @@ pub(crate) enum Line {
         reason: String,
     },
     Downloaded(&'static str),
+    /// «Slett» in Talemodell took what was on disk of the model (D-117).
+    ModelDeleted(&'static str),
+    ModelNotDeleted {
+        model: &'static str,
+        reason: String,
+    },
     /// GitHub names a release newer than this build (D-98).
     NewVersion {
         version: String,
@@ -400,6 +406,10 @@ impl fmt::Display for Line {
                 write!(f, "Nedlastingen av {model} stoppet: {reason}")
             }
             Line::Downloaded(model) => write!(f, "{model} er lastet ned og sjekket."),
+            Line::ModelDeleted(model) => write!(f, "{model} er slettet fra maskinen."),
+            Line::ModelNotDeleted { model, reason } => {
+                write!(f, "{model} ble ikke slettet: {reason}")
+            }
             Line::NewVersion { version, page } => {
                 write!(f, "Skald {version} er ute: {page}")
             }
@@ -761,6 +771,11 @@ fn write_timings(f: &mut fmt::Formatter<'_>, timings: &Timings) -> fmt::Result {
             dropped => write!(f, ", {dropped} deler kuttet foran")?,
         }
     }
+    match timings.dropped_segments {
+        0 => {}
+        1 => f.write_str(" · 1 segment etter talen tatt ut")?,
+        dropped => write!(f, " · {dropped} segmenter etter talen tatt ut")?,
+    }
     if let Some(ready) = timings.ready {
         write!(f, " · teksten klar {} etter slipp", duration(ready))?;
     }
@@ -918,6 +933,22 @@ mod tests {
             Exit::NoAccessibility
                 .to_string()
                 .contains("for tasten og innsettingen")
+        );
+    }
+
+    #[test]
+    fn deleting_a_model_says_what_came_of_it() {
+        assert_eq!(
+            Line::ModelDeleted("NB-ASR Bokfink").to_string(),
+            "NB-ASR Bokfink er slettet fra maskinen."
+        );
+        assert_eq!(
+            Line::ModelNotDeleted {
+                model: "NB-ASR Bokfink",
+                reason: "ingen tilgang".into(),
+            }
+            .to_string(),
+            "NB-ASR Bokfink ble ikke slettet: ingen tilgang"
         );
     }
 
@@ -1097,12 +1128,14 @@ mod tests {
             }),
             prompt_tokens: Some(213),
             prompt_dropped: 1,
+            dropped_segments: 1,
             ready: Some(Duration::from_millis(900)),
         };
         assert_eq!(
             Line::Timings(timings).to_string(),
             "  lyd 4,2 s · tale 3,1 s · VAD 12 ms · modell 820 ms (koder 300 ms, dekoder 480 ms) · \
-             Kenningar 213 tokens, 1 del kuttet foran · teksten klar 900 ms etter slipp"
+             Kenningar 213 tokens, 1 del kuttet foran · 1 segment etter talen tatt ut · \
+             teksten klar 900 ms etter slipp"
         );
     }
 

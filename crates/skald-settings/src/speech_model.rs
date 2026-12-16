@@ -1,9 +1,10 @@
-//! Talemodell's «Modell»: NB-Whisper Large in two files, NB-ASR Bokfink and Nordlyd 1.7B, each with its size
-//! and what of it is downloaded, and the badge that says whether the graphics card or the processor does the work
-//! (docs/design.md, Settings; D-83, D-91).
+//! Talemodell's «Modell»: NB-Whisper Large in two files, NB-ASR Bokfink, Nordlyd 1.7B and Pianissimo, each
+//! with how it did in Skald's own measurement, its size, what of it is downloaded and «Slett» for what is on
+//! disk, and the badge that says whether the graphics card or the processor does the work (docs/design.md,
+//! Settings; D-83, D-91, D-116, D-117).
 
 use skald_core::config::Language;
-use skald_models::{Availability, MODELS, Status};
+use skald_models::{Availability, MEASUREMENT, MEASUREMENT_NYNORSK, MODELS, Status};
 
 use crate::action::{Action, Change};
 use crate::model::{Compute, ModelState, SettingsModel};
@@ -14,6 +15,8 @@ use crate::words;
 pub struct SpeechModels {
     pub rows: Vec<ModelRow>,
     pub compute: ComputeBadge,
+    /// Under the list: where the numbers in the rows' descriptions come from.
+    pub measurement: &'static str,
 }
 
 impl SpeechModels {
@@ -21,21 +24,15 @@ impl SpeechModels {
         Self {
             rows: rows(model),
             compute: ComputeBadge::of(model),
+            measurement: model.config.language.pick(MEASUREMENT, MEASUREMENT_NYNORSK),
         }
     }
 
-    /// Choosing a model by its row: a model downloaded and checked becomes the one in use, and one that
-    /// is not is wanted, so its row offers the download that switches to it.
+    /// Choosing a model by its row: only a model downloaded and checked can be chosen, and it becomes the
+    /// one in use at once (D-117).
     pub fn choose(&self, index: usize) -> Option<Action> {
         let row = self.rows.get(index)?;
-        if !row.selectable || row.selected {
-            return None;
-        }
-        Some(if row.ready {
-            Action::Change(Change::Model(row.id.clone()))
-        } else {
-            Action::WantModel(row.id.clone())
-        })
+        (row.selectable && !row.selected).then(|| Action::Change(Change::Model(row.id.clone())))
     }
 }
 
@@ -45,13 +42,16 @@ pub struct ModelRow {
     pub name: String,
     pub beta: bool,
     pub selected: bool,
-    /// It can be chosen: a model downloaded and checked switches at once, as `skald model use` does, and
-    /// one that is not offers its download.
+    /// Downloaded and checked, so choosing it switches to it at once, as `skald model use` does. Until
+    /// then its radio button cannot be chosen (D-117).
     pub selectable: bool,
-    /// Downloaded and checked, so choosing it switches to it at once.
-    pub ready: bool,
+    /// What of it is on disk, downloaded or part of a download, can go with «Slett»; never the chosen
+    /// model's, nor while it downloads (D-117).
+    pub deletable: bool,
     /// Listed greyed, until its maker opens it to everyone.
     pub greyed: bool,
+    /// How it did in Skald's own measurement, under its name; empty for a model the registry does not know.
+    pub description: String,
     pub status: String,
     /// From 0 to 1 while a download runs.
     pub progress: Option<f32>,
@@ -61,8 +61,6 @@ pub struct ModelRow {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModelButton {
     Download,
-    /// The download of a model chosen while it was missing, which Skald switches to once it is checked.
-    DownloadAndUse,
     Resume,
     /// A file of the right size is there but was never checked.
     Check,
@@ -73,7 +71,6 @@ impl ModelButton {
     pub fn label(self, say: Language) -> &'static str {
         match self {
             Self::Download => say.pick("Last ned", "Last ned"),
-            Self::DownloadAndUse => say.pick("Last ned og bruk", "Last ned og bruk"),
             Self::Resume => say.pick("Fortsett", "Hald fram"),
             Self::Check => say.pick("Sjekk filen", "Sjekk fila"),
             Self::Stop => say.pick("Stopp", "Stopp"),
@@ -82,11 +79,21 @@ impl ModelButton {
 
     pub fn action(self, model_id: &str) -> Action {
         match self {
-            Self::Download | Self::DownloadAndUse | Self::Resume | Self::Check => {
+            Self::Download | Self::Resume | Self::Check => {
                 Action::DownloadModel(model_id.to_owned())
             }
             Self::Stop => Action::StopDownload(model_id.to_owned()),
         }
+    }
+}
+
+/// «Slett» beside what is on disk of a model, which asks «Slett nå?» once before it deletes, so a slip of the
+/// mouse does not cost a download of gigabytes (D-117).
+pub fn delete_label(asking: bool, say: Language) -> &'static str {
+    if asking {
+        say.pick("Slett nå?", "Slett no?")
+    } else {
+        say.pick("Slett", "Slett")
     }
 }
 
@@ -151,10 +158,6 @@ pub fn engine_line(model: &SettingsModel) -> Option<String> {
 fn rows(model: &SettingsModel) -> Vec<ModelRow> {
     let chosen = model.config.model.as_str();
     let say = model.config.language;
-    let wanted = model
-        .wanted_model
-        .as_deref()
-        .filter(|wanted| *wanted != chosen);
     let loading = model.loading_model.as_deref();
     let mut rows: Vec<ModelRow> = MODELS
         .iter()
@@ -166,8 +169,11 @@ fn rows(model: &SettingsModel) -> Vec<ModelRow> {
                 beta: entry.beta,
                 selected,
                 selectable: false,
-                ready: false,
+                deletable: false,
                 greyed: false,
+                description: say
+                    .pick(entry.description, entry.description_nynorsk)
+                    .to_owned(),
                 status: String::new(),
                 progress: None,
                 button: None,
@@ -186,15 +192,8 @@ fn rows(model: &SettingsModel) -> Vec<ModelRow> {
                         .get(entry.id)
                         .copied()
                         .unwrap_or(ModelState::OnDisk(Status::Missing));
-                    let row = downloadable(
-                        base,
-                        state,
-                        file.size,
-                        Some(entry.id) == wanted,
-                        fact(entry.id, say),
-                        say,
-                    );
-                    if selected && Some(entry.id) == loading && row.ready {
+                    let row = downloadable(base, state, file.size, say);
+                    if selected && Some(entry.id) == loading && row.selectable {
                         ModelRow {
                             status: say.pick("Lastes inn …", "Blir lasta inn …").to_owned(),
                             ..row
@@ -213,8 +212,9 @@ fn rows(model: &SettingsModel) -> Vec<ModelRow> {
             beta: false,
             selected: true,
             selectable: false,
-            ready: false,
+            deletable: false,
             greyed: false,
+            description: String::new(),
             status: say
                 .pick(
                     "Ukjent modell, fra en nyere Skald",
@@ -228,36 +228,13 @@ fn rows(model: &SettingsModel) -> Vec<ModelRow> {
     rows
 }
 
-/// What sets a model apart from the others in the list, after its size and whether it is here.
-fn fact(id: &str, say: Language) -> Option<&'static str> {
-    match id {
-        // The same word errors as the default's file on the nynorsk set, with a peak footprint of 1.72 GB
-        // against 3.84 GB (docs/research/nb-whisper-quant.md, D-97); its size says the rest.
-        "nb-whisper-large-q5" => Some(say.pick("under halve minnet", "under halve minnet")),
-        // Four to five times faster than NB-Whisper Large in M3's measurements (D-73).
-        "nb-asr-bokfink" => Some(say.pick("raskest", "raskast")),
-        // 12.2 % word errors at about 1 m, against 22.2 % for NB-Whisper Large and 19.0 % for Bokfink
-        // (docs/research/nordlyd.md, D-95).
-        "nordlyd" => Some(say.pick("best på avstand", "best på avstand")),
-        _ => None,
-    }
-}
-
-/// A model Skald can download, by what of it is here: one quiet line that starts with its size and ends with
-/// its `fact`, as «0,85 GB · lastet ned · raskest», or what is under way. «Last ned» beside a missing model
-/// says it is not here. A `wanted` model was chosen while it was missing, so its row offers the download that
-/// switches to it, and says so while it runs.
-fn downloadable(
-    row: ModelRow,
-    state: ModelState,
-    size: u64,
-    wanted: bool,
-    fact: Option<&str>,
-    say: Language,
-) -> ModelRow {
+/// A model Skald can download, by what of it is here: one quiet line with its size, as «0,85 GB · lastet ned»,
+/// or what is under way. «Last ned» beside a missing model says it is not here. Only a model downloaded and
+/// checked can be chosen, and what is on disk of any model but the chosen one can be deleted (D-117).
+fn downloadable(row: ModelRow, state: ModelState, size: u64, say: Language) -> ModelRow {
     let total = words::size(size);
     let line = |here: Option<&str>| {
-        [Some(total.as_str()), here, fact]
+        [Some(total.as_str()), here]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>()
@@ -267,14 +244,6 @@ fn downloadable(
         ModelState::OnDisk(Status::Ready) => {
             (line(Some(say.pick("lastet ned", "lasta ned"))), None, None)
         }
-        ModelState::OnDisk(Status::Missing | Status::Other { .. }) if wanted => (
-            say.pick(
-                format!("Må lastes ned først · {total}"),
-                format!("Må lastast ned først · {total}"),
-            ),
-            Some(ModelButton::DownloadAndUse),
-            None,
-        ),
         ModelState::OnDisk(Status::Missing) => (line(None), Some(ModelButton::Download), None),
         ModelState::OnDisk(Status::Partial { received }) => {
             let part = words::part_of(received, size);
@@ -308,25 +277,18 @@ fn downloadable(
         ),
         ModelState::Downloading { received } => {
             let part = words::part_of(received, size);
-            let status = if wanted {
-                say.pick(
-                    format!("Laster ned {part} · brukes når den er klar"),
-                    format!("Lastar ned {part} · blir brukt når han er klar"),
-                )
-            } else {
-                say.pick(format!("Laster ned {part}"), format!("Lastar ned {part}"))
-            };
             (
-                status,
+                say.pick(format!("Laster ned {part}"), format!("Lastar ned {part}")),
                 Some(ModelButton::Stop),
                 Some(received as f32 / size.max(1) as f32),
             )
         }
     };
-    let ready = state == ModelState::OnDisk(Status::Ready);
+    let on_disk = matches!(state, ModelState::OnDisk(status) if status != Status::Missing);
+    let deletable = on_disk && !row.selected;
     ModelRow {
-        selectable: true,
-        ready,
+        selectable: state == ModelState::OnDisk(Status::Ready),
+        deletable,
         status,
         button,
         progress,
@@ -443,6 +405,17 @@ mod tests {
     }
 
     #[test]
+    fn each_model_says_how_it_did_in_the_window_s_standard() {
+        let models = SpeechModels::of(&model(|config| config.language = Language::Nynorsk));
+        assert_eq!(models.measurement, MEASUREMENT_NYNORSK);
+        for (row, entry) in models.rows.iter().zip(MODELS) {
+            assert_eq!(row.description, entry.description_nynorsk);
+        }
+        let unknown = SpeechModels::of(&model(|config| config.model = "nordlyd-large".into()));
+        assert_eq!(unknown.rows.last().unwrap().description, "");
+    }
+
+    #[test]
     fn each_model_shows_what_is_downloaded() {
         let mut settings = model(|_| {});
         let status = |settings: &SettingsModel| SpeechModels::of(settings).rows;
@@ -455,21 +428,28 @@ mod tests {
                 "NB-Whisper Large",
                 "NB-Whisper Large Q5",
                 "NB-ASR Bokfink",
-                "Nordlyd 1.7B"
+                "Nordlyd 1.7B",
+                "Pianissimo"
             ]
         );
         assert_eq!(rows[0].status, "3,1 GB");
         assert_eq!(rows[0].button, Some(ModelButton::Download));
-        assert!(rows[0].selected && !rows[0].ready);
-        assert!(!rows[1].beta && rows[1].selectable && !rows[1].greyed);
-        assert_eq!(rows[1].status, "1,1 GB · under halve minnet");
+        assert!(rows[0].selected && !rows[0].selectable && !rows[0].deletable);
+        assert!(!rows[1].beta && !rows[1].selectable && !rows[1].greyed);
+        assert_eq!(rows[1].status, "1,1 GB");
         assert_eq!(rows[1].button, Some(ModelButton::Download));
-        assert!(rows[2].beta && rows[2].selectable && !rows[2].greyed);
-        assert_eq!(rows[2].status, "0,85 GB · raskest");
+        assert!(rows[2].beta && !rows[2].selectable && !rows[2].greyed);
+        assert_eq!(rows[2].status, "0,85 GB");
         assert_eq!(rows[2].button, Some(ModelButton::Download));
-        assert!(rows[3].beta && rows[3].selectable && !rows[3].greyed);
-        assert_eq!(rows[3].status, "2,2 GB · best på avstand");
+        assert!(rows[3].beta && !rows[3].selectable && !rows[3].greyed);
+        assert_eq!(rows[3].status, "2,2 GB");
         assert_eq!(rows[3].button, Some(ModelButton::Download));
+        assert!(rows[4].beta && !rows[4].selectable && !rows[4].greyed);
+        assert!(rows.iter().all(|row| !row.deletable), "nothing is on disk");
+        assert_eq!(rows[4].status, "0,74 GB");
+        assert_eq!(rows[4].button, Some(ModelButton::Download));
+        assert!(rows[4].description.starts_with("Raskest og minst"));
+        assert_eq!(SpeechModels::of(&settings).measurement, MEASUREMENT);
 
         settings.models.insert(
             "nb-whisper-large".into(),
@@ -512,38 +492,48 @@ mod tests {
             .insert("nb-whisper-large".into(), ModelState::OnDisk(Status::Ready));
         let row = &status(&settings)[0];
         assert_eq!(row.status, "3,1 GB · lastet ned");
-        assert!(row.ready && row.button.is_none());
+        assert!(row.selectable && row.button.is_none());
         settings.models.insert(
             "nb-whisper-large-q5".into(),
             ModelState::OnDisk(Status::Ready),
         );
-        assert_eq!(
-            status(&settings)[1].status,
-            "1,1 GB · lastet ned · under halve minnet"
-        );
+        assert_eq!(status(&settings)[1].status, "1,1 GB · lastet ned");
+        settings
+            .models
+            .insert("nb-asr-bokfink".into(), ModelState::OnDisk(Status::Ready));
+        assert_eq!(status(&settings)[2].status, "0,85 GB · lastet ned");
+        settings
+            .models
+            .insert("nordlyd".into(), ModelState::OnDisk(Status::Ready));
+        assert_eq!(status(&settings)[3].status, "2,2 GB · lastet ned");
+        settings
+            .models
+            .insert("pianissimo".into(), ModelState::OnDisk(Status::Ready));
+        assert_eq!(status(&settings)[4].status, "0,74 GB · lastet ned");
+    }
+
+    #[test]
+    fn only_a_downloaded_model_can_be_chosen_and_it_is_chosen_at_once() {
+        let mut settings = model(|config| config.model = "nb-asr-bokfink".into());
         settings
             .models
             .insert("nb-asr-bokfink".into(), ModelState::OnDisk(Status::Ready));
         assert_eq!(
-            status(&settings)[2].status,
-            "0,85 GB · lastet ned · raskest"
-        );
-        settings
-            .models
-            .insert("nordlyd".into(), ModelState::OnDisk(Status::Ready));
-        assert_eq!(
-            status(&settings)[3].status,
-            "2,2 GB · lastet ned · best på avstand"
-        );
-    }
-
-    #[test]
-    fn a_downloaded_model_is_chosen_at_once_and_a_missing_one_is_wanted() {
-        let mut settings = model(|config| config.model = "nb-asr-bokfink".into());
-        assert_eq!(
             SpeechModels::of(&settings).choose(0),
-            Some(Action::WantModel("nb-whisper-large".into()))
+            None,
+            "not downloaded"
         );
+        for state in [
+            ModelState::OnDisk(Status::Partial { received: 10 }),
+            ModelState::OnDisk(Status::Unchecked),
+            ModelState::OnDisk(Status::Other { size: 1 }),
+            ModelState::Downloading { received: 10 },
+        ] {
+            settings.models.insert("nb-whisper-large".into(), state);
+            let models = SpeechModels::of(&settings);
+            assert!(!models.rows[0].selectable, "{state:?}");
+            assert_eq!(models.choose(0), None, "{state:?}");
+        }
         settings
             .models
             .insert("nb-whisper-large".into(), ModelState::OnDisk(Status::Ready));
@@ -552,27 +542,14 @@ mod tests {
             models.choose(0),
             Some(Action::Change(Change::Model("nb-whisper-large".into())))
         );
-        assert_eq!(
-            models.choose(1),
-            Some(Action::WantModel("nb-whisper-large-q5".into()))
-        );
+        assert_eq!(models.choose(1), None, "not downloaded");
         assert_eq!(models.choose(2), None, "chosen already");
-        assert_eq!(models.choose(3), Some(Action::WantModel("nordlyd".into())));
         settings
             .models
             .insert("nordlyd".into(), ModelState::OnDisk(Status::Ready));
-        settings.models.insert(
-            "nb-whisper-large-q5".into(),
-            ModelState::OnDisk(Status::Ready),
-        );
-        let models = SpeechModels::of(&settings);
         assert_eq!(
-            models.choose(3),
+            SpeechModels::of(&settings).choose(3),
             Some(Action::Change(Change::Model("nordlyd".into())))
-        );
-        assert_eq!(
-            models.choose(1),
-            Some(Action::Change(Change::Model("nb-whisper-large-q5".into())))
         );
 
         settings.config.model = "nb-whisper-large".into();
@@ -584,59 +561,68 @@ mod tests {
     }
 
     #[test]
-    fn a_wanted_model_offers_the_download_that_switches_to_it() {
+    fn what_is_on_disk_can_be_deleted_except_the_chosen_model() {
         let mut settings = model(|_| {});
+        let row =
+            |settings: &SettingsModel, index: usize| SpeechModels::of(settings).rows[index].clone();
         settings
             .models
             .insert("nb-whisper-large".into(), ModelState::OnDisk(Status::Ready));
-        settings.wanted_model = Some("nb-asr-bokfink".into());
-        let bokfink = |settings: &SettingsModel| SpeechModels::of(settings).rows[2].clone();
+        assert!(!row(&settings, 0).deletable, "the model in use stays");
 
-        let row = bokfink(&settings);
-        assert_eq!(row.status, "Må lastes ned først · 0,85 GB");
-        assert_eq!(row.button, Some(ModelButton::DownloadAndUse));
+        for (state, button) in [
+            (ModelState::OnDisk(Status::Ready), None),
+            (
+                ModelState::OnDisk(Status::Partial {
+                    received: 430_000_000,
+                }),
+                Some(ModelButton::Resume),
+            ),
+            (
+                ModelState::OnDisk(Status::Unchecked),
+                Some(ModelButton::Check),
+            ),
+            (
+                ModelState::OnDisk(Status::Other { size: 1 }),
+                Some(ModelButton::Download),
+            ),
+        ] {
+            settings.models.insert("nb-asr-bokfink".into(), state);
+            let bokfink = row(&settings, 2);
+            assert!(bokfink.deletable, "{state:?}");
+            assert_eq!(bokfink.button, button, "{state:?}");
+        }
         assert_eq!(
-            row.button.unwrap().label(Language::Bokmal),
-            "Last ned og bruk"
-        );
-        assert_eq!(
-            row.button.unwrap().action(&row.id),
-            Action::DownloadModel("nb-asr-bokfink".into())
-        );
-        assert!(
-            !row.selected,
-            "the model in use stays chosen until the switch"
+            row(&settings, 2).status,
+            "En annen fil ligger her · 0,85 GB"
         );
 
-        settings.models.insert(
-            "nb-asr-bokfink".into(),
+        for state in [
+            ModelState::OnDisk(Status::Missing),
             ModelState::Downloading {
                 received: 430_000_000,
             },
-        );
-        let row = bokfink(&settings);
-        assert_eq!(
-            row.status,
-            "Laster ned 0,43 av 0,85 GB · brukes når den er klar"
-        );
-        assert_eq!(row.button, Some(ModelButton::Stop));
+        ] {
+            settings.models.insert("nb-asr-bokfink".into(), state);
+            assert!(!row(&settings, 2).deletable, "{state:?}");
+        }
 
+        settings.config.model = "nb-asr-bokfink".into();
         settings.models.insert(
             "nb-asr-bokfink".into(),
             ModelState::OnDisk(Status::Partial {
                 received: 430_000_000,
             }),
         );
-        assert_eq!(bokfink(&settings).button, Some(ModelButton::Resume));
-
-        settings.wanted_model = None;
-        settings.models.insert(
-            "nb-asr-bokfink".into(),
-            ModelState::Downloading {
-                received: 430_000_000,
-            },
+        assert!(
+            !row(&settings, 2).deletable,
+            "not the chosen model's part either"
         );
-        assert_eq!(bokfink(&settings).status, "Laster ned 0,43 av 0,85 GB");
+        assert!(row(&settings, 0).deletable);
+
+        assert_eq!(delete_label(false, Language::Bokmal), "Slett");
+        assert_eq!(delete_label(true, Language::Bokmal), "Slett nå?");
+        assert_eq!(delete_label(true, Language::Nynorsk), "Slett no?");
     }
 
     #[test]
@@ -652,7 +638,7 @@ mod tests {
         settings.loading_model = None;
         assert_eq!(
             SpeechModels::of(&settings).rows[2].status,
-            "0,85 GB · lastet ned · raskest"
+            "0,85 GB · lastet ned"
         );
     }
 
@@ -671,6 +657,7 @@ mod tests {
             texts.push(row.status.clone());
             texts.extend(row.button.map(|button| button.label(say).to_owned()));
         }
+        texts.extend([delete_label(false, say), delete_label(true, say)].map(str::to_owned));
         texts
     }
 
@@ -703,7 +690,6 @@ mod tests {
             .models
             .insert("nb-asr-bokfink".into(), ModelState::OnDisk(Status::Ready));
         bokfink.loading_model = Some("nb-asr-bokfink".into());
-        bokfink.wanted_model = Some("nb-whisper-large".into());
         for state in [
             ModelState::OnDisk(Status::Missing),
             ModelState::Downloading { received: 10 },

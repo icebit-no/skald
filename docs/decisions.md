@@ -5,6 +5,160 @@ decision, and that pull request also edits the page where the rule lives ([desig
 [plan.md](plan.md)). Those pages say what holds; this one says when and why it came to hold. A later decision
 that undoes one adds an entry of its own, and the earlier entry gets one line naming it.
 
+## D-117 — A model is chosen once it is downloaded, and what a model has on disk can be deleted
+
+2026-12-15, Thomas (wanted to free the space a downloaded model takes, and what a stopped download left; found it
+odd that a model not downloaded could be chosen and then offered «Last ned og bruk»: its radio button should take
+no click until the model is here, and the user downloads first and chooses after); Claude (the question before
+deleting, which rows offer «Slett», keeping the model in use).
+
+**What.** In Talemodell's «Modell» a model's radio button takes a click only once the model is downloaded and
+checked; until then it is dimmed, and its row offers «Last ned», «Fortsett» or «Sjekk filen». «Last ned og bruk»,
+the row's «Må lastes ned først» and «… · brukes når den er klar», and the model the window held as wanted while its
+download ran are gone. Every row with something of its model on disk, a downloaded file, a stopped download, a file
+never checked or another file under the model's name, has «Slett». The first click asks «Slett nå?» with «Avbryt»,
+as «Tøm historikken» does, and the second deletes what Skald wrote in the model's folder, and the folder when
+nothing else is left in it; a file the user put there under another name stays. The terminal says «NB-ASR Bokfink
+er slettet fra maskinen.», or why it was not. The model the configuration names, or one being loaded, has no
+«Slett», nor has a model while it downloads, and the app refuses the action for them whatever the window showed.
+
+**Why.** Choosing a model that was not here did two things at once, and its row had to say both: that the choice
+waited, and that the download was for it. Downloading first and choosing after is one click more, but each click
+does one thing, and the radio group only ever names a model that can run. The models take from 0.74 to 3.1 GB
+each, and trying all five fills a small disk; the only way to get the space back was to find the models folder.
+The question comes first because a slip costs a download of gigabytes. The model in use stays because deleting it
+would leave the configuration naming a model that is not here, which the next start meets with the first run, and
+on Windows a file the engine holds open cannot be deleted.
+
+`skald` has no command to delete a model, as it has none to download one: both are work on the models folder, not
+a setting the window and the configuration share.
+
+Evidence: the tests in `crates/skald-settings/src/speech_model.rs` (only a downloaded model can be chosen; what
+can be deleted, and never the chosen model's), `crates/skald/src/screen.rs` and `say.rs`; what deleting takes and
+keeps was already tested in `crates/skald-models/src/status.rs`.
+
+**Changed:** [design.md](design.md) (Settings), [plan.md](plan.md).
+
+## D-116 — Settings describes each model with the word errors, the time and the memory Skald measured
+
+2026-12-15, Thomas (the row's words were too plain; one or two sentences per model, with our own word errors,
+the speed and the memory); Claude (the words, where they stand, the note under the list).
+
+**What.** Under each model's name in Talemodell's «Modell» stands one or two sentences, in the window's
+standard: what the model is best or weakest at, how many words of 100 it wrote wrong, how long it takes for ten
+seconds of speech and how much memory it takes. The quiet line under it gives the size and the state, «3,1 GB ·
+lastet ned», and no longer a word of its own. Under the list one line says where the numbers come from: «Tallene
+er fra Skalds egen test: 180 opptak på nynorsk, én stemme og tre mikrofoner, på en Mac med M4 Pro. På andre
+maskiner går det raskere eller saktere.» The sentences are the registry's, beside each model's credit, so a new
+model brings its own.
+
+| Model | Word errors | 10 s of speech | Memory |
+|---|---:|---:|---:|
+| NB-Whisper Large | 13 of 100 | 1.5 s | 3.7 GB |
+| NB-Whisper Large Q5 | 13 of 100 | 1.4 s | 1.6 GB |
+| NB-ASR Bokfink | 11 of 100 | 0.3 s | 1.0 GB |
+| Nordlyd 1.7B | 9 of 100 | 0.6 s | 2.4 GB |
+| Pianissimo | 9 of 100 | 0.1 s | 0.7 GB |
+
+From one run of the five on the nynorsk set ([research/pianissimo.md](research/pianissimo.md)). The memory is the
+GPU's while the model transcribes, which is what Talemodell's memory bar shows (D-111); the download size stays in
+the line under it. The first sentence says what sets the model apart, and the second gives the three numbers in
+the same order for every model, so the rows read as a table: «Best på engelske lånord som «pushet». 13 av 100 ord
+feil, 1,5 sekunder per 10 sekunder tale, 3,7 GB minne.» Bokfink is «svak på engelske lånord», Nordlyd «best når du
+snakker langt fra mikrofonen», and Pianissimo «raskest og minst, så den passer godt for eldre maskiner og svakere
+skjermkort» (Thomas). No weaker card was measured; the claim rests on its taking a fifth of NB-Whisper's memory and
+a sixteenth of its time.
+
+**Why.** «under halve minnet», «rask» and «best på avstand» said what set a model apart, but not how far, and a
+user choosing between five models wants the numbers. D-104 kept numbers out of the first run because one voice on
+one Mac reads as a promise. Here the note under the list says whose voice and which machine, once, and the
+measurement is Skald's own, the one place all five were run the same way. The first run keeps its short words:
+with five models, two sentences each push its download button below the window's edge.
+
+**Changed:** [design.md](design.md) (Settings).
+
+## D-115 — Klang's Pianissimo is a beta beside Bokfink and Nordlyd, downloaded unchanged from Klang; NB-Whisper Large stays the default
+
+2026-12-15, Thomas (offer it as a choice, not as the default; check the licence); Claude (the measurements, the
+licence, how).
+
+**What.** Pianissimo, Klang's Parakeet model for Norwegian, joins «Modell» as «Pianissimo» marked beta, after
+Nordlyd. Skald downloads Klang's own `pianissimo-no-Q8_0.gguf` from
+[KlangAI/pianissimo-no-gguf](https://huggingface.co/KlangAI/pianissimo-no-gguf), pinned at commit
+`5ed9d63ae367a4e9d8e0136452d63882c1bbecf8`: 744 256 224 bytes, SHA-256
+`e33a1bf0a7d833e8abb83e734437962f9e8799785f1d4f7af8dc1bd86cb12f66`, the file
+[research/pianissimo.md](research/pianissimo.md) measured. Everything D-74 built for Bokfink holds for it:
+choosing it downloads it, `skald model use` and MCP's `model_use` switch to it once it is here, and the first run
+offers it. Its row reads «0,74 GB · raskest og minst», and Bokfink's «raskest» becomes «rask». The engine loads a
+Parakeet model as a third family: the language is the GGUF's `nb` or `nn`, Kenningar's words go in as terms its
+decoder is drawn towards, and they are counted in words, since transcribe.cpp gives no token count for it. Bokfink
+stays.
+
+**Why.** On the nynorsk set it made the fewest word errors of the five, 8.5 % against 8.8 % for Nordlyd, 10.8 % for
+Bokfink and 13.0 % for NB-Whisper Large, and it is level with Nordlyd take by take. It is also the smallest and by
+far the fastest: 9 ms per second of audio against 29 for Bokfink and 146 for NB-Whisper Large, and 0.70 GB of the
+GPU's memory against 3.69 GB. At about 1 m it is behind Nordlyd (14.3 % against 12.2 %), so Nordlyd keeps «best på
+avstand». NB-Whisper Large stays the default: Pianissimo is new, measured on one voice in nynorsk, writes a more
+conservative nynorsk («Om» for «Viss»), and Kenningar's words did not help it. Bokfink is no longer ahead of it on
+anything measured, but stays until it has been asked whether anyone uses it, since a model taken out of the list
+leaves its users' configuration naming a model Skald no longer offers.
+
+**The licence.** The model, its GGUF repository and NVIDIA's Parakeet v3 under it are CC BY 4.0 and not gated. It
+allows any use, asks for credit, a link to the licence and no implied endorsement, and puts no condition on Skald's
+own licence. Skald downloads Klang's file unchanged and hosts nothing. Om and the first run credit «Klang» and
+NVIDIA's Parakeet from the registry, with the licence as `CC-BY-4.0`; `THIRD-PARTY-NOTICES` names the licence with
+its link and says that Klang neither made nor endorses Skald. Its opening no longer says that every model is the
+National Library's.
+
+**Changed:** [design.md](design.md) (Settings, First run, Silence, Vocabulary and corrections),
+[research.md](research.md) (Models, Licences), [plan.md](plan.md) M3, `README.md`, the skill.
+
+Changed by D-116: in Settings the row gives its size and state, and a description under the name says how it did.
+
+## D-114 — NB-Whisper decodes with segment timestamps, and the segments after the speech are taken out
+
+2026-12-15, Thomas (noticed «Det er greitt.» at the end of his dictations; chose this fix over cutting the
+tail, before the numbers, and asked for it built once they held); Claude (the cause, the measurements, the rule).
+
+**What.** `Engine::take` asks NB-Whisper for its text in segments with their times. Whisper then decodes with
+timestamps instead of `<|notimestamps|>`, and starts each 30-second window where its last whole segment ended
+instead of 30 seconds on. Each segment that starts at or after the end of the last speech VAD found, in the audio
+the model was given, is taken out of the text before the silence gate's checks of the text. The second kept
+after the speech stays (D-73). The terminal's line for a take says how many segments were taken out. Bokfink and
+Nordlyd give no segments, and nothing changes for them. `skald bench` does the same by default; `no-segments`
+measures the engine as it was.
+
+**Why.** Without timestamps, the windows are fixed. A take whose speech ends in the last second of a window
+spills the kept second into a window of its own, which holds only room tone. NB-Whisper writes a closing phrase
+there, such as «Det er greitt.», «Det er fint.» or «Takk for invitasjonen!», and its no-speech probability
+stays near 0, so nothing stopped it. Short takes never open such a window, which is why measurements.md did not
+see it. On 35 takes of about 31 seconds joined from the nynorsk set ([research/tail.md](research/tail.md)), 13
+ended in such a phrase with F16 and 13 with Q5. With the segments after the speech taken out, none did. Word
+errors on those takes fell from 13.5 % to 10.7 % (F16) and from 15.0 % to 10.8 % (Q5). On the 180 short takes
+they held or fell a little. The segments taken out started 0.08 to 0.88 s after the speech, and every last
+segment kept started more than a second before its end. It costs about 15 % more model time on a 31-second take
+(0.3 s), and nothing measurable on a short one. Cutting the tail at the window's end also stopped the phrases.
+It was not chosen, because it covers only a window opened by the tail, and keeps the windows cut in the middle
+of a word. A shorter tail made the phrases rarer, 2 and 1 of 35 with 300 ms, but did not stop them.
+
+**Changed:** [design.md](design.md#silence) (Silence, Audio in), [plan.md](plan.md) M3.
+
+## D-113 — «Kopier siste tekst» stands at the top level of the menu
+
+2026-12-15, Thomas (copies the newest text often, and it took three clicks: the menu, «Siste tekster», the text;
+asked for it one level up); Claude (the place, ⌘C, the tooltip).
+
+**What.** Under «Frigjør minnet», first in the group with «Mikrofon», «Siste tekster» and «Skriftspråk», the
+menu has «Kopier siste tekst», the same words in nynorsk. It copies the newest of «Siste tekster» whole, as
+choosing that text in the submenu does. Its tooltip is the text it copies, it is greyed while «Siste tekster» is
+empty, and on a Mac ⌘C chooses it while the menu is open.
+
+**Why.** The text wanted again is nearly always the newest: one that was not inserted, or one to put somewhere
+else as well. The entry's title does not show the text, so it keeps one width and one place as texts come, and
+the tooltip says what it copies. ⌘C is the key a Mac user copies with. It sends the same action as the submenu's
+entry, so the app does nothing new.
+Changed: [design.md](design.md) (History, Menu), [plan.md](plan.md).
+
 ## D-112 — Skald for macOS needs macOS 14.2 or later
 
 2026-12-15, Thomas (asked for 14.2 as the oldest macOS); Claude (found that no release starts on an older one).
@@ -995,6 +1149,8 @@ transcribed a take with each; its resident memory was 3.6 GB with the F16 file a
 [research/nb-whisper-quant.md](research/nb-whisper-quant.md), [plan.md](plan.md) M3, `THIRD-PARTY-NOTICES`,
 `README.md`, packaging/skills/skald and the bug report template.
 
+Changed by D-116: «under halve minnet» gives way to a description with the memory each model takes.
+
 ## D-96 — The site is served by Cloudflare Pages, deployed from GitHub Actions
 
 2026-12-02, Thomas (Cloudflare Pages, not a self-hosted server and not GitHub Pages); Claude (the setup).
@@ -1074,6 +1230,8 @@ transcribed test-set takes with each: Nordlyd loaded in 107 to 408 ms, the proce
 twelve texts as the measured file did in research/nordlyd.md. Changed: [design.md](design.md) (Silence, Vocabulary and corrections, Settings, First run,
 Site), [research.md](research.md), [plan.md](plan.md) M3 and Waiting on Thomas, `THIRD-PARTY-NOTICES`,
 `README.md`, packaging/skills/skald and the bug report template.
+
+Changed by D-116: «best på avstand» opens Nordlyd's description in Settings.
 
 ## D-94 — Generelt scrolls when it does not fit; on Linux the hold key's lines fold behind «Vis linjene»
 
@@ -1716,6 +1874,8 @@ Sounds).
 
 D-105 opens the window 905 pt tall, so Om fits too while a release is known.
 
+Changed by D-116: the row's line gives the size and the state; what sets a model apart is its description.
+
 ## D-76 — Numbers, dates and abbreviations stay as the model writes them
 
 2026-11-30, Thomas.
@@ -1805,6 +1965,9 @@ well as NB-Whisper; only the line on where the file comes from is new. Evidence:
 folder that switched both ways through the file and the socket, fell back from a broken file, waited for a missing
 one and loaded it the moment it arrived. Changed: [design.md](design.md#settings) (Settings, First run, Command
 line), [plan.md](plan.md) M3 and Waiting on Thomas.
+
+Changed by D-117: a model not downloaded cannot be chosen in the settings window; it is downloaded first, and
+«Last ned og bruk» is gone.
 
 ## D-73 — A second of audio around the speech; no filters, no beam search
 

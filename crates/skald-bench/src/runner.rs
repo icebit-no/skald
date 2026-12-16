@@ -15,10 +15,10 @@ use skald_core::config::Language;
 use skald_core::silence::Silence;
 use skald_core::silence_gate::{self, Decision, Reason};
 use skald_core::vocabulary::{Form, Prompt};
-use skald_engine::{TakeOptions, Transcriber, Vad};
+use skald_engine::{Segment, TRIM_MARGIN, TakeOptions, Transcriber, Vad, Window};
 
 use crate::audio;
-use crate::configuration::{Configuration, Decoding, Engine, Model};
+use crate::configuration::{Configuration, Decoding, Engine, Model, Segments};
 use crate::score::Score;
 use crate::set::Clip;
 use crate::whisper_cli::{self, WhisperCli};
@@ -42,13 +42,21 @@ pub struct TakeResult {
     pub clip: usize,
     /// What would be inserted: the model's text, or nothing when the gate stopped the take.
     pub text: String,
-    /// What the model wrote, if it ran.
+    /// What the model wrote, if it ran, before the configuration dropped any segment.
     pub model_text: Option<String>,
     pub heard_nothing: Option<Reason>,
     /// False when the model stopped early.
     pub complete: bool,
     /// Windows decoded again at a higher temperature, where the engine reports it.
     pub fallbacks: Option<u32>,
+    /// How each of Whisper's windows was decoded, where the engine reports it.
+    pub windows: Vec<Window>,
+    /// The model's timed segments, all of them, when the configuration asks for segments.
+    pub segments: Vec<Segment>,
+    /// Where the last speech VAD found ends in the audio the model was given.
+    pub speech_end: Duration,
+    /// The segments the configuration dropped as written where VAD heard no speech.
+    pub dropped: usize,
     pub score: Score,
     pub audio: Duration,
     pub speech: Duration,
@@ -143,6 +151,7 @@ pub fn run(
                     prompt: &setup.prompt,
                     decoding,
                 },
+                segments: configuration.segments,
             };
             let outcome = run_configuration(
                 index,
@@ -245,6 +254,7 @@ enum Backend<'a> {
     TranscribeCpp {
         transcriber: &'a mut Transcriber,
         options: TakeOptions<'a>,
+        segments: Segments,
     },
     WhisperCpp {
         tool: &'a WhisperCli,
@@ -256,27 +266,53 @@ enum Backend<'a> {
 
 /// What the model wrote for a take.
 struct ModelText {
+    /// The text as written, without the segments the configuration dropped.
     text: String,
+    /// The text before any segment was dropped.
+    written: String,
     complete: bool,
     took: Duration,
     fallbacks: Option<u32>,
+    windows: Vec<Window>,
+    /// Every segment the model wrote, dropped or not.
+    segments: Vec<Segment>,
+    dropped: usize,
 }
 
 impl Backend<'_> {
-    fn transcribe(&mut self, samples: &[f32]) -> Result<ModelText, String> {
+    /// The model's text for the audio; `speech_end` is where VAD heard the last speech in it.
+    fn transcribe(&mut self, samples: &[f32], speech_end: Duration) -> Result<ModelText, String> {
         match self {
             Self::TranscribeCpp {
                 transcriber,
                 options,
+                segments,
             } => {
-                let transcript = transcriber
-                    .transcribe(samples, options)
-                    .map_err(|e| e.to_string())?;
+                let mut transcript = match segments {
+                    Segments::Off => transcriber.transcribe(samples, options),
+                    Segments::Kept | Segments::DropTail => {
+                        transcriber.transcribe_in_segments(samples, options)
+                    }
+                }
+                .map_err(|e| e.to_string())?;
+                let written = transcript.text.clone();
+                if *segments == Segments::DropTail {
+                    transcript.drop_segments_from(speech_end);
+                }
+                let fallbacks = (!transcript.windows.is_empty())
+                    .then(|| transcript.windows.iter().map(|w| w.fallbacks).sum());
+                let dropped = transcript.dropped.len();
+                let mut all = transcript.segments;
+                all.extend(transcript.dropped);
                 Ok(ModelText {
                     text: transcript.text,
+                    written,
                     complete: transcript.complete,
                     took: transcript.timings.total,
-                    fallbacks: None,
+                    fallbacks,
+                    windows: transcript.windows,
+                    segments: all,
+                    dropped,
                 })
             }
             Self::WhisperCpp {
@@ -288,10 +324,14 @@ impl Backend<'_> {
                 *device = Some(run.device);
                 // The tool does not say whether it stopped early.
                 Ok(ModelText {
+                    written: run.text.clone(),
                     text: run.text,
                     complete: true,
                     took: run.took,
                     fallbacks: Some(run.fallbacks),
+                    windows: Vec::new(),
+                    segments: Vec::new(),
+                    dropped: 0,
                 })
             }
         }
@@ -367,6 +407,10 @@ fn run_take(
         heard_nothing: None,
         complete: true,
         fallbacks: None,
+        windows: Vec::new(),
+        segments: Vec::new(),
+        speech_end: Duration::ZERO,
+        dropped: 0,
         score: Score::new(&clip.reference, ""),
         audio: seconds(take.len()),
         speech: Duration::ZERO,
@@ -390,15 +434,31 @@ fn run_take(
         return Ok(result);
     }
 
-    let input = if configuration.trim_silence {
-        speech.trim(&samples)
+    let after = configuration
+        .tail_ms
+        .map_or(TRIM_MARGIN, |ms| Duration::from_millis(ms.into()));
+    let (input, speech_end) = if configuration.trim_silence {
+        (
+            speech.trim_with(&samples, TRIM_MARGIN, after),
+            speech.end_in_trim(TRIM_MARGIN),
+        )
     } else {
-        &samples[..]
+        let end = speech.segments().last().map_or(0, |segment| segment.end);
+        (&samples[..], seconds(end))
     };
-    let transcript = backend.transcribe(input)?;
+    let input = if configuration.window_tail {
+        within_window(input, speech_end)
+    } else {
+        input
+    };
+    result.speech_end = speech_end;
+    let transcript = backend.transcribe(input, speech_end)?;
     result.transcribe_time = transcript.took;
     result.complete = transcript.complete;
     result.fallbacks = transcript.fallbacks;
+    result.windows = transcript.windows;
+    result.segments = transcript.segments;
+    result.dropped = transcript.dropped;
     let given = setup.prompt.in_form(backend.form());
     match silence_gate::decide(
         loudest,
@@ -407,12 +467,23 @@ fn run_take(
         &setup.silence,
         given.parts(),
     ) {
-        Decision::Insert => result.text = transcript.text.clone(),
+        Decision::Insert => result.text = transcript.text,
         Decision::HeardNothing(reason) => result.heard_nothing = Some(reason),
     }
-    result.model_text = Some(transcript.text);
+    result.model_text = Some(transcript.written);
     result.score = Score::new(&clip.reference, &result.text);
     Ok(result)
+}
+
+/// Whisper's window: transcribe.cpp decodes a take without timestamps 30 seconds at a time.
+const WINDOW_SAMPLES: usize = 30 * SAMPLE_RATE as usize;
+
+/// The audio up to the end of the window `speech_end` falls in, when it goes on past it: the windows
+/// after it would hold nothing VAD calls speech.
+fn within_window(samples: &[f32], speech_end: Duration) -> &[f32] {
+    let end = (speech_end.as_secs_f64() * f64::from(SAMPLE_RATE)) as usize;
+    let boundary = (end / WINDOW_SAMPLES + 1) * WINDOW_SAMPLES;
+    &samples[..samples.len().min(boundary)]
 }
 
 fn seconds(samples: usize) -> Duration {
@@ -446,6 +517,23 @@ mod tests {
         );
         models.insert(Model::BokfinkQ8, PathBuf::from("/models/bokfink.gguf"));
         assert_eq!(unavailable(&bokfink, &models), None);
+    }
+
+    #[test]
+    fn within_window_cuts_a_tail_that_would_open_a_window_of_its_own() {
+        let take = vec![0.0f32; 31 * SAMPLE_RATE as usize];
+        assert_eq!(
+            within_window(&take, Duration::from_millis(29_900)).len(),
+            WINDOW_SAMPLES
+        );
+        assert_eq!(
+            within_window(&take, Duration::from_millis(30_100)).len(),
+            take.len()
+        );
+        assert_eq!(
+            within_window(&take[..16_000], Duration::from_millis(500)).len(),
+            16_000
+        );
     }
 
     #[test]

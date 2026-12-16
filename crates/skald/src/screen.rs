@@ -208,6 +208,11 @@ impl Screen {
         self.loading_model.is_some()
     }
 
+    /// The configuration names the model, or it is being loaded: what is on disk of it stays (D-117).
+    pub(crate) fn uses_model(&self, id: &str) -> bool {
+        self.config.model == id || self.loading_model.as_deref() == Some(id)
+    }
+
     /// Takes the newest release GitHub names. It is kept only when it is newer than this build, and the
     /// switch is on or the user asked `by_hand` (D-105); otherwise none is known. Returns what changed, and
     /// whether it is a newer release not known before, which the terminal tells of once.
@@ -478,12 +483,11 @@ impl Screen {
         }
     }
 
-    /// What the settings window shows, with what of each model is on disk or arriving, the model chosen
-    /// there that waits for its download, and the meter's counter while a model is loaded to count with.
+    /// What the settings window shows, with what of each model is on disk or arriving, and the meter's
+    /// counter while a model is loaded to count with.
     pub(crate) fn settings(
         &self,
         models: BTreeMap<String, ModelState>,
-        wanted_model: Option<String>,
         tokens: Option<TokenCounter>,
     ) -> SettingsModel {
         SettingsModel {
@@ -494,7 +498,6 @@ impl Screen {
                 in_use: self.microphones.in_use.clone(),
             },
             models,
-            wanted_model,
             loading_model: self.loading_model.clone(),
             model_in_memory: self.model,
             memory: self.memory,
@@ -687,7 +690,7 @@ mod tests {
     fn the_menu_and_the_window_follow_the_model_in_and_out_of_memory() {
         let mut screen = Screen::default();
         let shown = |screen: &Screen| {
-            let window = screen.settings(BTreeMap::new(), None, None);
+            let window = screen.settings(BTreeMap::new(), None);
             assert_eq!(screen.tray().model, window.model_in_memory);
             assert_eq!(screen.tray().memory, window.memory);
             window.model_in_memory
@@ -1013,7 +1016,7 @@ mod tests {
         };
         let changed = screen.apply(Event::ConfigBroken(broken.clone()));
         assert!(changed.settings && !changed.theme && !changed.language);
-        let shown = screen.settings(BTreeMap::new(), None, None).broken_config;
+        let shown = screen.settings(BTreeMap::new(), None).broken_config;
         assert_eq!(
             shown,
             Some(skald_settings::BrokenConfig {
@@ -1022,7 +1025,7 @@ mod tests {
             })
         );
         assert_eq!(
-            screen.settings(BTreeMap::new(), None, None).config,
+            screen.settings(BTreeMap::new(), None).config,
             Config::default(),
             "the settings from before stay"
         );
@@ -1034,10 +1037,7 @@ mod tests {
         // Mended, even to the settings in use, the window stops saying so.
         let changed = screen.apply(Event::Settings(Arc::new(Config::default())));
         assert!(changed.settings);
-        assert_eq!(
-            screen.settings(BTreeMap::new(), None, None).broken_config,
-            None
-        );
+        assert_eq!(screen.settings(BTreeMap::new(), None).broken_config, None);
     }
 
     #[test]
@@ -1062,7 +1062,7 @@ mod tests {
         assert_eq!(screen.language(), Language::Nynorsk);
         assert_eq!(screen.tray().language, Language::Nynorsk);
         assert_eq!(
-            screen.settings(BTreeMap::new(), None, None).config.language,
+            screen.settings(BTreeMap::new(), None).config.language,
             Language::Nynorsk
         );
         let menu = screen.tray().menu();
@@ -1087,7 +1087,7 @@ mod tests {
     fn the_settings_window_counts_tokens_only_with_a_model_loaded() {
         let mut screen = Screen::default();
         let counter = || Some(TokenCounter::new(223, |text: &str| text.len()));
-        let model = screen.settings(BTreeMap::new(), None, counter());
+        let model = screen.settings(BTreeMap::new(), counter());
         assert!(model.tokens.is_none());
         assert_eq!(model.version, env!("CARGO_PKG_VERSION"));
         screen.apply(Event::ModelLoaded(skald_engine::Compute::Metal));
@@ -1095,7 +1095,7 @@ mod tests {
             connected: vec!["Yeti".into()],
             in_use: Some("Yeti".into()),
         }));
-        let model = screen.settings(BTreeMap::new(), None, counter());
+        let model = screen.settings(BTreeMap::new(), counter());
         assert_eq!(model.tokens.unwrap().count("Skald"), 5);
         assert_eq!(model.microphones.in_use.as_deref(), Some("Yeti"));
     }
@@ -1108,9 +1108,11 @@ mod tests {
 
         let changed = screen.apply(Event::ModelLoading("nb-asr-bokfink".into()));
         assert!(changed.settings);
-        let model = screen.settings(BTreeMap::new(), Some("nb-whisper-large".into()), counter());
+        let model = screen.settings(BTreeMap::new(), counter());
         assert_eq!(model.loading_model.as_deref(), Some("nb-asr-bokfink"));
-        assert_eq!(model.wanted_model.as_deref(), Some("nb-whisper-large"));
+        assert!(screen.uses_model("nb-asr-bokfink"), "loading");
+        assert!(screen.uses_model("nb-whisper-large"), "the configuration's");
+        assert!(!screen.uses_model("nordlyd"));
         assert!(model.tokens.is_none(), "the other model counts differently");
         assert_eq!(
             test_dictation(&Event::ModelLoading("nb-asr-bokfink".into())),
@@ -1118,7 +1120,7 @@ mod tests {
         );
 
         screen.apply(Event::ModelLoaded(skald_engine::Compute::Metal));
-        let model = screen.settings(BTreeMap::new(), None, counter());
+        let model = screen.settings(BTreeMap::new(), counter());
         assert_eq!(model.loading_model, None);
         assert!(model.tokens.is_some());
     }
@@ -1142,7 +1144,7 @@ mod tests {
             "a pre-release build hears of its release"
         );
         assert_eq!(screen.tray().new_version.as_deref(), Some("0.1.0"));
-        let model = screen.settings(BTreeMap::new(), None, None);
+        let model = screen.settings(BTreeMap::new(), None);
         assert_eq!(model.new_release, Some(release("0.1.0")));
         assert_eq!(model.install, Install::Homebrew);
 
@@ -1226,7 +1228,7 @@ mod tests {
         );
         assert!(
             !itself
-                .settings(BTreeMap::new(), None, None)
+                .settings(BTreeMap::new(), None)
                 .config
                 .update_automatically
         );
@@ -1266,7 +1268,7 @@ mod tests {
         screen.release_found(release("0.1.1"), true);
         screen.answered_by_hand_with(true);
         assert!(!screen.downloads(), "found by hand, nothing downloaded yet");
-        let model = screen.settings(BTreeMap::new(), None, None);
+        let model = screen.settings(BTreeMap::new(), None);
         assert!(model.release_by_hand && !model.update_by_hand);
 
         assert!(screen.update_now().settings);
@@ -1278,7 +1280,7 @@ mod tests {
             !screen.update_now().settings,
             "a second click changes nothing"
         );
-        assert!(screen.settings(BTreeMap::new(), None, None).update_by_hand);
+        assert!(screen.settings(BTreeMap::new(), None).update_by_hand);
         assert_eq!(
             screen.version_check().newer.unwrap().update,
             skald_control::protocol::HowToUpdate::Button,
@@ -1303,7 +1305,7 @@ mod tests {
         assert!(changed.settings);
         assert_eq!(screen.tray().restart_version.as_deref(), Some("0.1.1"));
         assert_eq!(
-            screen.settings(BTreeMap::new(), None, None).updating,
+            screen.settings(BTreeMap::new(), None).updating,
             Some(Updating::Ready("0.1.1".parse().unwrap()))
         );
         screen.set_updating(Updating::Idle);
@@ -1323,10 +1325,7 @@ mod tests {
         assert!(changed.release_check && changed.settings);
         assert!(!screen.checks_daily());
         assert_eq!(screen.tray().new_version, None);
-        assert_eq!(
-            screen.settings(BTreeMap::new(), None, None).new_release,
-            None
-        );
+        assert_eq!(screen.settings(BTreeMap::new(), None).new_release, None);
 
         let (_, news) = screen.release_found(release("0.1.2"), false);
         assert!(
@@ -1351,7 +1350,7 @@ mod tests {
 
         assert!(screen.asking_by_hand().settings);
         assert_eq!(
-            screen.settings(BTreeMap::new(), None, None).checked_by_hand,
+            screen.settings(BTreeMap::new(), None).checked_by_hand,
             Some(CheckByHand::Asking)
         );
         let (changed, news) = screen.release_found(release("0.1.1"), true);
@@ -1361,7 +1360,7 @@ mod tests {
         );
         screen.answered_by_hand_with(true);
         assert_eq!(screen.tray().new_version.as_deref(), Some("0.1.1"));
-        let model = screen.settings(BTreeMap::new(), None, None);
+        let model = screen.settings(BTreeMap::new(), None);
         assert_eq!(model.new_release, Some(release("0.1.1")));
         assert_eq!(
             model.checked_by_hand,
@@ -1381,14 +1380,14 @@ mod tests {
         screen.release_found(release("0.1.0"), true);
         screen.answered_by_hand_with(true);
         assert_eq!(
-            screen.settings(BTreeMap::new(), None, None).checked_by_hand,
+            screen.settings(BTreeMap::new(), None).checked_by_hand,
             Some(CheckByHand::Newest)
         );
         assert_eq!(screen.tray().new_version, None);
 
         screen.answered_by_hand_with(false);
         assert_eq!(
-            screen.settings(BTreeMap::new(), None, None).checked_by_hand,
+            screen.settings(BTreeMap::new(), None).checked_by_hand,
             Some(CheckByHand::NoAnswer)
         );
     }
@@ -1399,15 +1398,12 @@ mod tests {
         screen.asking_by_hand();
         screen.forget_answer_by_hand();
         assert_eq!(
-            screen.settings(BTreeMap::new(), None, None).checked_by_hand,
+            screen.settings(BTreeMap::new(), None).checked_by_hand,
             Some(CheckByHand::Asking)
         );
         screen.answered_by_hand_with(true);
         screen.forget_answer_by_hand();
-        assert_eq!(
-            screen.settings(BTreeMap::new(), None, None).checked_by_hand,
-            None
-        );
+        assert_eq!(screen.settings(BTreeMap::new(), None).checked_by_hand, None);
     }
 
     #[test]

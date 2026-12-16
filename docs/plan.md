@@ -83,6 +83,8 @@ The binary joins them.
       the menu and the overlay.
 - [x] How many texts the history keeps, none, 3, 5 or 10, in Historikk and with `skald config set
       history_size`; «Tøm historikken» and `skald history clear` (D-79).
+- [x] «Kopier siste tekst» at the top of the menu (D-113, Thomas, 2026-12-15): the newest text in one click, ⌘C
+      while the menu is open on a Mac, the text as its tooltip, greyed while there is none.
 - [x] The app: `skald` runs the overlay, the menu bar item and the settings window on GPUI, the dictation loop
       on a thread of its own and the socket beside them, `--terminal` without them; ⌃⌘X for a hands-free take;
       the overlay's messages for a text not inserted, a failed transcription and no microphone; the first-run
@@ -156,6 +158,23 @@ Design: [Audio in](design.md#audio-in).
       with and without his Kenningar and corrections. Recorded and run with `skald bench` on 2026-12-04, on the
       M4 Pro with a USB microphone. The prompts, the recordings, the results and his settings stay on his Mac
       and are not in this repository or on the site (Thomas, 2026-12-04).
+- [x] A sentence NB-Whisper writes after the speech, «Det er greitt.» at the end of a long dictation (Thomas,
+      2026-12-15): found to be a 30-second window holding only the second kept after the speech, measured on the
+      nynorsk set and on long takes joined from it ([tail.md](research/tail.md)), and stopped by decoding with
+      segment timestamps and taking out the segments that start after the speech (D-114).
+- [x] Klang's Pianissimo for Norwegian (Parakeet 0.6B, CC BY 4.0) measured on the nynorsk set against the four
+      models Skald offers: word errors, borrowed words, speed, memory, silence, Kenningar
+      ([pianissimo.md](research/pianissimo.md)). It makes the fewest word errors (8.5 %, level with Nordlyd) at
+      9 ms per second of audio and 0.70 GB.
+- [x] Pianissimo in the model choice, marked beta: Klang's own Q8_0 from `KlangAI/pianissimo-no-gguf`, unchanged,
+      with what D-74 built for Bokfink; the engine loads Parakeet models and counts their terms in words; Klang
+      and NVIDIA credited with the licence; NB-Whisper Large stays the default (D-115).
+- [x] Each model in Settings described in one or two sentences with the word errors, the time for ten seconds of
+      speech and the memory Skald measured, and a line under the list on where the numbers come from (Thomas,
+      2026-12-15); the first run keeps its short words (D-116).
+- [x] «Slett» for what a model has on disk, downloaded or stopped part way, asked once with «Slett nå?», never
+      for the model in use; a model's radio button takes a click only once it is downloaded, and «Last ned og
+      bruk» is gone (D-117, Thomas, 2026-12-15).
 
 ## M4 Windows
 

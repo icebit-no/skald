@@ -159,6 +159,23 @@ the tooltip says what it copies. ⌘C is the key a Mac user copies with. It send
 entry, so the app does nothing new.
 Changed: [design.md](design.md) (History, Menu), [plan.md](plan.md).
 
+## D-112 — Skald for macOS needs macOS 14.2 or later
+
+2026-12-15, Thomas (asked for 14.2 as the oldest macOS); Claude (found that no release starts on an older one).
+
+**What.** Skald is built for macOS 14.2: `.cargo/config.toml` sets `MACOSX_DEPLOYMENT_TARGET`, which rustc and the
+C++ build of transcribe.cpp read, so `packaging/macos/bundle.sh` writes 14.2 into Info.plist as
+`LSMinimumSystemVersion`, and the Homebrew cask asks for Sonoma. On an older Mac, macOS says that Skald needs a
+newer system rather than Skald failing as it starts.
+
+**Why.** cpal 0.18.2, the audio crate Skald has used since its first audio pull request (#7), calls Core Audio's
+`AudioHardwareCreateProcessTap` and `AudioHardwareDestroyProcessTap` for its loopback recording. Both came with
+macOS 14.2, and the binary imports them as required (`dyld_info -imports` on 0.1.7's), so the system's loader
+refuses Skald on macOS 11 to 14.1, though every Info.plist so far has said 11.0. Skald does not use the loopback.
+Linking Core Audio weakly would let it start there again, but no Skald has ever run on those systems, so 14.2 takes
+nothing from anyone and says what holds. Homebrew names a macOS only by its release, so the cask admits Sonoma 14.0
+and 14.1, where macOS refuses to open the app. Changed: `README.md`, `packaging/macos/cask.sh`.
+
 ## D-111 — The model leaves memory after an hour unused, or when the user says so, and the next take loads it
 
 2026-12-13, Thomas (saw Skald keep the model on his RTX 5080; asked to see how much it takes, to free it from

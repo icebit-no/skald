@@ -38,7 +38,7 @@ zip, for Windows a zip, and for Linux a tarball, with their checksums in `SHA256
 
 | System | How |
 |---|---|
-| macOS, Apple Silicon | `Skald-X.Y.Z.dmg` from the releases page: open it and drag Skald onto Applications. Or `brew install --cask icebit-no/tap/skald`, or the zip |
+| macOS 14.2 or later, Apple Silicon | `Skald-X.Y.Z.dmg` from the releases page: open it and drag Skald onto Applications. Or `brew install --cask icebit-no/tap/skald`, or the zip |
 | Windows | From 0.1.1, `Skald-X.Y.Z-setup.exe` from the releases page: run it, and it installs Skald for you alone, with no administrator prompt. Or `scoop bucket add icebit https://github.com/icebit-no/scoop-bucket`, then `scoop install icebit/skald`, or the zip; winget comes later |
 | Linux | The tarball from the releases page; the AUR package `skald-bin` comes later |
 
@@ -100,7 +100,7 @@ checks its SHA-256 and lets you try a dictation.
 
 ### macOS
 
-For Apple Silicon. Needs Xcode or its command line tools, and CMake (`brew install cmake`).
+For Apple Silicon, on macOS 14.2 or later. Needs Xcode or its command line tools, and CMake (`brew install cmake`).
 
 ```sh
 git clone https://github.com/icebit-no/skald

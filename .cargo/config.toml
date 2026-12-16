@@ -1,0 +1,5 @@
+# The oldest macOS Skald is built for (D-112). cpal links Core Audio's process tap calls, which came with macOS 14.2,
+# so no Skald starts on an older one. rustc and the C++ build of transcribe.cpp read this, and
+# packaging/macos/bundle.sh writes it into Info.plist as the minimum system. Windows and Linux ignore it.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "14.2"

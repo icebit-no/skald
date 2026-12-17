@@ -73,11 +73,13 @@ knot, og 100% lokalt.
 
 I starten testa eg ut forskjellige applikasjonar, plugins og diverse. Der er fleire gode alternativ, men mange er
 knotete å sette opp, fungerer berre på ein plattform, eller klarer ikkje å forstå mi personlege blanding av nynorsk og
-utviklar-engelsk. Undervegs så oppdaga eg talemodellane til Nasjonalbiblioteket, og dei gav gode resultat til mitt
-bruk. Nasjonalbiblioteket AI Lab jobbar aktivt med desse modellane, og det vert spennande å følge med på arbeidet
-deira framover.
+utviklar-engelsk.
 
-Skald er laga 100% med AI (Claude Code). Talemodellane er utvikla av Nasjonalbiblioteket AI Lab.
+Undervegs så oppdaga eg talemodellane til Nasjonalbiblioteket, og dei gav gode resultat til mitt bruk.
+Nasjonalbiblioteket AI Lab jobbar aktivt med desse modellane, og det vert spennande å følge med på arbeidet deira
+framover.
+
+Skald er laga 100% med AI (Claude Code), og talemodellane kjem frå Nasjonalbiblioteket AI Lab og Klang.
 
 Skald er gratis og blir verande gratis. Men eg seier aldri nei til [ein kopp kaffi](https://buymeacoffee.com/thomastvedt) 😉☕️
 

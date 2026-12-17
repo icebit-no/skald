@@ -833,13 +833,15 @@ title is «Skald – norsk diktering og tale til tekst med lokal AI», the same 
    three small pictures of the pill halfway through carving, as the settings window's tiles show the themes:
    Runepinne, Smidd jern and Rund. A line beside them says that Skald can look like the system or like one of the
    themes it comes with. All three pills in the large picture are Skald's own, clips recorded on each system.
-4. The models: what NB-Whisper is; then Skald's own measurement of the three models it offers, a chart of the time
+4. The models: what NB-Whisper is; then Skald's own measurement of NB-Whisper Large, Bokfink, Nordlyd and
+   Pianissimo, without NB-Whisper's Q5 file, which is the same model: a chart of the time
    for ten seconds of speech against word errors per 100 words on Thomas's nynorsk test set, each point named
    with its numbers and its download, labelled as Skald's own with how, on what and on which machine it was
-   measured (an Apple M4 Pro, [nordlyd.md](research/nordlyd.md)), and that it is not comparable with FLEURS;
+   measured (an Apple M4 Pro, [pianissimo.md](research/pianissimo.md)), and that it is not comparable with FLEURS;
    then word errors per 100 words on FLEURS for each model with links, from the National Library's paper,
-   Bokfink and Nordlyd without a bar until they are measured the same way. The model Skald uses by default is
-   marked «Standard», and Bokfink and Nordlyd «Beta», as the settings window marks them.
+   Bokfink, Nordlyd and Pianissimo without a bar until they are measured the same way. The model Skald uses by
+   default is marked «Standard», and those three «Beta», as the settings window marks them. The National Library
+   and Klang are credited with their licences, Apache 2.0 and CC BY 4.0.
 5. For AI agents: the command line and `skald skill install`.
 6. «Om Skald»: Thomas's own note, in his nynorsk on both pages, signed «Helsing Thomas» without a date, with a
    rock-carving figure beside it and a plain link to his page on Buy Me a Coffee. The README carries the same

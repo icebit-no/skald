@@ -47,7 +47,7 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = [
 # setting, and the window the focus goes back to after the menu. This version is in the tree through
 # skald-models.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "=0.61.2", features = [
+windows-sys = { version = "=0.101.0", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
@@ -71,4 +71,4 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = ["
 
 # The example runs Windows' message loop itself, with a timer that plays a take on the icon.
 [target.'cfg(windows)'.dev-dependencies]
-windows-sys = { version = "=0.61.2", features = ["Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "=0.101.0", features = ["Win32_UI_WindowsAndMessaging"] }

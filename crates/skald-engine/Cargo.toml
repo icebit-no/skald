@@ -22,7 +22,7 @@ libc = "=0.2.191"
 [target.'cfg(windows)'.dependencies]
 transcribe-cpp = { version = "=0.5.2", default-features = false, features = ["vulkan", "dynamic-backends"] }
 # The counters Task Manager reads, for how much of the card's memory Skald and the rest take (D-111).
-windows-sys = { version = "=0.61.2", features = [
+windows-sys = { version = "=0.101.0", features = [
     "Win32_Foundation",
     "Win32_System_Performance",
     "Win32_System_ProcessStatus",

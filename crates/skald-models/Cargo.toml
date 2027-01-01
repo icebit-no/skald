@@ -9,12 +9,12 @@ publish.workspace = true
 [dependencies]
 # HTTP over rustls, the certificates checked by the system's own verifier, ring as the crypto provider.
 ureq = { version = "=3.5.2", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
-rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 # Already in the tree for TLS; its SHA-256 checks the model file.
 ring = "=0.17.14"
 
 [target.'cfg(unix)'.dependencies]
-libc = "=0.2.191"
+libc = "=0.2.192"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.5"

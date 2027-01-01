@@ -15,7 +15,7 @@ transcribe-cpp-sys = { version = "=0.5.2", default-features = false }
 
 # A Mac's memory, from the kernel (D-111).
 [target.'cfg(target_os = "macos")'.dependencies]
-libc = "=0.2.191"
+libc = "=0.2.192"
 
 # On Windows the backends are modules loaded at run time, so a machine without a Vulkan driver still starts
 # and computes on the CPU (D-43). The Vulkan SDK is needed to build them.

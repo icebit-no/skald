@@ -7,7 +7,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-handy-keys = "=0.3.5"
+handy-keys = "=0.3.6"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.5"
@@ -59,10 +59,10 @@ windows-sys = { version = "=0.61.2", features = [
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd = { version = "=0.13.13", default-features = false, features = ["async-io", "global_shortcuts"] }
 # Runs the portal's futures on a thread of its own and merges its two signals; in the tree through zbus.
-futures-lite = { version = "=2.6.1", default-features = false, features = ["std"] }
+futures-lite = { version = "=2.7.0", default-features = false, features = ["std"] }
 # The clipboard through the wlroots data-control protocol, and waiting on the connection and on Skald's
 # requests at once. GPUI takes these versions, with the same protocol features, for its Wayland windows.
-rustix = { version = "=1.1.6", default-features = false, features = ["event", "std"] }
+rustix = { version = "=1.1.7", default-features = false, features = ["event", "std"] }
 wayland-client = "=0.31.15"
 # ext-idle-notify, for how long the seat has had no input (D-99); GPUI takes it with the staging protocols.
 wayland-protocols = { version = "=0.32.13", features = ["client", "staging"] }

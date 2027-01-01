@@ -11,4 +11,4 @@ publish.workspace = true
 [target.'cfg(windows)'.dependencies]
 # SetConsoleCtrlHandler, so Ctrl-C reaches skald.exe and not this process; already in the tree, at the version
 # skald-control and skald-input pin.
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_System_Console"] }
+windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_System_Console"] }
